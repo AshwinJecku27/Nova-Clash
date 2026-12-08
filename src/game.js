@@ -6,7 +6,7 @@ const BLOCK = [0, 1, 0, 0, 1, 1];   // blocks projectiles & sight
 
 function genMap(mode, seed) {
   const solo = mode === 'orbit', prac = mode === 'practice';
-  const W = solo ? 35 : 21, H = solo ? 35 : 31;
+  const W = solo ? 35 : 21, H = solo ? 35 : mode === 'raid' ? 25 : 31;
   for (let tries = 0; tries < 60; tries++) {
     const R = mulberry(seed * 7919 + tries * 131 + 17);
     const tl = new Uint8Array(W * H);
@@ -37,6 +37,7 @@ function genMap(mode, seed) {
     if (!solo) {
       for (let x = 6; x <= 14; x++) for (let y = 0; y <= 3; y++) { tl[y * W + x] = 0; tl[(H - 1 - y) * W + x] = 0; }
       clrAll(cx, cy, mode === 'uplink' ? 3.2 : 2.3);
+      if (mode === 'raid') { clrAll(cx, cy - 3, 4.6); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (tl[y * W + x] === 3) tl[y * W + x] = 0; }
     } else {
       clr(cx, cy, 2.5);
     }
@@ -117,6 +118,7 @@ function spdOf(e) {
 function enemyOf(a, b) { return a.team !== b.team; }
 function inFog(e) { return tileAt(e.x, e.y) === 2; }
 function visibleTo(e, team) {
+  if (e.type === 'boss') return e.alive;
   if (e.team === team || !e.alive) return e.alive;
   if (e.st.cloak > 0) { for (const o of G.ents) if (o.alive && o.team === team && o.type === 'b' && dist2(o.x, o.y, e.x, e.y) < (T * 1.5) ** 2) return true; return false; }
   if (e.revealT > 0 || !inFog(e)) return true;
@@ -172,6 +174,7 @@ function hurt(t, amt, src, o = {}) {
 function heal(e, v) { if (!e.alive || e.type !== 'b') return; const was = e.hp; e.hp = Math.min(e.maxHp, e.hp + v); if (e.hp - was > 30 && (e.local || !G.net) && Math.random() < 0.5) dmgText(e.x, e.y - 74, '+' + Math.round(e.hp - was), '#4dff9a'); }
 
 function kill(t, src) {
+  if (t.type === 'boss') return bossDown(t, src);
   t.alive = false; t.hp = 0;
   const col = t.type === 'b' ? palOf(t.def, t.skin).c1 : '#ffb020';
   explosion(t.x, t.y - 20, col, 70); G.shake = Math.max(G.shake, t.local ? 16 : 6);
@@ -181,12 +184,12 @@ function kill(t, src) {
   AU.play(t.local ? 'die' : 'explode', 0.8, 0.7);
   addP({ k: 'ghost', x: t.x, y: t.y - 40, vx: 0, vy: -70, life: 1.3, c: palOf(t.def, t.skin).c2 });
   for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; addP({ k: 'hstar', x: t.x, y: t.y - 40, vx: Math.cos(a) * 300, vy: Math.sin(a) * 300, life: 0.6, c: col, s: 12, drag: 4, rot: a }); }
-  t.deaths++; t.rsp = G.mode === 'orbit' ? 0 : 3.5;
-  const killer = src && src.type === 'b' ? (src.owner || src) : null; t.lastKiller = killer ? killer.id : '';
+  t.deaths++; t.rsp = G.mode === 'orbit' || t.minion ? 0 : G.mode === 'raid' ? 5 : 3.5;
+  const killer = src && (src.type === 'b' || src.type === 'boss') ? (src.owner || src) : null; t.lastKiller = killer ? killer.id : '';
   if (t.local) { G.killedBy = killer ? killer.id : null; G.netDeath = (G.netDeath || 0) + 1; }
   if (killer && killer !== t) {
     killer.kills++;
-    if (killer.local) { AU.play('kill'); G.myKillFlash = 1; koPopup(); G.hitstop = 0.09; }
+    if (killer.local) { AU.play('kill'); G.myKillFlash = 1; koPopup(); G.hitstop = 0.09; G.zoomP = Math.max(G.zoomP || 0, 0.07); }
     else if (killer.bot && Math.random() < 0.3) quickChat(killer, [0, 3, 5][Math.random() * 3 | 0]);
     pushFeed(killer, t);
   } else pushFeed(null, t);
@@ -385,7 +388,7 @@ function castSuper(e, ang, dist, seed, od) {
   const d = clamp(dist == null ? rngS : dist, T, rngS), tx = e.x + Math.cos(ang) * d, ty = e.y + Math.sin(ang) * d;
   const base = { owner: e, team: e.team, col, c1, ch: 0 };
   AU.play('super'); ring(e.x, e.y - 20, col, 90, 0.4, 5);
-  if (e.local) G.shake = Math.max(G.shake, 6);
+  if (e.local) { G.shake = Math.max(G.shake, 6); e.supN = (e.supN || 0) + 1; G.supCine = { t: 0, n: SUP_NAME[k], p: e.def.name, c: col, c1 }; G.zoomP = 0.14; G.hitstop = Math.max(G.hitstop || 0, 0.06); for (let i = 0; i < 2; i++) ring(e.x, e.y - 20, i ? c1 : '#ffffff', 160 + i * 60, 0.45, 8); }
   switch (k) {
     case 'barrage': { const n = od ? 16 : 12; for (let i = 0; i < n; i++) { const a = ang + (i / (n - 1) - 0.5) * 1.1; addProj(Object.assign({}, base, { x: e.x, y: e.y - 24, vx: Math.cos(a) * 1300, vy: Math.sin(a) * 1300, r: 11, dmg: 380 * m, life: 7.5 * T / 1300, kind: 'bolt', kb: 160, crystal: 1, trail: 1 })); } break; }
     case 'dash': e.dash = { vx: Math.cos(ang) * 1400, vy: Math.sin(ang) * 1400, t: (od ? 5.2 : 4.4) * T / 1400, dmg: (S.dmg || 1200) * m, hit: new Set() }; break;
@@ -486,6 +489,7 @@ function updAreas(dt) {
 function updEnt(e, dt) {
   if (e.type === 'crate') return;
   if (e.type === 'd') { updDeploy(e, dt); return; }
+  if (e.type === 'boss') { updBoss(e, dt); return; }
   if (!e.alive) {
     if (e.rsp > 0 && e.auth) { e.rsp -= dt; if (e.rsp <= 0 && !G.over && G.mode !== 'orbit') respawn(e); }
     return;

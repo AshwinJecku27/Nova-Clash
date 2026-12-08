@@ -10,6 +10,7 @@ function spawnPts(mode) {
     return pts;
   }
   const xs = [8, 10, 12];
+  if (mode === 'raid') return { 0: xs.map(x => ({ x: x * T + T / 2, y: (H - 4) * T + T / 2 })), 1: [] };
   return { 0: xs.map(x => ({ x: x * T + T / 2, y: (H - 2) * T + T / 2 })), 1: xs.map(x => ({ x: x * T + T / 2, y: 1 * T + T / 2 })) };
 }
 function botLevelFor(glory) { return clamp(Math.round(1 + glory / 60), 1, 11); }
@@ -17,7 +18,7 @@ function botSkill(glory, diff) { return clamp(0.35 + glory / 900 + (diff || 0) *
 
 function startMatch(cfg) {
   // cfg: {mode, mapIdx, def, lvl, skin, lo, name, glory, net:{...} }
-  Object.assign(G, { on: true, mode: cfg.mode, ents: [], projs: [], areas: [], picks: [], twalls: [], feed: [], t: 0, score: [0, 0], prog: [0, 0], over: false, result: null, shake: 0, cd: 3.2, coreT: 3, hold: null, ring: null, uid: 1, myKillFlash: 0, dmgFlash: 0, hitstop: 0, slowT: 0, pops: [], streak: 0, lastKo: -99, vs: !cfg.net && cfg.mode !== 'orbit' && cfg.mode !== 'practice', killedBy: null, netDeath: 0, net: !!cfg.net, host: !cfg.net || cfg.host, stats: null, mapDirty: true, cfg });
+  Object.assign(G, { tip: cfg.tip != null ? cfg.tip : -1, tipT: 0, tele: [], boss: null, on: true, mode: cfg.mode, ents: [], projs: [], areas: [], picks: [], twalls: [], feed: [], t: 0, score: [0, 0], prog: [0, 0], over: false, result: null, shake: 0, cd: 3.2, coreT: 3, hold: null, ring: null, uid: 1, myKillFlash: 0, dmgFlash: 0, hitstop: 0, slowT: 0, pops: [], streak: 0, lastKo: -99, vs: !cfg.net && cfg.mode !== 'orbit' && cfg.mode !== 'practice', killedBy: null, netDeath: 0, net: !!cfg.net, host: !cfg.net || cfg.host, stats: null, mapDirty: true, cfg });
   PARTS.length = 0;
   const mode = cfg.mode; const md = MODES[mode];
   const seed = cfg.seed != null ? cfg.seed : (cfg.mapIdx || 0) + 1 + Object.keys(MODES).indexOf(mode) * 10;
@@ -46,10 +47,17 @@ function startMatch(cfg) {
       const px = x * T + 32, py = y * T + 32; if (sp.some(s => Math.hypot(s.x - px, s.y - py) < 3 * T)) continue;
       G.ents.push({ type: 'crate', id: 'c' + G.uid++, team: -1, x: px, y: py, r: 28, hp: 3200, maxHp: 3200, alive: true, auth: true, st: {}, name: 'Supply Pod' }); placed++;
     }
+  } else if (mode === 'raid') {
+    const m = G.map, tier = cfg.tier || 0;
+    G.me = mkBrawler(cfg.def, { team: 0, lvl: cfg.lvl, lo: cfg.lo, skin: cfg.skin, x: sp[0][1].x, y: sp[0][1].y, name: cfg.name, local: true }); G.ents.push(G.me);
+    const allies = BRAWLERS.filter(b => b.id !== cfg.def.id && (b.role === 'Support' || b.role === 'Tank' || b.role === 'Sniper' || b.role === 'Striker'));
+    for (let i = 0; i < 2; i++) { const d = allies[(Math.random() * allies.length) | 0]; const lv = clamp(cfg.lvl + ((Math.random() * 2) | 0), 1, 11); const b = mkBrawler(d, { team: 0, lvl: lv, lo: { tech: d.tech[0], trait: d.tr[0], mods: ['plating', 'coolant'], od: 1 }, x: sp[0][i * 2].x, y: sp[0][i * 2].y, name: names[i] }); b.bot = mkAI(b, 0.8); G.ents.push(b); }
+    G.boss = mkTitan(m.W * T / 2, (m.H / 2 - 3) * T + 32, tier); G.ents.push(G.boss);
+    G.mapName = TITANS[tier % TITANS.length].n + ' · ' + G.mapName;
   } else if (mode === 'practice') {
     G.me = mkBrawler(cfg.def, { team: 0, lvl: cfg.lvl, lo: cfg.lo, skin: cfg.skin, x: sp[0][1].x, y: sp[0][1].y, name: cfg.name, local: true }); G.ents.push(G.me);
     const m = G.map;
-    [[7, 12], [10, 9], [13, 12], [10, 5]].forEach(([x, y], i) => { const d = BRAWLERS[(i * 7 + 3) % 40]; const b = mkBrawler(d, { team: 1, lvl: 5, x: x * T + 32, y: y * T + 32, name: 'Target Drone' }); b.bot = mkAI(b, 0); b.dummy = 1; b.maxHp = b.hp = 8000; G.ents.push(b); });
+    [[7, 12], [10, 9], [13, 12], [10, 5]].forEach(([x, y], i) => { const d = BRAWLERS[(i * 7 + 3) % BRAWLERS.length]; const b = mkBrawler(d, { team: 1, lvl: 5, x: x * T + 32, y: y * T + 32, name: 'Target Drone' }); b.bot = mkAI(b, 0); b.dummy = 1; b.maxHp = b.hp = 8000; G.ents.push(b); });
     G.time = 9999;
   } else {
     G.me = mkBrawler(cfg.def, { team: 0, lvl: cfg.lvl, lo: cfg.lo, skin: cfg.skin, x: sp[0][1].x, y: sp[0][1].y, name: cfg.name, local: true }); G.ents.push(G.me);
@@ -103,6 +111,9 @@ function updMode(dt) {
     if (G.zoneState === 0 || G.zoneState === 1) { const tm = G.zoneState; G.prog[tm] = Math.min(100, G.prog[tm] + dt * (1.6 + 0.6 * inZ[tm])); if (G.prog[tm] >= 100) return endMatch(tm); }
     G.score = [Math.floor(G.prog[0]), Math.floor(G.prog[1])];
     if (G.time <= 0) return endMatch(G.prog[0] > G.prog[1] ? 0 : G.prog[1] > G.prog[0] ? 1 : -1);
+  } else if (G.mode === 'raid') {
+    if (G.boss) { G.score = [Math.round((1 - G.boss.hp / G.boss.maxHp) * 100), 0]; }
+    if (G.time <= 0) return endMatch(1);
   } else if (G.mode === 'orbit') {
     const el = MODES.orbit.t - G.time;
     if (el > 15) G.ring.r = Math.max(3 * T, G.ring.r - dt * 9);
@@ -130,6 +141,7 @@ const THEMES = {
   rush:    { a: '#7fcfd8', b: '#8bd8e0', line: '#5cabb8', top: '#e0b8ff', front: '#9a62dc', side: '#5e34a8', neon: '#c04dff', edge: '#3f8a9a', bush: ['#6ce86e', '#36aa48', '#c8ffb4'], spore: '#ffd23a' },
   uplink:  { a: '#8cb4f2', b: '#98bef8', line: '#6a92d4', top: '#b8e8ff', front: '#4f8ad8', side: '#2e5aa8', neon: '#30f0ff', edge: '#3e6ab8', bush: ['#45e0c8', '#1fa596', '#aafff0'], spore: '#ff8a3d' },
   orbit:   { a: '#c9a0dc', b: '#d3abe4', line: '#a67fbe', top: '#ffc0d8', front: '#d0608e', side: '#8e3462', neon: '#ff3d6e', edge: '#8a5aa8', bush: ['#5ee88a', '#2aa860', '#c4ffd2'], spore: '#ffe14d' },
+  raid:    { a: '#c8a890', b: '#d2b29a', line: '#a88a74', top: '#ffd0a0', front: '#d0703e', side: '#8a3a1e', neon: '#ff8a2a', edge: '#9a6a4a', bush: ['#62e07a', '#2aa050', '#c8ffc8'], spore: '#ff3d6e' },
   practice:{ a: '#9fb0cc', b: '#aabad6', line: '#7f90ae', top: '#d0e0ff', front: '#6a84b8', side: '#435a8a', neon: '#4dff9a', edge: '#5a6a92', bush: ['#4de89a', '#22a86a', '#b8ffd8'], spore: '#ff6ad5' },
 };
 const WH = 44; // wall height (2.5D)

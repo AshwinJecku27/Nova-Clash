@@ -3,14 +3,18 @@
 A neon sci-fi arena brawler, 3v3 and battle royale, playable in the browser. It's an original fan-made game in the hero-arena genre, with its own pilots, art, currencies and progression.
 
 ## Features
-- **40 original pilots** across 7 rarities and 4 difficulty tiers. Each has a unique attack, Super, 2 Tech gadgets, 2 Traits and 5 skins.
-- **Modes:** Star Hunt, Core Rush and Uplink (3v3), Last Orbit (10-player shrinking-ring survival), Practice Bay.
+- **60 original pilots** across 7 rarities and 4 difficulty tiers. Each has a unique attack, Super, 2 Tech gadgets, 2 Traits and 8 skins.
+- **Modes:** Star Hunt, Core Rush and Uplink (3v3), Last Orbit (10-player shrinking-ring survival), Titan Raid (co-op boss fight) and Practice Bay. 31 maps.
+- **Titan Raid:** you and 2 bot allies take on a giant Titan with 3 phases: bullet rings, spirals, aimed volleys, telegraphed slams, sweeping lasers and summoned spawns. Each win upgrades the next Titan (Mk.1, Mk.2, …), and there are 5 Titan designs.
 - **Bots:** A* pathfinding, projectile dodging, aim leading and objective play. Their skill scales with your Glory.
 - **Progression:**
   - Flux, Power Cores, Signal and Prisms
   - Nova Pods with evolving rarity
   - Power levels 1–11, with Tech (P7), Mods (P8), Traits (P9) and Overdrive (P11)
-  - Starpath (free and premium tracks), Rank Road, daily shop and daily missions
+  - Starpath (free and premium tracks), Rank Road and daily shop
+  - Daily missions: 3 a day from a pool of 18, with a bonus pod for finishing all 3
+  - Pilot Mastery: 10 tiers per pilot (Bronze → Gold → Nova Master), each with a reward
+  - Trophies: 30 achievements, each with a reward
 - **Accounts:** sign in with a username and password to keep your progress.
   - Saves are encrypted in the browser with a key made from your password (PBKDF2 → AES-GCM). The password itself is never stored or sent.
   - In the claude.ai version, saves sync to the cloud, so you can sign in from any device, and there's a global leaderboard.
@@ -18,7 +22,7 @@ A neon sci-fi arena brawler, 3v3 and battle royale, playable in the browser. It'
 - **Daily rewards:** a 7-day login streak calendar, a free supply drop every 4 hours, a first-win-of-the-day pod, a win-streak Glory bonus, and a pod meter (every 2 wins earns a pod).
 - **Multiplayer:** shared online arenas when played as a claude.ai artifact (it uses the artifact `room` capability).
 - **Quick chat:** keys 1–6 or the chat button. Bots talk back too.
-- **Presentation:** procedural cartoon art, VS intros, KO-streak popups, hit-stop and slow-mo finishers, spawn beams, KO ghosts, level-up celebrations, a synthwave music sequencer and WebAudio SFX. Plays on desktop and touch.
+- **Presentation:** procedural cartoon art, VS intros, KO-streak popups, hit-stop and slow-mo finishers, Super cast banners with camera punch, spawn beams, KO ghosts, level-up celebrations, a synthwave music sequencer and WebAudio SFX. Plays on desktop and touch.
 
 ## Build
 ```bash

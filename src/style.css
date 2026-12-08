@@ -349,3 +349,27 @@ input[type=password]{min-height:48px;font:600 17px "Baloo 2";padding:8px 14px;bo
 @media (max-width:820px){.lbwrap{grid-template-columns:1fr}.lb{max-height:none}.lrow .mut{display:none}.lrow{grid-template-columns:34px 40px 1fr auto}}
 @media (max-width:1000px){.drop{top:auto;bottom:118px;left:auto;right:12px;transform:none}@keyframes dropB{50%{transform:scale(1.05)}}}
 @media (max-width:640px){.title .logo{font-size:clamp(40px,14vw,80px)}.drop{bottom:244px;padding:5px 10px}.drop .ico{width:22px;height:22px}.drop b{font-size:12px}.drop small{font-size:11px}}
+/* ---- missions / mastery / trophies ---- */
+.rchip{display:inline-flex;align-items:center;gap:3px;font:13px var(--lab);color:#fff;vertical-align:middle}.rchip .svg,.rchip svg{width:16px;height:16px}
+.q em{grid-column:1/-1;font-style:normal;justify-self:end;margin-top:-2px;opacity:.9}.q.done em{opacity:.4}
+.qbonus{float:right;display:inline-flex;align-items:center;gap:3px;font:13px var(--lab);color:var(--mut);-webkit-text-stroke:0}.qbonus svg{width:18px;height:18px}.qbonus.got{color:#4dff9a}
+.qhint{font-size:11px;line-height:1.2}
+.mast{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:14px;margin:4px 0;--panel:linear-gradient(180deg,#2a1870,#1a0c4a);text-align:left;width:100%;box-sizing:border-box}
+.mast .mi{display:flex;flex-direction:column;gap:3px;flex:1;min-width:0}.mast small{font:11px var(--lab);color:var(--mut);text-transform:uppercase;letter-spacing:.08em}
+.mast b{font:17px var(--lab);color:var(--c);paint-order:stroke fill;-webkit-text-stroke:3px var(--ol)}.mast .mut{font-size:12px;display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.mbar{height:10px;border-radius:6px;background:#0d0628;border:2px solid var(--ol);overflow:hidden}.mbar i{display:block;height:100%;background:linear-gradient(90deg,var(--c,#ffd23a),#fff6b0);transition:width .8s cubic-bezier(.2,.9,.3,1.2)}
+.mbadge{flex:none;filter:drop-shadow(0 3px 0 var(--ol))}
+.trbar{padding:10px 14px;margin:0 auto 14px;max-width:1100px;--c:#ffd23a}
+.trgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px;max-width:1100px;margin:0 auto}
+.tro{display:flex;gap:10px;align-items:center;padding:12px;--panel:linear-gradient(180deg,#2a1870,#1c0d52);opacity:.82}
+.tro .tri{display:flex;flex-direction:column;gap:4px;flex:1;min-width:0}.tro b{font:16px var(--lab);paint-order:stroke fill;-webkit-text-stroke:3px var(--ol)}.tro p{margin:0;font-size:13px;color:var(--mut);line-height:1.2}
+.tro .mut{font-size:12px;display:flex;align-items:center;gap:4px}.tro svg{flex:none}
+.tro.ready{opacity:1;--panel:linear-gradient(180deg,#5a3ab8,#3a1c90);box-shadow:0 0 0 3px var(--gold),0 5px 0 var(--ol),0 0 30px rgba(255,210,58,.45);animation:popIn .4s both,trglow 1.4s infinite alternate}
+.tro.got{opacity:1;--panel:linear-gradient(180deg,#3a2390,#271470)}.tro.got b{color:var(--gold)}
+@keyframes trglow{to{box-shadow:0 0 0 3px #fff6b0,0 5px 0 var(--ol),0 0 44px rgba(255,210,58,.7)}}
+.tro .btn.sm{align-self:flex-start;display:inline-flex;gap:6px;align-items:center}
+.mxp{display:flex;align-items:center;gap:10px;justify-content:center;margin:6px auto;padding:8px 14px;max-width:420px}
+.mxp .mi{flex:1}.mxp b{font:15px var(--lab)}
+.q .qb{grid-column:1/2;align-self:center}.q em{grid-column:2/3;margin-top:0}
+@media (min-width:1001px) and (max-height:880px){.side{gap:8px;top:53%}.nav{min-height:48px;padding:4px 18px 4px 8px;font-size:16px}.nav .icw{width:36px;height:36px;border-radius:10px}}
+@media (max-width:640px){.side{flex-wrap:nowrap;left:10px;right:10px;justify-content:space-between;gap:4px}.nav{min-height:44px;padding:3px;border-radius:14px}.nav .icw{width:36px;height:36px;border-radius:10px}.nav .badge{transform:scale(.85)}}

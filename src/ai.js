@@ -79,6 +79,7 @@ function botUpdate(e, dt) {
     }
     ai.dodge.x = lerp(ai.dodge.x, ddx, 0.5); ai.dodge.y = lerp(ai.dodge.y, ddy, 0.5);
   }
+  if (G.tele && G.tele.length && e.team === 0) for (const tl of G.tele) { const d = Math.hypot(e.x - tl.x, e.y - tl.y); if (d < tl.r + 34) { mx += (e.x - tl.x) / (d || 1) * 2.4; my += (e.y - tl.y) / (d || 1) * 2.4; } }
   mx += ai.dodge.x; my += ai.dodge.y;
   // avoid storm (orbit)
   if (G.mode === 'orbit' && G.ring) { const d = Math.hypot(e.x - G.ring.x, e.y - G.ring.y); if (d > G.ring.r - 80) { mx += (G.ring.x - e.x) / d * 2.5; my += (G.ring.y - e.y) / d * 2.5; } }
@@ -88,7 +89,7 @@ function botUpdate(e, dt) {
   // combat
   if (t && t.alive && t.team !== e.team) {
     const aim = botAim(e, ai, t); e.aim = aim.a;
-    const inRange = aim.d <= atkRange(e) * 0.97;
+    const inRange = aim.d - (t.type === 'boss' ? 46 : 0) <= atkRange(e) * 0.97;
     const lobby = e.def.atk.k === 'lob' || e.def.atk.k === 'mine';
     const canSee = lobby || los(e.x, e.y, t.x, t.y);
     const vis = t.type !== 'b' || visibleTo(t, e.team) || ai.sk > 0.85;
@@ -128,7 +129,7 @@ function botDecide(e, ai) {
     if (d > 13 * T) continue;
     let s = -d / T;
     if (o.type === 'b') { s += (1 - o.hp / o.maxHp) * 4; if (o.decoy) s -= 3 * sk; if (o.cores) s += o.cores * 0.6; if (G.mode === 'hunt') s += o.bounty * 0.3; }
-    else s -= 2;
+    else if (o.type === 'boss') s += 1.5; else s -= 2;
     if (o === ai.tgt) s += 1.5;
     if (!vis) s -= 2;
     if (s > bs) { bs = s; best = o; }

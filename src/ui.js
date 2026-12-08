@@ -87,6 +87,8 @@ const UI = {
       case 'logout': ACCT.logout(); this.atab = 'login'; AU.music(null); this.title(); break;
       case 'toAcct': this.atab = 'register'; this.title(); break;
       case 'board': this.board(); break;
+      case 'trophies': this.trophies(); break;
+      case 'claimAch': this.claimAch(v); break;
       case 'claimStreak': this.claimStreak(); break;
       case 'drop': this.claimDrop(); break;
       case 'celebOk': { const c = document.getElementById('celeb'); if (c) c.remove(); break; }
@@ -192,7 +194,7 @@ const UI = {
     const fav = Object.entries(s.p).sort((a, b) => (b[1].g || 0) - (a[1].g || 0))[0];
     this.set(`${this.bar()}<div class="page"><div class="phead"><button class="btn ghost sm" data-a="home">← Back</button><h1>Leaderboard</h1></div>
       <div class="lbwrap"><div class="mystats pan slideL"><h3>${esc(ACCT.user || s.name)}${ACCT.user ? '' : ' <span class="chip">guest</span>'}</h3>
-        <div class="sgrid"><span><b>${s.games}</b>Matches</span><span><b>${s.wins}</b>Wins</span><span><b>${wr}%</b>Win rate</span><span><b>${fmt(s.kos || 0)}</b>Takedowns</span><span><b>${s.best || 0}</b>Best match KOs</span><span><b>${fmt(s.dmgT || 0)}</b>Damage</span><span><b>${ownN}/40</b>Pilots</span><span><b>${s.streak || 0}</b>Login streak</span></div>
+        <div class="sgrid"><span><b>${s.games}</b>Matches</span><span><b>${s.wins}</b>Wins</span><span><b>${wr}%</b>Win rate</span><span><b>${fmt(s.kos || 0)}</b>Takedowns</span><span><b>${s.best || 0}</b>Best match KOs</span><span><b>${fmt(s.dmgT || 0)}</b>Damage</span><span><b>${ownN}/${BRAWLERS.length}</b>Pilots</span><span><b>${s.streak || 0}</b>Login streak</span></div>
         ${fav ? `<div class="fav"><canvas data-p="${fav[0]}" data-s="${fav[1].skin || 0}" width="90" height="90"></canvas><div><small>Top pilot</small><b>${esc(BY_ID[fav[0]].name)}</b><span class="glory">◆ ${fav[1].g || 0}</span></div></div>` : ''}
         ${ACCT.user ? '' : '<button class="btn green sm" data-a="toAcct">Create an account to save progress</button>'}</div>
       <div class="lb pan slideR" id="lb"><p class="mut">Loading pilots…</p></div></div></div>`, 'board');
@@ -206,7 +208,7 @@ const UI = {
     const pathPend = pathClaimable(), roadPend = roadClaimable();
     this.set(`${this.bar()}
       <div class="side">
-        ${navBtn('pilots', 'Pilots', 'pilots', 0)}${navBtn('shop', 'Shop', 'shop', s.shopBought.includes(0) ? 0 : 1)}${navBtn('path', 'Starpath', 'path', pathPend)}${navBtn('road', 'Rank Road', 'road', roadPend)}${navBtn('online', 'Online', 'online', 0)}${navBtn('board', 'Leaderboard', 'board', 0)}
+        ${navBtn('pilots', 'Pilots', 'pilots', 0)}${navBtn('shop', 'Shop', 'shop', s.shopBought.includes(0) ? 0 : 1)}${navBtn('path', 'Starpath', 'path', pathPend)}${navBtn('road', 'Rank Road', 'road', roadPend)}${navBtn('online', 'Online', 'online', 0)}${navBtn('trophies', 'Trophies', 'trophy', trophyPend())}${navBtn('board', 'Leaderboard', 'board', 0)}
       </div>
       <div class="showcase-info slideR">
         <div class="pname" style="--c:${d.c1}">${esc(d.name)}</div>
@@ -238,7 +240,7 @@ const UI = {
         <div class="dpip" style="--c:${DIFF_C[b.diff]}">${'●'.repeat(b.diff)}${'○'.repeat(4 - b.diff)}</div>
       </button>`;
     }).join('');
-    this.set(`${this.bar()}<div class="page"><div class="phead"><button class="btn ghost sm" data-a="home">← Back</button><h1>Pilots <span class="mut">${owned}/40</span></h1></div>
+    this.set(`${this.bar()}<div class="page"><div class="phead"><button class="btn ghost sm" data-a="home">← Back</button><h1>Pilots <span class="mut">${owned}/${BRAWLERS.length}</span></h1></div>
       <p class="mut legend">Difficulty: <span style="color:${DIFF_C[1]}">●</span> Easy <span style="color:${DIFF_C[2]}">●●</span> Medium <span style="color:${DIFF_C[3]}">●●●</span> Hard <span style="color:${DIFF_C[4]}">●●●●</span> Expert</p>
       <div class="grid">${cards}</div></div>`, 'pilots');
   },
@@ -277,6 +279,7 @@ const UI = {
           <div class="pmeta"><span class="rar" style="--c:${RARITIES[d.rar].c}">${RARITIES[d.rar].n}</span><span class="diff" style="--c:${DIFF_C[d.diff]}">${DIFFS[d.diff]}</span><span>${d.role}</span></div>
           ${own ? `<div class="lvlbox"><div class="lvl">Power <b>${lv}</b>/11<div class="pips">${Array.from({ length: 11 }, (_, i) => `<i class="${i < lv ? 'on' : ''}"></i>`).join('')}</div></div>
             ${cost ? `<button class="btn gold upg" data-a="upgrade" data-v="${id}">Upgrade <span>${ico('cores')}${cost[0]} ${ico('flux')}${cost[1]}</span></button>` : '<span class="mut">Max power</span>'}</div>
+            ${mastBox(p)}
             <div class="row"><span class="mut">◆ ${p.g} · ${rankOf(p.g)[1]}</span>${s.sel === id ? '<span class="chip">Selected</span>' : `<button class="btn green" data-a="select" data-v="${id}">Select pilot</button>`}</div><button class="btn ghost sm" data-a="tryP" data-v="${id}">Test drive</button>`
           : `<button class="btn big" data-a="unlockP" data-v="${id}">Decode · ${ico('signal')}${RARITIES[d.rar].cost}</button><p class="mut small">Earn Signal from Nova Pods, the Starpath and Rank Road.</p>`}
         </div>
@@ -299,13 +302,13 @@ const UI = {
   modes() {
     const s = SAVE.d;
     this.set(`${this.bar()}<div class="page"><div class="phead"><button class="btn ghost sm" data-a="home">← Back</button><h1>Choose a mode</h1></div>
-      <div class="modes">${Object.entries(MODES).map(([k, m], mi) => `<button class="mode pan pop tilt ${s.mode === k ? 'on' : ''}" data-a="mode" data-v="${k}" style="--c:${m.c};--i:${mi}"><span class="mico big">${modeIco(k)}</span><b>${m.n}</b><p>${m.d}</p><small>${k === 'orbit' ? 'Solo · 10 pilots' : k === 'practice' ? 'Training' : '3 vs 3'} · ${MAP_NAMES[k][(s.mapI[k] || 0) % MAP_NAMES[k].length]}</small></button>`).join('')}</div>
+      <div class="modes">${Object.entries(MODES).map(([k, m], mi) => `<button class="mode pan pop tilt ${s.mode === k ? 'on' : ''}" data-a="mode" data-v="${k}" style="--c:${m.c};--i:${mi}"><span class="mico big">${modeIco(k)}</span><b>${m.n}</b><p>${m.d}</p><small>${k === 'orbit' ? 'Solo · 10 pilots' : k === 'practice' ? 'Training' : k === 'raid' ? `Co-op · Titan Mk.${(s.raidTier || 0) + 1}` : '3 vs 3'} · ${MAP_NAMES[k][(s.mapI[k] || 0) % MAP_NAMES[k].length]}</small></button>`).join('')}</div>
       <p class="mut center">Want real players? Open <a href="#" data-a="online">Online arenas</a> for live 3v3 with friends (bots fill empty seats).</p></div>`, 'modes');
   },
   // ---------- PLAY ----------
   cfgFor() {
     const s = SAVE.d, d = BY_ID[s.sel], p = SAVE.pilot(s.sel);
-    return { def: d, lvl: p.lvl, skin: p.skin, lo: { tech: p.tech, trait: p.trait, mods: p.mods, od: p.od }, name: s.name, glory: p.g };
+    return { def: d, lvl: p.lvl, skin: p.skin, lo: { tech: p.tech, trait: p.trait, mods: p.mods, od: p.od }, name: s.name, glory: p.g, tier: s.raidTier || 0, tip: s.games < 4 ? s.games : -1 };
   },
   play() {
     const s = SAVE.d; const mi = s.mapI[s.mode] || 0;
@@ -330,15 +333,17 @@ const UI = {
     if (this.scr === 'results') return;
     const s = SAVE.d, me = G.me, r = G.result || { res: 'lose' }, p = SAVE.pilot(me.def.id), mode = G.mode;
     G.on = false; if (G.net) NET.leave();
-    let dg = 0, flux = 0, xp = 0, pods = 0;
+    let dg = 0, flux = 0, xp = 0, pods = 0; this.mx = null;
     if (mode !== 'practice') {
       const g = p.g;
       if (mode === 'orbit') { const pl = r.place || 10; dg = [0, 12, 9, 7, 5, 2, 0, -2, -4, -6, -8][pl]; if (g < 40) dg = Math.max(dg, 0); }
+      else if (mode === 'raid') dg = r.res === 'win' ? 8 : 0;
       else dg = r.res === 'win' ? 10 + (g < 300 ? 3 : 0) : r.res === 'lose' ? -(g < 100 ? 0 : g < 400 ? 2 : 4) : 1;
       const won = r.res === 'win' || (mode === 'orbit' && (r.place || 10) <= 4);
       s.winStreak = won ? (s.winStreak || 0) + 1 : 0; const stB = Math.min(5, Math.max(0, s.winStreak - 1)) * 2; if (won) dg += stB;
       flux = (won ? 80 : r.res === 'draw' ? 50 : 35) + me.kills * 8 + Math.round(me.dmgDone / 1500);
       xp = (won ? 160 : 90) + me.kills * 12;
+      if (mode === 'raid') { const tier = s.raidTier || 0, pct = G.boss ? 1 - G.boss.hp / G.boss.maxHp : 0; flux += won ? 120 + tier * 25 : Math.round(pct * 80); if (won) { s.raidTier = tier + 1; s.raidWins = (s.raidWins || 0) + 1; } s.raidBest = Math.max(s.raidBest || 0, Math.round(pct * 100)); }
       pods = 0; if (won) { s.podMeter = (s.podMeter || 0) + 1; if (s.podMeter >= 2) { s.podMeter = 0; pods = 1; } } s.games++; if (won) s.wins++;
       let bonusPod = -1; if (won && s.firstWinDay !== SAVE.today()) { s.firstWinDay = SAVE.today(); bonusPod = 1; s.pods[1] = (s.pods[1] || 0) + 1; }
       if (s.first) { s.first = 0; pods++; }
@@ -346,23 +351,28 @@ const UI = {
       p.g = Math.max(0, p.g + dg); s.flux += flux; s.xp += xp; s.pods[0] = (s.pods[0] || 0) + pods;
       this.rx = { stB, bonusPod, streak: s.winStreak, meter: s.podMeter || 0 };
       s.mapI[mode] = ((s.mapI[mode] || 0) + 1) % MAP_NAMES[mode].length;
-      this.qm = questProgress(r.res === 'win', me.kills, me.dmgDone);
+      const ctx = { win: won, ko: me.kills, dmg: me.dmgDone, sup: me.supN || 0, mode, role: me.def.role, top4: mode === 'orbit' && (r.place || 10) <= 4 };
+      this.qm = questProgress(ctx);
+      s.bestStreak = Math.max(s.bestStreak || 0, s.winStreak || 0); s.supT = (s.supT || 0) + (me.supN || 0);
+      const mg = mastGain(ctx), m0 = p.m || 0, ups = addMastery(p, mg); this.mx = { mg, m0, ups, id: me.def.id };
       SAVE.save();
     }
     // star player
     const all = G.ents.filter(e => e.type === 'b' && !e.decoy && !e.dummy);
     const mvp = all.slice().sort((a, b) => (b.kills * 2 + b.dmgDone / 1500) - (a.kills * 2 + a.dmgDone / 1500))[0];
     const col = r.res === 'win' ? '#ffd23a' : r.res === 'lose' ? '#ff3d6e' : '#7dffef';
-    const title = mode === 'orbit' ? `Rank #${r.place || 10}` : mode === 'practice' ? 'Session over' : r.res === 'win' ? 'Victory' : r.res === 'lose' ? 'Defeat' : 'Draw';
-    const teams = mode === 'orbit' || mode === 'practice' ? '' : [me.team, 1 - me.team].map(t => `<div class="tcol pan pop ${t === me.team ? 'mine' : 'foe'}">${all.filter(e => e.team === t).map(e => `<div class="trow ${e === me ? 'me' : ''}"><canvas data-p="${e.def.id}" data-s="${e.skin}" width="44" height="44"></canvas><b>${esc(e.name)}</b>${e === mvp ? '<span class="mvp">★ MVP</span>' : ''}<span>${e.kills} KO</span></div>`).join('')}</div>`).join('');
+    const title = mode === 'orbit' ? `Rank #${r.place || 10}` : mode === 'practice' ? 'Session over' : mode === 'raid' ? (r.res === 'win' ? 'Titan Down!' : 'Titan Escaped') : r.res === 'win' ? 'Victory' : r.res === 'lose' ? 'Defeat' : 'Draw';
+    const teams = mode === 'orbit' || mode === 'practice' ? '' : (mode === 'raid' ? [me.team] : [me.team, 1 - me.team]).map(t => `<div class="tcol pan pop ${t === me.team ? 'mine' : 'foe'}">${all.filter(e => e.team === t).map(e => `<div class="trow ${e === me ? 'me' : ''}"><canvas data-p="${e.def.id}" data-s="${e.skin}" width="44" height="44"></canvas><b>${esc(e.name)}</b>${e === mvp ? '<span class="mvp">★ MVP</span>' : ''}<span>${e.kills} KO</span></div>`).join('')}</div>`).join('');
     this.set(`<div class="results ${r.res}" style="--c:${col}"><h1 class="rt">${title}</h1>
       <div class="rgrid"><div class="rme"><canvas data-p="${me.def.id}" data-s="${me.skin}" width="220" height="220"></canvas><b>${esc(me.name)}</b><span class="mut">${me.kills} takedowns · ${fmt(me.dmgDone)} damage</span></div>
       <div class="rteams">${teams}</div></div>
       ${mode !== 'practice' ? `<div class="rew"><span class="pan ${dg >= 0 ? 'up' : 'down'}" style="--i:0">◆ ${dg >= 0 ? '+' : '−'}<b data-n="${dg}">0</b> Glory</span><span class="pan" style="--i:1">${ico('flux')} +<b data-n="${flux}">0</b></span><span class="pan" style="--i:2">${ico('xp')} +<b data-n="${xp}">0</b> XP</span>${pods ? `<span class="pan podr" style="--i:3">${ico('pod')} +${pods} Nova Pod</span>` : ''}${this.rx && this.rx.bonusPod >= 0 ? `<span class="pan podr" style="--i:4">${ico('pod')} First win of the day!</span>` : ''}</div>
       <div class="rxtra">${this.rx && this.rx.streak > 1 ? `<span class="streak pop">🔥 ${this.rx.streak} win streak${this.rx.stB ? ` · +${this.rx.stB} bonus Glory` : ''}</span>` : ''}${this.rx ? `<span class="meter pop" title="Win 2 matches to earn a Nova Pod">Pod meter <i class="${this.rx.meter >= 1 ? 'on' : ''}"></i><i></i></span>` : ''}</div>` : ''}
+      ${mode !== 'practice' && this.mx ? mastResult(this.mx) : ''}
       ${(mode !== 'practice' && this.qm ? this.qm : []).map(t => `<div class="quest-done pop">Mission complete: ${esc(t)}!</div>`).join('')}
       <div class="row"><button class="btn ghost" data-a="home">Base</button><button class="btn play sm2" data-a="${G.cfg && G.cfg.net ? 'online' : 'again'}">${G.cfg && G.cfg.net ? 'Back to arenas' : 'Play again'}</button></div></div>`, 'results');
     AU.music('menu'); this.confT = r.res === 'win' ? 4 : 0; this.countUp();
+    if (this.mx && this.mx.ups.length) { const mx = this.mx; setTimeout(() => { if (this.scr === 'results') { AU.play('upgrade'); this.celebrate(mx.id, MASTERY[mastTier(SAVE.pilot(mx.id).m)][1], 'Mastery tier reached!'); } }, 1900); }
   },
   countUp() {
     this.el.querySelectorAll('b[data-n]').forEach((el, i) => { const n = +el.dataset.n, t0 = performance.now() + 500 + i * 250;
@@ -398,7 +408,7 @@ const UI = {
     items.push({ k: 'cores', n: 'Core cache', d: '+300 Power Cores', cost: 250, cur: 'flux', give: { cores: 250 } });
     items.push({ k: 'flux', n: 'Flux reserve', d: '+600 Flux', cost: 30, cur: 'prisms', give: { flux: 600 } });
     items.push({ k: 'signal', n: 'Signal booster', d: '+300 Signal', cost: 300, cur: 'flux', give: { signal: 300 } });
-    const owned = BRAWLERS.filter(b => SAVE.own(b.id)); const b = owned[(R() * owned.length) | 0]; const sk = 1 + ((R() * 4) | 0);
+    const owned = BRAWLERS.filter(b => SAVE.own(b.id)); const b = owned[(R() * owned.length) | 0]; const sk = 1 + ((R() * (SKINS.length - 1)) | 0);
     items.push({ k: 'skin', n: `${SKINS[sk].n} ${b.name}`, d: 'Featured skin', cost: Math.round(SKINS[sk].p * 0.7), cur: 'prisms', give: { skin: [b.id, sk] }, b: b.id, sk });
     items.push({ k: 'pod', n: 'Mythic Nova Pod', d: 'Guaranteed Mythic or better', cost: 90, cur: 'prisms', give: { pod: 3 } });
     return items;
@@ -447,7 +457,7 @@ const UI = {
       <label class="fl">Callsign<div class="row"><input id="nm" maxlength="16" value="${esc(s.name)}"><button class="btn sm" data-a="saveName">Save</button></div></label>
       <label class="fl">Effects volume<input type="range" id="vs" min="0" max="1" step="0.05" value="${s.vol.sfx}"></label>
       <label class="fl">Music volume<input type="range" id="vm" min="0" max="1" step="0.05" value="${s.vol.mus}"></label>
-      <div class="statsum"><span class="pan">Matches <b>${s.games}</b></span><span class="pan">Wins <b>${s.wins}</b></span><span class="pan">Pilots <b>${BRAWLERS.filter(b => SAVE.own(b.id)).length}/40</b></span></div>
+      <div class="statsum"><span class="pan">Matches <b>${s.games}</b></span><span class="pan">Wins <b>${s.wins}</b></span><span class="pan">Pilots <b>${BRAWLERS.filter(b => SAVE.own(b.id)).length}/${BRAWLERS.length}</b></span></div>
       <h3>Controls</h3><p class="mut">Desktop: WASD or arrows to move, mouse to aim, click to attack, Space to auto-aim, E or right-click to aim and release a Super, Q for Tech, F for Overdrive, Esc to leave. Touch: left stick moves; drag the right stick to aim and release to fire, or tap it to auto-aim; drag the star for Supers.</p>
       <h3>Account</h3>${ACCT.user ? `<div class="acctrow pan"><b>${esc(ACCT.user)}</b><span class="mut" id="syncst">${this.syncText()}</span><button class="btn ghost sm" data-a="logout">Log out</button></div>` : `<div class="acctrow pan"><span>Playing as guest. Progress is saved in this browser only.</span><button class="btn green sm" data-a="toAcct">Create account</button></div>`}
       ${this.cloudLine()}
@@ -488,7 +498,7 @@ const UI = {
     updParts(dt);
     if (this.scr === 'title' && VW > VH * 1.1) {
       const k = Math.floor(t / 4), ph = (t % 4) / 4, s2 = Math.min(VW, VH) / 200;
-      [[BRAWLERS[(k * 7) % 40], VW * 0.17, -0.25], [BRAWLERS[(k * 7 + 19) % 40], VW * 0.83, Math.PI + 0.25]].forEach(([d, x, aim], j) => {
+      [[BRAWLERS[(k * 7) % BRAWLERS.length], VW * 0.17, -0.25], [BRAWLERS[(k * 7 + 19) % BRAWLERS.length], VW * 0.83, Math.PI + 0.25]].forEach(([d, x, aim], j) => {
         const pal = palOf(d, k % 5 === j ? 1 : 0), y = VH * 0.82, pop = ph < 0.08 ? ph / 0.08 : ph > 0.94 ? (1 - ph) / 0.06 : 1;
         if (ph < 0.02 && !this['tb' + j + k]) { this['tb' + j + k] = 1; burst(x, y - 60 * s2, pal.c2, 26, 500, 0.7, 4); ring(x, y, pal.c2, 120 * s2, 0.5, 8); }
         g.save(); g.translate(x, y); g.globalCompositeOperation = 'lighter'; drawGlow(g, pal.c2, 0, -50 * s2, 150 * s2, 0.4);
@@ -498,7 +508,7 @@ const UI = {
       });
       drawParts(g, 1); return;
     }
-    const d = this.scr === 'home' ? BY_ID[SAVE.d.sel] : BRAWLERS[Math.floor(t / 3) % 40];
+    const d = this.scr === 'home' ? BY_ID[SAVE.d.sel] : BRAWLERS[Math.floor(t / 3) % BRAWLERS.length];
     const skin = this.scr === 'home' ? SAVE.pilot(SAVE.d.sel).skin : 0, pal = palOf(d, skin);
     const portrait = VH > VW;
     const cx = this.scr === 'title' ? VW / 2 : portrait ? VW / 2 : VW * 0.5, cy = this.scr === 'title' ? VH * 0.82 : portrait ? VH * 0.56 : VH * 0.7;
@@ -537,10 +547,6 @@ const LINES = {
   Support: ['Stay together, team!', 'Patched you up!', 'Nobody falls today.'], Assassin: ['Blink and you miss me.', 'Silent... and fast.', 'Gotcha!'],
   Controller: ['Your move.', 'Everything bends to me.', 'Checkmate, cadet.'],
 };
-const QUESTS = [{ t: 'Win 3 matches', n: 3, r: { flux: 150 } }, { t: 'Score 10 takedowns', n: 10, r: { cores: 80 } }, { t: 'Deal 30K damage', n: 30000, r: { xp: 200 } }];
-function questState() { const s = SAVE.d; if (!s.q || s.q.day !== SAVE.today()) s.q = { day: SAVE.today(), v: [0, 0, 0], done: [0, 0, 0] }; return s.q; }
-function questPanel() { const q = questState(); return `<div class="quests pan slideR" style="--i:2"><b class="qt">Daily missions</b>${QUESTS.map((x, i) => `<div class="q ${q.done[i] ? 'done' : ''}"><span>${x.t}</span><span>${q.done[i] ? '✓' : fmt(Math.min(q.v[i], x.n)) + '/' + fmt(x.n)}</span><div class="qb"><i style="width:${Math.min(100, q.v[i] / x.n * 100)}%"></i></div></div>`).join('')}</div>`; }
-function questProgress(win, ko, dmg) { const q = questState(), add = [win ? 1 : 0, ko, dmg], out = []; QUESTS.forEach((x, i) => { if (q.done[i]) return; q.v[i] += add[i]; if (q.v[i] >= x.n) { q.done[i] = 1; const s = SAVE.d; if (x.r.flux) s.flux += x.r.flux; if (x.r.cores) s.cores += x.r.cores; if (x.r.xp) s.xp += x.r.xp; out.push(x.t); } }); return out; }
 function roadPct() { const g = SAVE.glory(); const nx = ROAD.find(r => r.g > g); let a = 0; for (const r of ROAD) if (r.g <= g) a = r.g; const b = nx ? nx.g : a + 1; return Math.round(clamp((g - a) / (b - a), 0, 1) * 100); }
 const AMB = { rocks: [], ships: [], t: 0 };
 function drawAmbient(g, dt, t) {
@@ -583,7 +589,7 @@ function podRewards(r) {
     if (roll < 0.38) { const v = [90, 180, 340, 650, 1200, 2400][r]; s.cores += v; out.push({ k: 'cores', t: `+${v} Power Cores` }); }
     else if (roll < 0.66) { const v = [100, 200, 380, 700, 1300, 2600][r]; s.signal += v; out.push({ k: 'signal', t: `+${v} Signal` }); }
     else if (roll < 0.8 && r >= 1) { const v = [0, 10, 20, 40, 80, 150][r]; s.prisms += v; out.push({ k: 'prisms', t: `+${v} Prisms` }); }
-    else { const owned = BRAWLERS.filter(b => SAVE.own(b.id)); const b = owned[(Math.random() * owned.length) | 0]; const p = SAVE.pilot(b.id); const free = [1, 2, 3, 4].filter(i => !p.skins.includes(i));
+    else { const owned = BRAWLERS.filter(b => SAVE.own(b.id)); const b = owned[(Math.random() * owned.length) | 0]; const p = SAVE.pilot(b.id); const free = SKINS.map((_, i) => i).slice(1).filter(i => !p.skins.includes(i));
       if (free.length && r >= 2) { const sk = free[(Math.random() * free.length) | 0]; p.skins.push(sk); out.push({ p: b.id, s: sk, t: `${SKINS[sk].n} ${b.name} skin` }); }
       else { const v = [120, 240, 480, 900, 1800, 3500][r]; s.flux += v; out.push({ k: 'flux', t: `+${v} Flux` }); } }
   }
@@ -611,7 +617,7 @@ function atkDesc(d) {
   }; return m[A.k];
 }
 function modeIco(k) {
-  const c = { core: '<path d="M12 2l6 10-6 10-6-10z"/>', star: '<path d="M12 2l3 7 7 .6-5.4 4.6 1.7 7-6.3-3.9-6.3 3.9 1.7-7L2 9.6 9 9z"/>', beacon: '<path d="M12 3v4M5 8l3 2M19 8l-3 2"/><circle cx="12" cy="14" r="4"/><path d="M8 21h8"/>', ring: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>', target: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1"/>' }[MODES[k].ico];
+  const c = { core: '<path d="M12 2l6 10-6 10-6-10z"/>', star: '<path d="M12 2l3 7 7 .6-5.4 4.6 1.7 7-6.3-3.9-6.3 3.9 1.7-7L2 9.6 9 9z"/>', beacon: '<path d="M12 3v4M5 8l3 2M19 8l-3 2"/><circle cx="12" cy="14" r="4"/><path d="M8 21h8"/>', titan: '<path d="M5 10a7 7 0 0114 0v6H5z"/><path d="M9 12h6M8 16v4M16 16v4M12 3V1"/>', ring: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>', target: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1"/>' }[MODES[k].ico];
   return `<svg viewBox="0 0 24 24" class="svg">${c}</svg>`;
 }
 function ico(k) {
@@ -629,6 +635,7 @@ function ico(k) {
     atk: '<path d="M4 20L18 6M14 4h6v6" fill="none" stroke="currentColor" stroke-width="2.4"/>',
     star: '<path d="M12 2l3 7 7 .6-5.4 4.6 1.7 7-6.3-3.9-6.3 3.9 1.7-7L2 9.6 9 9z" fill="currentColor"/>',
     xp: '<path d="M12 2l3 7 7 .6-5.4 4.6 1.7 7-6.3-3.9-6.3 3.9 1.7-7L2 9.6 9 9z" fill="#7dffef"/>',
+    trophy: '<path d="M7 4h10v5a5 5 0 01-10 0z" fill="#ffd23a" stroke="#fff6b0"/><path d="M7 6H4c0 3 1.5 4.5 3.5 4.5M17 6h3c0 3-1.5 4.5-3.5 4.5" fill="none" stroke="#ffd23a" stroke-width="1.8"/><path d="M10.5 14h3v3h-3zM8 17h8v3H8z" fill="#ffd23a"/>',
     board: '<path d="M3 20h18M5 20v-6h4v6M10 20V8h4v12M15 20v-9h4v9" fill="none" stroke="currentColor" stroke-width="2"/>',
     gift: '<rect x="4" y="9" width="16" height="12" rx="2" fill="#c04dff"/><rect x="3" y="7" width="18" height="4" rx="1" fill="#ff4dc4"/><path d="M12 7v14" stroke="#ffd23a" stroke-width="2.5"/>',
   };

@@ -101,9 +101,12 @@ const SKINS = [
   { n: 'Hologram', p: 49, c1: '#62f6ff', c2: '#ffffff', c3: '#0a3d5c', holo: 1 },
   { n: 'Solar Flare', p: 49, c1: '#ff6a2a', c2: '#fff3a0', c3: '#4a1004' },
   { n: 'Void Walker', p: 99, c1: '#9d4dff', c2: '#00ffd0', c3: '#07020f' },
+  { n: 'Aurora', p: 69, c1: '#4dffb0', c2: '#ff6af0', c3: '#0a2a3a' },
+  { n: 'Chrome', p: 89, c1: '#e8f0ff', c2: '#30f0ff', c3: '#2a3050' },
+  { n: 'Candy', p: 59, c1: '#ff9de0', c2: '#7dffe0', c3: '#4a1a4a' },
 ];
 
-// --- 40 original pilots ---
+// --- 60 original pilots ---
 // b: body, h: head, a: accessory, w: weapon
 function B(id, name, rar, diff, role, hp, spd, c1, c2, b, h, a, w, atk, sup, tech, tr, bio, extra) {
   return Object.assign({ id, name, rar, diff, role, hp, spd, c1, c2, body: b, head: h, acc: a, wep: w,
@@ -150,6 +153,27 @@ const BRAWLERS = [
   B('nebula','NEBULA',4,4,'Artillery',3200,1,'#ff6af0','#7d4dff','orb','dome','cape','orb',{k:'lob',dmg:850,aoe:110},{k:'storm'},['surge','emp'],['slow','range'],'A sentient gas cloud wearing a borrowed suit.'),
   B('astra','ASTRA',6,4,'Sniper',3000,1.05,'#ffd23a','#30f0ff','crystal','crown','wings','rifle',{k:'ricochet',dmg:900,bounce:3},{k:'orbital'},['blink','surge'],['crit','range'],'Star-born oracle. Already knows where you will dodge.'),
   B('omega','OMEGA',6,4,'Tank',7200,0.95,'#ff2a4d','#a64dff','heavy','horns','shards','gauntlet',{k:'wave',dmg:980,rng:5},{k:'blackhole',dmg:1200},['pulse','emp'],['vamp','stand'],'The last thing at the end of the universe. Patient. Hungry.'),
+  // --- wave 2: 20 more pilots ---
+  B('kip','KIP',1,1,'Striker',3600,1.05,'#7dff6a','#ffe23a','mech','twin','antenna','blaster',{k:'burst',dmg:400},{k:'turret'},['reload','haste'],['swift','ammo'],'Junkyard tinkerer who builds a sentry out of anything.'),
+  B('brick','BRICK',1,1,'Tank',6600,0.95,'#ff9d5a','#7a3dff','heavy','visor','fins','gauntlet',{k:'cone',dmg:1200},{k:'shield'},['shield','pulse'],['thorns','regen'],'Cargo loader bot. Shrugs off meteor showers for fun.'),
+  B('pip','PIP',2,1,'Support',3400,1.05,'#ffb0f0','#30f0ff','drone','dome','halo','staff',{k:'homing',dmg:470},{k:'heal'},['heal','surge'],['regen','quick'],'A medical drone with an unshakeable smile.'),
+  B('lynx','LYNX',2,2,'Assassin',3300,1.12,'#ffd23a','#ff3d6e','beast','horns','tail','blade',{k:'cone',dmg:1150,rng:2.4},{k:'dash'},['blink','haste'],['crit','vamp'],'Space-feline bounty hunter who lands on all six feet.'),
+  B('quark','QUARK',2,2,'Controller',3500,1,'#7d8bff','#ff6af0','orb','mono','shards','orb',{k:'chain',dmg:780},{k:'freeze'},['emp','surge'],['slow','quick'],'A particle that achieved self-awareness and immediately got bossy.'),
+  B('marlin','MARLIN',3,2,'Tank',6000,1,'#3ad7ff','#ff8a2a','beast','visor','fins','cannon',{k:'spread',dmg:340,n:4,rng:5},{k:'leap'},['shield','mine'],['stand','thorns'],'Deep-space diver who mistook a black hole for a swimming pool.'),
+  B('vesper','VESPER',3,3,'Sniper',3000,1.02,'#c0a8ff','#ffe23a','slim','hood','cape','rifle',{k:'pierce',dmg:900,rng:9.8},{k:'cloak'},['blink','reload'],['crit','range'],'Twilight marksman. Her shots arrive before the sound does.'),
+  B('tango','TANGO',3,2,'Striker',3700,1.04,'#ff6a2a','#3dffb0','mech','twin','jets','blaster',{k:'ricochet',dmg:760},{k:'barrage'},['haste','reload'],['heavy','ammo'],'Twin-cannon showboat with a rocket-powered dance routine.'),
+  B('nimbus','NIMBUS',3,1,'Support',3800,1.02,'#bff0ff','#4dffb0','drone','dome','jets','staff',{k:'spread',dmg:260,n:4},{k:'buff'},['heal','haste'],['regen','swift'],'Weather drone who cheers so loud it buffs the whole squad.'),
+  B('krag','KRAG',4,3,'Tank',6800,0.95,'#8a7aa8','#4dff9a','heavy','crown','shards','gauntlet',{k:'wave',dmg:900,rng:4.5},{k:'wall'},['barrier','pulse'],['thorns','stand'],'An asteroid that grew legs and a grudge.'),
+  B('fizz','FIZZ',4,3,'Artillery',3300,1,'#4dff5a','#ff3df2','drone','dome','antenna','launcher',{k:'lob',dmg:950,aoe:96},{k:'drones'},['mine','surge'],['burn','quick'],'Bubbly chemist bot whose experiments always explode on schedule.'),
+  B('ion','ION',4,3,'Controller',3400,1,'#30f0ff','#ffe23a','crystal','visor','halo','staff',{k:'beam',dmg:900},{k:'stun'},['emp','shield'],['slow','range'],'Living ion storm in a polite little suit.'),
+  B('prisma','PRISMA',4,4,'Assassin',3200,1.1,'#ff6af0','#ffffff','crystal','mono','shards','blade',{k:'split',dmg:620},{k:'blink'},['blink','surge'],['crit','vamp'],'A walking kaleidoscope. Every reflection is a trap.'),
+  B('bramble','BRAMBLE',5,2,'Support',4200,0.98,'#7dff6a','#ff9de0','beast','dome','wings','staff',{k:'wave',dmg:700},{k:'bubble'},['heal','barrier'],['regen','stand'],'Garden-moon gardener. Grows shields like sunflowers.'),
+  B('havoc','HAVOC',5,4,'Striker',3600,1.06,'#ff2a4d','#ffd23a','mech','horns','jets','cannon',{k:'flame',dmg:170},{k:'nova'},['haste','pulse'],['burn','heavy'],'Reactor technician who treats "do not overheat" as a suggestion.'),
+  B('lumen','LUMEN',5,3,'Sniper',2900,1,'#fff6a0','#7d4dff','slim','crown','halo','rifle',{k:'bolt',dmg:1250,rng:10},{k:'laser'},['reload','blink'],['range','crit'],'Lighthouse keeper of the outer rim. Never misses the shot.'),
+  B('warden','WARDEN',5,3,'Tank',7000,0.94,'#4d7aff','#ffffff','heavy','visor','cape','gauntlet',{k:'cone',dmg:1350,arc:1.5},{k:'bubble'},['shield','barrier'],['stand','regen'],'Prison-station guardian. Nobody gets past. Nobody.'),
+  B('glimmer','GLIMMER',6,4,'Controller',3300,1.02,'#ff9de0','#30f0ff','orb','twin','wings','orb',{k:'homing',n:3,dmg:420},{k:'rewind'},['blink','emp'],['quick','slow'],'A comet spirit that has been playing tag across centuries.'),
+  B('zero','ZERO',6,4,'Assassin',3100,1.14,'#4a4a8a','#ff3df2','slim','mono','scarf','blade',{k:'cone',dmg:1200,rng:2.5},{k:'cloak'},['blink','haste'],['crit','swift'],'The quietest pilot in the galaxy. Statistically, the deadliest.'),
+  B('orrery','ORRERY',6,4,'Artillery',3400,0.98,'#ffd23a','#c04dff','orb','crown','shards','launcher',{k:'lob',dmg:900,aoe:120},{k:'orbital'},['surge','mine'],['range','burn'],'A clockwork planetarium that calculates exactly where you will stand.'),
 ];
 BRAWLERS.forEach((b, i) => { b.idx = i; b.sup.dmg = b.sup.dmg || 0; });
 const BY_ID = Object.fromEntries(BRAWLERS.map(b => [b.id, b]));
@@ -165,13 +189,15 @@ const MODES = {
   hunt:   { n: 'Star Hunt', d: 'Take down foes to steal their bounty stars.', c: '#ffd23a', team: 3, t: 120, ico: 'star' },
   uplink: { n: 'Uplink', d: 'Hold the beacon to upload 100% before the enemy.', c: '#30f0ff', team: 3, t: 150, ico: 'beacon' },
   orbit:  { n: 'Last Orbit', d: 'Solo survival among 10 pilots as the void closes in.', c: '#ff3d6e', team: 0, t: 999, ico: 'ring' },
+  raid:   { n: 'Titan Raid', d: 'Co-op: team up with 2 allies to topple a colossal Titan.', c: '#ff8a2a', team: 3, t: 180, ico: 'titan' },
   practice:{ n: 'Practice Bay', d: 'Try any pilot against target drones.', c: '#4dff9a', team: 3, t: 9999, ico: 'target' },
 };
 const MAP_NAMES = {
-  rush: ['Crystal Drift', 'Pulsar Yard', 'Kepler Mines'],
-  hunt: ['Orion Docks', 'Ion Canyon', 'Halo Ruins'],
-  uplink: ['Relay Spire', 'Dark Array', 'Signal Peak'],
-  orbit: ['Event Horizon', 'Shattered Moon', 'Ring World'],
+  rush: ['Crystal Drift', 'Pulsar Yard', 'Kepler Mines', 'Comet Quarry', 'Glow Garden', 'Prism Vault'],
+  hunt: ['Orion Docks', 'Ion Canyon', 'Halo Ruins', 'Nebula Market', 'Starlight Arcade', 'Moonbase Alpha'],
+  uplink: ['Relay Spire', 'Dark Array', 'Signal Peak', 'Antenna Farm', 'Beacon Bay', 'Uplink Prime'],
+  orbit: ['Event Horizon', 'Shattered Moon', 'Ring World', 'Ice Giant', 'Solar Wreck', 'Lost Colony'],
+  raid: ['Titan Foundry', 'Collapsed Star', 'Warden Gate', 'Forge Moon', 'Leviathan Deep', 'Quasar Crown'],
   practice: ['Practice Bay'],
 };
 const BOT_NAMES = ['Kora-7','Vex','Zyra','Talon','Juno','Mako','Ryx','Lyra','Orin','Sable','Quill','Nix','Echo-2','Fenn','Halo','Iris','Jett','Kade','Lux','Mira','Nero','Pax','Rho','Sora','Tycho','Uma','Vale','Wren','Xan','Yuki'];
