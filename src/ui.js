@@ -1,0 +1,581 @@
+// ===================== SAVE / PROGRESSION =====================
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = n => n >= 10000 ? (n / 1000).toFixed(1) + 'K' : String(Math.floor(n));
+const SAVE = {
+  key: 'novaclash.save.v1', d: null,
+  fresh() {
+    const p = {}; p.nova = { lvl: 1, g: 0, own: 1, skins: [0], skin: 0, tech: null, trait: null, mods: [], techs: [], traits: [], modsOwn: [], od: 0 };
+    return { name: 'Pilot-' + (1000 + Math.random() * 9000 | 0), flux: 400, cores: 60, signal: 0, prisms: 50, sel: 'nova', p, xp: 0, tier: 0, prem: 0, claimF: [], claimP: [], road: [], pods: [1, 0, 2], podQ: [], wins: 0, games: 0, mode: 'hunt', mapI: {}, day: '', daily: 0, shopBought: [], first: 1, vol: { sfx: 0.7, mus: 0.45 } };
+  },
+  load() { try { const s = localStorage.getItem(this.key); this.d = s ? Object.assign(this.fresh(), JSON.parse(s)) : this.fresh(); } catch (e) { this.d = this.fresh(); } if (!this.d.p[this.d.sel]) this.d.sel = 'nova'; },
+  save() { try { localStorage.setItem(this.key, JSON.stringify(this.d)); } catch (e) { } },
+  pilot(id) { return this.d.p[id]; },
+  own(id) { return !!(this.d.p[id] && this.d.p[id].own); },
+  unlock(id) { if (!this.d.p[id]) this.d.p[id] = { lvl: 1, g: 0, own: 1, skins: [0], skin: 0, tech: null, trait: null, mods: [], techs: [], traits: [], modsOwn: [], od: 0 }; else this.d.p[id].own = 1; },
+  glory() { let g = 0; for (const k in this.d.p) g += this.d.p[k].g || 0; return g; },
+  today() { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; },
+};
+const RANKS = [[0, 'Cadet', '#9db4ff'], [100, 'Ensign', '#4dff9a'], [250, 'Pilot', '#3ad7ff'], [400, 'Ace', '#c04dff'], [600, 'Commander', '#ff3d6e'], [800, 'Starlord', '#ffd23a'], [1000, 'Celestial', '#ffffff']];
+const rankOf = g => { let r = RANKS[0]; for (const x of RANKS) if (g >= x[0]) r = x; return r; };
+
+// ===================== PORTRAITS =====================
+function drawPortrait(cv, def, skin, opt = {}) {
+  const g = cv.getContext('2d'), w = cv.width, h = cv.height; g.clearRect(0, 0, w, h);
+  const pal = palOf(def, skin);
+  if (!opt.noBg) {
+    const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, mixHex(pal.c1, '#0a0420', 0.75)); gr.addColorStop(1, '#07021a'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    g.globalCompositeOperation = 'lighter'; drawGlow(g, pal.c2, w / 2, h * 0.55, w * 0.6, 0.5); g.globalCompositeOperation = 'source-over';
+  }
+  const s = h / 105; g.save(); g.translate(w / 2, h * 0.92); g.scale(s, s);
+  if (opt.locked) g.filter = 'brightness(0.15) saturate(0)';
+  drawFigure(g, def, pal, -0.4, opt.t || 0.5, 0, {}); g.restore(); g.filter = 'none';
+}
+
+// ===================== UI =====================
+const UI = {
+  el: null, scr: 'title', showT: 0, sel: null, tab: 'stats', toastT: null,
+  init() {
+    this.el = document.getElementById('ui');
+    this.el.addEventListener('pointermove', e => { const c = e.target.closest('.tilt'); if (this.tiltEl && this.tiltEl !== c) { this.tiltEl.style.transform = ''; this.tiltEl = null; } if (!c || c.disabled) return; const r = c.getBoundingClientRect(), dx = (e.clientX - r.left) / r.width - 0.5, dy = (e.clientY - r.top) / r.height - 0.5; c.style.transform = `perspective(700px) rotateX(${(-dy * 14).toFixed(1)}deg) rotateY(${(dx * 16).toFixed(1)}deg) scale(1.05)`; this.tiltEl = c; });
+    this.el.addEventListener('pointerleave', () => { if (this.tiltEl) { this.tiltEl.style.transform = ''; this.tiltEl = null; } });
+    this.el.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b) return; AU.init(); this.act(b.dataset.a, b.dataset.v, b); });
+    this.el.addEventListener('pointerover', e => { if (e.target.closest('button,[data-a]')) AU.play('hover'); });
+    this.title();
+  },
+  act(a, v, b) {
+    if (a !== 'noop') AU.play(a === 'back' || a === 'home' ? 'back' : 'click');
+    const s = SAVE.d;
+    switch (a) {
+      case 'start': AU.init(); AU.vol = s.vol; AU.setVol(); AU.music('menu'); this.dailyCheck(); this.home(); break;
+      case 'home': this.home(); break;
+      case 'pilots': this.pilots(); break;
+      case 'pilot': this.pilot(v); break;
+      case 'tab': this.tab = v; this.pilot(this.sel); break;
+      case 'select': s.sel = v; SAVE.save(); NET.lobbyPresence(); this.home(); break;
+      case 'unlockP': { const d = BY_ID[v], c = RARITIES[d.rar].cost; if (s.signal >= c) { s.signal -= c; SAVE.unlock(v); SAVE.save(); AU.play('reveal', 3); this.toast(`${d.name} decoded!`); this.pilot(v); } else this.deny('Not enough Signal'); break; }
+      case 'upgrade': { const p = SAVE.pilot(v), c = UPG[p.lvl - 1]; if (!c) return; if (s.cores >= c[0] && s.flux >= c[1]) { s.cores -= c[0]; s.flux -= c[1]; p.lvl++; SAVE.save(); AU.play('upgrade'); this.toast(`${BY_ID[v].name} reached Power ${p.lvl}`); this.pilot(v); } else this.deny('Need more Cores or Flux'); break; }
+      case 'buyTech': this.buyItem('tech', v, TECH_LVL, TECH_COST); break;
+      case 'buyTrait': this.buyItem('trait', v, TRAIT_LVL, TRAIT_COST); break;
+      case 'buyMod': this.buyItem('mod', v, MOD_LVL, MOD_COST); break;
+      case 'buyOD': { const p = SAVE.pilot(this.sel); if (p.lvl < OD_LVL) return this.deny(`Reach Power ${OD_LVL} first`); if (s.flux < OD_COST) return this.deny('Not enough Flux'); s.flux -= OD_COST; p.od = 1; SAVE.save(); AU.play('od'); this.toast('Overdrive installed!'); this.pilot(this.sel); break; }
+      case 'skin': { const p = SAVE.pilot(this.sel), i = +v; if (p.skins.includes(i)) { p.skin = i; SAVE.save(); this.pilot(this.sel); } else { const c = SKINS[i].p; if (s.prisms >= c) { s.prisms -= c; p.skins.push(i); p.skin = i; SAVE.save(); AU.play('reveal', 2); this.toast(`${SKINS[i].n} ${BY_ID[this.sel].name} unlocked`); this.pilot(this.sel); } else this.deny('Not enough Prisms'); } break; }
+      case 'modes': this.modes(); break;
+      case 'mode': s.mode = v; SAVE.save(); this.home(); break;
+      case 'play': this.play(); break;
+      case 'online': this.online(); break;
+      case 'joinArena': this.joinOnline(v); break;
+      case 'shop': this.shop(); break;
+      case 'buy': this.buyShop(+v); break;
+      case 'path': this.path(); break;
+      case 'claimF': case 'claimP': this.claimPath(a, +v); break;
+      case 'unlockPrem': if (s.prisms >= 150) { s.prisms -= 150; s.prem = 1; SAVE.save(); AU.play('reveal', 4); this.path(); } else this.deny('Need 150 Prisms'); break;
+      case 'road': this.road(); break;
+      case 'claimRoad': this.claimRoad(+v); break;
+      case 'pods': this.openPods(); break;
+      case 'settings': this.settings(); break;
+      case 'saveName': { const inp = document.getElementById('nm'); const n = (inp.value || '').replace(/[^\w\- .]/g, '').trim().slice(0, 16); if (n) { s.name = n; SAVE.save(); NET.lobbyPresence(); this.toast('Callsign updated'); } break; }
+      case 'reset': this.modal(`<h2>Reset all progress?</h2><p class="mut">This wipes pilots, currencies and ranks on this device.</p><div class="row"><button class="btn ghost" data-a="closeModal">Cancel</button><button class="btn red" data-a="doReset">Reset</button></div>`); break;
+      case 'doReset': SAVE.d = SAVE.fresh(); SAVE.save(); this.closeModal(); this.home(); break;
+      case 'closeModal': this.closeModal(); break;
+      case 'exitMatch': this.closeModal(); this.leaveMatch(true); break;
+      case 'again': this.play(); break;
+      case 'tryP': { const d = BY_ID[v], p = SAVE.pilot(v); this.launch({ def: d, lvl: p ? p.lvl : 1, skin: p ? p.skin : 0, lo: p ? { tech: p.tech, trait: p.trait, mods: p.mods, od: p.od } : {}, name: s.name, glory: 0, mode: 'practice', mapIdx: 0 }); break; }
+      case 'noop': break;
+    }
+  },
+  deny(m) { AU.play('deny'); this.toast(m, 1); },
+  toast(m, bad) {
+    let t = document.getElementById('toast'); if (!t) { t = document.createElement('div'); t.id = 'toast'; document.body.appendChild(t); }
+    t.textContent = m; t.className = 'show' + (bad ? ' bad' : ''); clearTimeout(this.toastT); this.toastT = setTimeout(() => t.className = '', 2200);
+  },
+  modal(html) { let m = document.getElementById('modal'); if (!m) { m = document.createElement('div'); m.id = 'modal'; this.el.appendChild(m); } m.innerHTML = `<div class="mbox pan">${html}</div>`; m.style.display = 'flex'; },
+  closeModal() { const m = document.getElementById('modal'); if (m) m.style.display = 'none'; },
+  set(html, scr) {
+    this.scr = scr; this.el.innerHTML = html; this.el.className = 'scr-' + scr; this.paintPortraits(); this.showT = 0; navI = 0;
+    const s = SAVE.d, prev = this.prevCur || {};
+    for (const k of ['flux', 'cores', 'signal', 'prisms']) { if (prev[k] != null && prev[k] !== s[k]) { const el = document.getElementById('cur-' + k); if (el) { el.classList.add('bump'); AU.play('coin', 1 + Math.random() * 0.2); } } prev[k] = s[k]; }
+    this.prevCur = prev;
+    const big = this.el.querySelector('canvas.big'); if (big) big.addEventListener('pointerdown', () => { const d = BY_ID[big.dataset.p]; AU.play('super'); big.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.15) rotate(-6deg) translateY(-20px)' }, { transform: 'scale(.95,1.05)' }, { transform: 'scale(1)' }], { duration: 500, easing: 'cubic-bezier(.2,1.6,.4,1)' }); this.say(LINES[d.role][Math.random() * 3 | 0], big); });
+  },
+  wipe() { let w = document.getElementById('wipe'); if (!w) { w = document.createElement('div'); w.id = 'wipe'; document.body.appendChild(w); } w.classList.remove('go'); void w.offsetWidth; w.classList.add('go'); AU.play('od'); },
+  say(text, anchor) {
+    const wrap = document.getElementById('bubwrap') || this.el; const b = document.createElement('div'); b.className = 'bubble'; b.textContent = text;
+    if (anchor) { const r = anchor.getBoundingClientRect(); b.style.position = 'fixed'; b.style.left = (r.left + r.width / 2) + 'px'; b.style.top = Math.max(10, r.top - 30) + 'px'; }
+    wrap.querySelectorAll('.bubble').forEach(x => x.remove()); wrap.appendChild(b); setTimeout(() => b.remove(), 2200);
+  },
+  canvasTap(x, y) {
+    if (this.scr === 'home' && this.sc && Math.abs(x - this.sc.cx) < 110 * this.sc.s && y < this.sc.cy + 30 && y > this.sc.cy - 260 * this.sc.s) {
+      const d = BY_ID[SAVE.d.sel]; this.emo = { t0: performance.now() / 1000, d }; AU.play('super');
+      const b = document.createElement('div'); this.say(LINES[d.role][Math.random() * 3 | 0]);
+      const bb = document.querySelector('.bubble'); if (bb) { bb.style.top = Math.max(110, this.sc.cy - 330 * this.sc.s) + 'px'; bb.style.left = this.sc.cx + 'px'; }
+      return;
+    }
+    burst(x, y, ['#30f0ff', '#ff3df2', '#ffd23a'][Math.random() * 3 | 0], 14, 380, 0.6, 3); ring(x, y, '#ffffff', 50, 0.35, 3); AU.play('hover');
+  },
+  paintPortraits() { this.el.querySelectorAll('canvas[data-p]').forEach(c => { const d = BY_ID[c.dataset.p]; drawPortrait(c, d, +(c.dataset.s || 0), { locked: c.dataset.l === '1', noBg: c.dataset.nb === '1' }); }); },
+  bar() {
+    const s = SAVE.d, gl = SAVE.glory(), rk = rankOf(gl / 10);
+    return `<div class="topbar">
+      <div class="prof pan slideD" data-a="settings"><div class="avatar"><canvas data-p="${s.sel}" data-s="${SAVE.pilot(s.sel).skin}" width="56" height="56"></canvas></div><div><b>${esc(s.name)}</b><span class="glory">◆ ${fmt(gl)} Glory</span><div class="gbar" title="Progress to next Rank Road reward"><i style="width:${roadPct()}%"></i></div></div></div>
+      <div class="cur slideD">
+        <span class="c flux" id="cur-flux" title="Flux — upgrades and items">${ico('flux')}${fmt(s.flux)}</span>
+        <span class="c cores" id="cur-cores" title="Power Cores — level up pilots">${ico('cores')}${fmt(s.cores)}</span>
+        <span class="c signal" id="cur-signal" title="Signal — decode new pilots">${ico('signal')}${fmt(s.signal)}</span>
+        <span class="c prisms" id="cur-prisms" title="Prisms — skins and the Prism track">${ico('prisms')}${fmt(s.prisms)}</span>
+      </div></div>`;
+  },
+  // ---------- TITLE ----------
+  title() {
+    this.set(`<div class="title"><div class="logo"><span>NOVA</span><span>CLASH</span></div><p class="tag">Neon arena warfare among the stars</p><button class="btn big pulse" data-a="start">Tap to launch</button><p class="mut small">Best with sound on · Mouse &amp; keyboard or touch</p></div>`, 'title');
+    AU.music(null);
+  },
+  dailyCheck() {
+    const s = SAVE.d, t = SAVE.today();
+    if (s.day !== t) { s.day = t; s.daily = 0; s.shopBought = []; s.pods[1] = (s.pods[1] || 0) + 1; SAVE.save(); setTimeout(() => this.toast('Daily login: +1 Nova Pod'), 600); }
+  },
+  // ---------- HOME ----------
+  home() {
+    const s = SAVE.d, d = BY_ID[s.sel], p = SAVE.pilot(s.sel), md = MODES[s.mode], nPods = podCount();
+    const pathPend = pathClaimable(), roadPend = roadClaimable();
+    this.set(`${this.bar()}
+      <div class="side">
+        ${navBtn('pilots', 'Pilots', 'pilots', 0)}${navBtn('shop', 'Shop', 'shop', s.shopBought.includes(0) ? 0 : 1)}${navBtn('path', 'Starpath', 'path', pathPend)}${navBtn('road', 'Rank Road', 'road', roadPend)}${navBtn('online', 'Online', 'online', 0)}
+      </div>
+      <div class="showcase-info slideR">
+        <div class="pname" style="--c:${d.c1}">${esc(d.name)}</div>
+        <div class="pmeta"><span class="rar" style="--c:${RARITIES[d.rar].c}">${RARITIES[d.rar].n}</span><span class="diff" style="--c:${DIFF_C[d.diff]}">${DIFFS[d.diff]}</span><span>${d.role}</span></div>
+        <div class="pwr">Power ${p.lvl} · ◆ ${p.g} <span class="mut">${rankOf(p.g)[1]}</span></div>
+        <button class="btn ghost sm" data-a="pilot" data-v="${d.id}">Loadout &amp; upgrades</button>
+      </div>
+      <div class="bottom">
+        <button class="pods pan slideU ${nPods ? 'has' : ''}" data-a="pods">${ico('pod')}<span><b>${nPods}</b> Nova Pods</span></button>
+        <div class="playbox slideU" style="--i:2">
+          <button class="modebtn pan" data-a="modes" style="--c:${md.c}"><span class="mico">${modeIco(s.mode)}</span><span><small>Mode</small><b>${md.n}</b></span></button>
+          <button class="btn play" data-a="play">PLAY</button>
+        </div>
+      </div>
+      <div class="netpill" data-a="online">${netPill()}</div>${questPanel()}<div class="taphint">Tap your pilot!</div><div id="bubwrap"></div>`, 'home');
+    AU.music('menu');
+  },
+  netChanged() { const n = document.querySelector('.netpill'); if (n) n.innerHTML = netPill(); if (this.scr === 'online') this.online(); },
+  // ---------- PILOTS ----------
+  pilots() {
+    const s = SAVE.d;
+    const owned = BRAWLERS.filter(b => SAVE.own(b.id)).length;
+    let ci = 0; const cards = UNLOCK_ORDER.map(b => {
+      const own = SAVE.own(b.id), p = SAVE.pilot(b.id);
+      return `<button class="card pop tilt ${own ? '' : 'locked'} ${s.sel === b.id ? 'sel' : ''}" data-a="pilot" data-v="${b.id}" style="--c:${RARITIES[b.rar].c};--i:${Math.min(ci++, 24)}"><span class="rib">${RARITIES[b.rar].n}</span>
+        <canvas data-p="${b.id}" data-s="${own ? p.skin : 0}" data-l="${own ? 0 : 1}" width="150" height="150"></canvas>
+        <div class="cn">${b.name}</div>
+        <div class="cm">${own ? `<span class="lv">P${p.lvl}</span><span>◆ ${p.g}</span>` : `<span>${ico('signal')}${RARITIES[b.rar].cost}</span>`}</div>
+        <div class="dpip" style="--c:${DIFF_C[b.diff]}">${'●'.repeat(b.diff)}${'○'.repeat(4 - b.diff)}</div>
+      </button>`;
+    }).join('');
+    this.set(`${this.bar()}<div class="page"><div class="phead"><button class="btn ghost sm" data-a="home">← Back</button><h1>Pilots <span class="mut">${owned}/40</span></h1></div>
+      <p class="mut legend">Difficulty: <span style="color:${DIFF_C[1]}">●</span> Easy <span style="color:${DIFF_C[2]}">●●</span> Medium <span style="color:${DIFF_C[3]}">●●●</span> Hard <span style="color:${DIFF_C[4]}">●●●●</span> Expert</p>
+      <div class="grid">${cards}</div></div>`, 'pilots');
+  },
+  pilot(id) {
+    this.sel = id; const s = SAVE.d, d = BY_ID[id], own = SAVE.own(id), p = SAVE.pilot(id) || { lvl: 1, g: 0, skins: [0], skin: 0, techs: [], traits: [], modsOwn: [], mods: [] };
+    const A = d.atk, lv = p.lvl, m = 1 + 0.1 * (lv - 1);
+    const dmgTxt = A.k === 'spread' ? `${Math.round(A.dmg * m)} × ${A.n}` : A.k === 'burst' || A.k === 'homing' || A.k === 'flame' ? `${Math.round(A.dmg * m)} × ${A.n}` : `${Math.round(A.dmg * m)}`;
+    const stats = [['Health', Math.round(d.hp * m), d.hp / 7200], ['Damage', dmgTxt, Math.min(1, A.dmg * A.n / 2000)], ['Range', A.rng.toFixed(1) + ' tiles', A.rng / 10.5], ['Speed', d.spd >= 1.15 ? 'Very fast' : d.spd > 1 ? 'Fast' : d.spd < 1 ? 'Slow' : 'Normal', d.spd / 1.25]];
+    const cost = UPG[lv - 1];
+    let tabC = '';
+    if (this.tab === 'stats') {
+      tabC = `<div class="stats">${stats.map(([n, v, f], i) => `<div class="st pan pop" style="--i:${i}"><span>${n}</span><b>${v}</b><i style="--w:${Math.round(clamp(f, 0.05, 1) * 100)}%"></i></div>`).join('')}</div>
+        <div class="abil"><div class="ab pan pop" style="--i:4"><div class="abi atk">${ico('atk')}</div><div><b>${ATK[A.k].name} · Attack</b><p>${atkDesc(d)}</p></div></div>
+        <div class="ab pan pop" style="--i:5"><div class="abi sup">${ico('star')}</div><div><b>${SUP_NAME[d.sup.k]} · Super</b><p>${SUP[d.sup.k]}</p></div></div></div>
+        <p class="bio">${esc(d.bio)}</p>`;
+    } else if (this.tab === 'gear') {
+      const itemRow = (kind, list, lvlReq, costV, owned, eq) => list.map(k => {
+        const info = kind === 'tech' ? TECH[k] : kind === 'trait' ? TRAIT[k] : MODS[k]; const have = owned.includes(k); const on = kind === 'mod' ? eq.includes(k) : eq === k;
+        const locked = lv < lvlReq;
+        return `<button class="item pan pop ${on ? 'on' : ''} ${locked ? 'lock' : ''}" data-a="${kind === 'tech' ? 'buyTech' : kind === 'trait' ? 'buyTrait' : 'buyMod'}" data-v="${k}" ${own ? '' : 'disabled'}>
+          <b>${info.n}</b><p>${info.d}</p><span class="ip">${locked ? `Power ${lvlReq}` : have ? (on ? 'Equipped' : 'Equip') : `${ico('flux')}${costV}`}</span></button>`;
+      }).join('');
+      tabC = `<h3>Tech <span class="mut">active · 3 uses · unlock at Power ${TECH_LVL}</span></h3><div class="items">${itemRow('tech', d.tech, TECH_LVL, TECH_COST, p.techs, p.tech)}</div>
+        <h3>Traits <span class="mut">passive · Power ${TRAIT_LVL}</span></h3><div class="items">${itemRow('trait', d.tr, TRAIT_LVL, TRAIT_COST, p.traits, p.trait)}</div>
+        <h3>Mods <span class="mut">2 slots · Power ${MOD_LVL}</span></h3><div class="items mods">${itemRow('mod', Object.keys(MODS), MOD_LVL, MOD_COST, p.modsOwn, p.mods)}</div>
+        <h3>Overdrive <span class="mut">Power ${OD_LVL}</span></h3><div class="items"><button class="item pan od ${p.od ? 'on' : ''} ${lv < OD_LVL ? 'lock' : ''}" data-a="buyOD" ${own && !p.od ? '' : 'disabled'}><b>Overdrive Core</b><p>Charge it by dealing damage. When unleashed: +22% speed, +15% damage, 15% damage resistance, and your next Super is amplified.</p><span class="ip">${p.od ? 'Installed' : lv < OD_LVL ? `Power ${OD_LVL}` : `${ico('flux')}${OD_COST}`}</span></button></div>`;
+    } else {
+      tabC = `<div class="skins">${SKINS.map((sk, i) => `<button class="skin pan pop tilt ${p.skin === i ? 'on' : ''}" data-a="skin" data-v="${i}" ${own ? '' : 'disabled'}><canvas data-p="${id}" data-s="${i}" width="120" height="120"></canvas><b>${sk.n}</b><span>${p.skins.includes(i) ? (p.skin === i ? 'Equipped' : 'Owned') : `${ico('prisms')}${sk.p}`}</span></button>`).join('')}</div>`;
+    }
+    this.set(`${this.bar()}<div class="page detail">
+      <div class="phead"><button class="btn ghost sm" data-a="pilots">← Pilots</button></div>
+      <div class="dwrap">
+        <div class="dleft pan pop" style="--c:${d.c1};--c2:${d.c2}">
+          <canvas class="big" data-p="${id}" data-s="${p.skin}" data-l="${own ? 0 : 1}" width="320" height="320"></canvas>
+          <h1 class="dname">${d.name}</h1>
+          <div class="pmeta"><span class="rar" style="--c:${RARITIES[d.rar].c}">${RARITIES[d.rar].n}</span><span class="diff" style="--c:${DIFF_C[d.diff]}">${DIFFS[d.diff]}</span><span>${d.role}</span></div>
+          ${own ? `<div class="lvlbox"><div class="lvl">Power <b>${lv}</b>/11<div class="pips">${Array.from({ length: 11 }, (_, i) => `<i class="${i < lv ? 'on' : ''}"></i>`).join('')}</div></div>
+            ${cost ? `<button class="btn gold upg" data-a="upgrade" data-v="${id}">Upgrade <span>${ico('cores')}${cost[0]} ${ico('flux')}${cost[1]}</span></button>` : '<span class="mut">Max power</span>'}</div>
+            <div class="row"><span class="mut">◆ ${p.g} · ${rankOf(p.g)[1]}</span>${s.sel === id ? '<span class="chip">Selected</span>' : `<button class="btn green" data-a="select" data-v="${id}">Select pilot</button>`}</div><button class="btn ghost sm" data-a="tryP" data-v="${id}">Test drive</button>`
+          : `<button class="btn big" data-a="unlockP" data-v="${id}">Decode · ${ico('signal')}${RARITIES[d.rar].cost}</button><p class="mut small">Earn Signal from Nova Pods, the Starpath and Rank Road.</p>`}
+        </div>
+        <div class="dright">
+          <div class="tabs">${[['stats', 'Overview'], ['gear', 'Tech & Mods'], ['skins', 'Skins']].map(([k, n]) => `<button class="${this.tab === k ? 'on' : ''}" data-a="tab" data-v="${k}">${n}</button>`).join('')}</div>
+          <div class="tabc">${tabC}</div>
+        </div>
+      </div></div>`, 'pilot');
+  },
+  buyItem(kind, k, lvlReq, cost) {
+    const s = SAVE.d, p = SAVE.pilot(this.sel); if (!p) return;
+    if (p.lvl < lvlReq) return this.deny(`Reach Power ${lvlReq} first`);
+    const own = kind === 'tech' ? p.techs : kind === 'trait' ? p.traits : p.modsOwn;
+    if (!own.includes(k)) { if (s.flux < cost) return this.deny('Not enough Flux'); s.flux -= cost; own.push(k); AU.play('upgrade'); }
+    if (kind === 'tech') p.tech = k; else if (kind === 'trait') p.trait = k;
+    else { if (p.mods.includes(k)) p.mods = p.mods.filter(x => x !== k); else { p.mods.push(k); if (p.mods.length > 2) p.mods.shift(); } }
+    SAVE.save(); this.pilot(this.sel);
+  },
+  // ---------- MODES ----------
+  modes() {
+    const s = SAVE.d;
+    this.set(`${this.bar()}<div class="page"><div class="phead"><button class="btn ghost sm" data-a="home">← Back</button><h1>Choose a mode</h1></div>
+      <div class="modes">${Object.entries(MODES).map(([k, m], mi) => `<button class="mode pan pop tilt ${s.mode === k ? 'on' : ''}" data-a="mode" data-v="${k}" style="--c:${m.c};--i:${mi}"><span class="mico big">${modeIco(k)}</span><b>${m.n}</b><p>${m.d}</p><small>${k === 'orbit' ? 'Solo · 10 pilots' : k === 'practice' ? 'Training' : '3 vs 3'} · ${MAP_NAMES[k][(s.mapI[k] || 0) % MAP_NAMES[k].length]}</small></button>`).join('')}</div>
+      <p class="mut center">Want real players? Open <a href="#" data-a="online">Online arenas</a> for live 3v3 with friends (bots fill empty seats).</p></div>`, 'modes');
+  },
+  // ---------- PLAY ----------
+  cfgFor() {
+    const s = SAVE.d, d = BY_ID[s.sel], p = SAVE.pilot(s.sel);
+    return { def: d, lvl: p.lvl, skin: p.skin, lo: { tech: p.tech, trait: p.trait, mods: p.mods, od: p.od }, name: s.name, glory: p.g };
+  },
+  play() {
+    const s = SAVE.d; const mi = s.mapI[s.mode] || 0;
+    const cfg = Object.assign(this.cfgFor(), { mode: s.mode, mapIdx: mi });
+    this.launch(cfg);
+  },
+  launch(cfg) {
+    this.wipe();
+    this.set(`<div class="loading"><div class="ring"></div><b>${MODES[cfg.mode].n}</b><span class="mut">${cfg.net ? 'Linking to arena…' : 'Warping to arena…'}</span></div>`, 'loading');
+    setTimeout(() => { this.el.innerHTML = ''; this.el.className = 'scr-game'; this.scr = 'game'; startMatch(cfg); }, 450);
+  },
+  confirmExit() {
+    if (!G.on || G.over) return;
+    this.modal(`<h2>Leave the match?</h2><p class="mut">${G.mode === 'practice' ? 'Return to base.' : 'Leaving counts as a defeat.'}</p><div class="row"><button class="btn ghost" data-a="closeModal">Stay</button><button class="btn red" data-a="exitMatch">Leave</button></div>`);
+  },
+  leaveMatch(forfeit) {
+    if (G.mode === 'practice' || !forfeit) { G.on = false; if (G.net) NET.leave(); this.home(); return; }
+    G.result = { res: 'lose', place: 10 }; G.over = true; this.results();
+  },
+  // ---------- RESULTS ----------
+  results() {
+    if (this.scr === 'results') return;
+    const s = SAVE.d, me = G.me, r = G.result || { res: 'lose' }, p = SAVE.pilot(me.def.id), mode = G.mode;
+    G.on = false; if (G.net) NET.leave();
+    let dg = 0, flux = 0, xp = 0, pods = 0;
+    if (mode !== 'practice') {
+      const g = p.g;
+      if (mode === 'orbit') { const pl = r.place || 10; dg = [0, 12, 9, 7, 5, 2, 0, -2, -4, -6, -8][pl]; if (g < 40) dg = Math.max(dg, 0); }
+      else dg = r.res === 'win' ? 8 + (g < 300 ? 2 : 0) : r.res === 'lose' ? -(g < 40 ? 0 : g < 300 ? 3 : 5) : 0;
+      flux = (r.res === 'win' ? 45 : r.res === 'draw' ? 25 : 15) + me.kills * 5;
+      xp = (r.res === 'win' ? 120 : 60) + me.kills * 10;
+      if (r.res === 'win') pods = 1; s.games++; if (r.res === 'win') s.wins++;
+      if (s.first) { s.first = 0; pods++; }
+      p.g = Math.max(0, p.g + dg); s.flux += flux; s.xp += xp; s.pods[0] = (s.pods[0] || 0) + pods;
+      s.mapI[mode] = ((s.mapI[mode] || 0) + 1) % MAP_NAMES[mode].length;
+      this.qm = questProgress(r.res === 'win', me.kills, me.dmgDone);
+      SAVE.save();
+    }
+    // star player
+    const all = G.ents.filter(e => e.type === 'b' && !e.decoy && !e.dummy);
+    const mvp = all.slice().sort((a, b) => (b.kills * 2 + b.dmgDone / 1500) - (a.kills * 2 + a.dmgDone / 1500))[0];
+    const col = r.res === 'win' ? '#ffd23a' : r.res === 'lose' ? '#ff3d6e' : '#7dffef';
+    const title = mode === 'orbit' ? `Rank #${r.place || 10}` : mode === 'practice' ? 'Session over' : r.res === 'win' ? 'Victory' : r.res === 'lose' ? 'Defeat' : 'Draw';
+    const teams = mode === 'orbit' || mode === 'practice' ? '' : [me.team, 1 - me.team].map(t => `<div class="tcol pan pop ${t === me.team ? 'mine' : 'foe'}">${all.filter(e => e.team === t).map(e => `<div class="trow ${e === me ? 'me' : ''}"><canvas data-p="${e.def.id}" data-s="${e.skin}" width="44" height="44"></canvas><b>${esc(e.name)}</b>${e === mvp ? '<span class="mvp">★ MVP</span>' : ''}<span>${e.kills} KO</span></div>`).join('')}</div>`).join('');
+    this.set(`<div class="results ${r.res}" style="--c:${col}"><h1 class="rt">${title}</h1>
+      <div class="rgrid"><div class="rme"><canvas data-p="${me.def.id}" data-s="${me.skin}" width="220" height="220"></canvas><b>${esc(me.name)}</b><span class="mut">${me.kills} takedowns · ${fmt(me.dmgDone)} damage</span></div>
+      <div class="rteams">${teams}</div></div>
+      ${mode !== 'practice' ? `<div class="rew"><span class="pan ${dg >= 0 ? 'up' : 'down'}" style="--i:0">◆ ${dg >= 0 ? '+' : ''}${dg} Glory</span><span class="pan" style="--i:1">${ico('flux')} +${flux}</span><span class="pan" style="--i:2">${ico('xp')} +${xp} Starpath XP</span>${pods ? `<span class="pan podr" style="--i:3">${ico('pod')} +${pods} Nova Pod</span>` : ''}</div>` : ''}
+      ${(mode !== 'practice' && this.qm ? this.qm : []).map(t => `<div class="quest-done pop">Mission complete: ${esc(t)}!</div>`).join('')}
+      <div class="row"><button class="btn ghost" data-a="home">Base</button><button class="btn play sm2" data-a="${G.cfg && G.cfg.net ? 'online' : 'again'}">${G.cfg && G.cfg.net ? 'Back to arenas' : 'Play again'}</button></div></div>`, 'results');
+    AU.music('menu'); this.confT = r.res === 'win' ? 4 : 0;
+  },
+  // ---------- ONLINE ----------
+  online() {
+    const st = NET.status, c = NET.arenaCounts(), peers = NET.lobbyPeers;
+    const arenas = ['hunt', 'rush', 'uplink'].map((m, i) => `<div class="arena pan pop" style="--i:${i};--c:${MODES[m].c}"><span class="mico big">${modeIco(m)}</span><div><b>${MODES[m].n}</b><p>${MODES[m].d}</p>
+      <div class="slots">${[1, 2, 3].map(i => { const n = `arena-${m}-${i}`, k = c[n] || 0; return `<button class="btn sm ${k ? '' : 'ghost'}" data-a="joinArena" data-v="${n}" ${st === 'online' && k < 6 ? '' : 'disabled'}>Arena ${i} · ${k}/6</button>`; }).join('')}</div></div></div>`).join('');
+    const list = peers.filter(p => p.presence && p.presence.nm).slice(0, 30).map(p => { const b = BRAWLERS[p.presence.b | 0] || BRAWLERS[0]; return `<div class="peer"><canvas data-p="${b.id}" width="36" height="36"></canvas><b>${esc(String(p.presence.nm).slice(0, 16))}${p.isMe ? ' <span class="chip">you</span>' : ''}</b><span class="mut">${p.presence.a ? esc(String(p.presence.a).replace('arena-', '').replace(/-/g, ' ')) : 'in base'}</span></div>`; }).join('');
+    this.set(`${this.bar()}<div class="page"><div class="phead"><button class="btn ghost sm" data-a="home">← Back</button><h1>Online arenas</h1></div>
+      <div class="onl">
+        <div class="arenas">${st === 'online' ? '' : `<div class="warn">${st === 'connecting' ? 'Connecting to the relay…' : 'Live play is not available in this view. Open this page on claude.ai while signed in, and share it with friends in your organization so they can join. Offline modes still work.'}</div>`}${arenas}
+        <p class="mut small">Each arena is a live 3v3. Real pilots take seats first and bots fill the rest. Progress and rewards count just like offline.</p></div>
+        <div class="peers pan"><h3>Pilots online <span class="mut">${peers.length}</span></h3>${list || '<p class="mut">Nobody else is here yet. Share the page link with a friend.</p>'}
+          <h3>Callsign</h3><div class="row"><input id="nm" maxlength="16" value="${esc(SAVE.d.name)}" aria-label="Callsign"><button class="btn sm" data-a="saveName">Save</button></div></div>
+      </div></div>`, 'online');
+  },
+  async joinOnline(name) {
+    const mode = name.split('-')[1];
+    this.set(`<div class="loading"><div class="ring"></div><b>${MODES[mode].n}</b><span class="mut">Linking to ${esc(name.replace('arena-', '').replace(/-/g, ' '))}…</span></div>`, 'loading');
+    const ok = await NET.join(mode, name);
+    if (!ok) { this.toast('Could not join the arena', 1); this.online(); return; }
+    const cfg = Object.assign(this.cfgFor(), { mode, mapIdx: 0, seed: 101 + ['hunt', 'rush', 'uplink'].indexOf(mode), net: { name } });
+    this.el.innerHTML = ''; this.el.className = 'scr-game'; this.scr = 'game'; startMatch(cfg);
+  },
+  // ---------- SHOP ----------
+  shopItems() {
+    const s = SAVE.d, R = mulberry(s.day.split('-').reduce((a, b) => a * 31 + +b, 7));
+    const items = [{ k: 'gift', n: 'Daily supply drop', d: 'Free Flux and Cores', cost: 0, cur: 'free', give: { flux: 80, cores: 30 } }];
+    items.push({ k: 'pod', n: 'Epic Nova Pod', d: 'Guaranteed Epic or better', cost: 40, cur: 'prisms', give: { pod: 2 } });
+    items.push({ k: 'cores', n: 'Core cache', d: '+250 Power Cores', cost: 300, cur: 'flux', give: { cores: 250 } });
+    items.push({ k: 'flux', n: 'Flux reserve', d: '+600 Flux', cost: 30, cur: 'prisms', give: { flux: 600 } });
+    items.push({ k: 'signal', n: 'Signal booster', d: '+300 Signal', cost: 450, cur: 'flux', give: { signal: 300 } });
+    const owned = BRAWLERS.filter(b => SAVE.own(b.id)); const b = owned[(R() * owned.length) | 0]; const sk = 1 + ((R() * 4) | 0);
+    items.push({ k: 'skin', n: `${SKINS[sk].n} ${b.name}`, d: 'Featured skin', cost: Math.round(SKINS[sk].p * 0.7), cur: 'prisms', give: { skin: [b.id, sk] }, b: b.id, sk });
+    items.push({ k: 'pod', n: 'Mythic Nova Pod', d: 'Guaranteed Mythic or better', cost: 90, cur: 'prisms', give: { pod: 3 } });
+    return items;
+  },
+  shop() {
+    const s = SAVE.d, items = this.shopItems();
+    this.set(`${this.bar()}<div class="page"><div class="phead"><button class="btn ghost sm" data-a="home">← Back</button><h1>Shop <span class="mut">refreshes daily</span></h1></div>
+      <div class="shop">${items.map((it, i) => { const bought = s.shopBought.includes(i); const ownSkin = it.k === 'skin' && SAVE.pilot(it.b).skins.includes(it.sk);
+        return `<button class="offer pan pop tilt ${bought || ownSkin ? 'sold' : ''} ${it.cur === 'free' ? 'free' : ''}" style="--i:${i}" data-a="buy" data-v="${i}" ${bought || ownSkin ? 'disabled' : ''}>
+        <div class="oi">${it.k === 'skin' ? `<canvas data-p="${it.b}" data-s="${it.sk}" width="110" height="110"></canvas>` : `<span class="bigico">${ico(it.k === 'gift' ? 'gift' : it.k === 'pod' ? 'pod' : it.k)}</span>`}</div>
+        <b>${esc(it.n)}</b><p>${it.d}</p><span class="price">${bought || ownSkin ? 'Claimed' : it.cur === 'free' ? 'Free' : ico(it.cur) + it.cost}</span></button>`; }).join('')}</div></div>`, 'shop');
+  },
+  buyShop(i) {
+    const s = SAVE.d, it = this.shopItems()[i]; if (!it || s.shopBought.includes(i)) return;
+    if (it.cur !== 'free') { if (s[it.cur] < it.cost) return this.deny('Not enough ' + (it.cur === 'prisms' ? 'Prisms' : 'Flux')); s[it.cur] -= it.cost; }
+    const g = it.give; for (const k of ['flux', 'cores', 'signal', 'prisms']) if (g[k]) s[k] += g[k];
+    if (g.pod != null) s.pods[g.pod] = (s.pods[g.pod] || 0) + 1;
+    if (g.skin) { const p = SAVE.pilot(g.skin[0]); if (!p.skins.includes(g.skin[1])) p.skins.push(g.skin[1]); }
+    s.shopBought.push(i); SAVE.save(); AU.play('coin'); AU.play('reveal', 2); this.toast(`${it.n} acquired`); this.shop();
+  },
+  // ---------- STARPATH ----------
+  path() {
+    const s = SAVE.d; let acc = 0; const tierOf = []; for (const t of PATH) { acc += t.xp; tierOf.push(acc); }
+    const cur = tierOf.filter(x => s.xp >= x).length;
+    const cell = (r, kind, i, reached) => { const claimed = (kind === 'claimF' ? s.claimF : s.claimP).includes(i); const can = reached && !claimed && (kind === 'claimF' || s.prem);
+      return `<button class="pc pan ${kind === 'claimP' ? 'prem' : ''} ${claimed ? 'got' : ''} ${can ? 'can' : ''}" data-a="${can ? kind : 'noop'}" data-v="${i}">${rewIco(r)}<span>${rewTxt(r)}</span>${claimed ? '<i>✓</i>' : ''}</button>`; };
+    const prevX = cur > 0 ? tierOf[cur - 1] : 0, nextX = tierOf[cur] || acc, f = cur >= 30 ? 1 : (s.xp - prevX) / (nextX - prevX);
+    this.set(`${this.bar()}<div class="page"><div class="phead"><button class="btn ghost sm" data-a="home">← Back</button><h1>Starpath <span class="mut">Season 1 · Neon Drift</span></h1></div>
+      <div class="pathhead"><div class="tierbadge">${cur}</div><div class="xpbar"><i style="width:${Math.round(f * 100)}%"></i><span>${cur >= 30 ? 'Max tier' : `${s.xp - prevX} / ${nextX - prevX} XP to tier ${cur + 1}`}</span></div>
+      ${s.prem ? '<span class="chip gold">Prism track active</span>' : `<button class="btn gold" data-a="unlockPrem">Unlock Prism track · ${ico('prisms')}150</button>`}</div>
+      <div class="pathrow scroll">${PATH.map((t, i) => `<div class="pt ${i < cur ? 'done' : ''}"><div class="pn">${i + 1}</div>${cell(t.f, 'claimF', i, i < cur)}${cell(t.p, 'claimP', i, i < cur)}</div>`).join('')}</div>
+      <p class="mut small">Earn XP from every match: more for wins and takedowns.</p></div>`, 'path');
+    const row = this.el.querySelector('.pathrow'); if (row) row.scrollLeft = Math.max(0, cur - 2) * 118;
+  },
+  claimPath(kind, i) { const s = SAVE.d, list = kind === 'claimF' ? s.claimF : s.claimP; if (list.includes(i)) return; list.push(i); grant(kind === 'claimF' ? PATH[i].f : PATH[i].p); SAVE.save(); this.path(); },
+  road() {
+    const s = SAVE.d, g = SAVE.glory();
+    this.set(`${this.bar()}<div class="page"><div class="phead"><button class="btn ghost sm" data-a="home">← Back</button><h1>Rank Road <span class="mut">◆ ${g} total Glory</span></h1></div>
+      <div class="road">${ROAD.map((r, i) => { const reached = g >= r.g, got = s.road.includes(i); return `<div class="rn ${reached ? 'reach' : ''}"><div class="rg">◆ ${r.g}</div><button class="pc pan ${got ? 'got' : ''} ${reached && !got ? 'can' : ''}" data-a="${reached && !got ? 'claimRoad' : 'noop'}" data-v="${i}">${rewIco(r.r)}<span>${rewTxt(r.r)}</span>${got ? '<i>✓</i>' : ''}</button></div>`; }).join('')}</div>
+      <p class="mut small">Glory is earned per pilot by winning. Total Glory unlocks rewards along the road.</p></div>`, 'road');
+  },
+  claimRoad(i) { const s = SAVE.d; if (s.road.includes(i)) return; s.road.push(i); grant(ROAD[i].r); SAVE.save(); this.road(); },
+  settings() {
+    const s = SAVE.d;
+    this.set(`${this.bar()}<div class="page narrow"><div class="phead"><button class="btn ghost sm" data-a="home">← Back</button><h1>Settings</h1></div>
+      <label class="fl">Callsign<div class="row"><input id="nm" maxlength="16" value="${esc(s.name)}"><button class="btn sm" data-a="saveName">Save</button></div></label>
+      <label class="fl">Effects volume<input type="range" id="vs" min="0" max="1" step="0.05" value="${s.vol.sfx}"></label>
+      <label class="fl">Music volume<input type="range" id="vm" min="0" max="1" step="0.05" value="${s.vol.mus}"></label>
+      <div class="statsum"><span class="pan">Matches <b>${s.games}</b></span><span class="pan">Wins <b>${s.wins}</b></span><span class="pan">Pilots <b>${BRAWLERS.filter(b => SAVE.own(b.id)).length}/40</b></span></div>
+      <h3>Controls</h3><p class="mut">Desktop: WASD or arrows to move, mouse to aim, click to attack, Space to auto-aim, E or right-click to aim and release a Super, Q for Tech, F for Overdrive, Esc to leave. Touch: left stick moves; drag the right stick to aim and release to fire, or tap it to auto-aim; drag the star for Supers.</p>
+      <p class="mut small">Progress is saved in this browser.</p>
+      <button class="btn red sm" data-a="reset">Reset progress</button></div>`, 'settings');
+    const bind = (id, k) => { const el = document.getElementById(id); el.addEventListener('input', () => { s.vol[k] = +el.value; AU.vol = s.vol; AU.setVol(); SAVE.save(); }); };
+    bind('vs', 'sfx'); bind('vm', 'mus');
+  },
+  // ---------- NOVA PODS ----------
+  openPods() {
+    const s = SAVE.d; let tier = -1; for (let i = 5; i >= 0; i--) if (s.pods[i] > 0) { tier = Math.max(tier, -1); }
+    const idx = s.pods.findIndex(n => n > 0); if (idx < 0) return this.toast('No Nova Pods — win matches to earn them', 1);
+    s.pods[idx]--; SAVE.save();
+    // roll starting rarity: pods from wins (index 0) roll from table; others start at given tier
+    let r = idx === 0 ? rollPod() : idx;
+    POD_FX.start(r);
+    this.set(`<div class="podscr"><div class="podtxt"><b id="podr" style="color:${POD[r].c}">${POD[r].n} Pod</b><span class="mut" id="podh">Tap the pod to charge it · it may evolve</span></div><div id="podrew"></div><button class="btn ghost sm podskip" data-a="home">Done</button></div>`, 'pod');
+    const scr = this.el.querySelector('.podscr');
+    scr.addEventListener('pointerdown', e => { if (e.target.closest('button')) return; POD_FX.tap(); });
+  },
+  podReveal(r) {
+    const rew = podRewards(r); const box = document.getElementById('podrew'); if (!box) return;
+    document.getElementById('podr').textContent = POD[r].n + ' Pod'; document.getElementById('podr').style.color = POD[r].c;
+    document.getElementById('podh').textContent = podCount() ? `${podCount()} more waiting` : 'All pods opened';
+    box.innerHTML = rew.map((x, i) => `<div class="rw pan" style="animation-delay:${i * 0.12}s">${x.p ? `<canvas data-p="${x.p}" data-s="${x.s || 0}" width="120" height="120"></canvas>` : `<span class="bigico">${ico(x.k)}</span>`}<b>${esc(x.t)}</b></div>`).join('') + (podCount() ? `<button class="btn" data-a="pods">Open next</button>` : '');
+    this.paintPortraits();
+  },
+  // ---------- menu background frame ----------
+  menuFrame(dt, t) {
+    const g = CX; g.setTransform(DPR, 0, 0, DPR, 0, 0);
+    drawSpace(g, VW, VH, t * 20, t * 6, t);
+    drawAmbient(g, dt, t);
+    if (this.scr === 'pod') { POD_FX.draw(g, dt, t); return; }
+    if (this.scr !== 'home' && this.scr !== 'title') {
+      g.fillStyle = 'rgba(5,1,15,0.4)'; g.fillRect(0, 0, VW, VH);
+      if (this.scr === 'results' && this.confT > 0) { this.confT -= dt; for (let i = 0; i < 4; i++) addP({ k: 'conf', x: Math.random() * VW, y: -20, vx: rnd(-60, 60), vy: rnd(80, 200), life: rnd(2.5, 4), c: ['#30f0ff', '#ff3df2', '#ffd23a', '#4dff9a', '#ffffff'][Math.random() * 5 | 0], s: rnd(6, 12), rot: rnd(0, 6), vr: rnd(-8, 8) }); }
+      updParts(dt); drawParts(g, 1); return;
+    }
+    updParts(dt);
+    const d = this.scr === 'home' ? BY_ID[SAVE.d.sel] : BRAWLERS[Math.floor(t / 3) % 40];
+    const skin = this.scr === 'home' ? SAVE.pilot(SAVE.d.sel).skin : 0, pal = palOf(d, skin);
+    const portrait = VH > VW;
+    const cx = this.scr === 'title' ? VW / 2 : portrait ? VW / 2 : VW * 0.5, cy = this.scr === 'title' ? VH * 0.82 : portrait ? VH * 0.56 : VH * 0.7;
+    const sc = Math.min(VW, VH) / (this.scr === 'title' ? 260 : 200);
+    // pedestal
+    g.save(); g.translate(cx, cy);
+    g.globalCompositeOperation = 'lighter';
+    drawGlow(g, pal.c2, 0, -40 * sc, 160 * sc, 0.35);
+    for (let i = 0; i < 3; i++) { g.strokeStyle = hexA(i === 1 ? pal.c1 : pal.c2, 0.6 - i * 0.15); g.lineWidth = 2 + (2 - i); g.beginPath(); g.ellipse(0, 0, (60 + i * 18) * sc, (18 + i * 5) * sc, 0, t * (i % 2 ? -0.6 : 0.4), t * (i % 2 ? -0.6 : 0.4) + Math.PI * 1.6); g.stroke(); }
+    const bg = g.createLinearGradient(0, -260 * sc, 0, 0); bg.addColorStop(0, hexA(pal.c2, 0)); bg.addColorStop(1, hexA(pal.c2, 0.18));
+    g.fillStyle = bg; g.beginPath(); g.moveTo(-58 * sc, 0); g.lineTo(-40 * sc, -260 * sc); g.lineTo(40 * sc, -260 * sc); g.lineTo(58 * sc, 0); g.closePath(); g.fill();
+    for (let i = 0; i < 8; i++) { const yy = -((t * 40 + i * 33) % 260) * sc; g.fillStyle = hexA(pal.c2, 0.5 * (1 + yy / (260 * sc))); g.fillRect(-30 * sc + Math.sin(i * 7) * 20 * sc, yy, 2, 6 * sc); }
+    g.globalCompositeOperation = 'source-over';
+    const pg = g.createRadialGradient(0, 6 * sc, 4, 0, 6 * sc, 56 * sc); pg.addColorStop(0, mixHex(pal.c2, '#0c0624', 0.55)); pg.addColorStop(1, '#0c0624'); g.fillStyle = pg; g.beginPath(); g.ellipse(0, 6 * sc, 56 * sc, 16 * sc, 0, 0, TAU); g.fill(); g.strokeStyle = pal.c2; g.lineWidth = 2; g.stroke(); g.fillStyle = '#1a0f3a'; g.beginPath(); g.ellipse(0, 6 * sc, 56 * sc, 16 * sc, 0, 0, Math.PI); g.lineTo(-56 * sc, 22 * sc); g.ellipse(0, 22 * sc, 56 * sc, 16 * sc, 0, Math.PI, 0, true); g.closePath(); g.fill(); g.stroke();
+    this.sc = { cx, cy, s: sc };
+    // tap emote: jump, spin, blast
+    let jy = 0, flipX = 1, fire = 0, aim = -0.35 + Math.sin(t * 0.7) * 0.25; const E = this.emo;
+    if (E && E.d === d) {
+      const et = performance.now() / 1000 - E.t0;
+      if (et < 0.6) { jy = -Math.sin(et / 0.6 * Math.PI) * 70; flipX = Math.cos(et / 0.6 * TAU); }
+      else if (et < 1.4) { aim = -0.1; fire = 1 - ((et - 0.6) % 0.16) / 0.16; if (!E.f || et - E.f > 0.16) { E.f = et; const ox = cx + 34 * sc * 1.25, oy = cy - 38 * sc * 1.25; for (let i = 0; i < 3; i++) addP({ k: 'spark', x: ox, y: oy, vx: rnd(900, 1300), vy: rnd(-200, 120), life: 0.5, c: pal.c2, s: 5, drag: 0.5 }); flash(ox, oy, pal.c2, 40, 0.1); AU.play('burst', 1.2); } }
+      else if (!E.land) { E.land = 1; ring(cx, cy, pal.c2, 140 * sc, 0.5, 8); burst(cx, cy - 40 * sc, pal.c1, 30, 500, 0.8, 4); AU.play('reveal', 3); }
+      if (et > 2) this.emo = null;
+      if (et < 0.6 && et + dt >= 0.6) { ring(cx, cy, '#ffffff', 120 * sc, 0.4, 6); AU.play('explode', 0.5, 0.4); }
+    }
+    g.scale(sc * 1.25 * flipX, sc * 1.25); g.translate(0, -6 + jy);
+    drawFigure(g, d, pal, aim, t, 0, { fire });
+    g.restore();
+    drawParts(g, 1);
+  },
+};
+const LINES = {
+  Striker: ['Lock and load!', 'Pew pew pew!', 'Who is next?'], Tank: ['Bring it on!', 'I am the wall.', 'Hit me harder!'],
+  Sniper: ['Got you in my sights.', 'One shot, one star.', 'Too slow!'], Artillery: ['Incoming!', 'Boom goes the moon.', 'Mind the crater.'],
+  Support: ['Stay together, team!', 'Patched you up!', 'Nobody falls today.'], Assassin: ['Blink and you miss me.', 'Silent... and fast.', 'Gotcha!'],
+  Controller: ['Your move.', 'Everything bends to me.', 'Checkmate, cadet.'],
+};
+const QUESTS = [{ t: 'Win 3 matches', n: 3, r: { flux: 150 } }, { t: 'Score 10 takedowns', n: 10, r: { cores: 80 } }, { t: 'Deal 30K damage', n: 30000, r: { xp: 200 } }];
+function questState() { const s = SAVE.d; if (!s.q || s.q.day !== SAVE.today()) s.q = { day: SAVE.today(), v: [0, 0, 0], done: [0, 0, 0] }; return s.q; }
+function questPanel() { const q = questState(); return `<div class="quests pan slideR" style="--i:2"><b class="qt">Daily missions</b>${QUESTS.map((x, i) => `<div class="q ${q.done[i] ? 'done' : ''}"><span>${x.t}</span><span>${q.done[i] ? '✓' : fmt(Math.min(q.v[i], x.n)) + '/' + fmt(x.n)}</span><div class="qb"><i style="width:${Math.min(100, q.v[i] / x.n * 100)}%"></i></div></div>`).join('')}</div>`; }
+function questProgress(win, ko, dmg) { const q = questState(), add = [win ? 1 : 0, ko, dmg], out = []; QUESTS.forEach((x, i) => { if (q.done[i]) return; q.v[i] += add[i]; if (q.v[i] >= x.n) { q.done[i] = 1; const s = SAVE.d; if (x.r.flux) s.flux += x.r.flux; if (x.r.cores) s.cores += x.r.cores; if (x.r.xp) s.xp += x.r.xp; out.push(x.t); } }); return out; }
+function roadPct() { const g = SAVE.glory(); const nx = ROAD.find(r => r.g > g); let a = 0; for (const r of ROAD) if (r.g <= g) a = r.g; const b = nx ? nx.g : a + 1; return Math.round(clamp((g - a) / (b - a), 0, 1) * 100); }
+const AMB = { rocks: [], ships: [], t: 0 };
+function drawAmbient(g, dt, t) {
+  if (!AMB.rocks.length) for (let i = 0; i < 9; i++) AMB.rocks.push({ x: Math.random() * 1.2, y: Math.random(), r: rnd(10, 46), v: rnd(0.004, 0.02), rot: rnd(0, 6), vr: rnd(-0.4, 0.4), seed: Math.random() * 1000, z: rnd(0.4, 1) });
+  for (const r of AMB.rocks) {
+    r.x -= r.v * dt * r.z; r.rot += r.vr * dt; if (r.x < -0.1) { r.x = 1.1; r.y = Math.random(); }
+    const x = r.x * VW, y = r.y * VH + Math.sin(t * 0.5 + r.seed) * 8, rad = r.r * r.z;
+    g.save(); g.translate(x, y); g.rotate(r.rot); g.globalAlpha = 0.55 + r.z * 0.45;
+    const R = mulberry(r.seed | 0); g.beginPath(); for (let i = 0; i < 9; i++) { const a = i / 9 * TAU, rr2 = rad * (0.75 + R() * 0.3); i ? g.lineTo(Math.cos(a) * rr2, Math.sin(a) * rr2) : g.moveTo(Math.cos(a) * rr2, Math.sin(a) * rr2); } g.closePath();
+    const gr = g.createLinearGradient(-rad, -rad, rad, rad); gr.addColorStop(0, '#5a4a8a'); gr.addColorStop(1, '#140a2a'); g.fillStyle = gr; g.fill();
+    g.strokeStyle = '#0b0420'; g.lineWidth = 3; g.stroke(); g.strokeStyle = 'rgba(48,240,255,0.5)'; g.lineWidth = 1.5; g.beginPath(); g.arc(0, 0, rad * 0.85, -2.4, -1.2); g.stroke();
+    g.fillStyle = 'rgba(0,0,0,0.3)'; g.beginPath(); g.arc(rad * 0.25, rad * 0.1, rad * 0.22, 0, TAU); g.fill();
+    g.restore();
+  }
+  g.globalAlpha = 1;
+  AMB.t -= dt; if (AMB.t <= 0) { AMB.t = rnd(3, 7); const dir = Math.random() < 0.5 ? 1 : -1; AMB.ships.push({ x: dir > 0 ? -60 : VW + 60, y: rnd(0.1, 0.5) * VH, vx: dir * rnd(260, 520), c: ['#30f0ff', '#ff3df2', '#ffd23a'][Math.random() * 3 | 0], s: rnd(0.6, 1.2) }); }
+  for (let i = AMB.ships.length - 1; i >= 0; i--) {
+    const sh = AMB.ships[i]; sh.x += sh.vx * dt; if (sh.x < -100 || sh.x > VW + 100) { AMB.ships.splice(i, 1); continue; }
+    const dir = Math.sign(sh.vx); g.save(); g.translate(sh.x, sh.y + Math.sin(t * 3 + i) * 4); g.scale(sh.s * dir, sh.s);
+    g.globalCompositeOperation = 'lighter'; const tr = g.createLinearGradient(-90, 0, -10, 0); tr.addColorStop(0, hexA(sh.c, 0)); tr.addColorStop(1, hexA(sh.c, 0.8)); g.fillStyle = tr; g.fillRect(-90, -3, 80, 6); drawGlow(g, sh.c, -12, 0, 14, 1); g.globalCompositeOperation = 'source-over';
+    g.fillStyle = '#2a1a5a'; g.strokeStyle = '#0b0420'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(22, 0); g.lineTo(-10, -10); g.lineTo(-4, 0); g.lineTo(-10, 10); g.closePath(); g.stroke(); g.fill();
+    g.fillStyle = sh.c; g.beginPath(); g.ellipse(6, -1, 6, 3, 0, 0, TAU); g.fill(); g.restore();
+  }
+}
+function podCount() { return SAVE.d.pods.reduce((a, b) => a + (b || 0), 0); }
+function rollPod() { let x = Math.random() * 100; for (let i = 0; i < POD.length; i++) { x -= POD[i].w; if (x <= 0) return i; } return 0; }
+function podRewards(r) {
+  const s = SAVE.d, out = [];
+  const locked = BRAWLERS.filter(b => !SAVE.own(b.id) && b.rar <= r + 2);
+  const pChance = [0.03, 0.06, 0.14, 0.3, 0.55, 1][r];
+  if (locked.length && Math.random() < pChance) {
+    const pick = locked.sort((a, b) => b.rar - a.rar)[Math.floor(Math.random() * Math.min(3, locked.length))];
+    SAVE.unlock(pick.id); out.push({ p: pick.id, t: `New pilot: ${pick.name}` }); AU.play('reveal', 4);
+  } else {
+    const roll = Math.random();
+    if (roll < 0.38) { const v = [70, 140, 280, 550, 1100, 2200][r]; s.cores += v; out.push({ k: 'cores', t: `+${v} Power Cores` }); }
+    else if (roll < 0.66) { const v = [80, 170, 340, 650, 1300, 2600][r]; s.signal += v; out.push({ k: 'signal', t: `+${v} Signal` }); }
+    else if (roll < 0.8 && r >= 1) { const v = [0, 10, 20, 40, 80, 150][r]; s.prisms += v; out.push({ k: 'prisms', t: `+${v} Prisms` }); }
+    else { const owned = BRAWLERS.filter(b => SAVE.own(b.id)); const b = owned[(Math.random() * owned.length) | 0]; const p = SAVE.pilot(b.id); const free = [1, 2, 3, 4].filter(i => !p.skins.includes(i));
+      if (free.length && r >= 2) { const sk = free[(Math.random() * free.length) | 0]; p.skins.push(sk); out.push({ p: b.id, s: sk, t: `${SKINS[sk].n} ${b.name} skin` }); }
+      else { const v = [120, 240, 480, 900, 1800, 3500][r]; s.flux += v; out.push({ k: 'flux', t: `+${v} Flux` }); } }
+  }
+  const bonus = [40, 70, 120, 200, 350, 600][r]; s.flux += bonus; out.push({ k: 'flux', t: `+${bonus} Flux` });
+  SAVE.save(); return out;
+}
+function grant(r) {
+  const s = SAVE.d;
+  if (r.k === 'pod') { s.pods[r.r] = (s.pods[r.r] || 0) + 1; UI.toast(`${POD[r.r].n} Nova Pod added`); }
+  else { s[r.k] += r.v; UI.toast(`+${r.v} ${{ flux: 'Flux', cores: 'Power Cores', signal: 'Signal', prisms: 'Prisms' }[r.k]}`); }
+  AU.play('coin'); AU.play('reveal', 2);
+}
+function pathClaimable() { const s = SAVE.d; let acc = 0, n = 0; PATH.forEach((t, i) => { acc += t.xp; if (s.xp >= acc) { if (!s.claimF.includes(i)) n++; if (s.prem && !s.claimP.includes(i)) n++; } }); return n; }
+function roadClaimable() { const s = SAVE.d, g = SAVE.glory(); return ROAD.filter((r, i) => g >= r.g && !s.road.includes(i)).length; }
+function rewTxt(r) { return r.k === 'pod' ? `${POD[r.r].n} Pod` : `${r.v} ${{ flux: 'Flux', cores: 'Cores', signal: 'Signal', prisms: 'Prisms' }[r.k]}`; }
+function rewIco(r) { return `<span class="ri" style="--c:${r.k === 'pod' ? POD[r.r].c : ''}">${ico(r.k)}</span>`; }
+let navI = 0; function navBtn(a, n, ic, badge) { return `<button class="nav pan slideL" style="--i:${navI++ % 5}" data-a="${a}"><span class="icw">${ico(ic)}</span><span>${n}</span>${badge ? `<i class="badge">${badge}</i>` : ''}</button>`; }
+function netPill() { const st = NET.status; const n = NET.lobbyPeers.length; return st === 'online' ? `<i class="dot on"></i>${n} online` : st === 'connecting' ? '<i class="dot"></i>Connecting' : '<i class="dot off"></i>Offline play'; }
+function atkDesc(d) {
+  const A = d.atk; const m = {
+    spread: `Fires ${A.n} photon pellets in a fan. Devastating up close.`, bolt: 'A single heavy bolt with long reach.', burst: `Rattles off ${A.n} quick shots in a line.`,
+    lob: `Lobs ${A.n > 1 ? A.n + ' charges' : 'a charge'} over walls that ${A.n > 1 ? 'explode' : 'explodes'} on landing.`, beam: 'An instant beam that pierces every enemy in line.', boom: 'Throws a glaive that pierces foes and returns.',
+    pierce: 'A lance that passes through every enemy it touches.', cone: 'A powerful close-range sweep.', flame: 'A short torrent of plasma that pierces.', chain: `Lightning that arcs to ${A.jumps} more enemies.`,
+    homing: `Releases ${A.n} seekers that curve toward targets.`, ricochet: `Bolts that bounce off walls up to ${A.bounce || 2} times.`, split: 'A shard that bursts into 3 fragments on impact.', wave: 'A wide, slow shockwave that passes through enemies.', mine: 'Places a hidden mine that detonates on contact.'
+  }; return m[A.k];
+}
+function modeIco(k) {
+  const c = { core: '<path d="M12 2l6 10-6 10-6-10z"/>', star: '<path d="M12 2l3 7 7 .6-5.4 4.6 1.7 7-6.3-3.9-6.3 3.9 1.7-7L2 9.6 9 9z"/>', beacon: '<path d="M12 3v4M5 8l3 2M19 8l-3 2"/><circle cx="12" cy="14" r="4"/><path d="M8 21h8"/>', ring: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>', target: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1"/>' }[MODES[k].ico];
+  return `<svg viewBox="0 0 24 24" class="svg">${c}</svg>`;
+}
+function ico(k) {
+  const P = {
+    flux: '<circle cx="12" cy="12" r="8" fill="#ffd23a" stroke="#fff6b0"/><path d="M12 7v10M9 9.5h4.5a2 2 0 010 4H9" stroke="#6a4a00" fill="none"/>',
+    cores: '<path d="M12 2l7 5v10l-7 5-7-5V7z" fill="#4dff9a" stroke="#d8ffe8"/><path d="M12 7l3 3-3 7-3-7z" fill="#0d4a2a"/>',
+    signal: '<circle cx="12" cy="17" r="2.5" fill="#3ad7ff"/><path d="M6 12a8.5 8.5 0 0112 0M3 8.5a13 13 0 0118 0" stroke="#3ad7ff" fill="none" stroke-width="2.2" stroke-linecap="round"/>',
+    prisms: '<path d="M12 2l8 7-8 13L4 9z" fill="#ff4dc4" stroke="#ffd0f0"/><path d="M4 9h16M12 2l-3 7 3 13 3-13z" stroke="#ffd0f0" fill="none" stroke-width=".8"/>',
+    pod: '<ellipse cx="12" cy="13" rx="8" ry="9" fill="#2a1a5a" stroke="#c04dff" stroke-width="1.8"/><path d="M5 12h14" stroke="#30f0ff" stroke-width="2"/><circle cx="12" cy="12" r="2.6" fill="#fff"/>',
+    pilots: '<circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7" fill="none" stroke="currentColor" stroke-width="2"/>',
+    shop: '<path d="M4 9h16l-1.5 11h-13z M8 9V6a4 4 0 018 0v3" fill="none" stroke="currentColor" stroke-width="2"/>',
+    path: '<path d="M4 20L10 12l4 4 6-10" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="20" cy="6" r="2" fill="currentColor"/>',
+    road: '<path d="M7 3h10v6a5 5 0 01-10 0zM12 14v4M8 21h8" fill="none" stroke="currentColor" stroke-width="2"/>',
+    online: '<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18" fill="none" stroke="currentColor" stroke-width="1.6"/>',
+    atk: '<path d="M4 20L18 6M14 4h6v6" fill="none" stroke="currentColor" stroke-width="2.4"/>',
+    star: '<path d="M12 2l3 7 7 .6-5.4 4.6 1.7 7-6.3-3.9-6.3 3.9 1.7-7L2 9.6 9 9z" fill="currentColor"/>',
+    xp: '<path d="M12 2l3 7 7 .6-5.4 4.6 1.7 7-6.3-3.9-6.3 3.9 1.7-7L2 9.6 9 9z" fill="#7dffef"/>',
+    gift: '<rect x="4" y="9" width="16" height="12" rx="2" fill="#c04dff"/><rect x="3" y="7" width="18" height="4" rx="1" fill="#ff4dc4"/><path d="M12 7v14" stroke="#ffd23a" stroke-width="2.5"/>',
+  };
+  return `<svg viewBox="0 0 24 24" class="ico">${P[k] || P.flux}</svg>`;
+}
+
+// ===================== POD OPENING FX =====================
+const POD_FX = {
+  r: 0, charge: 0, taps: 0, state: 'idle', t: 0, open: 0, maxTaps: 4,
+  start(r) { this.r = r; this.charge = 0; this.taps = 0; this.state = 'idle'; this.t = 0; this.open = 0; this.shake = 0; PARTS.length = 0; },
+  tap() {
+    if (this.state === 'done' || this.state === 'opening') return;
+    this.taps++; this.charge = 1; this.shake = 12; AU.play('charge', 1 + this.taps * 0.25);
+    const cx = VW / 2, cy = VH * 0.48; burst(cx, cy, POD[this.r].c, 18, 500, 0.6, 3); ring(cx, cy, POD[this.r].c, 140, 0.4, 6);
+    if (this.r < 5 && Math.random() < [0.42, 0.32, 0.24, 0.16, 0.1][this.r]) { this.r++; AU.play('reveal', this.r); ring(cx, cy, '#ffffff', 260, 0.6, 10); flash(cx, cy, POD[this.r].c, 300, 0.5); const el = document.getElementById('podr'); if (el) { el.textContent = POD[this.r].n + ' Pod'; el.style.color = POD[this.r].c; } }
+    if (this.taps >= this.maxTaps) { this.state = 'opening'; this.t = 0; }
+  },
+  draw(g, dt, t) {
+    this.t += dt; this.charge = Math.max(0, this.charge - dt * 3); this.shake = Math.max(0, this.shake - dt * 40);
+    updParts(dt);
+    const col = POD[this.r].c, cx = VW / 2 + (Math.random() - 0.5) * this.shake, cy = VH * 0.48 + (Math.random() - 0.5) * this.shake, s = Math.min(VW, VH) / 520;
+    g.fillStyle = 'rgba(5,1,15,0.5)'; g.fillRect(0, 0, VW, VH);
+    g.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 14; i++) { const a = i / 14 * TAU + t * 0.3; g.fillStyle = hexA(col, 0.05); g.beginPath(); g.moveTo(cx, cy); g.arc(cx, cy, Math.max(VW, VH), a, a + 0.12); g.closePath(); g.fill(); }
+    drawGlow(g, col, cx, cy, (180 + this.charge * 80 + Math.sin(t * 3) * 10) * s, 0.7);
+    g.globalCompositeOperation = 'source-over';
+    if (this.state === 'opening') {
+      const f = Math.min(1, this.t / 0.9);
+      if (f >= 1 && this.state !== 'done') { this.state = 'done'; AU.play('crack'); AU.play('reveal', this.r + 1); explosion(cx, cy, col, 160); flash(cx, cy, '#ffffff', 500, 0.6); UI.podReveal(this.r); }
+    }
+    if (this.state !== 'done') {
+      g.save(); g.translate(cx, cy); const pulse = 1 + this.charge * 0.12 + (this.state === 'opening' ? Math.min(1, this.t / 0.9) * 0.3 : 0); g.scale(s * pulse, s * pulse); g.rotate(Math.sin(t * 2) * 0.06 + (this.state === 'opening' ? (Math.random() - 0.5) * 0.2 : 0));
+      // pod body
+      const gr = g.createRadialGradient(-30, -40, 10, 0, 0, 120); gr.addColorStop(0, mixHex(col, '#ffffff', 0.5)); gr.addColorStop(0.5, mixHex(col, '#1a0a40', 0.4)); gr.addColorStop(1, '#0a0420');
+      g.fillStyle = gr; g.beginPath(); g.ellipse(0, 0, 90, 110, 0, 0, TAU); g.fill();
+      g.strokeStyle = col; g.lineWidth = 4; g.stroke();
+      g.globalCompositeOperation = 'lighter'; g.strokeStyle = hexA(col, 0.9); g.lineWidth = 5; g.beginPath(); g.ellipse(0, 0, 92, 24, 0, 0, TAU); g.stroke();
+      for (let i = 0; i < this.taps; i++) { g.strokeStyle = hexA('#ffffff', 0.8); g.lineWidth = 2; g.beginPath(); const a = i * 1.7; g.moveTo(Math.cos(a) * 20, Math.sin(a) * 20); g.lineTo(Math.cos(a) * 80, Math.sin(a) * 95); g.stroke(); }
+      drawGlow(g, '#ffffff', 0, 0, 40 + this.charge * 30, 1);
+      for (let i = 0; i < 3; i++) { const a = t * 1.5 + i * TAU / 3; drawGlow(g, col, Math.cos(a) * 130, Math.sin(a) * 40, 16, 1); }
+      g.globalCompositeOperation = 'source-over'; g.restore();
+      g.font = '700 14px "Russo One"'; g.textAlign = 'center'; g.fillStyle = 'rgba(255,255,255,0.7)'; g.fillText(`${this.maxTaps - this.taps} taps left`, VW / 2, cy + 160 * s);
+    }
+    drawParts(g, 0); drawParts(g, 1);
+  },
+};
