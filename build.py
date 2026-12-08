@@ -1,6 +1,6 @@
 import pathlib
 src = pathlib.Path('src')
-order = ['data.js','audio.js','gfx.js','game.js','ai.js','match.js','render.js','net.js','ui.js','main.js']
+order = ['data.js','audio.js','gfx.js','game.js','ai.js','match.js','render.js','net.js','ui.js','account.js','main.js']
 js = '\n'.join((src/f).read_text() for f in order)
 assert '</script' not in js.lower()
 css = (src/'style.css').read_text()

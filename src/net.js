@@ -113,7 +113,7 @@ const NET = {
     const P = {
       v: 1, nm: s.name.slice(0, 16), b: me.def.idx, lv: me.lvl, sk: me.skin, tc: me.tech || '', od: me.hasOD ? 1 : 0,
       p: [Math.round(me.x), Math.round(me.y), Math.round(me.aim * 100), Math.ceil(me.hp), me.maxHp, me.alive && !me.pending ? 1 : 0, Math.round(me.vx), Math.round(me.vy), Math.round(me.z || 0)],
-      f: st, sh: this.shots.map(x => x.r), dn: G.netDeath || 0, kb: G.killedBy || '', bo: me.bounty, k: me.kills,
+      f: st, sh: this.shots.map(x => x.r), dn: G.netDeath || 0, kb: G.killedBy || '', bo: me.bounty, k: me.kills, ch: me.chat ? [me.chat.i, me.chat.n] : 0,
     };
     if (G.host) {
       this.botShots = this.botShots.filter(x => G.t - x.t < 1.2).slice(-16);
@@ -162,6 +162,7 @@ const NET = {
     this.syncEnt(e, P.p, dt);
     const f = P.f | 0; e.st.shield = f & 1 ? 0.2 : 0; e.st.cloak = f & 2 ? 0.2 : 0; e.st.stun = f & 4 ? 0.2 : 0; e.st.slow = f & 8 ? 0.2 : 0; e.st.bubble = f & 16 ? 1 : 0; e.st.bubbleT = f & 16 ? 0.2 : 0; e.st.buff = f & 32 ? 0.2 : 0; e.odT = f & 64 ? 0.2 : 0; e.st.spawnProt = f & 128 ? 0.2 : 0;
     e.bounty = clamp(P.bo | 0, 0, 9); e.kills = P.k | 0;
+    if (Array.isArray(P.ch) && (P.ch[1] | 0) !== (e.chatN | 0)) { e.chatN = P.ch[1] | 0; if (e.chatN) e.chat = { i: clamp(P.ch[0] | 0, 0, QC.length - 1), t: G.t, n: e.chatN }; }
     // shots
     const last = this.lastSeen[p.peer] || 0; let mx = last;
     for (const r of (Array.isArray(P.sh) ? P.sh : [])) { if (!Array.isArray(r)) continue; const sq = r[0] | 0; if (sq <= last) continue; mx = Math.max(mx, sq); this.replay(e, r); }

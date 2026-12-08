@@ -337,12 +337,21 @@ function drawParts(g, layer) {
       case 'smoke': g.globalCompositeOperation = 'source-over'; g.fillStyle = hexA(p.c, a * 0.45); g.beginPath(); g.arc(p.x, p.y, p.s * (0.6 + f), 0, TAU); g.fill(); break;
       case 'debris': g.globalCompositeOperation = 'lighter'; g.save(); g.translate(p.x, p.y - p.z); g.rotate(p.rot); g.fillStyle = hexA(p.c, a); g.fillRect(-p.s / 2, -p.s / 2, p.s, p.s); g.restore(); break;
       case 'conf': g.globalCompositeOperation = 'source-over'; g.save(); g.translate(p.x, p.y); g.rotate(p.rot); g.scale(1, Math.cos(p.t * 6 + p.s)); g.fillStyle = p.c; g.globalAlpha = Math.min(1, a * 3); g.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); g.globalAlpha = 1; g.restore(); break;
+      case 'hstar': { g.globalCompositeOperation = 'source-over'; g.save(); g.translate(p.x, p.y); g.rotate(p.rot + p.t * 8); const r = p.s * (f < 0.2 ? f / 0.2 : 1 - (f - 0.2) * 0.8);
+        g.beginPath(); for (let i = 0; i < 8; i++) { const an = i / 8 * TAU, rad = i % 2 ? r * 0.38 : r; i ? g.lineTo(Math.cos(an) * rad, Math.sin(an) * rad) : g.moveTo(Math.cos(an) * rad, Math.sin(an) * rad); } g.closePath();
+        g.lineJoin = 'round'; g.strokeStyle = '#0b0420'; g.lineWidth = 3; g.stroke(); g.fillStyle = p.c; g.fill(); g.restore(); break; }
+      case 'ghost': { g.globalCompositeOperation = 'source-over'; g.save(); g.translate(p.x + Math.sin(p.t * 7) * 8, p.y); if (typeof G !== 'undefined' && G.flip) g.rotate(Math.PI); const sc2 = f < 0.15 ? f / 0.15 : 1; g.scale(sc2, sc2); g.globalAlpha = Math.min(1, a * 1.6);
+        g.beginPath(); g.moveTo(-18, 14); g.lineTo(-18, -6); g.arc(0, -6, 18, Math.PI, 0); g.lineTo(18, 14); for (let i = 0; i < 4; i++) g.quadraticCurveTo(13.5 - i * 9 + 2, 6 + (i % 2) * 2, 9 - i * 9, 14); g.closePath();
+        g.lineJoin = 'round'; g.strokeStyle = '#0b0420'; g.lineWidth = 4; g.stroke(); g.fillStyle = '#f4f0ff'; g.fill(); g.fillStyle = hexA(p.c, 0.35); g.fill();
+        g.strokeStyle = '#0b0420'; g.lineWidth = 2.5; for (const ex of [-7, 7]) { g.beginPath(); g.moveTo(ex - 3.5, -9); g.lineTo(ex + 3.5, -2); g.moveTo(ex + 3.5, -9); g.lineTo(ex - 3.5, -2); g.stroke(); }
+        g.beginPath(); g.ellipse(0, 5, 4, 2.5, 0, 0, TAU); g.stroke(); g.globalAlpha = 1; g.restore(); break; }
       case 'trail': g.globalCompositeOperation = 'lighter'; drawGlow(g, p.c, p.x, p.y, p.s * a, a * 0.7); break;
       case 'text': {
         g.globalCompositeOperation = 'source-over'; const sc = f < 0.15 ? 0.6 + f / 0.15 * 0.7 : 1.3 - Math.min(0.3, (f - 0.15) * 2);
         g.save(); g.translate(p.x, p.y); if (typeof G !== 'undefined' && G.flip) g.rotate(Math.PI);
-        g.font = `900 ${Math.round(p.s * sc)}px "Russo One", sans-serif`; g.textAlign = 'center'; g.lineWidth = 4; g.strokeStyle = hexA('#05010c', a); g.strokeText(p.txt, 0, 0);
-        g.fillStyle = hexA(p.c, a); g.fillText(p.txt, 0, 0); g.restore(); break;
+        g.rotate(-0.08); g.font = `${Math.round(p.s * sc * 1.05)}px Bungee, "Russo One", sans-serif`; g.textAlign = 'center'; g.lineJoin = 'round'; g.globalAlpha = Math.min(1, a * 2);
+        g.lineWidth = 7; g.strokeStyle = '#0b0420'; g.strokeText(p.txt, 0, 3); g.strokeText(p.txt, 0, 0);
+        g.fillStyle = p.c; g.fillText(p.txt, 0, 0); g.globalAlpha = 1; g.restore(); break;
       }
     }
   }

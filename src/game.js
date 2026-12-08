@@ -151,6 +151,7 @@ function hurt(t, amt, src, o = {}) {
   const mine = (src && src.local) || t.local;
   if (d > 0 && (mine || !G.net)) dmgText(t.x, t.y - 70, d, t.local ? '#ff3d6e' : o.crit ? '#ffd23a' : '#ffffff', o.crit || d > 1500);
   if (src && src.local) { AU.play('hit', 1, 0.8); }
+  if (d > 0 && (mine || Math.random() < 0.4)) for (let i = 0; i < (o.crit ? 4 : 2); i++) { const a = rnd(0, TAU), v = rnd(120, 260); addP({ k: 'hstar', x: t.x + rnd(-10, 10), y: t.y - 40 + rnd(-14, 14), vx: Math.cos(a) * v, vy: Math.sin(a) * v - 60, life: rnd(0.3, 0.5), c: o.crit ? '#ffd23a' : '#ffffff', s: rnd(6, 10) * (o.crit ? 1.4 : 1), drag: 5, rot: rnd(0, 3) }); }
   if (t.local && d > 0) { AU.play('hurt'); G.shake = Math.max(G.shake, Math.min(12, 3 + d / 300)); G.dmgFlash = 0.35; }
   // super / overdrive charge for attacker that this machine controls
   if (src && src.type === 'b' && src.auth && src !== t) {
@@ -178,12 +179,15 @@ function kill(t, src) {
   if (t.type === 'd') { if (t.k === 'turret') AU.play('explode', 0.6, 0.6); return; }
   if (t.decoy) return;
   AU.play(t.local ? 'die' : 'explode', 0.8, 0.7);
+  addP({ k: 'ghost', x: t.x, y: t.y - 40, vx: 0, vy: -70, life: 1.3, c: palOf(t.def, t.skin).c2 });
+  for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; addP({ k: 'hstar', x: t.x, y: t.y - 40, vx: Math.cos(a) * 300, vy: Math.sin(a) * 300, life: 0.6, c: col, s: 12, drag: 4, rot: a }); }
   t.deaths++; t.rsp = G.mode === 'orbit' ? 0 : 3.5;
   const killer = src && src.type === 'b' ? (src.owner || src) : null; t.lastKiller = killer ? killer.id : '';
   if (t.local) { G.killedBy = killer ? killer.id : null; G.netDeath = (G.netDeath || 0) + 1; }
   if (killer && killer !== t) {
     killer.kills++;
-    if (killer.local) { AU.play('kill'); G.myKillFlash = 1; koPopup(); }
+    if (killer.local) { AU.play('kill'); G.myKillFlash = 1; koPopup(); G.hitstop = 0.09; }
+    else if (killer.bot && Math.random() < 0.3) quickChat(killer, [0, 3, 5][Math.random() * 3 | 0]);
     pushFeed(killer, t);
   } else pushFeed(null, t);
   MODE_HOOK.onKill && MODE_HOOK.onKill(t, killer);
@@ -537,7 +541,7 @@ function updEnt(e, dt) {
 }
 function respawn(e) {
   e.alive = true; e.hp = e.maxHp; e.ammo = e.maxAmmo; e.x = e.spawn.x; e.y = e.spawn.y; e.st = { spawnProt: 2 }; e.dash = e.leap = null; e.z = 0; e.q = []; e.hist = [];
-  flash(e.x, e.y - 30, '#7dffef', 120, 0.5); ring(e.x, e.y, '#7dffef', 100, 0.5, 6);
+  flash(e.x, e.y - 30, '#7dffef', 120, 0.5); ring(e.x, e.y, '#7dffef', 100, 0.5, 6); spawnBeam(e);
 }
 function updDeploy(e, dt) {
   if (!e.alive) return;

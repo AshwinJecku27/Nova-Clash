@@ -2,12 +2,12 @@
 const T = 64; // tile size (world px)
 const RARITIES = [
   { n: 'Core', c: '#7fd8ff', cost: 0 },
-  { n: 'Rare', c: '#4dff9a', cost: 160 },
-  { n: 'Super Rare', c: '#3aa0ff', cost: 430 },
-  { n: 'Epic', c: '#c04dff', cost: 925 },
-  { n: 'Mythic', c: '#ff3d6e', cost: 1900 },
-  { n: 'Legendary', c: '#ffd23a', cost: 3800 },
-  { n: 'Cosmic', c: '#ffffff', cost: 5400 },
+  { n: 'Rare', c: '#4dff9a', cost: 100 },
+  { n: 'Super Rare', c: '#3aa0ff', cost: 250 },
+  { n: 'Epic', c: '#c04dff', cost: 500 },
+  { n: 'Mythic', c: '#ff3d6e', cost: 900 },
+  { n: 'Legendary', c: '#ffd23a', cost: 1600 },
+  { n: 'Cosmic', c: '#ffffff', cost: 2500 },
 ];
 const DIFFS = ['', 'Easy', 'Medium', 'Hard', 'Expert'];
 const DIFF_C = ['', '#4dff9a', '#3ad7ff', '#ff9d2e', '#ff3d6e'];
@@ -156,9 +156,9 @@ const BY_ID = Object.fromEntries(BRAWLERS.map(b => [b.id, b]));
 const UNLOCK_ORDER = BRAWLERS.slice().sort((a, b) => a.rar - b.rar || a.idx - b.idx);
 
 // power level costs: [cores, flux] to go from L to L+1 (index L-1)
-const UPG = [[20,20],[30,35],[50,75],[80,140],[130,290],[210,480],[340,800],[550,1250],[890,1875],[1440,2800]];
+const UPG = [[10,10],[20,25],[30,45],[50,85],[80,160],[120,260],[180,420],[280,650],[420,950],[650,1400]];
 const TECH_LVL = 7, MOD_LVL = 8, TRAIT_LVL = 9, OD_LVL = 11;
-const TECH_COST = 1000, MOD_COST = 1000, TRAIT_COST = 2000, OD_COST = 5000;
+const TECH_COST = 500, MOD_COST = 600, TRAIT_COST = 1000, OD_COST = 2200;
 
 const MODES = {
   rush:   { n: 'Core Rush', d: 'Grab 10 energy cores and hold them for 15 seconds.', c: '#c04dff', team: 3, t: 150, ico: 'core' },
@@ -181,7 +181,7 @@ const PATH = [];
 for (let i = 1; i <= 30; i++) {
   const f = i % 10 === 0 ? { k: 'pod', r: 3 } : i % 5 === 0 ? { k: 'signal', v: 120 } : i % 3 === 0 ? { k: 'cores', v: 60 + i * 4 } : i % 2 ? { k: 'flux', v: 120 + i * 15 } : { k: 'pod', r: 1 };
   const p = i % 10 === 0 ? { k: 'prisms', v: 60 } : i % 4 === 0 ? { k: 'pod', r: 4 } : i % 3 === 0 ? { k: 'signal', v: 250 } : { k: 'flux', v: 300 + i * 25 };
-  PATH.push({ xp: 150 + i * 20, f, p });
+  PATH.push({ xp: 110 + i * 12, f, p });
 }
 // Rank road milestones (total glory)
 const ROAD = [];
@@ -192,10 +192,10 @@ for (let i = 1; i <= 40; i++) {
 }
 // Nova pod rarities
 const POD = [
-  { n: 'Rare', c: '#4dff9a', w: 50 },
-  { n: 'Super Rare', c: '#3aa0ff', w: 28 },
-  { n: 'Epic', c: '#c04dff', w: 15 },
-  { n: 'Mythic', c: '#ff3d6e', w: 5 },
-  { n: 'Legendary', c: '#ffd23a', w: 1.8 },
-  { n: 'Cosmic', c: '#ffffff', w: 0.2 },
+  { n: 'Rare', c: '#4dff9a', w: 44 },
+  { n: 'Super Rare', c: '#3aa0ff', w: 30 },
+  { n: 'Epic', c: '#c04dff', w: 17 },
+  { n: 'Mythic', c: '#ff3d6e', w: 6 },
+  { n: 'Legendary', c: '#ffd23a', w: 2.5 },
+  { n: 'Cosmic', c: '#ffffff', w: 0.5 },
 ];

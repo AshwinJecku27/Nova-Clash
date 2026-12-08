@@ -11,8 +11,14 @@ A neon sci-fi arena brawler, 3v3 and battle royale, playable in the browser. It'
   - Nova Pods with evolving rarity
   - Power levels 1–11, with Tech (P7), Mods (P8), Traits (P9) and Overdrive (P11)
   - Starpath (free and premium tracks), Rank Road, daily shop and daily missions
+- **Accounts:** sign in with a username and password to keep your progress.
+  - Saves are encrypted in the browser with a key made from your password (PBKDF2 → AES-GCM). The password itself is never stored or sent.
+  - In the claude.ai version, saves sync to the cloud, so you can sign in from any device, and there's a global leaderboard.
+  - Elsewhere (GitHub Pages, opening the file directly), accounts are kept on that device.
+- **Daily rewards:** a 7-day login streak calendar, a free supply drop every 4 hours, a first-win-of-the-day pod, a win-streak Glory bonus, and a pod meter (every 2 wins earns a pod).
 - **Multiplayer:** shared online arenas when played as a claude.ai artifact (it uses the artifact `room` capability).
-- **Presentation:** procedural cartoon art, VS intros, KO-streak popups, a synthwave music sequencer and WebAudio SFX. Plays on desktop and touch.
+- **Quick chat:** keys 1–6 or the chat button. Bots talk back too.
+- **Presentation:** procedural cartoon art, VS intros, KO-streak popups, hit-stop and slow-mo finishers, spawn beams, KO ghosts, level-up celebrations, a synthwave music sequencer and WebAudio SFX. Plays on desktop and touch.
 
 ## Build
 ```bash
