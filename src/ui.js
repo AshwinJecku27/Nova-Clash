@@ -481,7 +481,7 @@ const UI = {
     drawAmbient(g, dt, t);
     if (this.scr === 'pod') { POD_FX.draw(g, dt, t); return; }
     if (this.scr !== 'home' && this.scr !== 'title') {
-      g.fillStyle = 'rgba(5,1,15,0.4)'; g.fillRect(0, 0, VW, VH);
+      g.fillStyle = 'rgba(5,1,15,0.2)'; g.fillRect(0, 0, VW, VH);
       if (this.scr === 'results' && this.confT > 0) { this.confT -= dt; for (let i = 0; i < 4; i++) addP({ k: 'conf', x: Math.random() * VW, y: -20, vx: rnd(-60, 60), vy: rnd(80, 200), life: rnd(2.5, 4), c: ['#30f0ff', '#ff3df2', '#ffd23a', '#4dff9a', '#ffffff'][Math.random() * 5 | 0], s: rnd(6, 12), rot: rnd(0, 6), vr: rnd(-8, 8) }); }
       updParts(dt); drawParts(g, 1); return;
     }

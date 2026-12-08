@@ -125,106 +125,141 @@ function endMatch(win) {
 
 // ===================== MAP GRAPHICS =====================
 const MG = { floor: null, wallTop: null, wallFront: null, crystal: null, fog: [], temp: null };
+const THEMES = {
+  hunt:    { a: '#8f96e8', b: '#9aa1f0', line: '#6e74cc', top: '#c9b8ff', front: '#7a62d8', side: '#4e3aa6', neon: '#ffd23a', edge: '#5a48b8', bush: ['#3fe6b4', '#1fa982', '#a8ffe0'], spore: '#ff6ad5' },
+  rush:    { a: '#7fcfd8', b: '#8bd8e0', line: '#5cabb8', top: '#e0b8ff', front: '#9a62dc', side: '#5e34a8', neon: '#c04dff', edge: '#3f8a9a', bush: ['#6ce86e', '#36aa48', '#c8ffb4'], spore: '#ffd23a' },
+  uplink:  { a: '#8cb4f2', b: '#98bef8', line: '#6a92d4', top: '#b8e8ff', front: '#4f8ad8', side: '#2e5aa8', neon: '#30f0ff', edge: '#3e6ab8', bush: ['#45e0c8', '#1fa596', '#aafff0'], spore: '#ff8a3d' },
+  orbit:   { a: '#c9a0dc', b: '#d3abe4', line: '#a67fbe', top: '#ffc0d8', front: '#d0608e', side: '#8e3462', neon: '#ff3d6e', edge: '#8a5aa8', bush: ['#5ee88a', '#2aa860', '#c4ffd2'], spore: '#ffe14d' },
+  practice:{ a: '#9fb0cc', b: '#aabad6', line: '#7f90ae', top: '#d0e0ff', front: '#6a84b8', side: '#435a8a', neon: '#4dff9a', edge: '#5a6a92', bush: ['#4de89a', '#22a86a', '#b8ffd8'], spore: '#ff6ad5' },
+};
+const WH = 44; // wall height (2.5D)
 function buildMapGfx() {
-  const m = G.map, W = m.W * T, H = m.H * T, R = mulberry(m.seed * 13 + 5);
-  const c = mkCanvas(W + 160, H + 220), g = c.getContext('2d'); g.translate(80, 80);
-  const isSolo = G.mode === 'orbit';
-  // platform underside (thickness)
-  const under = g.createLinearGradient(0, H, 0, H + 110); under.addColorStop(0, '#2a1450'); under.addColorStop(1, 'rgba(10,4,30,0)');
-  g.fillStyle = under; g.fillRect(-10, H - 4, W + 20, 120);
-  for (let i = 0; i < 12; i++) { g.globalCompositeOperation = 'lighter'; drawGlow(g, i % 2 ? '#30f0ff' : '#ff3df2', (i + 0.5) / 12 * W, H + 30, 50, 0.35); g.globalCompositeOperation = 'source-over'; }
+  const m = G.map, W = m.W * T, H = m.H * T, R = mulberry(m.seed * 13 + 5), th = THEMES[G.mode] || THEMES.hunt; MG.th = th;
+  const c = mkCanvas(W + 160, H + 240), g = c.getContext('2d'); g.translate(80, 80);
+  const isSolo = G.mode === 'orbit', INKC = '#0b0420';
+  const at = (x, y) => (x < 0 || y < 0 || x >= m.W || y >= m.H) ? 3 : m.t[y * m.W + x];
+  // platform thickness (2.5D slab)
+  const ED = 70; let gr = g.createLinearGradient(0, H, 0, H + ED); gr.addColorStop(0, th.edge); gr.addColorStop(1, mixHex(th.edge, '#000000', 0.55));
+  g.fillStyle = INKC; rr(g, -8, H - 10, W + 16, ED + 18, 18); g.fill();
+  g.fillStyle = gr; rr(g, -4, H - 6, W + 8, ED + 10, 14); g.fill();
+  g.fillStyle = hexA('#ffffff', 0.18); g.fillRect(0, H + 2, W, 4);
+  for (let i = 0; i < Math.floor(W / 128); i++) { const x = 64 + i * 128; g.fillStyle = mixHex(th.edge, '#000000', 0.35); rr(g, x - 30, H + 18, 60, 26, 8); g.fill(); g.fillStyle = th.neon; rr(g, x - 20, H + 28, 40, 6, 3); g.fill(); }
+  // ink lip around the deck
+  g.fillStyle = INKC; rr(g, -6, -6, W + 12, H + 12, 14); g.fill();
   // floor tiles
   for (let y = 0; y < m.H; y++) for (let x = 0; x < m.W; x++) {
-    const v = m.t[y * m.W + x], px = x * T, py = y * T;
-    if (v === 3) continue;
-    const zone = isSolo ? 0.5 : y / m.H;
-    const base = isSolo ? '#150c33' : mixHex('#0d1640', '#2a0c2e', 1 - zone);
-    g.fillStyle = ((x + y) & 1) ? base : mixHex(base, '#ffffff', 0.025); g.fillRect(px, py, T, T);
-    // panel bevel
-    g.fillStyle = 'rgba(255,255,255,0.035)'; g.fillRect(px + 2, py + 2, T - 4, 2);
-    g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(px + 2, py + T - 4, T - 4, 2);
-    g.strokeStyle = 'rgba(120,200,255,0.07)'; g.lineWidth = 1; g.strokeRect(px + 0.5, py + 0.5, T - 1, T - 1);
+    const v = m.t[y * m.W + x], px = x * T, py = y * T; if (v === 3) continue;
+    const base = ((x + y) & 1) ? th.a : th.b; g.fillStyle = base; g.fillRect(px, py, T, T);
+    g.fillStyle = 'rgba(255,255,255,0.22)'; g.fillRect(px + 3, py + 3, T - 6, 3); g.fillRect(px + 3, py + 3, 3, T - 6);
+    g.fillStyle = 'rgba(30,10,80,0.10)'; g.fillRect(px + 3, py + T - 6, T - 6, 3); g.fillRect(px + T - 6, py + 3, 3, T - 6);
+    g.strokeStyle = th.line; g.lineWidth = 2; g.strokeRect(px + 1, py + 1, T - 2, T - 2);
     const r = R();
-    if (r < 0.08) { g.fillStyle = 'rgba(0,0,0,0.3)'; for (let i = 0; i < 4; i++) g.fillRect(px + 16, py + 18 + i * 8, 32, 3); }
-    else if (r < 0.14) { g.globalCompositeOperation = 'lighter'; g.fillStyle = hexA(R() < 0.5 ? '#30f0ff' : '#ff3df2', 0.25); g.fillRect(px + 10, py + T / 2 - 1, T - 20, 2); g.globalCompositeOperation = 'source-over'; }
-    else if (r < 0.2) { g.fillStyle = 'rgba(255,255,255,0.05)'; for (const [a, b] of [[8, 8], [T - 8, 8], [8, T - 8], [T - 8, T - 8]]) { g.beginPath(); g.arc(px + a, py + b, 2, 0, TAU); g.fill(); } }
+    if (r < 0.06) { g.fillStyle = hexA(th.line, 0.9); rr(g, px + 14, py + 16, 36, 32, 7); g.fill(); g.fillStyle = mixHex(th.line, '#000000', 0.35); for (let i = 0; i < 4; i++) g.fillRect(px + 19, py + 21 + i * 6, 26, 3); }
+    else if (r < 0.14) { g.fillStyle = hexA(th.line, 0.75); for (const [a, b] of [[10, 10], [T - 10, 10], [10, T - 10], [T - 10, T - 10]]) { g.beginPath(); g.arc(px + a, py + b, 3, 0, TAU); g.fill(); } }
+    else if (r < 0.19) { g.strokeStyle = hexA(th.line, 0.8); g.lineWidth = 2.5; g.beginPath(); for (let i = 0; i <= 6; i++) { const an = i / 6 * TAU, q = 15; i ? g.lineTo(px + T / 2 + Math.cos(an) * q, py + T / 2 + Math.sin(an) * q) : g.moveTo(px + T / 2 + Math.cos(an) * q, py + T / 2 + Math.sin(an) * q); } g.stroke(); }
+    else if (r < 0.23) { g.fillStyle = hexA('#ffffff', 0.25); g.beginPath(); g.arc(px + T / 2, py + T / 2, 5, 0, TAU); g.fill(); }
   }
-  // circuit lines
-  g.globalCompositeOperation = 'lighter';
-  for (let i = 0; i < m.W * m.H / 18; i++) {
-    let x = (R() * m.W | 0) * T + T / 2, y = (R() * m.H | 0) * T + T / 2; const col = R() < 0.5 ? '#30f0ff' : '#c04dff';
-    g.strokeStyle = hexA(col, 0.12); g.lineWidth = 2; g.beginPath(); g.moveTo(x, y);
-    for (let s = 0; s < 4; s++) { if (R() < 0.5) x += (R() < 0.5 ? -1 : 1) * T; else y += (R() < 0.5 ? -1 : 1) * T; g.lineTo(x, y); }
-    g.stroke(); g.fillStyle = hexA(col, 0.4); g.beginPath(); g.arc(x, y, 3, 0, TAU); g.fill();
+  // team zones
+  if (false) for (const [tm, y0] of [[0, H - 4 * T], [1, 0]]) {
+    const col = tm === 0 ? '#3aa0ff' : '#ff3d6e'; g.fillStyle = hexA(col, 0.16); g.fillRect(0, y0, W, 4 * T);
+    g.save(); g.beginPath(); g.rect(0, y0, W, 4 * T); g.clip(); g.strokeStyle = hexA(col, 0.12); g.lineWidth = 14; for (let i = -10; i < W / 40 + 10; i++) { g.beginPath(); g.moveTo(i * 40, y0); g.lineTo(i * 40 + 4 * T, y0 + 4 * T); g.stroke(); } g.restore();
+    const ly = tm === 0 ? y0 : y0 + 4 * T; g.strokeStyle = INKC; g.lineWidth = 7; g.beginPath(); g.moveTo(0, ly); g.lineTo(W, ly); g.stroke(); g.strokeStyle = col; g.lineWidth = 4; g.setLineDash([22, 14]); g.stroke(); g.setLineDash([]);
   }
-  // team zones / center emblem
+  // centre emblem
   const cx = W / 2, cy = H / 2;
-  if (!isSolo) {
-    for (const [tm, yy] of [[0, H - 2.5 * T], [1, 2.5 * T]]) { const col = tm === 0 ? '#3aa0ff' : '#ff3d6e'; drawGlow(g, col, cx, yy, 260, 0.25); g.strokeStyle = hexA(col, 0.35); g.lineWidth = 3; g.setLineDash([12, 10]); g.beginPath(); g.arc(cx, yy + (tm ? -T : T), 2.2 * T, 0, TAU); g.stroke(); g.setLineDash([]); }
+  g.fillStyle = hexA(th.line, 0.35); g.beginPath(); g.arc(cx, cy, 150, 0, TAU); g.fill();
+  g.strokeStyle = INKC; g.lineWidth = 8; g.beginPath(); g.arc(cx, cy, 150, 0, TAU); g.stroke(); g.strokeStyle = th.neon; g.lineWidth = 4; g.stroke();
+  g.strokeStyle = hexA('#ffffff', 0.5); g.lineWidth = 3; g.setLineDash([14, 12]); g.beginPath(); g.arc(cx, cy, 118, 0, TAU); g.stroke(); g.setLineDash([]);
+  for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; g.fillStyle = INKC; g.beginPath(); g.arc(cx + Math.cos(a) * 150, cy + Math.sin(a) * 150, 8, 0, TAU); g.fill(); g.fillStyle = '#ffffff'; g.beginPath(); g.arc(cx + Math.cos(a) * 150, cy + Math.sin(a) * 150, 4.5, 0, TAU); g.fill(); }
+  // void holes: show space below, with a cartoon depth wall on the far edge
+  for (let y = 0; y < m.H; y++) for (let x = 0; x < m.W; x++) {
+    if (m.t[y * m.W + x] !== 3) continue; const px = x * T, py = y * T; g.clearRect(px, py, T, T);
   }
-  const ec = G.mode === 'uplink' ? '#30f0ff' : G.mode === 'rush' ? '#c04dff' : G.mode === 'hunt' ? '#ffd23a' : '#ff3d6e';
-  g.strokeStyle = hexA(ec, 0.4); g.lineWidth = 3;
-  for (let i = 0; i < 3; i++) { g.beginPath(); g.arc(cx, cy, 50 + i * 34, 0, TAU); g.stroke(); }
-  for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; g.beginPath(); g.moveTo(cx + Math.cos(a) * 130, cy + Math.sin(a) * 130); g.lineTo(cx + Math.cos(a) * 150, cy + Math.sin(a) * 150); g.stroke(); }
-  drawGlow(g, ec, cx, cy, 200, 0.3);
-  g.globalCompositeOperation = 'source-over';
-  // void tiles: cut + rim
   for (let y = 0; y < m.H; y++) for (let x = 0; x < m.W; x++) {
     if (m.t[y * m.W + x] !== 3) continue; const px = x * T, py = y * T;
-    g.clearRect(px, py, T, T);
-    const nb = (dx, dy) => { const nx = x + dx, ny = y + dy; return nx >= 0 && ny >= 0 && nx < m.W && ny < m.H && m.t[ny * m.W + nx] !== 3; };
-    g.globalCompositeOperation = 'lighter'; g.fillStyle = hexA('#30f0ff', 0.8);
-    if (nb(0, -1)) { g.fillRect(px, py, T, 3); const gr = g.createLinearGradient(0, py, 0, py + 40); gr.addColorStop(0, 'rgba(60,20,120,0.9)'); gr.addColorStop(1, 'rgba(20,5,50,0)'); g.globalCompositeOperation = 'source-over'; g.fillStyle = gr; g.fillRect(px, py + 3, T, 40); g.globalCompositeOperation = 'lighter'; g.fillStyle = hexA('#30f0ff', 0.8); }
-    if (nb(0, 1)) g.fillRect(px, py + T - 3, T, 3);
-    if (nb(-1, 0)) g.fillRect(px, py, 3, T);
-    if (nb(1, 0)) g.fillRect(px + T - 3, py, 3, T);
-    g.globalCompositeOperation = 'source-over';
+    if (at(x, y - 1) !== 3) { const gg = g.createLinearGradient(0, py, 0, py + 46); gg.addColorStop(0, th.edge); gg.addColorStop(1, hexA(th.edge, 0)); g.fillStyle = gg; g.fillRect(px, py, T, 46); }
+    g.fillStyle = INKC;
+    if (at(x, y - 1) !== 3) g.fillRect(px - 2, py - 2, T + 4, 5);
+    if (at(x, y + 1) !== 3) g.fillRect(px - 2, py + T - 3, T + 4, 5);
+    if (at(x - 1, y) !== 3) g.fillRect(px - 2, py - 2, 5, T + 4);
+    if (at(x + 1, y) !== 3) g.fillRect(px + T - 3, py - 2, 5, T + 4);
   }
-  // outer rim
-  g.globalCompositeOperation = 'lighter'; g.strokeStyle = hexA('#30f0ff', 0.9); g.lineWidth = 3; g.strokeRect(-1, -1, W + 2, H + 2);
-  g.strokeStyle = hexA('#ff3df2', 0.4); g.lineWidth = 8; g.strokeRect(-6, -6, W + 12, H + 12);
-  g.globalCompositeOperation = 'source-over';
-  MG.floor = c;
-  // wall sprites
-  const WH = 30;
-  const wt = mkCanvas(T, T + WH), wg = wt.getContext('2d');
-  let gr = wg.createLinearGradient(0, 0, 0, T); gr.addColorStop(0, '#4a3a8a'); gr.addColorStop(1, '#2a1f5a'); wg.fillStyle = gr; rr(wg, 1, 1, T - 2, T - 2, 6); wg.fill();
-  wg.strokeStyle = 'rgba(255,255,255,0.12)'; wg.lineWidth = 1; rr(wg, 8, 8, T - 16, T - 16, 4); wg.stroke();
-  wg.globalCompositeOperation = 'lighter'; wg.strokeStyle = hexA('#30f0ff', 0.8); wg.lineWidth = 2; rr(wg, 1.5, 1.5, T - 3, T - 3, 6); wg.stroke();
-  wg.fillStyle = hexA('#ff3df2', 0.6); wg.fillRect(T / 2 - 8, T / 2 - 1.5, 16, 3); wg.globalCompositeOperation = 'source-over';
-  MG.wallTop = wt;
-  const wf = mkCanvas(T, WH), fg = wf.getContext('2d');
-  gr = fg.createLinearGradient(0, 0, 0, WH); gr.addColorStop(0, '#1d1440'); gr.addColorStop(1, '#0b0620'); fg.fillStyle = gr; fg.fillRect(0, 0, T, WH);
-  fg.globalCompositeOperation = 'lighter'; fg.fillStyle = hexA('#30f0ff', 0.5); fg.fillRect(6, WH - 8, T - 12, 2); fg.fillStyle = hexA('#30f0ff', 0.9); fg.fillRect(0, 0, T, 1.5);
-  for (let i = 0; i < 3; i++) { fg.fillStyle = hexA('#ff3df2', 0.5); fg.fillRect(12 + i * 16, 8, 6, 6); }
-  MG.wallFront = wf;
-  // crystal sprite
-  const cr = mkCanvas(T, T + 40), cg = cr.getContext('2d'); cg.translate(T / 2, T + 26);
-  cg.globalCompositeOperation = 'lighter'; drawGlow(cg, '#62f6ff', 0, -30, 50, 0.6);
-  for (let i = 0; i < 5; i++) {
-    const ox = (i - 2) * 11, h = 40 + Math.sin(i * 2.1) * 14 + (i === 2 ? 18 : 0), w = 9 + (i === 2 ? 4 : 0);
-    const cgr = cg.createLinearGradient(ox, -h, ox, 0); cgr.addColorStop(0, 'rgba(220,255,255,0.95)'); cgr.addColorStop(1, 'rgba(60,160,255,0.35)');
-    cg.fillStyle = cgr; cg.beginPath(); cg.moveTo(ox - w, 0); cg.lineTo(ox - w * 0.6, -h * 0.75); cg.lineTo(ox, -h); cg.lineTo(ox + w * 0.6, -h * 0.75); cg.lineTo(ox + w, 0); cg.closePath(); cg.fill();
-    cg.strokeStyle = 'rgba(255,255,255,0.7)'; cg.lineWidth = 1; cg.stroke();
+  // baked soft wall shadows (light from the top-left)
+  g.fillStyle = 'rgba(30,12,90,0.26)';
+  for (let y = 0; y < m.H; y++) for (let x = 0; x < m.W; x++) if (m.t[y * m.W + x] === 1) { rr(g, x * T + 10, y * T + 8, T, T, 12); g.fill(); }
+  MG.floor = c; MG.floors = {};
+  MG.strips = [null, null];
+  // crystal sprite (cartoon, breakable)
+  const cr = mkCanvas(T + 20, T + 50), cg = cr.getContext('2d'); cg.translate((T + 20) / 2, T + 40);
+  cg.fillStyle = 'rgba(30,12,90,0.25)'; cg.beginPath(); cg.ellipse(4, -2, 32, 11, 0, 0, TAU); cg.fill();
+  const CR = [[-17, 44, 11, -0.25], [17, 48, 11, 0.22], [0, 66, 14, 0]];
+  for (const pass of [0, 1]) for (const [ox, h, w, lean] of CR) {
+    cg.save(); cg.translate(ox, -4); cg.rotate(lean);
+    cg.beginPath(); cg.moveTo(-w, 0); cg.lineTo(-w, -h * 0.72); cg.lineTo(0, -h); cg.lineTo(w, -h * 0.72); cg.lineTo(w, 0); cg.closePath();
+    if (!pass) { cg.lineJoin = 'round'; cg.strokeStyle = '#0b0420'; cg.lineWidth = 7; cg.stroke(); }
+    else {
+      const cgr = cg.createLinearGradient(-w, 0, w, 0); cgr.addColorStop(0, '#9ff6ff'); cgr.addColorStop(0.5, '#4fd2ff'); cgr.addColorStop(1, '#2a7ee0'); cg.fillStyle = cgr; cg.fill();
+      cg.fillStyle = 'rgba(255,255,255,0.75)'; cg.beginPath(); cg.moveTo(-w + 3, -4); cg.lineTo(-w + 3, -h * 0.7); cg.lineTo(-1, -h + 6); cg.lineTo(-w * 0.2, -h * 0.65); cg.lineTo(-w * 0.2, -4); cg.closePath(); cg.fill();
+      cg.strokeStyle = 'rgba(20,60,140,0.5)'; cg.lineWidth = 2; cg.beginPath(); cg.moveTo(w * 0.35, -4); cg.lineTo(w * 0.35, -h * 0.7); cg.stroke();
+    }
+    cg.restore();
   }
   MG.crystal = cr;
   // temp wall
-  const tw = mkCanvas(T, T + WH), tg = tw.getContext('2d');
-  tg.globalCompositeOperation = 'lighter'; tg.fillStyle = hexA('#7dffef', 0.28); rr(tg, 2, 2, T - 4, T + WH - 4, 6); tg.fill(); tg.strokeStyle = hexA('#7dffef', 0.95); tg.lineWidth = 2.5; rr(tg, 2, 2, T - 4, T + WH - 4, 6); tg.stroke();
-  for (let i = 0; i < 6; i++) { tg.fillStyle = hexA('#ffffff', 0.15); tg.fillRect(6, 10 + i * 14, T - 12, 2); }
+  const tw = mkCanvas(T + 8, T + WH + 8), tg = tw.getContext('2d'); tg.translate(4, 4);
+  tg.fillStyle = INKC; rr(tg, -3, -3, T + 6, T + WH + 6, 12); tg.fill();
+  tg.fillStyle = 'rgba(125,255,239,0.55)'; rr(tg, 0, 0, T, T, 10); tg.fill(); tg.fillStyle = 'rgba(60,190,200,0.75)'; rr(tg, 0, T - 10, T, WH + 10, 10); tg.fill();
+  tg.fillStyle = 'rgba(255,255,255,0.5)'; rr(tg, 6, 5, T - 12, 6, 3); tg.fill(); for (let i = 0; i < 4; i++) { tg.fillStyle = 'rgba(255,255,255,0.18)'; tg.fillRect(6, 18 + i * 12, T - 12, 3); }
   MG.temp = tw;
-  // fog sprites (nebula reeds)
+  // bushes: fluffy cartoon nebula-moss clumps
   MG.fog = [];
+  const PUFF = [[-20, -54, 20], [14, -60, 22], [-32, -34, 19], [0, -40, 25], [30, -34, 19], [-22, -16, 19], [18, -14, 20]];
   for (let v = 0; v < 3; v++) {
-    const f = mkCanvas(T + 30, T + 50), fgc = f.getContext('2d'); const Rf = mulberry(v * 99 + 1); fgc.translate(15, 50);
-    fgc.fillStyle = 'rgba(40,10,70,0.85)'; rr(fgc, 0, 4, T, T - 6, 16); fgc.fill();
-    for (let i = 0; i < 16; i++) {
-      const bx = 4 + Rf() * (T - 8), by = T - 4 - Rf() * (T - 16), h = 34 + Rf() * 30, lean = (Rf() - 0.5) * 20;
-      const col = Rf() < 0.5 ? '#b04dff' : Rf() < 0.5 ? '#2affc8' : '#ff4dc4';
-      const bgr = fgc.createLinearGradient(bx, by, bx + lean, by - h); bgr.addColorStop(0, 'rgba(30,8,60,1)'); bgr.addColorStop(0.6, hexA(col, 0.75)); bgr.addColorStop(1, hexA(col, 0.95));
-      fgc.fillStyle = bgr; fgc.beginPath(); fgc.moveTo(bx - 5, by); fgc.quadraticCurveTo(bx + lean * 0.3, by - h * 0.6, bx + lean, by - h); fgc.quadraticCurveTo(bx + lean * 0.4 + 3, by - h * 0.5, bx + 5, by); fgc.fill();
-      fgc.globalCompositeOperation = 'lighter'; drawGlow(fgc, col, bx + lean, by - h, 8, 0.8); fgc.globalCompositeOperation = 'source-over';
-    }
+    const f = mkCanvas(T + 60, T + 70), q = f.getContext('2d'), Rf = mulberry(v * 77 + 3); q.translate((T + 60) / 2, T + 62);
+    const pf = PUFF.map(([x, y, r]) => [x + (Rf() - 0.5) * 8, y + (Rf() - 0.5) * 8, r * (0.9 + Rf() * 0.2)]);
+    const col = v === 2 ? mixHex(th.bush[0], '#ffffff', 0.12) : v === 1 ? mixHex(th.bush[0], th.bush[1], 0.25) : th.bush[0];
+    q.fillStyle = 'rgba(20,10,60,0.28)'; q.beginPath(); q.ellipse(4, -4, 44, 14, 0, 0, TAU); q.fill();
+    q.fillStyle = INKC; for (const [x, y, r] of pf) { q.beginPath(); q.arc(x, y, r + 4, 0, TAU); q.fill(); }
+    q.fillStyle = th.bush[1]; for (const [x, y, r] of pf) { q.beginPath(); q.arc(x, y, r, 0, TAU); q.fill(); }
+    q.fillStyle = col; for (const [x, y, r] of pf) { q.beginPath(); q.arc(x - 1, y - 4, r - 3, 0, TAU); q.fill(); }
+    q.fillStyle = th.bush[2]; for (const [x, y, r] of pf) { q.beginPath(); q.ellipse(x - r * 0.35, y - r * 0.45, r * 0.38, r * 0.24, -0.5, 0, TAU); q.fill(); }
+    q.strokeStyle = hexA(th.bush[1], 0.9); q.lineWidth = 2.5; q.lineCap = 'round';
+    for (const [x, y, r] of pf) { q.beginPath(); q.arc(x + r * 0.2, y + r * 0.1, r * 0.5, 0.3, 1.3); q.stroke(); }
+    for (let i = 0; i < 3; i++) { const p = pf[(i * 3 + v) % pf.length], sx = p[0] + (Rf() - 0.5) * p[2], sy = p[1] + (Rf() - 0.5) * p[2] * 0.6;
+      q.fillStyle = INKC; q.beginPath(); q.arc(sx, sy, 6, 0, TAU); q.fill(); q.fillStyle = th.spore; q.beginPath(); q.arc(sx, sy, 4, 0, TAU); q.fill(); q.fillStyle = '#ffffff'; q.beginPath(); q.arc(sx - 1.3, sy - 1.3, 1.5, 0, TAU); q.fill(); }
     MG.fog.push(f);
   }
+}
+// merged 2.5D wall blocks, one strip per row (built lazily per camera orientation)
+function wallStrips(flip) {
+  if (MG.strips[flip ? 1 : 0]) return MG.strips[flip ? 1 : 0];
+  const m = G.map, th = MG.th, INKC = '#0b0420', out = [];
+  const isW = (x, y) => { if (flip) { x = m.W - 1 - x; y = m.H - 1 - y; } return x >= 0 && y >= 0 && x < m.W && y < m.H && m.t[y * m.W + x] === 1; };
+  for (let y = 0; y < m.H; y++) {
+    let x0 = 99999, x1 = -1; for (let x = 0; x < m.W; x++) if (isW(x, y)) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); }
+    if (x1 < 0) continue;
+    const P = 10, ox = x0 * T - P, oy = y * T - WH - P, c = mkCanvas((x1 - x0 + 1) * T + P * 2, T + WH + P * 2), g = c.getContext('2d'); g.translate(-ox, -oy);
+    const py = y * T, E = 9;
+    // ink silhouette
+    g.fillStyle = INKC;
+    for (let x = x0; x <= x1; x++) if (isW(x, y)) { const px = x * T, fb = !isW(x, y + 1); rr(g, px - 3.5 - (isW(x - 1, y) ? E : 0), py - WH - 3.5 - (isW(x, y - 1) ? E : 0), T + 7 + (isW(x - 1, y) ? E : 0) + (isW(x + 1, y) ? E : 0), T + 7 + (isW(x, y - 1) ? E : 0) - (fb ? 0 : WH), 12); g.fill(); }
+    // front faces
+    for (let x = x0; x <= x1; x++) if (isW(x, y) && !isW(x, y + 1)) {
+      const px = x * T, l = isW(x - 1, y) ? E : 0, r = isW(x + 1, y) ? E : 0, fy = py + T - WH - 12;
+      const gr = g.createLinearGradient(0, fy, 0, py + T); gr.addColorStop(0, th.front); gr.addColorStop(1, th.side); g.fillStyle = gr; rr(g, px - l, fy, T + l + r, WH + 12, 9); g.fill();
+      g.fillStyle = hexA('#000000', 0.16); g.fillRect(px - l, py + T - 9, T + l + r, 6);
+      g.fillStyle = INKC; rr(g, px + 10, py + T - WH + 14, T - 20, 9, 4.5); g.fill(); g.fillStyle = th.neon; rr(g, px + 12, py + T - WH + 16, T - 24, 5, 2.5); g.fill();
+      g.fillStyle = hexA(INKC, 0.35); g.fillRect(px + T - 1.5, fy + 14, 2, WH - 14);
+    }
+    // top faces
+    for (let x = x0; x <= x1; x++) if (isW(x, y)) {
+      const px = x * T, l = isW(x - 1, y) ? E : 0, r = isW(x + 1, y) ? E : 0, u = isW(x, y - 1) ? E : 0, d = isW(x, y + 1) ? E : 0, ty = py - WH;
+      const gr = g.createLinearGradient(0, ty, 0, ty + T); gr.addColorStop(0, mixHex(th.top, '#ffffff', 0.25)); gr.addColorStop(1, th.top); g.fillStyle = gr; rr(g, px - l, ty - u, T + l + r, T + u + d, 11); g.fill();
+      if (!u) { g.fillStyle = 'rgba(255,255,255,0.55)'; rr(g, px + 6 - (l ? 6 : 0), ty + 5, T - 12 + (l ? 6 : 0) + (r ? 6 : 0), 5, 2.5); g.fill(); }
+      g.strokeStyle = hexA(th.front, 0.45); g.lineWidth = 2.5; rr(g, px + 10, ty + 12, T - 20, T - 22, 7); g.stroke();
+      if (((x * 7 + y * 13) & 3) === 0) { g.fillStyle = INKC; g.beginPath(); g.arc(px + T / 2, ty + T / 2 - 4, 7, 0, TAU); g.fill(); g.fillStyle = th.neon; g.beginPath(); g.arc(px + T / 2, ty + T / 2 - 4, 4, 0, TAU); g.fill(); }
+    }
+    out.push({ y, c, ox, oy });
+  }
+  return (MG.strips[flip ? 1 : 0] = out);
 }

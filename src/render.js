@@ -31,18 +31,20 @@ function renderGame(g, dt) {
   const hw = VW / 2 / CAM.z + 140, hh = VH / 2 / CAM.z + 140;
   const vx0 = CAM.x - hw, vx1 = CAM.x + hw, vy0 = CAM.y - hh, vy1 = CAM.y + hh;
   drawRocks(g);
-  g.drawImage(MG.floor, -80, -80);
+  g.drawImage(floorFor(), -80, -80);
   drawRim(g);
   drawGround(g, vx0, vy0, vx1, vy1);
   drawParts(g, 0);
   // sorted pass
   const list = [];
   const tx0 = Math.max(0, Math.floor(vx0 / T)), tx1 = Math.min(m.W - 1, Math.floor(vx1 / T)), ty0 = Math.max(0, Math.floor(vy0 / T)), ty1 = Math.min(m.H - 1, Math.floor(vy1 / T));
-  for (let y = ty0; y <= ty1; y++) for (let x = tx0; x <= tx1; x++) { const v = m.t[y * m.W + x]; if (v === 1 || v === 4 || v === 5) list.push({ y: (y + 1) * T - (flip ? T : 0), w: v, tx: x, ty: y }); }
+  for (let y = ty0; y <= ty1; y++) for (let x = tx0; x <= tx1; x++) { const v = m.t[y * m.W + x]; if (v === 4 || v === 5) list.push({ y: (y + 1) * T - (flip ? T : 0), w: v, tx: x, ty: y }); }
+  for (const s of wallStrips(flip)) { const wy = flip ? m.H - 1 - s.y : s.y; if (wy < ty0 - 1 || wy > ty1 + 1) continue; list.push({ y: (wy + 1) * T - (flip ? T : 0), strip: s }); }
   for (const e of G.ents) { if (e.x < vx0 || e.x > vx1 || e.y < vy0 || e.y > vy1) continue; if (!e.alive) continue; list.push({ y: e.y, e }); }
   list.sort((a, b) => flip ? b.y - a.y : a.y - b.y);
   for (const it of list) {
-    if (it.w) drawWall(g, it.tx, it.ty, it.w, flip);
+    if (it.strip) drawStrip(g, it.strip, flip);
+    else if (it.w) drawWall(g, it.tx, it.ty, it.w, flip);
     else drawEnt(g, it.e);
   }
   drawFog(g, tx0, tx1, ty0, ty1, flip);
@@ -74,6 +76,18 @@ function drawRim(g) {
     drawGlow(g, i % 2 ? '#30f0ff' : '#ff3df2', x, y, 26, 0.9);
   }
   g.globalCompositeOperation = 'source-over';
+}
+function floorFor() {
+  if (G.mode === 'orbit' || !G.me) return MG.floor;
+  const tm = G.me.team; MG.floors = MG.floors || {}; if (MG.floors[tm]) return MG.floors[tm];
+  const base = MG.floor, c = mkCanvas(base.width, base.height), g = c.getContext('2d'); g.drawImage(base, 0, 0); g.translate(80, 80);
+  const m = G.map, W = m.W * T, H = m.H * T;
+  for (const [zt, y0] of [[0, H - 4 * T], [1, 0]]) {
+    const col = zt === tm ? '#3aa0ff' : '#ff3d6e'; g.fillStyle = hexA(col, 0.17); g.fillRect(0, y0, W, 4 * T);
+    g.save(); g.beginPath(); g.rect(0, y0, W, 4 * T); g.clip(); g.strokeStyle = 'rgba(255,255,255,0.16)'; g.lineWidth = 12; for (let i = -12; i < W / 48 + 4; i++) { g.beginPath(); g.moveTo(i * 48, y0); g.lineTo(i * 48 + 4 * T, y0 + 4 * T); g.stroke(); } g.restore();
+    const ly = zt === 0 ? y0 : y0 + 4 * T; g.strokeStyle = '#0b0420'; g.lineWidth = 7; g.beginPath(); g.moveTo(0, ly); g.lineTo(W, ly); g.stroke(); g.strokeStyle = col; g.lineWidth = 4; g.setLineDash([22, 14]); g.stroke(); g.setLineDash([]);
+  }
+  return (MG.floors[tm] = c);
 }
 function drawGround(g, vx0, vy0, vx1, vy1) {
   const m = G.map, cx = m.W * T / 2, cy = m.H * T / 2, t = G.t;
@@ -146,10 +160,15 @@ function drawGround(g, vx0, vy0, vx1, vy1) {
   for (const e of G.ents) if (e.alive && (e.type !== 'b' || drawableFor(e))) { g.beginPath(); g.ellipse(e.x, e.y, e.r * (e.z ? 0.7 : 1.05), e.r * 0.42, 0, 0, TAU); g.fill(); }
 }
 function drawableFor(e) { return e.type !== 'b' || visibleTo(e, G.me.team); }
+function drawStrip(g, s, flip) {
+  if (!flip) { g.drawImage(s.c, s.ox, s.oy); return; }
+  const m = G.map, W = m.W * T, H = m.H * T, cx = W - (s.ox + s.c.width / 2), cy = H - (s.oy + s.c.height / 2);
+  g.save(); g.translate(cx, cy); g.rotate(Math.PI); g.drawImage(s.c, -s.c.width / 2, -s.c.height / 2); g.restore();
+}
 function drawWall(g, x, y, v, flip) {
   const px = x * T, py = y * T, m = G.map;
-  if (v === 4) { upright(g, px + T / 2, py + T / 2, () => g.drawImage(MG.crystal, px, py - 40 + 6)); return; }
-  if (v === 5) { upright(g, px + T / 2, py + T / 2, () => { g.globalAlpha = 0.85 + Math.sin(G.t * 8) * 0.1; g.drawImage(MG.temp, px, py - 30); g.globalAlpha = 1; }); return; }
+  if (v === 4) { upright(g, px + T / 2, py + T / 2, () => g.drawImage(MG.crystal, px - 10, py + T - (T + 40) - 2)); return; }
+  if (v === 5) { upright(g, px + T / 2, py + T / 2, () => { g.globalAlpha = 0.85 + Math.sin(G.t * 8) * 0.1; g.drawImage(MG.temp, px - 4, py - WH - 4); g.globalAlpha = 1; }); return; }
   const below = flip ? (y > 0 ? m.t[(y - 1) * m.W + x] : 0) : (y < m.H - 1 ? m.t[(y + 1) * m.W + x] : 0);
   if (!flip) { if (below !== 1) g.drawImage(MG.wallFront, px, py + T - 30); g.drawImage(MG.wallTop, px, py - 30); if ((x * 7 + y * 13) % 6 === 0) { const on = Math.sin(G.t * 4 + x + y) > 0; g.globalCompositeOperation = 'lighter'; drawGlow(g, (x + y) % 2 ? '#ff3df2' : '#30f0ff', px + T / 2, py - 2, on ? 22 : 10, on ? 1 : 0.4); g.globalCompositeOperation = 'source-over'; } }
   else { g.save(); g.translate(px + T / 2, py + T / 2); g.rotate(Math.PI); if (below !== 1) g.drawImage(MG.wallFront, -T / 2, T / 2 - 30); g.drawImage(MG.wallTop, -T / 2, -T / 2 - 30); g.restore(); }
@@ -157,13 +176,14 @@ function drawWall(g, x, y, v, flip) {
 function drawFog(g, tx0, tx1, ty0, ty1, flip) {
   const m = G.map, my = G.me;
   const allies = G.ents.filter(e => e.type === 'b' && e.alive && e.team === my.team);
-  for (let y = ty0; y <= ty1; y++) for (let x = tx0; x <= tx1; x++) {
+  for (let yy = ty0; yy <= ty1; yy++) for (let x = tx0; x <= tx1; x++) {
+    const y = flip ? ty1 - (yy - ty0) : yy;
     if (m.t[y * m.W + x] !== 2) continue;
     const px = x * T + T / 2, py = y * T + T / 2;
     let a = 1; for (const e of allies) { const d = Math.hypot(e.x - px, e.y - py); if (d < 1.9 * T) a = Math.min(a, 0.28 + d / (1.9 * T) * 0.5); }
     g.globalAlpha = a;
-    const sw = Math.sin(G.t * 1.6 + x * 0.7 + y * 0.3) * 0.06;
-    g.save(); g.translate(px, py + T / 2); if (flip) g.rotate(Math.PI); g.transform(1, 0, sw, 1, 0, 0); g.drawImage(MG.fog[(x * 7 + y * 3) % 3], -T / 2 - 15, -T - 50 + 4); g.restore();
+    const sw = Math.sin(G.t * 1.8 + x * 0.9 + y * 0.4) * 0.07, near = a < 1 ? 1 : 0, sq = 1 + Math.sin(G.t * 2.4 + x + y * 1.3) * 0.025 + near * Math.sin(G.t * 14) * 0.03;
+    g.save(); g.translate(px, py + T / 2 - 2); if (flip) g.rotate(Math.PI); g.transform(1, 0, sw, 1, 0, 0); g.scale(1 / sq, sq); const fs = MG.fog[(x * 7 + y * 3) % 3]; g.drawImage(fs, -fs.width / 2, -(T + 62)); g.restore();
   }
   g.globalAlpha = 1;
 }
@@ -187,6 +207,7 @@ function drawEnt(g, e) {
     g.globalAlpha = alpha;
     const z = e.z || 0; g.translate(0, -z);
     const aim = G.flip ? e.aim + Math.PI : e.aim;
+    const lean = clamp((e.vx || 0) / 900, -1, 1) * 0.14 * (G.flip ? -1 : 1); if (lean) g.rotate(lean); g.scale(1.14, 1.14);
     if (e.flashT > 0) g.filter = 'brightness(2.6)';
     drawFigure(g, e.def, pal, aim, G.t + (e.idn || (e.idn = Math.random() * 10)), e.mv, { fire: e.fire, hit: Math.max(0, e.flashT) * 6 });
     g.filter = 'none'; g.globalAlpha = 1;
@@ -205,10 +226,14 @@ function drawEnt(g, e) {
 function hexPath(g, x, y, r, t) { g.beginPath(); for (let i = 0; i <= 6; i++) { const a = i / 6 * TAU + t * 0.5; const px = x + Math.cos(a) * r, py = y + Math.sin(a) * r * 1.1; i ? g.lineTo(px, py) : g.moveTo(px, py); } g.closePath(); }
 function drawCrate(g, e) {
   g.save(); g.translate(e.x, e.y); if (e.flashT > 0) { g.filter = 'brightness(2)'; e.flashT -= 0.016; }
-  g.fillStyle = '#2a1f5a'; rr(g, -26, -50, 52, 50, 8); g.fill();
-  g.fillStyle = '#4a3a8a'; rr(g, -26, -58, 52, 18, 6); g.fill();
-  g.globalCompositeOperation = 'lighter'; g.strokeStyle = hexA('#4dff9a', 0.9); g.lineWidth = 2; rr(g, -26, -58, 52, 58, 8); g.stroke();
-  g.fillStyle = hexA('#4dff9a', 0.6 + Math.sin(G.t * 4) * 0.3); g.fillRect(-14, -32, 28, 4); drawGlow(g, '#4dff9a', 0, -30, 30, 0.5);
+  const hp = e.hp / e.maxHp, wob = e.flashT > 0 ? Math.sin(G.t * 70) * 3 : 0; g.translate(wob, 0);
+  g.fillStyle = '#0b0420'; rr(g, -33, -72, 66, 76, 14); g.fill();
+  let cg = g.createLinearGradient(0, -36, 0, 2); cg.addColorStop(0, '#3fc28a'); cg.addColorStop(1, '#1f7a5a'); g.fillStyle = cg; rr(g, -29, -38, 58, 38, 10); g.fill();
+  cg = g.createLinearGradient(0, -68, 0, -34); cg.addColorStop(0, '#b8ffd8'); cg.addColorStop(1, '#5fe0a6'); g.fillStyle = cg; rr(g, -29, -68, 58, 36, 10); g.fill();
+  g.fillStyle = 'rgba(255,255,255,0.6)'; rr(g, -22, -63, 44, 5, 2.5); g.fill();
+  g.fillStyle = '#0b0420'; rr(g, -9, -58, 18, 18, 5); g.fill(); g.fillStyle = '#ffd23a'; g.beginPath(); g.moveTo(2, -55); g.lineTo(-4, -48); g.lineTo(1, -48); g.lineTo(-2, -42); g.lineTo(5, -50); g.lineTo(0, -50); g.closePath(); g.fill();
+  g.fillStyle = '#0b0420'; rr(g, -22, -24, 44, 9, 4.5); g.fill(); g.fillStyle = hp > 0.5 ? '#4dff9a' : hp > 0.25 ? '#ffd23a' : '#ff3d6e'; rr(g, -20, -22, 40 * hp, 5, 2.5); g.fill();
+  g.globalCompositeOperation = 'lighter'; drawGlow(g, '#4dff9a', 0, -50, 34, 0.35 + Math.sin(G.t * 4) * 0.15);
   g.filter = 'none'; g.globalCompositeOperation = 'source-over'; g.restore();
 }
 function drawTurret(g, e) {
@@ -220,6 +245,9 @@ function drawTurret(g, e) {
   g.restore();
 }
 function drawProjs(g) {
+  g.globalCompositeOperation = 'lighter';
+  g.globalCompositeOperation = 'source-over'; g.fillStyle = 'rgba(30,12,90,0.28)';
+  for (const p of G.projs) if (p.kind !== 'mineArmed' && p.kind !== 'lob' && p.kind !== 'flame') { g.beginPath(); g.ellipse(p.x, p.y + (G.flip ? -24 : 24), Math.max(6, p.r || 8) * 1.1, Math.max(3, p.r || 8) * 0.45, 0, 0, TAU); g.fill(); }
   g.globalCompositeOperation = 'lighter';
   for (const p of G.projs) {
     if (p.kind === 'mineArmed') continue;
@@ -427,7 +455,7 @@ function drawHUD(g, dt) {
   G.dmgFlash = Math.max(0, (G.dmgFlash || 0) - dt * 1.5);
   const low = me.alive ? clamp(1 - me.hp / me.maxHp / 0.35, 0, 1) : 0;
   if (low > 0 || G.dmgFlash > 0) { const a = Math.max(low * (0.35 + Math.sin(G.t * 6) * 0.12), G.dmgFlash); const gr = g.createRadialGradient(VW / 2, VH / 2, Math.min(VW, VH) * 0.3, VW / 2, VH / 2, Math.max(VW, VH) * 0.75); gr.addColorStop(0, 'rgba(255,0,60,0)'); gr.addColorStop(1, `rgba(255,0,60,${a})`); g.fillStyle = gr; g.fillRect(0, 0, VW, VH); }
-  const vg = g.createRadialGradient(VW / 2, VH / 2, Math.min(VW, VH) * 0.45, VW / 2, VH / 2, Math.max(VW, VH) * 0.8); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(3,0,12,0.55)'); g.fillStyle = vg; g.fillRect(0, 0, VW, VH);
+  const vg = g.createRadialGradient(VW / 2, VH / 2, Math.min(VW, VH) * 0.45, VW / 2, VH / 2, Math.max(VW, VH) * 0.8); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(3,0,12,0.28)'); g.fillStyle = vg; g.fillRect(0, 0, VW, VH);
   const sc = Math.min(1, VW / 900) * 0.25 + 0.75;
   // ---- top score panel ----
   g.save(); g.translate(VW / 2, 12);
@@ -501,10 +529,10 @@ function drawMinimap(g, sc) {
   if (VW < 520) return;
   if (!G.miniC || G.mapDirty) {
     const c = G.miniC || mkCanvas(m.W * 4, m.H * 4); const mg = c.getContext('2d'); mg.clearRect(0, 0, c.width, c.height);
-    for (let y = 0; y < m.H; y++) for (let x = 0; x < m.W; x++) { const v = m.t[y * m.W + x]; mg.fillStyle = v === 1 ? '#5a4aa8' : v === 2 ? '#5a1a7a' : v === 3 ? 'rgba(0,0,0,0)' : v === 4 ? '#62f6ff' : v === 5 ? '#7dffef' : '#1a1040'; mg.fillRect(x * 4, y * 4, 4, 4); }
+    for (let y = 0; y < m.H; y++) for (let x = 0; x < m.W; x++) { const v = m.t[y * m.W + x]; const th = MG.th || {}; mg.fillStyle = v === 1 ? (th.front || '#5a4aa8') : v === 2 ? (th.bush ? th.bush[1] : '#5a1a7a') : v === 3 ? 'rgba(0,0,0,0)' : v === 4 ? '#62f6ff' : v === 5 ? '#7dffef' : (th.a || '#1a1040'); mg.fillRect(x * 4, y * 4, 4, 4); }
     G.miniC = c; G.mapDirty = false;
   }
-  g.save(); g.globalAlpha = 0.85; g.fillStyle = 'rgba(8,3,24,0.7)'; rr(g, x0 - 4, y0 - 4, w + 8, h + 8, 8); g.fill(); g.beginPath(); g.rect(x0, y0, w, h); g.clip();
+  g.save(); g.globalAlpha = 0.92; g.fillStyle = '#0b0420'; rr(g, x0 - 4, y0 - 4, w + 8, h + 8, 8); g.fill(); g.beginPath(); g.rect(x0, y0, w, h); g.clip();
   if (G.flip) { g.translate(x0 + w, y0 + h); g.rotate(Math.PI); g.translate(-x0, -y0); }
   g.drawImage(G.miniC, x0, y0, w, h);
   for (const e of G.ents) { if (!e.alive || e.type !== 'b' || !visibleTo(e, G.me.team)) continue; g.fillStyle = teamCol(e); g.beginPath(); g.arc(x0 + e.x / T * s, y0 + e.y / T * s, e === G.me ? 3.5 : 2.5, 0, TAU); g.fill(); }

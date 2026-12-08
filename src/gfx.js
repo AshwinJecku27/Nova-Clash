@@ -310,9 +310,11 @@ function ring(x, y, col, r = 100, life = 0.4, w = 6) { addP({ k: 'ring', x, y, r
 function flash(x, y, col, r = 60, life = 0.18) { addP({ k: 'flash', x, y, r, life, c: col }); }
 function smoke(x, y, n = 6, col = '#2a1a44') { for (let i = 0; i < n; i++) addP({ k: 'smoke', x: x + rnd(-15, 15), y: y + rnd(-15, 15), vx: rnd(-40, 40), vy: rnd(-60, -10), life: rnd(0.6, 1.2), c: col, s: rnd(14, 28) }); }
 function dmgText(x, y, v, col, big) { addP({ k: 'text', x: x + rnd(-10, 10), y, vy: -90, life: 0.9, txt: String(v), c: col, s: big ? 30 : 22 }); }
+function puff(x, y, col, s = 1) { for (let i = 0; i < 3; i++) { const a = rnd(0, TAU); addP({ k: 'puff', x: x + Math.cos(a) * 6 * s, y: y + Math.sin(a) * 6 * s, vx: Math.cos(a) * 60 * s, vy: Math.sin(a) * 60 * s - 20, life: rnd(0.22, 0.32), c: col, s: rnd(9, 14) * s, drag: 6 }); } }
 function explosion(x, y, col, r) {
   flash(x, y, '#ffffff', r * 0.9, 0.12); flash(x, y, col, r * 1.6, 0.35); ring(x, y, col, r * 1.2, 0.4, 8); ring(x, y, '#ffffff', r * 0.8, 0.25, 3);
-  burst(x, y, col, 22, r * 4, 0.6, 4); burst(x, y, '#ffffff', 8, r * 3, 0.35, 2.5); smoke(x, y, 6);
+  burst(x, y, col, 22, r * 4, 0.6, 4); burst(x, y, '#ffffff', 8, r * 3, 0.35, 2.5);
+  for (let i = 0; i < 7; i++) { const a = i / 7 * TAU + rnd(-0.3, 0.3), d = r * rnd(0.2, 0.5); addP({ k: 'cloud', x: x + Math.cos(a) * d, y: y + Math.sin(a) * d * 0.7, vx: Math.cos(a) * r * 1.6, vy: Math.sin(a) * r * 1.1 - 40, life: rnd(0.5, 0.8), c: col, s: r * rnd(0.28, 0.4), drag: 4 }); }
   for (let i = 0; i < 6; i++) { const a = Math.random() * TAU, s = rnd(150, 400); addP({ k: 'debris', x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, z: 0, vz: rnd(200, 420), life: rnd(0.6, 1), c: col, s: rnd(3, 6), rot: rnd(0, 6) }); }
 }
 function updParts(dt) {
@@ -337,6 +339,13 @@ function drawParts(g, layer) {
       case 'smoke': g.globalCompositeOperation = 'source-over'; g.fillStyle = hexA(p.c, a * 0.45); g.beginPath(); g.arc(p.x, p.y, p.s * (0.6 + f), 0, TAU); g.fill(); break;
       case 'debris': g.globalCompositeOperation = 'lighter'; g.save(); g.translate(p.x, p.y - p.z); g.rotate(p.rot); g.fillStyle = hexA(p.c, a); g.fillRect(-p.s / 2, -p.s / 2, p.s, p.s); g.restore(); break;
       case 'conf': g.globalCompositeOperation = 'source-over'; g.save(); g.translate(p.x, p.y); g.rotate(p.rot); g.scale(1, Math.cos(p.t * 6 + p.s)); g.fillStyle = p.c; g.globalAlpha = Math.min(1, a * 3); g.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); g.globalAlpha = 1; g.restore(); break;
+      case 'puff': { g.globalCompositeOperation = 'source-over'; const r = p.s * (0.5 + f * 0.9); g.globalAlpha = Math.min(1, a * 2); g.fillStyle = '#0b0420'; g.beginPath(); g.arc(p.x, p.y, r + 3, 0, TAU); g.fill(); g.fillStyle = f < 0.3 ? '#ffffff' : mixHex('#ffffff', p.c, 0.5); g.beginPath(); g.arc(p.x, p.y, r, 0, TAU); g.fill(); g.globalAlpha = 1; break; }
+      case 'cloud': { g.globalCompositeOperation = 'source-over'; const r = p.s * (0.6 + Math.sqrt(f) * 0.7); g.globalAlpha = Math.min(1, a * 1.8);
+        g.fillStyle = '#0b0420'; g.beginPath(); g.arc(p.x, p.y, r + 4, 0, TAU); g.fill(); g.fillStyle = f < 0.15 ? '#fff6c8' : mixHex(mixHex(p.c, '#ffffff', 0.45), '#8a7ab8', clamp((f - 0.15) * 1.6, 0, 1)); g.beginPath(); g.arc(p.x, p.y, r, 0, TAU); g.fill();
+        g.fillStyle = 'rgba(255,255,255,0.45)'; g.beginPath(); g.arc(p.x - r * 0.3, p.y - r * 0.35, r * 0.35, 0, TAU); g.fill(); g.globalAlpha = 1; break; }
+      case 'mflash': { g.globalCompositeOperation = 'source-over'; g.save(); g.translate(p.x, p.y); g.rotate(p.a + (typeof G !== 'undefined' && G.flip ? 0 : 0)); const s = p.s * (1 - f * 0.4);
+        g.beginPath(); for (let i = 0; i < 10; i++) { const an = i / 10 * TAU, rad = (i % 2 ? 0.45 : 1) * s * (i === 0 ? 1.6 : 1); i ? g.lineTo(Math.cos(an) * rad, Math.sin(an) * rad * 0.8) : g.moveTo(Math.cos(an) * rad, Math.sin(an) * rad * 0.8); } g.closePath();
+        g.lineJoin = 'round'; g.strokeStyle = '#0b0420'; g.lineWidth = 3.5; g.stroke(); g.fillStyle = '#ffffff'; g.fill(); g.fillStyle = hexA(p.c, 0.8); g.beginPath(); g.arc(0, 0, s * 0.35, 0, TAU); g.fill(); g.restore(); break; }
       case 'hstar': { g.globalCompositeOperation = 'source-over'; g.save(); g.translate(p.x, p.y); g.rotate(p.rot + p.t * 8); const r = p.s * (f < 0.2 ? f / 0.2 : 1 - (f - 0.2) * 0.8);
         g.beginPath(); for (let i = 0; i < 8; i++) { const an = i / 8 * TAU, rad = i % 2 ? r * 0.38 : r; i ? g.lineTo(Math.cos(an) * rad, Math.sin(an) * rad) : g.moveTo(Math.cos(an) * rad, Math.sin(an) * rad); } g.closePath();
         g.lineJoin = 'round'; g.strokeStyle = '#0b0420'; g.lineWidth = 3; g.stroke(); g.fillStyle = p.c; g.fill(); g.restore(); break; }

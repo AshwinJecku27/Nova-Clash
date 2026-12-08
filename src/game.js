@@ -219,7 +219,7 @@ function fireAtk(e, ang, dist, seed) {
   const mx = e.x + Math.cos(ang) * 30, my = e.y - 24 + Math.sin(ang) * 30;
   const vol = e.local ? 1 : 0.35 * soundFalloff(e);
   AU.play(A.k === 'pierce' ? 'bolt' : A.k === 'ricochet' || A.k === 'split' ? 'bolt' : A.k, 0.9 + R() * 0.2, vol);
-  flash(mx, my, col, 34, 0.1);
+  flash(mx, my, col, 34, 0.1); addP({ k: 'mflash', x: mx, y: my, a: ang, life: 0.08, c: col, s: 18 + (A.r || 8) });
   const straight = (a, extra) => addProj(Object.assign({}, base, { x: e.x, y: e.y - 24, vx: Math.cos(a) * A.v, vy: Math.sin(a) * A.v, r: A.r, dmg: A.dmg * dm, life: rng / A.v, kind: 'shot' }, extra || {}));
   switch (A.k) {
     case 'spread': for (let i = 0; i < A.n; i++) { const a = ang + (i / (A.n - 1) - 0.5) * A.sp + (R() - 0.5) * 0.04; straight(a, { life: rng / A.v * (0.92 + R() * 0.1) }); } break;
@@ -326,7 +326,7 @@ function updProjs(dt) {
           if (bx) p.vx *= -1; if (by) p.vy *= -1; if (!bx && !by) { p.vx *= -1; p.vy *= -1; }
           p.hit.clear(); burst(p.x, p.y, p.col, 6, 200, 0.25); AU.play('hit', 1.5, 0.2);
         } else {
-          dead = true; burst(p.x, p.y, p.col, 6, 200, 0.25);
+          dead = true; burst(p.x, p.y, p.col, 6, 200, 0.25); puff(p.x, p.y, p.col, 0.8);
           if (p.crystal) breakCrystal(nx, ny + 24, 60);
           if (p.split) splitProj(p);
           if (p.boomAoe) { explosion(p.x, p.y + 24, p.col, p.boomAoe); aoe(p.x, p.y + 24, p.boomAoe, p.dmg, p.owner, p.team, p.col, { ch: p.ch, crystal: p.crystal }); AU.play('explode', 1, 0.6); }
@@ -343,7 +343,7 @@ function updProjs(dt) {
           p.hit.add(t);
           let dmg = p.dmg; if (p.kind === 'flame' || p.fall) dmg *= 1 - Math.min(0.4, p.t * 0.6);
           hurt(t, dmg, p.owner, { ch: p.ch, kb: p.kb ? { x: p.vx / Math.hypot(p.vx, p.vy) * p.kb, y: p.vy / Math.hypot(p.vx, p.vy) * p.kb } : null, stun: p.stun, slow: p.slow });
-          burst(p.x, p.y, p.col, 7, 260, 0.3, 3); flash(p.x, p.y, p.col, 30, 0.1);
+          burst(p.x, p.y, p.col, 7, 260, 0.3, 3); flash(p.x, p.y, p.col, 30, 0.1); puff(p.x, p.y, p.col, 1);
           if (p.kind === 'chain' && p.jumps > 0) chainZap(p, t);
           if (p.split) splitProj(p, t);
           if (p.boomAoe) { explosion(p.x, p.y + 24, p.col, p.boomAoe); aoe(p.x, p.y + 24, p.boomAoe, p.dmg * 0.6, p.owner, p.team, p.col, { ch: 0, crystal: p.crystal }); AU.play('explode', 1, 0.6); }
