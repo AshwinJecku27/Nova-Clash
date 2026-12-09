@@ -28,10 +28,18 @@ function drawPortrait(cv, def, skin, opt = {}) {
     const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, mixHex(pal.c1, '#0a0420', 0.75)); gr.addColorStop(1, '#07021a'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
     g.globalCompositeOperation = 'lighter'; drawGlow(g, pal.c2, w / 2, h * 0.55, w * 0.6, 0.5); g.globalCompositeOperation = 'source-over';
   }
-  const s = h / 105; g.save(); g.translate(w / 2, h * 0.92); g.scale(s, s);
-  if (opt.locked) g.filter = 'brightness(0.15) saturate(0)';
-  drawFigure(g, def, pal, -0.4, opt.t || 0.5, 0, {}); g.restore(); g.filter = 'none';
+  // the figure itself is a 3D render read back from the GPU, so draw each one once and reuse it
+  const key = def.id + '|' + skin + '|' + (opt.locked ? 1 : 0) + '|' + w + 'x' + h + (R3.ok && R3.pr ? '3' : '2');
+  let c = PORTS.get(key);
+  if (!c) {
+    c = mkCanvas(w, h); const q = c.getContext('2d'), s = h / 105; q.save(); q.translate(w / 2, h * 0.92); q.scale(s, s);
+    if (opt.locked) q.filter = 'brightness(0.15) saturate(0)';
+    try { drawFigure(q, def, pal, -0.4, 0.5, 0, {}); } catch (e) { } q.restore();
+    PORTS.set(key, c); if (PORTS.size > 160) PORTS.delete(PORTS.keys().next().value);
+  }
+  g.drawImage(c, 0, 0);
 }
+const PORTS = new Map();
 
 // ===================== UI =====================
 const UI = {
@@ -297,8 +305,8 @@ const UI = {
     let tabC = '';
     if (this.tab === 'stats') {
       tabC = `<div class="stats">${stats.map(([n, v, f], i) => `<div class="st pan pop" style="--i:${i}"><span>${n}</span><b>${v}</b><i style="--w:${Math.round(clamp(f, 0.05, 1) * 100)}%"></i></div>`).join('')}</div>
-        <div class="abil"><div class="ab pan pop" style="--i:4"><div class="abi atk">${ico('atk')}</div><div><b>${ATK[A.k].name} · Attack</b><p>${atkDesc(d)}</p></div></div>
-        <div class="ab pan pop" style="--i:5"><div class="abi sup">${ico('star')}</div><div><b>${SUP_NAME[d.sup.k]} · Super</b><p>${SUP[d.sup.k]}</p></div></div></div>
+        <div class="abil"><div class="ab pan pop" style="--i:4"><div class="abi atk">${ico('atk')}</div><div><b>${atkName(d)} · Attack</b><p>${atkDesc(d)}${SIG[d.id] ? ` <span class="sigt">✦ ${SIG[d.id].ad}</span>` : ''}</p></div></div>
+        <div class="ab pan pop" style="--i:5"><div class="abi sup">${ico('star')}</div><div><b>${supName(d)} · Super</b><p>${SIG[d.id] ? SIG[d.id].sd + ` <span class="sigt">(${SUP_NAME[d.sup.k]})</span>` : SUP[d.sup.k]}</p></div></div></div>
         <p class="bio">${esc(d.bio)}</p>`;
     } else if (this.tab === 'gear') {
       const itemRow = (kind, list, lvlReq, costV, owned, eq) => list.map(k => {

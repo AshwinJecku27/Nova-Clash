@@ -440,6 +440,13 @@ function drawPops(g, dt) {
     otext(g, p.txt, 0, 0, p.size, p.c, p.small ? 8 : 12); g.restore();
   });
 }
+// a pilot rendered once into a small bitmap (3D renders cost a GPU readback, so never do them per frame)
+const FIGS = new Map();
+function figSnap(d, skin) {
+  const k = d.id + '|' + skin; let c = FIGS.get(k); if (c) return c;
+  c = mkCanvas(132, 132); const q = c.getContext('2d'); q.translate(66, 122); try { drawFigure(q, d, palOf(d, skin), -0.3, 0.4, 0, {}); } catch (e) { }
+  FIGS.set(k, c); if (FIGS.size > 40) FIGS.delete(FIGS.keys().next().value); return c;
+}
 function drawVS(g) {
   const me = G.me, el = 5.4 - G.cd, inF = clamp(el / 0.45, 0, 1), ease = 1 - Math.pow(1 - inF, 3), out = clamp((3.5 - G.cd) / 0.3, 0, 1);
   g.save(); g.globalAlpha = 1 - out;
@@ -459,7 +466,7 @@ function drawVS(g) {
       const x = side ? VW * (0.66 + i * 0.12) : VW * (0.34 - i * 0.12), y = VH * 0.62 + (i === 1 ? -VH * 0.05 : 0) + Math.sin(G.t * 3 + i) * 4;
       g.save(); g.translate(x, y); g.scale(sz * 1.4, sz * 1.4);
       g.fillStyle = 'rgba(0,0,0,0.35)'; g.beginPath(); g.ellipse(0, 2, 30, 9, 0, 0, TAU); g.fill();
-      drawFigure(g, e.def, palOf(e.def, e.skin), side ? Math.PI + 0.3 : -0.3, G.t + i, 0, {}); g.restore();
+      g.scale(side ? -1 : 1, 1); g.drawImage(figSnap(e.def, e.skin), -66, -122); g.restore();
       g.font = `${Math.round(15 + sz * 4)}px "Russo One"`; g.textAlign = 'center'; g.lineWidth = 5; g.lineJoin = 'round'; g.strokeStyle = '#0b0420';
       g.strokeText(e.name, x, y + 34); g.fillStyle = e === me ? '#7dffef' : '#fff'; g.fillText(e.name, x, y + 34);
       g.font = '13px "Russo One"'; g.lineWidth = 4; g.strokeText(e.def.name + ' · P' + e.lvl, x, y + 54); g.fillStyle = palOf(e.def, e.skin).c1; g.fillText(e.def.name + ' · P' + e.lvl, x, y + 54);

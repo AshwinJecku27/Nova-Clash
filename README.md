@@ -3,7 +3,14 @@
 A neon sci-fi arena brawler, 3v3 and battle royale, playable in the browser. It's an original fan-made game in the hero-arena genre, with its own pilots, art, currencies and progression.
 
 ## Features
-- **60 original pilots** across 7 rarities and 4 difficulty tiers. Each has a unique attack, Super, 2 Tech gadgets, 2 Traits and 8 skins.
+- **60 original pilots** across 7 rarities and 4 difficulty tiers. Each has a signature attack and Super, 2 Tech gadgets, 2 Traits and 8 skins.
+- **Signature kits:** every pilot has a named attack and Super with its own mechanics, so no two play alike.
+  - Attack twists include curving, converging, zig-zag and helix paths; accelerating or growing shots; echo volleys and an empowered every-third shot; bounce boosts and splits; burn, slow, mark (+15% damage taken), shock, leech, pull, execute, ammo refunds, fire patches and gas clouds.
+  - Super twists include splitting or ricocheting barrages, double dashes, dash slashes, leaps that leave fire or rock rings, lobbing and twin pylons, fanned and repeated lasers, black holes that stun or burst into seekers, starfall and ring strikes, spike walls, and rewinds that reload or shield.
+  - Each pilot's shots have their own shape (stars, diamonds, hexes, crescents and more), and the pilot screen and Super banner show the signature names.
+  - Everything follows from the pilot and the shot seed, so online clients replay identical shots.
+- **Animation:** attacks have their own moves (melee swings, overhead throws, braced beams, rattling bursts, spread kick-back, spin throws, two-hand casts and shoves). Supers have a crouch-and-burst power pose with a glow. Each body type has its own gait: heavy pilots stomp and kick up dust, slim ones bounce, beasts prowl low and floaters drift and bank.
+- **Smooth play:** MSAA with half-resolution bloom, a capped pixel ratio, a frame-rate governor that trades render resolution before quality, floor decals that redraw only when something is on them, cached VS-intro figures and menu portraits (no per-frame GPU readbacks), and swept projectile hits so fast shots never skip a target on a slow frame.
 - **Modes:** Star Hunt, Core Rush and Uplink (3v3), Last Orbit (10-player shrinking-ring survival), Titan Raid (co-op boss fight) and Practice Bay. 31 maps.
 - **Titan Raid:** you and 2 bot allies take on a giant Titan with 3 phases: bullet rings, spirals, aimed volleys, telegraphed slams, sweeping lasers and summoned spawns. Each win upgrades the next Titan (Mk.1, Mk.2, …), and there are 5 Titan designs.
 - **Bots:** A* pathfinding, projectile dodging, aim leading and objective play. Their skill scales with your Glory.

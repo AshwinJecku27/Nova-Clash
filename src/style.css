@@ -167,6 +167,7 @@ input[type=range]{width:100%;accent-color:var(--gold);min-height:32px}
 .abil{display:grid;gap:12px;margin-top:14px}
 .ab{display:flex;gap:14px;padding:12px 14px}
 .ab b{font:16px var(--lab);paint-order:stroke fill;-webkit-text-stroke:3px var(--ol)}.ab p{margin:4px 0 0;color:#ddd3fa;font-size:16px}
+.sigt{color:#ffe27a;font-weight:700}
 .abi{flex:none;width:52px;height:52px;border-radius:14px;display:grid;place-items:center;border:3px solid var(--ol);box-shadow:0 3px 0 var(--ol)}.abi .ico{width:30px;height:30px;margin:0}
 .abi.atk{background:linear-gradient(180deg,#ffd27a,#ff8a1f);color:#fff}.abi.sup{background:linear-gradient(180deg,#fff08a,#ffb515);color:#fff}
 .bio{color:#ddd3fa;font-style:italic;max-width:62ch;font-size:17px}

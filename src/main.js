@@ -11,5 +11,5 @@ AU.vol = SAVE.d.vol;
 NET.init();
 requestAnimationFrame(frame);
 document.addEventListener('visibilitychange', () => { if (document.hidden) ACCT.flush(); if (document.hidden && AU.ctx) AU.ctx.suspend(); else if (AU.ctx) AU.ctx.resume(); });
-window.NC = { ACCT, G, SAVE, UI, NET, SOC, BRAWLERS, startMatch, R3 };
+window.NC = { ACCT, G, SAVE, UI, NET, SOC, BRAWLERS, startMatch, R3, INP, SIG, dbg: { doAttack, doSuper, mkBrawler } };
 addEventListener('pagehide', () => ACCT.flush());

@@ -1,6 +1,6 @@
 import pathlib
 src = pathlib.Path('src')
-order = ['data.js','audio.js','gfx.js','game.js','ai.js','match.js','raid.js','render.js','r3d.js','relay.js','net.js','social.js','ui.js','progress.js','account.js','main.js']
+order = ['data.js','sig.js','audio.js','gfx.js','game.js','ai.js','match.js','raid.js','render.js','r3d.js','relay.js','net.js','social.js','ui.js','progress.js','account.js','main.js']
 js = '\n'.join((src/f).read_text() for f in order)
 three = pathlib.Path('vendor/three.js').read_text()
 assert '</script' not in three.lower()

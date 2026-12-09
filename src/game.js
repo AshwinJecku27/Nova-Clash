@@ -142,6 +142,8 @@ function hurt(t, amt, src, o = {}) {
     d *= 1 + (src.cells || 0) * 0.1;
   }
   if (t.type === 'b') {
+    if (t.st.mark > 0) d *= 1.15;
+    if (o.fx && o.fx.exec && t.hp < t.maxHp * 0.35) d *= 1 + o.fx.exec;
     if (t.st.shield > 0) d *= (1 - (t.st.shieldV || 0.6));
     if (t.trait === 'stand' && t.hp < t.maxHp * 0.4) d *= 0.75;
     if (t.odT > 0) d *= 0.85;
@@ -164,6 +166,7 @@ function hurt(t, amt, src, o = {}) {
     if (o.burn || src.trait === 'burn') { if (t.type === 'b') { t.st.burn = 2; t.st.burnBy = src; } }
     if (o.slow || src.trait === 'slow') { if (t.type === 'b') { t.st.slow = Math.max(t.st.slow || 0, o.slowT || 1); t.st.slowV = o.slow || 0.25; } }
   }
+  if (o.fx && src && src !== t) sigHit(t, d, src, o.fx);
   if (o.stun && t.type === 'b') t.st.stun = Math.max(t.st.stun || 0, o.stun);
   if (o.kb && t.type === 'b' && t.auth) { t.kbx = (t.kbx || 0) + o.kb.x; t.kby = (t.kby || 0) + o.kb.y; }
   if (!t.auth) return; // remote-controlled: its owner applies damage
@@ -210,27 +213,39 @@ function doAttack(e, ang, dist, seed) {
   if (!canAttack(e)) return false;
   e.ammo -= 1; e.cd = 0.3; e.lastAtk = G.t; e.regenT = 0; e.revealT = 1; e.fire = 1;
   if (e.st.cloak > 0) { e.st.cloak = 0; e.cloakBonus = 1.5; }
-  seed = seed || (Math.random() * 1e9 | 0);
+  if (!seed) { e.atkN = (e.atkN || 0) + 1; seed = (Math.random() * 6e8 | 0) * 3 + (e.atkN % 3 === 0 ? 3 : 1); }
   fireAtk(e, ang, dist, seed);
   if (G.net) NET.shot(e, ang, dist, seed, 0);
   return true;
 }
-function fireAtk(e, ang, dist, seed) {
+function fireAtk(e, ang, dist, seed, echo) {
   const A = e.def.atk, R = shotRng(seed), col = palOf(e.def, e.skin).c2, c1 = palOf(e.def, e.skin).c1;
-  const rng = atkRange(e), dm = e.dmgMul * (e.cloakBonus || 1); e.cloakBonus = 0;
-  const base = { owner: e, team: e.team, col, c1, ch: A.ch };
+  const SG = sigOf(e.def), M = SG.m || {}, emp = M.third && seed % 3 === 0;
+  if (!echo) e.atkT = G.t;
+  const rng = atkRange(e), dm = e.dmgMul * (e.cloakBonus || 1) * (echo || 1) * (emp ? 1.5 : 1); e.cloakBonus = 0;
+  const fx = emp && SG.h ? Object.assign({ shock: 0.6 }, SG.h) : emp ? { shock: 0.6 } : SG.h;
+  const base = { owner: e, team: e.team, col, c1, ch: A.ch * (echo ? 0.5 : 1), fx, sg: M, vs: SG.v, emp };
   const mx = e.x + Math.cos(ang) * 30, my = e.y - 24 + Math.sin(ang) * 30;
-  const vol = e.local ? 1 : 0.35 * soundFalloff(e);
-  AU.play(A.k === 'pierce' ? 'bolt' : A.k === 'ricochet' || A.k === 'split' ? 'bolt' : A.k, 0.9 + R() * 0.2, vol);
-  flash(mx, my, col, 34, 0.1); addP({ k: 'mflash', x: mx, y: my, a: ang, life: 0.08, c: col, s: 18 + (A.r || 8) });
-  const straight = (a, extra) => addProj(Object.assign({}, base, { x: e.x, y: e.y - 24, vx: Math.cos(a) * A.v, vy: Math.sin(a) * A.v, r: A.r, dmg: A.dmg * dm, life: rng / A.v, kind: 'shot' }, extra || {}));
+  const vol = (e.local ? 1 : 0.35 * soundFalloff(e)) * (echo ? 0.5 : 1);
+  AU.play(A.k === 'pierce' ? 'bolt' : A.k === 'ricochet' || A.k === 'split' ? 'bolt' : A.k, (0.9 + R() * 0.2) * (emp ? 0.8 : echo ? 1.25 : 1), vol);
+  flash(mx, my, col, 34 * (emp ? 1.8 : 1), 0.1); addP({ k: 'mflash', x: mx, y: my, a: ang, life: 0.08, c: col, s: (18 + (A.r || 8)) * (emp ? 1.6 : 1) });
+  if (emp) { ring(e.x, e.y - 24, col, 70, 0.3, 5); if (e.local) G.shake = Math.max(G.shake, 4); }
+  if (M.echo && !echo) e.q.push({ at: G.t + 0.24, fn: () => fireAtk(e, ang, dist, seed + 7, M.echo) });
+  const v = A.v * (emp ? 1.25 : 1), r0 = A.r * (emp ? 1.5 : 1);
+  const straight = (a, extra) => {
+    let life = rng / v; if (M.accel) life = (Math.sqrt(1 + 2 * M.accel * rng / v) - 1) / M.accel;
+    const p = addProj(Object.assign({}, base, { x: e.x, y: e.y - 24, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: r0, dmg: A.dmg * dm, life, kind: 'shot' }, extra || {}));
+    p.life0 = p.life; p.v0 = Math.hypot(p.vx, p.vy); p.r0 = p.r; p.ph = R() * TAU; p.cv = (M.curve || 0) * (R() < 0.5 ? -1 : 1);
+    if (M.kb) p.kb = M.kb; if (M.pierce) p.pierce = 1; if (emp) p.trail = 1;
+    return p;
+  };
   switch (A.k) {
-    case 'spread': for (let i = 0; i < A.n; i++) { const a = ang + (i / (A.n - 1) - 0.5) * A.sp + (R() - 0.5) * 0.04; straight(a, { life: rng / A.v * (0.92 + R() * 0.1) }); } break;
+    case 'spread': for (let i = 0; i < A.n; i++) { const o = i / (A.n - 1) - 0.5, a = ang + o * A.sp + (R() - 0.5) * 0.04; const p = straight(a, { life: rng / v * (0.92 + R() * 0.1) }); if (M.conv) { p.cv = -o * A.sp * M.conv / p.life; p.life *= 1.05; } } break;
     case 'bolt': straight(ang, { kind: 'bolt', trail: 1 }); break;
     case 'burst': case 'flame':
       for (let i = 0; i < A.n; i++) e.q.push({ at: G.t + i * A.gap, fn: () => {
         const a = e.aimHold != null ? e.aimHold : ang; const j = (R() - 0.5) * (A.k === 'flame' ? 0.35 : 0.06);
-        straight(a + j, A.k === 'flame' ? { kind: 'flame', pierce: 1, vx: Math.cos(a + j) * A.v * (0.85 + R() * 0.3), vy: Math.sin(a + j) * A.v * (0.85 + R() * 0.3) } : { kind: 'bolt' });
+        straight(a + j, A.k === 'flame' ? { kind: 'flame', pierce: 1, vx: Math.cos(a + j) * v * (0.85 + R() * 0.3), vy: Math.sin(a + j) * v * (0.85 + R() * 0.3) } : { kind: 'bolt' });
         if (A.k === 'burst' && i > 0) AU.play('burst', 1 + i * 0.05, vol);
       } });
       e.aimHold = ang; break;
@@ -238,19 +253,23 @@ function fireAtk(e, ang, dist, seed) {
       const d = clamp(dist || rng, T * 1.2, rng);
       for (let i = 0; i < A.n; i++) {
         const off = A.n > 1 ? (i - (A.n - 1) / 2) * 0.22 : 0, dd = d * (A.n > 1 ? 0.9 + R() * 0.2 : 1);
-        addProj(Object.assign({}, base, { kind: 'lob', sx: e.x, sy: e.y - 24, tx: e.x + Math.cos(ang + off) * dd, ty: e.y + Math.sin(ang + off) * dd, dur: 0.55 + dd / 1800, r: A.r, dmg: A.dmg * dm, aoe: A.aoe, x: e.x, y: e.y }));
+        addProj(Object.assign({}, base, { kind: 'lob', sx: e.x, sy: e.y - 24, tx: e.x + Math.cos(ang + off) * dd, ty: e.y + Math.sin(ang + off) * dd, dur: 0.55 + dd / 1800, r: r0, dmg: A.dmg * dm, aoe: A.aoe * (emp ? 1.3 : 1), x: e.x, y: e.y }));
       }
       break;
     }
-    case 'beam': beam(e, ang, rng, A.dmg * dm, A.w, col, { ch: A.ch }); break;
-    case 'boom': straight(ang, { kind: 'boom', pierce: 1, out: rng, v: A.v, home: e, vx: Math.cos(ang) * A.v, vy: Math.sin(ang) * A.v, life: 4, spin: 0 }); break;
+    case 'beam': {
+      beam(e, ang, rng, A.dmg * dm, A.w, col, { ch: A.ch, fx });
+      if (M.prism) for (const s of [-1, 1]) beam(e, ang + s * 0.2, rng * 0.75, A.dmg * dm * 0.45, A.w * 0.6, c1, { ch: A.ch * 0.3, fx, life: 0.18 });
+      break;
+    }
+    case 'boom': { const p = straight(ang, { kind: 'boom', pierce: 1, out: rng, v, home: e, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v, life: 4, spin: 0 }); if (M.curve) p.cv = M.curve * 1.6 * (R() < 0.5 ? -1 : 1); break; }
     case 'pierce': straight(ang, { kind: 'lance', pierce: 1, trail: 1 }); break;
-    case 'cone': cone(e, ang, rng, A.arc, A.dmg * dm, col, { ch: A.ch, kb: 120 }); break;
+    case 'cone': cone(e, ang, rng * (emp ? 1.15 : 1), A.arc, A.dmg * dm, col, { ch: A.ch, kb: M.kb || 120, fx, emp }); break;
     case 'chain': straight(ang, { kind: 'chain', jumps: A.jumps, trail: 1 }); break;
-    case 'homing': for (let i = 0; i < A.n; i++) { const a = ang + (i / Math.max(1, A.n - 1) - 0.5) * A.sp; straight(a, { kind: 'homing', homing: 1, life: rng / A.v * 1.25, trail: 1 }); } break;
+    case 'homing': for (let i = 0; i < A.n; i++) { const a = ang + (i / Math.max(1, A.n - 1) - 0.5) * A.sp; const p = straight(a, { kind: 'homing', homing: 1, trail: 1 }); p.life *= 1.25; p.life0 = p.life; } break;
     case 'ricochet': for (let i = 0; i < A.n; i++) { const a = ang + (A.n > 1 ? (i / (A.n - 1) - 0.5) * A.sp : 0); straight(a, { kind: 'bolt', bounce: A.bounce || 2, trail: 1 }); } break;
-    case 'split': straight(ang, { kind: 'split', split: A.sub, subDmg: A.subDmg * dm, trail: 1 }); break;
-    case 'wave': straight(ang, { kind: 'wave', pierce: 1, r: A.r }); break;
+    case 'split': straight(ang, { kind: 'split', split: M.sub || A.sub, subDmg: A.subDmg * dm * (M.sub ? 0.7 : 1), trail: 1 }); break;
+    case 'wave': straight(ang, { kind: 'wave', pierce: 1, r: r0 }); break;
     case 'mine': {
       const d = clamp(dist || rng * 0.7, T, rng);
       addProj(Object.assign({}, base, { kind: 'lob', mine: 1, sx: e.x, sy: e.y - 24, tx: e.x + Math.cos(ang) * d, ty: e.y + Math.sin(ang) * d, dur: 0.45, r: A.r, dmg: A.dmg * dm, aoe: A.aoe, x: e.x, y: e.y })); break;
@@ -269,16 +288,16 @@ function beam(e, ang, len, dmg, w, col, o = {}) {
     const px = t.x - sx, py = (t.y - 24) - sy, along = px * Math.cos(ang) + py * Math.sin(ang);
     if (along < 0 || along > L + t.r) continue;
     const perp = Math.abs(-px * Math.sin(ang) + py * Math.cos(ang));
-    if (perp < w + t.r) { hurt(t, dmg, e, { ch: o.ch, kb: o.kb ? { x: Math.cos(ang) * o.kb, y: Math.sin(ang) * o.kb } : null }); burst(t.x, t.y - 24, col, 8, 260, 0.35); }
+    if (perp < w + t.r) { hurt(t, dmg, e, { ch: o.ch, fx: o.fx, stun: o.stun, kb: o.kb ? { x: Math.cos(ang) * o.kb, y: Math.sin(ang) * o.kb } : null }); burst(t.x, t.y - 24, col, 8, 260, 0.35); }
   }
   burst(ex, ey, col, 10, 240, 0.3);
 }
 function cone(e, ang, rng, arc, dmg, col, o = {}) {
-  addP({ k: 'arc', x: e.x, y: e.y - 20, a: ang, arc, r: rng, life: 0.22, c: col });
+  addP({ k: 'arc', x: e.x, y: e.y - 20, a: ang, arc, r: rng, life: o.emp ? 0.32 : 0.22, c: col });
   for (const t of targetsOf(e.team)) {
     const dx = t.x - e.x, dy = t.y - e.y, d = Math.hypot(dx, dy); if (d > rng + t.r) continue;
     let da = Math.atan2(dy, dx) - ang; da = Math.atan2(Math.sin(da), Math.cos(da));
-    if (Math.abs(da) < arc / 2 + 0.15 && los(e.x, e.y, t.x, t.y)) { hurt(t, dmg, e, { ch: o.ch, stun: o.stun, kb: o.kb ? { x: dx / d * o.kb, y: dy / d * o.kb } : null }); burst(t.x, t.y - 24, col, 10, 300, 0.4); }
+    if (Math.abs(da) < arc / 2 + 0.15 && los(e.x, e.y, t.x, t.y)) { hurt(t, dmg, e, { ch: o.ch, stun: o.stun, fx: o.fx, kb: o.kb ? { x: dx / d * o.kb, y: dy / d * o.kb } : null }); burst(t.x, t.y - 24, col, 10, 300, 0.4); }
   }
 }
 function aoe(x, y, r, dmg, src, team, col, o = {}) {
@@ -304,13 +323,13 @@ function updProjs(dt) {
       p.x = lerp(p.sx, p.tx, f); p.y = lerp(p.sy + 24, p.ty, f); p.z = Math.sin(f * Math.PI) * (90 + Math.hypot(p.tx - p.sx, p.ty - p.sy) * 0.25) + 24 * (1 - f);
       if (f >= 1) {
         dead = true;
-        if (p.mine) G.projs.push({ kind: 'mineArmed', x: p.tx, y: p.ty, owner: p.owner, team: p.team, dmg: p.dmg, aoe: p.aoe, col: p.col, t: 0, life: 9, hit: new Set(), ch: p.ch });
+        if (p.mine) G.projs.push({ kind: 'mineArmed', x: p.tx, y: p.ty, owner: p.owner, team: p.team, dmg: p.dmg, aoe: p.aoe, col: p.col, t: 0, life: 9, hit: new Set(), ch: p.ch, fx: p.fx });
         else if (p.onLand) p.onLand(p);
-        else { explosion(p.tx, p.ty, p.col, p.aoe * 0.8); AU.play('explode', 0.5, p.owner.local ? 0.7 : 0.3 * soundFalloff(p.owner)); aoe(p.tx, p.ty, p.aoe, p.dmg, p.owner, p.team, p.col, { ch: p.ch, crystal: p.crystal, kb: p.kb }); }
+        else { explosion(p.tx, p.ty, p.col, p.aoe * 0.8); AU.play('explode', p.sub ? 0.8 : 0.5, (p.owner.local ? 0.7 : 0.3 * soundFalloff(p.owner)) * (p.sub ? 0.6 : 1)); aoe(p.tx, p.ty, p.aoe, p.dmg, p.owner, p.team, p.col, { ch: p.ch, crystal: p.crystal, kb: p.kb, fx: p.fx }); if (p.sg) sigLand(p, p.tx, p.ty); }
       }
     } else if (p.kind === 'mineArmed') {
       if (p.t > p.life) { dead = true; }
-      else if (p.t > 0.5) for (const t of targetsOf(p.team)) if (t.type !== 'd' && dist2(t.x, t.y, p.x, p.y) < (p.aoe * 0.7) ** 2) { dead = true; explosion(p.x, p.y, p.col, p.aoe); AU.play('explode', 0.6, 0.6); aoe(p.x, p.y, p.aoe, p.dmg, p.owner, p.team, p.col, { ch: p.ch, kb: 200 }); break; }
+      else if (p.t > 0.5) for (const t of targetsOf(p.team)) if (t.type !== 'd' && dist2(t.x, t.y, p.x, p.y) < (p.aoe * 0.7) ** 2) { dead = true; explosion(p.x, p.y, p.col, p.aoe); AU.play('explode', 0.6, 0.6); aoe(p.x, p.y, p.aoe, p.dmg, p.owner, p.team, p.col, { ch: p.ch, kb: 200, fx: p.fx }); break; }
     } else {
       if (p.homing) {
         let best = null, bd = 380 * 380;
@@ -322,14 +341,17 @@ function updProjs(dt) {
         if (!p.ret && trav >= p.out) { p.ret = 1; p.hit.clear(); }
         if (p.ret) { const o = p.home; if (!o.alive) { dead = true; } else { const a = Math.atan2(o.y - 24 - p.y, o.x - p.x); p.vx = Math.cos(a) * p.v * 1.15; p.vy = Math.sin(a) * p.v * 1.15; if (dist2(o.x, o.y - 24, p.x, p.y) < 30 * 30) dead = true; } }
       }
-      const nx = p.x + p.vx * dt, ny = p.y + p.vy * dt;
+      const px0 = p.x, py0 = p.y, lat = p.sg ? sigMove(p, dt) : null;
+      const nx = p.x + p.vx * dt + (lat ? lat[0] : 0), ny = p.y + p.vy * dt + (lat ? lat[1] : 0);
       if (blockAt(nx, ny + 24) && p.kind !== 'boom') {
         if (p.bounce > 0) {
           p.bounce--; const bx = blockAt(nx, p.y + 24), by = blockAt(p.x, ny + 24);
           if (bx) p.vx *= -1; if (by) p.vy *= -1; if (!bx && !by) { p.vx *= -1; p.vy *= -1; }
           p.hit.clear(); burst(p.x, p.y, p.col, 6, 200, 0.25); AU.play('hit', 1.5, 0.2);
+          if (p.sg && p.sg.bup) { p.vx *= 1.18; p.vy *= 1.18; p.dmg *= 1.2; p.r *= 1.15; p.life += 0.1; ring(p.x, p.y, p.col, 40, 0.25, 4); }
+          if (p.sg && p.sg.bsplit) { const a0 = Math.atan2(p.vy, p.vx); for (const s2 of [-0.55, 0.55]) addProj({ owner: p.owner, team: p.team, col: p.col, c1: p.c1, ch: p.ch * 0.3, x: p.x, y: p.y, vx: Math.cos(a0 + s2) * 1000, vy: Math.sin(a0 + s2) * 1000, r: 8, dmg: p.dmg * 0.35, life: 0.32, kind: 'shot', vs: p.vs, sub: 1, fx: p.fx }); }
         } else {
-          dead = true; burst(p.x, p.y, p.col, 6, 200, 0.25); puff(p.x, p.y, p.col, 0.8);
+          dead = true; burst(p.x, p.y, p.col, 6, 200, 0.25); puff(p.x, p.y, p.col, 0.8); if (p.sg) sigLand(p, p.x, p.y + 24);
           if (p.crystal) breakCrystal(nx, ny + 24, 60);
           if (p.split) splitProj(p);
           if (p.boomAoe) { explosion(p.x, p.y + 24, p.col, p.boomAoe); aoe(p.x, p.y + 24, p.boomAoe, p.dmg, p.owner, p.team, p.col, { ch: p.ch, crystal: p.crystal }); AU.play('explode', 1, 0.6); }
@@ -337,15 +359,17 @@ function updProjs(dt) {
       } else { p.x = nx; p.y = ny; }
       if (p.trail && Math.random() < 0.8) addP({ k: 'trail', x: p.x, y: p.y, life: 0.25, c: p.col, s: p.r * 1.4 });
       if (p.kind === 'flame' && Math.random() < 0.5) addP({ k: 'dot', x: p.x, y: p.y, vx: p.vx * 0.2, vy: p.vy * 0.2, life: 0.3, c: p.c1, s: 18 });
-      if (!dead && p.kind !== 'boom') { p.life -= dt; if (p.life <= 0) { dead = true; if (p.split) splitProj(p); if (p.boomAoe) { explosion(p.x, p.y + 24, p.col, p.boomAoe); aoe(p.x, p.y + 24, p.boomAoe, p.dmg, p.owner, p.team, p.col, { ch: p.ch, crystal: p.crystal }); AU.play('explode', 1, 0.6); } } }
+      if (!dead && p.kind !== 'boom') { p.life -= dt; if (p.life <= 0) { dead = true; if (p.sg && p.kind !== 'flame') sigLand(p, p.x, p.y + 24); if (p.split) splitProj(p); if (p.boomAoe) { explosion(p.x, p.y + 24, p.col, p.boomAoe); aoe(p.x, p.y + 24, p.boomAoe, p.dmg, p.owner, p.team, p.col, { ch: p.ch, crystal: p.crystal }); AU.play('explode', 1, 0.6); } } }
       // hits
       if (!dead) for (const t of G.ents) {
         if (!t.alive || t.team === p.team || p.hit.has(t) || t.ghost) continue;
         const rr2 = (p.r + t.r) ** 2;
-        if (dist2(t.x, t.y - 24, p.x, p.y) < rr2) {
+        if (segD2(t.x, t.y - 24, px0, py0, p.x, p.y) < rr2) {
           p.hit.add(t);
           let dmg = p.dmg; if (p.kind === 'flame' || p.fall) dmg *= 1 - Math.min(0.4, p.t * 0.6);
-          hurt(t, dmg, p.owner, { ch: p.ch, kb: p.kb ? { x: p.vx / Math.hypot(p.vx, p.vy) * p.kb, y: p.vy / Math.hypot(p.vx, p.vy) * p.kb } : null, stun: p.stun, slow: p.slow });
+          const g = p.sg; if (g && p.life0) { const f = Math.min(1, p.t / p.life0); if (g.far) dmg *= 1 + g.far * f; if (g.close) dmg *= 1 + g.close * Math.max(0, 1 - f * 2); }
+          hurt(t, dmg, p.owner, { ch: p.ch, fx: p.fx, kb: p.kb ? { x: p.vx / Math.hypot(p.vx, p.vy) * p.kb, y: p.vy / Math.hypot(p.vx, p.vy) * p.kb } : null, stun: p.stun, slow: p.slow });
+          if (g && (g.pop || (g.patch && (p.kind !== 'flame' || !(p.hit.size > 1))))) sigLand(p, p.x, p.y + 24);
           burst(p.x, p.y, p.col, 7, 260, 0.3, 3); flash(p.x, p.y, p.col, 30, 0.1); puff(p.x, p.y, p.col, 1);
           if (p.kind === 'chain' && p.jumps > 0) chainZap(p, t);
           if (p.split) splitProj(p, t);
@@ -357,9 +381,11 @@ function updProjs(dt) {
     if (dead) G.projs.splice(i, 1);
   }
 }
+// squared distance from a point to the segment a->b: swept hits, so fast shots never skip a target on a slow frame
+function segD2(x, y, ax, ay, bx, by) { const dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy; let f = l ? ((x - ax) * dx + (y - ay) * dy) / l : 0; f = f < 0 ? 0 : f > 1 ? 1 : f; const ex = ax + dx * f - x, ey = ay + dy * f - y; return ex * ex + ey * ey; }
 function splitProj(p, hitT) {
-  const a0 = Math.atan2(p.vy, p.vx); p.split = 0;
-  for (let i = 0; i < 3; i++) { const a = a0 + (i - 1) * 0.6; addProj({ owner: p.owner, team: p.team, col: p.col, c1: p.c1, ch: p.ch * 0.3, x: p.x - Math.cos(a0) * 6, y: p.y - Math.sin(a0) * 6, vx: Math.cos(a) * 900, vy: Math.sin(a) * 900, r: 8, dmg: p.subDmg, life: 0.28, kind: 'shot', hit: new Set(hitT ? [hitT] : []) }); }
+  const a0 = Math.atan2(p.vy, p.vx), n = p.split; p.split = 0;
+  for (let i = 0; i < n; i++) { const a = a0 + (n > 1 ? (i / (n - 1) - 0.5) * 1.2 * (n > 3 ? 1.4 : 1) : 0); addProj({ owner: p.owner, team: p.team, col: p.col, c1: p.c1, ch: p.ch * 0.3, x: p.x - Math.cos(a0) * 6, y: p.y - Math.sin(a0) * 6, vx: Math.cos(a) * 900, vy: Math.sin(a) * 900, r: 8, dmg: p.subDmg, life: 0.28, kind: 'shot', hit: new Set(hitT ? [hitT] : []), fx: p.fx, vs: p.vs, sub: 1 }); }
 }
 function chainZap(p, from) {
   let cur = from; const hit = new Set([from]);
@@ -368,7 +394,7 @@ function chainZap(p, from) {
     for (const t of targetsOf(p.team)) { if (hit.has(t)) continue; const d = dist2(t.x, t.y, cur.x, cur.y); if (d < bd) { bd = d; best = t; } }
     if (!best) break; hit.add(best);
     addP({ k: 'zap', x: cur.x, y: cur.y - 24, x2: best.x, y2: best.y - 24, life: 0.25, c: p.col });
-    hurt(best, p.dmg * 0.7, p.owner, { ch: p.ch * 0.5 }); cur = best;
+    hurt(best, p.dmg * 0.7, p.owner, { ch: p.ch * 0.5, fx: p.fx }); cur = best;
   }
 }
 
@@ -388,30 +414,90 @@ function castSuper(e, ang, dist, seed, od) {
   const d = clamp(dist == null ? rngS : dist, T, rngS), tx = e.x + Math.cos(ang) * d, ty = e.y + Math.sin(ang) * d;
   const base = { owner: e, team: e.team, col, c1, ch: 0 };
   AU.play('super'); ring(e.x, e.y - 20, col, 90, 0.4, 5);
-  if (e.local) { G.shake = Math.max(G.shake, 6); e.supN = (e.supN || 0) + 1; G.supCine = { t: 0, n: SUP_NAME[k], p: e.def.name, c: col, c1 }; G.zoomP = 0.14; G.hitstop = Math.max(G.hitstop || 0, 0.06); for (let i = 0; i < 2; i++) ring(e.x, e.y - 20, i ? c1 : '#ffffff', 160 + i * 60, 0.45, 8); }
+  if (e.local) { G.shake = Math.max(G.shake, 6); e.supN = (e.supN || 0) + 1; G.supCine = { t: 0, n: supName(e.def), p: e.def.name, c: col, c1 }; G.zoomP = 0.14; G.hitstop = Math.max(G.hitstop || 0, 0.06); for (let i = 0; i < 2; i++) ring(e.x, e.y - 20, i ? c1 : '#ffffff', 160 + i * 60, 0.45, 8); }
+  e.supT = G.t;
+  const X = sigOf(e.def).x || {}, Q = (dt2, fn) => e.q.push({ at: G.t + dt2, fn });
   switch (k) {
-    case 'barrage': { const n = od ? 16 : 12; for (let i = 0; i < n; i++) { const a = ang + (i / (n - 1) - 0.5) * 1.1; addProj(Object.assign({}, base, { x: e.x, y: e.y - 24, vx: Math.cos(a) * 1300, vy: Math.sin(a) * 1300, r: 11, dmg: 380 * m, life: 7.5 * T / 1300, kind: 'bolt', kb: 160, crystal: 1, trail: 1 })); } break; }
-    case 'dash': e.dash = { vx: Math.cos(ang) * 1400, vy: Math.sin(ang) * 1400, t: (od ? 5.2 : 4.4) * T / 1400, dmg: (S.dmg || 1200) * m, hit: new Set() }; break;
-    case 'leap': e.leap = { sx: e.x, sy: e.y, tx, ty, t: 0, dur: 0.65, dmg: (S.dmg || 1400) * m, r: od ? 150 : 120 }; e.st.spawnProt = 0.65; break;
-    case 'heal': lobArea(e, tx, ty, () => G.areas.push({ k: 'heal', x: tx, y: ty, r: od ? 190 : 150, life: 4, t: 0, team: e.team, owner: e, v: 520 * (1 + 0.1 * (e.lvl - 1)) * (od ? 1.3 : 1), col })); break;
-    case 'turret': G.ents.push(mkDeploy('turret', e, e.x + Math.cos(ang) * 70, e.y + Math.sin(ang) * 70, (od ? 3500 : 2600) * e.dmgMul, 320 * m)); break;
-    case 'laser': beam(e, ang, 11.5 * T, (S.dmg || 2200) * m, od ? 48 : 36, col, { through: 1, life: 0.45, kb: 220 }); G.shake = Math.max(G.shake, e.local ? 14 : 4); AU.play('beam', 0.5, 1); breakLine(e.x, e.y, ang, 11.5 * T); break;
-    case 'blackhole': lobArea(e, tx, ty, () => G.areas.push({ k: 'hole', x: tx, y: ty, r: od ? 200 : 160, life: 2.2, t: 0, team: e.team, owner: e, v: (S.dmg || 900) * m, col })); break;
-    case 'shield': e.st.shield = od ? 5 : 4; e.st.shieldV = 0.6; aoe(e.x, e.y, 140, 400 * m, e, e.team, col, { kb: 420 }); ring(e.x, e.y, col, 160, 0.5, 10); break;
-    case 'decoy': { const dc = mkBrawler(e.def, { team: e.team, lvl: e.lvl, skin: e.skin, name: e.name, x: e.x + Math.cos(ang) * 50, y: e.y + Math.sin(ang) * 50 }); dc.decoy = 1; dc.maxHp = dc.hp = Math.round(e.maxHp * 0.45); dc.life = od ? 11 : 8; dc.owner = e; dc.bot = mkAI(dc, 0.8); dc.auth = e.auth; dc.ammo = 3; G.ents.push(dc); flash(dc.x, dc.y, col, 80); break; }
-    case 'buff': for (const a of G.ents) if (a.alive && a.type === 'b' && a.team === e.team && dist2(a.x, a.y, e.x, e.y) < (220 * (od ? 1.3 : 1)) ** 2) { a.st.buff = od ? 6.5 : 5; ring(a.x, a.y, col, 60, 0.5, 4); } ring(e.x, e.y, col, 220, 0.6, 8); break;
-    case 'stun': cone(e, ang, 6 * T, 0.9, 800 * m, col, { stun: od ? 1.6 : 1.2, kb: 200 }); break;
-    case 'blink': { let bx = tx, by = ty; let ok = false; for (let f = 1; f > 0.1; f -= 0.1) { bx = e.x + Math.cos(ang) * d * f; by = e.y + Math.sin(ang) * d * f; if (!solidAt(bx, by)) { ok = true; break; } } if (!ok) { bx = e.x; by = e.y; } flash(e.x, e.y - 24, col, 70); burst(e.x, e.y - 24, col, 16, 300, 0.4); e.x = bx; e.y = by; flash(e.x, e.y - 24, '#ffffff', 90); aoe(e.x, e.y, od ? 130 : 100, 1100 * m, e, e.team, col, { kb: 260 }); addP({ k: 'arc', x: e.x, y: e.y - 20, a: ang, arc: TAU, r: 110, life: 0.3, c: col }); break; }
-    case 'missile': addProj(Object.assign({}, base, { x: e.x, y: e.y - 24, vx: Math.cos(ang) * 850, vy: Math.sin(ang) * 850, r: 20, dmg: 2400 * m, life: 10 * T / 850, kind: 'missile', boomAoe: od ? 170 : 130, crystal: 1, trail: 1, kb: 300 })); break;
-    case 'drones': { const n = od ? 7 : 5; for (let i = 0; i < n; i++) { const a = ang + (i / (n - 1) - 0.5) * 1.6; addProj(Object.assign({}, base, { x: e.x, y: e.y - 24, vx: Math.cos(a) * 640, vy: Math.sin(a) * 640, r: 11, dmg: 520 * m, life: 2.2, kind: 'drone', homing: 1, trail: 1 })); } break; }
-    case 'cloak': e.st.cloak = od ? 5.5 : 4; e.cloakBonus = 1.5; burst(e.x, e.y - 24, col, 20, 300, 0.5); break;
-    case 'wall': raiseWall(tx, ty, ang, od ? 7 : 5, 10); break;
-    case 'freeze': lobArea(e, tx, ty, () => G.areas.push({ k: 'freeze', x: tx, y: ty, r: od ? 190 : 150, life: 4, t: 0, team: e.team, owner: e, v: 220 * m, col: '#9ff6ff' })); break;
-    case 'nova': { const r = od ? 230 : 180; explosion(e.x, e.y - 10, col, r * 0.7); ring(e.x, e.y, col, r, 0.5, 14); aoe(e.x, e.y, r, (S.dmg || 1500) * m, e, e.team, col, { kb: 380, burn: 1, crystal: 1 }); G.shake = Math.max(G.shake, e.local ? 12 : 4); AU.play('explode', 1.2, 1); break; }
-    case 'orbital': G.areas.push({ k: 'orbital', x: tx, y: ty, r: od ? 190 : 150, life: 1.2, t: 0, team: e.team, owner: e, v: 2600 * m, col }); break;
-    case 'storm': lobArea(e, tx, ty, () => G.areas.push({ k: 'storm', x: tx, y: ty, r: od ? 200 : 160, life: 5, t: 0, team: e.team, owner: e, v: 460 * m, col })); break;
-    case 'rewind': { const h = e.hist[0]; if (h) { flash(e.x, e.y - 24, col, 90); burst(e.x, e.y - 24, col, 20, 300, 0.5); e.x = h.x; e.y = h.y; e.hp = Math.max(e.hp, h.hp); } flash(e.x, e.y - 24, '#ffffff', 120); aoe(e.x, e.y, od ? 170 : 130, 900 * m, e, e.team, col, { kb: 300 }); ring(e.x, e.y, col, 150, 0.6, 10); break; }
-    case 'bubble': for (const a of G.ents) if (a.alive && a.type === 'b' && a.team === e.team && dist2(a.x, a.y, e.x, e.y) < (240) ** 2) { a.st.bubble = (od ? 2000 : 1500) * (1 + 0.1 * (e.lvl - 1)); a.st.bubbleT = 5; } ring(e.x, e.y, col, 240, 0.6, 10); break;
+    case 'barrage': {
+      const vol = (n, sp, delay) => Q(delay, () => { for (let i = 0; i < n; i++) { const a = ang + (i / (n - 1) - 0.5) * sp; addProj(Object.assign({}, base, { x: e.x, y: e.y - 24, vx: Math.cos(a) * 1300, vy: Math.sin(a) * 1300, r: 11, dmg: 380 * m, life: 7.5 * T / 1300, kind: 'bolt', kb: 160, crystal: 1, trail: 1, vs: sigOf(e.def).v },
+        X.split ? { split: 3, subDmg: 140 * m } : X.bounce ? { bounce: 2 } : X.waves ? { sg: { zig: 18, wf: 20 }, ph: i, life0: 1, v0: 1300, r0: 11 } : {})); } if (delay) AU.play('burst', 0.8, e.local ? 0.8 : 0.3); });
+      if (X.waves) for (let w = 0; w < 3; w++) vol(od ? 10 : 8, 1.1, w * 0.22); else vol(od ? 16 : 12, X.bounce ? 0.9 : 1.1, 0);
+      break;
+    }
+    case 'dash': {
+      e.dash = { vx: Math.cos(ang) * 1400, vy: Math.sin(ang) * 1400, t: (od ? 5.2 : 4.4) * T / 1400 * (X.twice ? 0.65 : 1), dmg: (S.dmg || 1200) * m * (X.twice ? 0.7 : 1), hit: new Set(), fx: X.shock ? { shock: X.shock } : X.burn ? { burn: X.burn } : null, zap: X.shock };
+      const dd = e.dash.t;
+      if (X.twice) Q(dd + 0.12, () => { if (e.alive) { e.dash = { vx: Math.cos(ang) * 1500, vy: Math.sin(ang) * 1500, t: dd, dmg: (S.dmg || 1200) * m * 0.7, hit: new Set() }; ring(e.x, e.y - 20, col, 80, 0.3, 5); AU.play('super', 1.3, e.local ? 0.6 : 0.2); } });
+      if (X.slash) Q(dd + 0.03, () => { if (e.alive) { cone(e, ang, 2.8 * T, 2.4, 900 * m, col, { kb: 260, emp: 1 }); AU.play('cone', 0.8, e.local ? 1 : 0.4); } });
+      break;
+    }
+    case 'leap': e.leap = { sx: e.x, sy: e.y, tx, ty, t: 0, dur: 0.65, dmg: (S.dmg || 1400) * m, r: (od ? 150 : 120) * (X.big || 1), kb: X.kb || 300, x: X }; e.st.spawnProt = 0.65; break;
+    case 'heal': lobArea(e, tx, ty, () => { const r = od ? 190 : 150; G.areas.push({ k: 'heal', x: tx, y: ty, r, life: 4, t: 0, team: e.team, owner: e, v: 520 * (1 + 0.1 * (e.lvl - 1)) * (od ? 1.3 : 1), col, slowE: X.slowE, hurtE: X.hurtE ? 260 * m : 0, haste: X.haste });
+      if (X.burst) for (const a of G.ents) if (a.alive && a.type === 'b' && a.team === e.team && a.auth && dist2(a.x, a.y, tx, ty) < r * r) { heal(a, 1100); ring(a.x, a.y - 20, '#4dff9a', 60, 0.4, 5); } }); break;
+    case 'turret': {
+      const mk = (a2, f) => { const dp = mkDeploy('turret', e, e.x + Math.cos(a2) * 70, e.y + Math.sin(a2) * 70, (od ? 3500 : 2600) * e.dmgMul * f, 320 * m * f); dp.mode = X.lob ? 'lob' : X.bounce ? 'bounce' : ''; if (X.lob) dp.dmg *= 1.6; G.ents.push(dp); };
+      if (X.twin) { mk(ang - 0.7, 0.62); mk(ang + 0.7, 0.62); } else mk(ang, 1);
+      break;
+    }
+    case 'laser': {
+      const L = (a2, dmg, w) => beam(e, a2, 11.5 * T, dmg, w, col, { through: 1, life: 0.45, kb: 220, fx: X.mark ? { mark: 1 } : null });
+      if (X.fan) { L(ang, (S.dmg || 2200) * m * 0.7, od ? 40 : 30); for (const s2 of [-0.22, 0.22]) L(ang + s2, (S.dmg || 2200) * m * 0.5, od ? 26 : 20); }
+      else L(ang, (S.dmg || 2200) * m * (X.twice ? 0.7 : 1), od ? 48 : 36);
+      if (X.twice) Q(0.42, () => { if (e.alive) { L(ang, (S.dmg || 2200) * m * 0.7, od ? 48 : 36); AU.play('beam', 0.6, e.local ? 1 : 0.4); breakLine(e.x, e.y, ang, 11.5 * T); } });
+      G.shake = Math.max(G.shake, e.local ? 14 : 4); AU.play('beam', 0.5, 1); breakLine(e.x, e.y, ang, 11.5 * T); break;
+    }
+    case 'blackhole': lobArea(e, tx, ty, () => G.areas.push({ k: 'hole', x: tx, y: ty, r: (od ? 200 : 160) * (X.stun ? 1.15 : 1), life: X.long ? 3.4 : 2.2, t: 0, team: e.team, owner: e, v: (S.dmg || 900) * m, col, shards: X.shards, stun: X.stun })); break;
+    case 'shield': {
+      e.st.shield = od ? 5 : 4; e.st.shieldV = 0.6; const r = X.big ? 210 : 140; aoe(e.x, e.y, r, (X.big ? 650 : 400) * m, e, e.team, col, { kb: X.big ? 560 : 420 }); ring(e.x, e.y, col, r + 20, 0.5, 10);
+      if (X.walls) raiseWall(e.x + Math.cos(ang) * 1.6 * T, e.y + Math.sin(ang) * 1.6 * T, ang, od ? 5 : 3, 6);
+      break;
+    }
+    case 'decoy': { const dc = mkBrawler(e.def, { team: e.team, lvl: e.lvl, skin: e.skin, name: e.name, x: e.x + Math.cos(ang) * 50, y: e.y + Math.sin(ang) * 50 }); dc.decoy = 1; dc.maxHp = dc.hp = Math.round(e.maxHp * 0.45); dc.life = od ? 11 : 8; dc.owner = e; dc.bot = mkAI(dc, 0.8); dc.auth = e.auth; dc.ammo = 3; G.ents.push(dc); flash(dc.x, dc.y, col, 80);
+      if (X.pulse) { for (let i = 0; i < 3; i++) ring(e.x, e.y - 20, col, 120 + i * 50, 0.4 + i * 0.1, 6); aoe(e.x, e.y, 190, 450 * m, e, e.team, col, { fx: { slow: 0.45, slowT: 2 } }); } break; }
+    case 'buff': for (const a of G.ents) if (a.alive && a.type === 'b' && a.team === e.team && dist2(a.x, a.y, e.x, e.y) < (220 * (od ? 1.3 : 1)) ** 2) { a.st.buff = od ? 6.5 : 5; ring(a.x, a.y, col, 60, 0.5, 4); if (X.heal && a.auth) heal(a, 1200); if (X.haste) a.st.haste = Math.max(a.st.haste || 0, 4); } ring(e.x, e.y, col, 220, 0.6, 8); break;
+    case 'stun':
+      if (X.ring) { cone(e, ang, 4 * T, TAU, 700 * m, col, { stun: od ? 1.4 : 1, kb: 260 }); for (let i = 0; i < 3; i++) ring(e.x, e.y - 20, i ? col : '#ffffff', 4 * T * (0.6 + i * 0.2), 0.35 + i * 0.08, 8); }
+      else if (X.line) { beam(e, ang, 10 * T, 700 * m, od ? 30 : 22, col, { life: 0.5, fx: { shock: od ? 1.9 : 1.5 } }); AU.play('beam', 1.4, e.local ? 0.8 : 0.3); }
+      else cone(e, ang, 6 * T, 0.9, 800 * m, col, { stun: od ? 1.6 : 1.2, kb: 200 });
+      break;
+    case 'blink': { const ox = e.x, oy = e.y; let bx = tx, by = ty; let ok = false; for (let f = 1; f > 0.1; f -= 0.1) { bx = e.x + Math.cos(ang) * d * f; by = e.y + Math.sin(ang) * d * f; if (!solidAt(bx, by)) { ok = true; break; } } if (!ok) { bx = e.x; by = e.y; } flash(e.x, e.y - 24, col, 70); burst(e.x, e.y - 24, col, 16, 300, 0.4); e.x = bx; e.y = by; flash(e.x, e.y - 24, '#ffffff', 90); aoe(e.x, e.y, od ? 130 : 100, 1100 * m, e, e.team, col, { kb: 260 }); addP({ k: 'arc', x: e.x, y: e.y - 20, a: ang, arc: TAU, r: 110, life: 0.3, c: col });
+      if (X.after) Q(0.25, () => { explosion(ox, oy, col, 90); aoe(ox, oy, 120, 800 * m, e, e.team, col, { kb: 240 }); AU.play('explode', 1.2, e.local ? 0.8 : 0.3); });
+      if (X.shards) for (let i = 0; i < 8; i++) { const a = ang + i / 8 * TAU; addProj(Object.assign({}, base, { x: e.x, y: e.y - 24, vx: Math.cos(a) * 1000, vy: Math.sin(a) * 1000, r: 10, dmg: 380 * m, life: 0.45, kind: 'shot', vs: sigOf(e.def).v })); }
+      break; }
+    case 'missile': addProj(Object.assign({}, base, { x: e.x, y: e.y - 24, vx: Math.cos(ang) * 850, vy: Math.sin(ang) * 850, r: 20, dmg: 2400 * m * (X.cluster ? 0.75 : X.home ? 0.85 : 1), life: 10 * T / 850 * (X.home ? 1.3 : 1), kind: 'missile', boomAoe: od ? 170 : 130, crystal: 1, trail: 1, kb: 300 }, X.cluster ? { split: 5, subDmg: 420 * m } : X.home ? { homing: 1 } : {})); break;
+    case 'drones': { const n = od ? 7 : 5; for (let i = 0; i < n; i++) { const a = ang + (i / (n - 1) - 0.5) * 1.6; addProj(Object.assign({}, base, { x: e.x, y: e.y - 24, vx: Math.cos(a) * 640, vy: Math.sin(a) * 640, r: 11, dmg: 520 * m, life: 2.2, kind: 'drone', homing: 1, trail: 1 }, X.slow ? { fx: { slow: 0.4, slowT: 1.5 } } : X.pierce ? { pierce: 1, dmg: 400 * m } : X.boom ? { boomAoe: 70, dmg: 420 * m } : {})); } break; }
+    case 'cloak': e.st.cloak = od ? 5.5 : 4; e.cloakBonus = X.snipe ? 2.2 : 1.5; burst(e.x, e.y - 24, col, 20, 300, 0.5);
+      if (X.haste) e.st.haste = Math.max(e.st.haste || 0, 4);
+      if (X.frost) { aoe(e.x, e.y, 170, 500 * m, e, e.team, '#9ff6ff', { fx: { slow: 0.55, slowT: 2.5 } }); ring(e.x, e.y, '#9ff6ff', 170, 0.5, 10); burst(e.x, e.y - 20, '#ffffff', 24, 420, 0.6); }
+      break;
+    case 'wall':
+      if (X.double) { raiseWall(tx, ty, ang, od ? 6 : 4, 10); raiseWall(tx + Math.cos(ang) * T * 1.1, ty + Math.sin(ang) * T * 1.1, ang, od ? 6 : 4, 10); }
+      else raiseWall(tx, ty, ang, (od ? 7 : 5) + (X.long ? 3 : 0), X.long ? 13 : 10);
+      if (X.spike) { const px = -Math.sin(ang), py = Math.cos(ang); for (let i = -2; i <= 2; i++) { const sx = tx + px * i * T * 0.9, sy = ty + py * i * T * 0.9; burst(sx, sy, col, 8, 260, 0.4); aoe(sx, sy, 70, 450 * m, e, e.team, col, { kb: 300, fx: { slow: 0.3 } }); } G.shake = Math.max(G.shake, e.local ? 8 : 2); }
+      break;
+    case 'freeze': lobArea(e, tx, ty, () => { const r = (od ? 190 : 150) * (X.zap ? 1.25 : 1); G.areas.push({ k: 'freeze', x: tx, y: ty, r, life: 4, t: 0, team: e.team, owner: e, v: 220 * m, col: '#9ff6ff', zap: X.zap }); if (X.stun) { aoe(tx, ty, r, 300 * m, e, e.team, '#9ff6ff', { stun: od ? 1.1 : 0.8 }); burst(tx, ty, '#ffffff', 26, 420, 0.6); } }); break;
+    case 'nova': {
+      const r = od ? 230 : 180, blast = (rr, dm2) => { explosion(e.x, e.y - 10, col, rr * 0.7); ring(e.x, e.y, col, rr, 0.5, 14); aoe(e.x, e.y, rr, dm2, e, e.team, col, { kb: X.stun ? 520 : 380, burn: 1, crystal: 1, stun: X.stun ? 0.9 : 0, fx: X.burn ? { burn: X.burn } : null }); G.shake = Math.max(G.shake, e.local ? 12 : 4); AU.play('explode', 1.2, 1); };
+      blast(r, (S.dmg || 1500) * m * (X.twice ? 0.65 : 1));
+      if (X.twice) Q(0.38, () => { if (e.alive) blast(r * 1.2, (S.dmg || 1500) * m * 0.65); });
+      if (X.patch) for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; G.areas.push({ k: 'patch', x: e.x + Math.cos(a) * r * 0.6, y: e.y + Math.sin(a) * r * 0.6, r: 64, life: 3.5, t: 0, team: e.team, owner: e, v: 260 * m, col: '#ff7a2a' }); }
+      break;
+    }
+    case 'orbital': {
+      const strike = (x, y, r, dl, f) => G.areas.push({ k: 'orbital', x, y, r, life: 1.2 + dl, t: 0, team: e.team, owner: e, v: 2600 * m * f, col, patch: X.patch });
+      if (X.tri) for (let i = -1; i <= 1; i++) strike(tx + Math.cos(ang) * i * 110, ty + Math.sin(ang) * i * 110, od ? 130 : 105, (i + 1) * 0.2, 0.55);
+      else if (X.ring) { strike(tx, ty, od ? 120 : 95, 0, 0.5); for (let i = 0; i < 4; i++) { const a = i / 4 * TAU + 0.785; strike(tx + Math.cos(a) * 150, ty + Math.sin(a) * 150, od ? 100 : 80, 0.15 + i * 0.12, 0.4); } }
+      else strike(tx, ty, od ? 190 : 150, 0, 1);
+      break;
+    }
+    case 'storm': lobArea(e, tx, ty, () => G.areas.push({ k: 'storm', x: tx, y: ty, r: (od ? 200 : 160) + (X.big ? 50 : 0), life: X.big ? 6.5 : 5, t: 0, team: e.team, owner: e, v: 460 * m, col, slowE: X.slow })); break;
+    case 'rewind': { const h = e.hist[0]; if (h) { flash(e.x, e.y - 24, col, 90); burst(e.x, e.y - 24, col, 20, 300, 0.5); e.x = h.x; e.y = h.y; e.hp = Math.max(e.hp, h.hp); } flash(e.x, e.y - 24, '#ffffff', 120); aoe(e.x, e.y, od ? 170 : 130, 900 * m, e, e.team, col, { kb: 300 }); ring(e.x, e.y, col, 150, 0.6, 10);
+      if (X.reload) { e.ammo = e.maxAmmo; for (let i = 0; i < 3; i++) ring(e.x, e.y - 30, '#ffd23a', 40 + i * 20, 0.4, 4); }
+      if (X.bubble) { e.st.bubble = (od ? 1600 : 1200); e.st.bubbleT = 4; }
+      break; }
+    case 'bubble': { const R2 = X.big ? 320 : 240; for (const a of G.ents) if (a.alive && a.type === 'b' && a.team === e.team && dist2(a.x, a.y, e.x, e.y) < R2 * R2) { a.st.bubble = (od ? 2000 : 1500) * (1 + 0.1 * (e.lvl - 1)) * (X.big ? 1.2 : 1); a.st.bubbleT = 5; if (X.heal && a.auth) heal(a, 900); } ring(e.x, e.y, col, R2, 0.6, 10);
+      if (X.push) { aoe(e.x, e.y, 200, 500 * m, e, e.team, col, { kb: 460 }); ring(e.x, e.y, '#ffffff', 200, 0.4, 8); G.shake = Math.max(G.shake, e.local ? 8 : 2); }
+      break; }
   }
 }
 function lobArea(e, tx, ty, fn) {
@@ -470,16 +556,22 @@ function doOD(e) {
 function updAreas(dt) {
   for (let i = G.areas.length - 1; i >= 0; i--) {
     const a = G.areas[i]; a.t += dt; a.tick = (a.tick || 0) - dt; const tk = a.tick <= 0; if (tk) a.tick = 0.25;
-    if (a.k === 'heal' && tk) { for (const e of G.ents) if (e.alive && e.type === 'b' && e.team === a.team && dist2(e.x, e.y, a.x, a.y) < a.r * a.r) heal(e, a.v * 0.25); }
-    if (a.k === 'storm' && tk) { aoe(a.x, a.y, a.r, a.v * 0.25, a.owner, a.team, a.col); for (let j = 0; j < 2; j++) { const an = Math.random() * TAU, rr2 = Math.random() * a.r; addP({ k: 'zap', x: a.x + Math.cos(an) * rr2, y: a.y + Math.sin(an) * rr2 - 160, x2: a.x + Math.cos(an) * rr2, y2: a.y + Math.sin(an) * rr2, life: 0.15, c: a.col }); } }
-    if (a.k === 'freeze') { for (const e of targetsOf(a.team)) if (e.type === 'b' && dist2(e.x, e.y, a.x, a.y) < a.r * a.r) { e.st.slow = Math.max(e.st.slow || 0, 0.3); e.st.slowV = 0.5; } if (tk) aoe(a.x, a.y, a.r, a.v * 0.25, a.owner, a.team, a.col); }
+    if (a.k === 'heal' && tk) { for (const e of G.ents) if (e.alive && e.type === 'b' && e.team === a.team && dist2(e.x, e.y, a.x, a.y) < a.r * a.r) { if (e.auth) heal(e, a.v * 0.25); if (a.haste) e.st.haste = Math.max(e.st.haste || 0, 0.6); }
+      if (a.slowE || a.hurtE) aoe(a.x, a.y, a.r, a.hurtE * 0.25, a.owner, a.team, a.col, { fx: a.slowE ? { slow: 0.35, slowT: 0.5 } : null }); }
+    if (a.k === 'patch') { if (tk) aoe(a.x, a.y, a.r, a.v * 0.25, a.owner, a.team, a.col, { noCrit: 1 }); if (Math.random() < 0.35) addP({ k: 'dot', x: a.x + rnd(-a.r, a.r) * 0.7, y: a.y + rnd(-a.r, a.r) * 0.7, vx: 0, vy: -90, life: 0.45, c: Math.random() < 0.5 ? '#ffd23a' : '#ff5a2a', s: 12 }); }
+    if (a.k === 'cloud') { for (const e of targetsOf(a.team)) if (e.type === 'b' && dist2(e.x, e.y, a.x, a.y) < a.r * a.r) { e.st.slow = Math.max(e.st.slow || 0, 0.3); e.st.slowV = 0.4; } if (Math.random() < 0.3) addP({ k: 'cloud', x: a.x + rnd(-a.r, a.r) * 0.6, y: a.y + rnd(-a.r, a.r) * 0.6, life: 0.9, c: a.col, s: 26 }); }
+    if (a.k === 'zapline') { for (const e of targetsOf(a.team)) if (e.type === 'b' && !a.hit.has(e) && dist2(e.x, e.y, a.x, a.y) < (a.r + e.r) ** 2) { a.hit.add(e); hurt(e, a.v * 3, a.owner, { stun: 0.45 }); addP({ k: 'zap', x: a.x, y: a.y - 70, x2: e.x, y2: e.y - 24, life: 0.2, c: a.col }); } if (Math.random() < 0.08) addP({ k: 'zap', x: a.x - 24, y: a.y - 20, x2: a.x + 24, y2: a.y, life: 0.12, c: a.col }); }
+    if (a.k === 'storm' && tk) { aoe(a.x, a.y, a.r, a.v * 0.25, a.owner, a.team, a.col, { fx: a.slowE ? { slow: 0.35, slowT: 0.5 } : null }); for (let j = 0; j < 2; j++) { const an = Math.random() * TAU, rr2 = Math.random() * a.r; addP({ k: 'zap', x: a.x + Math.cos(an) * rr2, y: a.y + Math.sin(an) * rr2 - 160, x2: a.x + Math.cos(an) * rr2, y2: a.y + Math.sin(an) * rr2, life: 0.15, c: a.col }); } }
+    if (a.k === 'freeze') { for (const e of targetsOf(a.team)) if (e.type === 'b' && dist2(e.x, e.y, a.x, a.y) < a.r * a.r) { e.st.slow = Math.max(e.st.slow || 0, 0.3); e.st.slowV = 0.5; } if (tk) aoe(a.x, a.y, a.r, a.v * 0.25, a.owner, a.team, a.col); if (a.zap && tk && Math.random() < 0.7) { const vs = targetsOf(a.team).filter(e => e.type === 'b' && dist2(e.x, e.y, a.x, a.y) < a.r * a.r); if (vs.length) { const v = vs[(Math.random() * vs.length) | 0]; addP({ k: 'zap', x: a.x, y: a.y - 40, x2: v.x, y2: v.y - 24, life: 0.2, c: '#ffffff' }); hurt(v, a.v * 0.6, a.owner, { noCrit: 1 }); } } }
     if (a.k === 'hole') {
       for (const e of targetsOf(a.team)) { if (e.type !== 'b') continue; const d = Math.hypot(a.x - e.x, a.y - e.y); if (d < a.r * 1.5 && d > 10 && e.auth) { e.x += (a.x - e.x) / d * 260 * dt; e.y += (a.y - e.y) / d * 260 * dt; collideEnt(e); } }
       if (tk) aoe(a.x, a.y, a.r, 120, a.owner, a.team, a.col);
       if (Math.random() < 0.6) { const an = Math.random() * TAU; addP({ k: 'dot', x: a.x + Math.cos(an) * a.r * 1.4, y: a.y + Math.sin(an) * a.r * 1.4, vx: -Math.cos(an) * a.r * 2, vy: -Math.sin(an) * a.r * 2, life: 0.5, c: a.col, s: 10 }); }
-      if (a.t >= a.life) { explosion(a.x, a.y, a.col, a.r); aoe(a.x, a.y, a.r * 1.1, a.v, a.owner, a.team, a.col, { kb: 300 }); AU.play('explode', 1.3, 0.9); G.shake = Math.max(G.shake, 8); }
+      if (a.t >= a.life) { explosion(a.x, a.y, a.col, a.r); aoe(a.x, a.y, a.r * 1.1, a.v, a.owner, a.team, a.col, { kb: a.stun ? 120 : 300, stun: a.stun ? 1 : 0 }); AU.play('explode', 1.3, 0.9); G.shake = Math.max(G.shake, 8);
+        if (a.shards) for (let j = 0; j < 8; j++) { const an = j / 8 * TAU; addProj({ owner: a.owner, team: a.team, col: a.col, c1: a.col, ch: 0, x: a.x, y: a.y - 24, vx: Math.cos(an) * 700, vy: Math.sin(an) * 700, r: 10, dmg: 320 * (a.owner.dmgMul || 1), life: 1.2, kind: 'homing', homing: 1, trail: 1, vs: sigOf(a.owner.def).v }); }
+        if (a.stun) for (let j = 0; j < 3; j++) ring(a.x, a.y, j ? a.col : '#ffffff', a.r * (1 + j * 0.3), 0.4 + j * 0.1, 10); }
     }
-    if (a.k === 'orbital' && a.t >= a.life) { explosion(a.x, a.y, a.col, a.r); addP({ k: 'beam', x: a.x, y: a.y - 900, x2: a.x, y2: a.y, life: 0.35, c: a.col, w: 50 }); aoe(a.x, a.y, a.r, a.v, a.owner, a.team, a.col, { kb: 350, crystal: 1 }); AU.play('explode', 1.5, 1); G.shake = Math.max(G.shake, 14); }
+    if (a.k === 'orbital' && a.t >= a.life) { if (a.patch) G.areas.push({ k: 'patch', x: a.x, y: a.y, r: a.r * 0.9, life: 3.5, t: 0, team: a.team, owner: a.owner, v: 340 * (a.owner.dmgMul || 1), col: '#ff7a2a' }); explosion(a.x, a.y, a.col, a.r); addP({ k: 'beam', x: a.x, y: a.y - 900, x2: a.x, y2: a.y, life: 0.35, c: a.col, w: 50 }); aoe(a.x, a.y, a.r, a.v, a.owner, a.team, a.col, { kb: 350, crystal: 1 }); AU.play('explode', 1.5, 1); G.shake = Math.max(G.shake, 14); }
     if (a.t >= a.life) G.areas.splice(i, 1);
   }
   for (let i = G.twalls.length - 1; i >= 0; i--) { const w = G.twalls[i]; w.life -= dt; if (w.life <= 0) { setTile(w.x, w.y, w.prev); burst(w.x * T + 32, w.y * T + 32, '#7dffef', 8, 200, 0.4); G.twalls.splice(i, 1); } }
@@ -495,7 +587,7 @@ function updEnt(e, dt) {
     return;
   }
   const st = e.st;
-  for (const k of ['slow', 'stun', 'shield', 'haste', 'cloak', 'buff', 'spawnProt', 'bubbleT']) if (st[k] > 0) st[k] -= dt;
+  for (const k of ['slow', 'stun', 'shield', 'haste', 'cloak', 'buff', 'spawnProt', 'bubbleT', 'mark']) if (st[k] > 0) st[k] -= dt;
   if (st.bubbleT <= 0) st.bubble = 0;
   e.revealT -= dt; e.flashT -= dt; e.fire = Math.max(0, e.fire - dt * 5); e.techCD -= dt; e.cd -= dt;
   if (e.odT > 0) { e.odT -= dt; if (Math.random() < 0.5) addP({ k: 'dot', x: e.x + rnd(-20, 20), y: e.y - rnd(0, 60), vx: 0, vy: -120, life: 0.5, c: palOf(e.def, e.skin).c2, s: 10 }); }
@@ -521,15 +613,19 @@ function updEnt(e, dt) {
   if (e.dash) {
     const D = e.dash; e.x += D.vx * dt; e.y += D.vy * dt; const ox = e.x, oy = e.y; collideEnt(e); D.t -= dt;
     if (Math.abs(ox - e.x) + Math.abs(oy - e.y) > 2) D.t = Math.min(D.t, 0.02);
-    for (const t of targetsOf(e.team)) if (!D.hit.has(t) && dist2(t.x, t.y, e.x, e.y) < (t.r + 40) ** 2) { D.hit.add(t); hurt(t, D.dmg, e, { kb: { x: D.vx * 0.3, y: D.vy * 0.3 } }); burst(t.x, t.y - 24, palOf(e.def, e.skin).c2, 14, 400, 0.4); }
+    for (const t of targetsOf(e.team)) if (!D.hit.has(t) && dist2(t.x, t.y, e.x, e.y) < (t.r + 40) ** 2) { D.hit.add(t); hurt(t, D.dmg, e, { kb: { x: D.vx * 0.3, y: D.vy * 0.3 }, fx: D.fx }); burst(t.x, t.y - 24, palOf(e.def, e.skin).c2, 14, 400, 0.4); }
     if (Math.random() < 0.9) addP({ k: 'trail', x: e.x, y: e.y - 24, life: 0.35, c: palOf(e.def, e.skin).c2, s: 40 });
+    if (D.zap) { D.zt = (D.zt || 0) - dt; if (D.zt <= 0) { D.zt = 0.07; G.areas.push({ k: 'zapline', x: e.x, y: e.y, r: 48, life: 1.4, t: 0, team: e.team, owner: e, v: 120 * e.dmgMul, col: '#fffbe0', hit: new Set() }); } }
     breakCrystal(e.x, e.y, 40);
     if (D.t <= 0) e.dash = null; e.mv = 1; return;
   }
   if (e.leap) {
     const L = e.leap; L.t += dt; const f = Math.min(1, L.t / L.dur);
     e.x = lerp(L.sx, L.tx, f); e.y = lerp(L.sy, L.ty, f); e.z = Math.sin(f * Math.PI) * 160;
-    if (f >= 1) { e.z = 0; e.leap = null; if (solidAt(e.x, e.y)) { e.x = L.sx; e.y = L.sy; } collideEnt(e); explosion(e.x, e.y, palOf(e.def, e.skin).c2, L.r * 0.8); aoe(e.x, e.y, L.r, L.dmg, e, e.team, palOf(e.def, e.skin).c2, { kb: 300, crystal: 1 }); AU.play('explode', 1, 1); G.shake = Math.max(G.shake, e.local ? 14 : 5); }
+    if (f >= 1) { e.z = 0; e.leap = null; if (solidAt(e.x, e.y)) { e.x = L.sx; e.y = L.sy; } collideEnt(e); const lc = palOf(e.def, e.skin).c2, X = L.x || {}; explosion(e.x, e.y, lc, L.r * 0.8); aoe(e.x, e.y, L.r, L.dmg, e, e.team, lc, { kb: L.kb || 300, crystal: 1, fx: X.slow ? { slow: 0.5, slowT: 2.5 } : null });
+      if (X.slow) { for (let i = 0; i < 3; i++) ring(e.x, e.y, '#7ad8ff', L.r * (1 + i * 0.35), 0.45 + i * 0.1, 8); aoe(e.x, e.y, L.r * 1.7, 0, e, e.team, lc, { fx: { slow: 0.4, slowT: 2 } }); }
+      if (X.patch) G.areas.push({ k: 'patch', x: e.x, y: e.y, r: L.r, life: 3.5, t: 0, team: e.team, owner: e, v: 300 * e.dmgMul, col: '#ff7a2a' });
+      if (X.rocks) for (let i = 0; i < 8; i++) { const a = i / 8 * TAU, wx = Math.floor((e.x + Math.cos(a) * T * 2) / T), wy = Math.floor((e.y + Math.sin(a) * T * 2) / T), m2 = G.map; if (wx < 0 || wy < 0 || wx >= m2.W || wy >= m2.H || G.twalls.some(w => w.x === wx && w.y === wy)) continue; const cur = m2.t[wy * m2.W + wx]; if (cur !== 0 && cur !== 2) continue; if (G.ents.some(o => o.alive && Math.floor(o.x / T) === wx && Math.floor(o.y / T) === wy)) continue; G.twalls.push({ x: wx, y: wy, prev: cur, life: 4 }); setTile(wx, wy, 5); burst(wx * T + 32, wy * T + 32, '#c9a27a', 10, 260, 0.5); } AU.play('explode', 1, 1); G.shake = Math.max(G.shake, e.local ? 14 : 5); }
     e.mv = 1; return;
   }
   const len = Math.hypot(mx, my); if (len > 1) { mx /= len; my /= len; }
@@ -553,7 +649,7 @@ function updDeploy(e, dt) {
   e.fireT -= dt;
   let best = null, bd = (7 * T) ** 2;
   for (const t of targetsOf(e.team)) if (t.type === 'b' && visibleTo(t, e.team)) { const d = dist2(t.x, t.y, e.x, e.y); if (d < bd && los(e.x, e.y, t.x, t.y)) { bd = d; best = t; } }
-  if (best) { e.aim = Math.atan2(best.y - e.y, best.x - e.x); if (e.fireT <= 0) { e.fireT = 0.55; addProj({ owner: e.owner, team: e.team, col: e.col, c1: e.col, ch: 0.04, x: e.x, y: e.y - 30, vx: Math.cos(e.aim) * 1300, vy: Math.sin(e.aim) * 1300, r: 9, dmg: e.dmg, life: 7 * T / 1300, kind: 'bolt', trail: 1 }); AU.play('burst', 1.3, 0.25 * soundFalloff(e)); } }
+  if (best) { e.aim = Math.atan2(best.y - e.y, best.x - e.x); if (e.fireT <= 0) { e.fireT = e.mode === 'lob' ? 1.1 : 0.55; if (e.mode === 'lob') addProj({ kind: 'lob', owner: e.owner, team: e.team, col: e.col, c1: e.col, ch: 0.04, sx: e.x, sy: e.y - 30, tx: best.x, ty: best.y, dur: 0.6, r: 12, dmg: e.dmg, aoe: 70, x: e.x, y: e.y }); else addProj({ owner: e.owner, team: e.team, col: e.col, c1: e.col, ch: 0.04, x: e.x, y: e.y - 30, vx: Math.cos(e.aim) * 1300, vy: Math.sin(e.aim) * 1300, r: 9, dmg: e.dmg, life: 7 * T / 1300, kind: 'bolt', trail: 1, bounce: e.mode === 'bounce' ? 2 : 0 }); AU.play('burst', 1.3, 0.25 * soundFalloff(e)); } }
 }
 
 // ---------- pickups ----------
