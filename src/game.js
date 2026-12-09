@@ -18,8 +18,8 @@ function genMap(mode, seed) {
     const qw = Math.ceil(W / 2), qh = Math.ceil(H / 2);
     const rect = (x, y, w, h, v) => { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (x + i < qw && y + j < qh) set(x + i, y + j, v); };
     if (!prac) {
-      const nW = solo ? 5 : 6, nF = solo ? 5 : 4, nV = solo ? 1 : 1, nC = solo ? 2 : 2;
-      for (let i = 0; i < nF; i++) rect(R() * qw | 0, 1 + R() * (qh - 1) | 0, 2 + (R() * 3 | 0), 2 + (R() * 2 | 0), 2);
+      const nW = solo ? 5 : 6, nF = solo ? 3 : 3, nV = solo ? 1 : 1, nC = solo ? 2 : 2;
+      for (let i = 0; i < nF; i++) rect(R() * qw | 0, 1 + R() * (qh - 1) | 0, 2 + (R() * 2 | 0), 2 + (R() * 2 | 0), 2);
       for (let i = 0; i < nV; i++) rect(2 + R() * (qw - 3) | 0, 3 + R() * (qh - 5) | 0, 2 + (R() * 2 | 0), 2, 3);
       for (let i = 0; i < nW; i++) {
         const x = R() * qw | 0, y = 2 + R() * (qh - 2) | 0, s = R();

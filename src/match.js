@@ -158,31 +158,38 @@ function buildMapGfx() {
   for (let i = 0; i < Math.floor(W / 128); i++) { const x = 64 + i * 128; g.fillStyle = mixHex(th.edge, '#000000', 0.35); rr(g, x - 30, H + 18, 60, 26, 8); g.fill(); g.fillStyle = th.neon; rr(g, x - 20, H + 28, 40, 6, 3); g.fill(); }
   // ink lip around the deck
   g.fillStyle = INKC; rr(g, -6, -6, W + 12, H + 12, 14); g.fill();
-  // floor tiles
+  // floor: large calm 2x2 panels, soft seams, very few decals
   for (let y = 0; y < m.H; y++) for (let x = 0; x < m.W; x++) {
     const v = m.t[y * m.W + x], px = x * T, py = y * T; if (v === 3) continue;
-    const base = ((x + y) & 1) ? th.a : th.b; g.fillStyle = base; g.fillRect(px, py, T, T);
-    g.fillStyle = 'rgba(255,255,255,0.22)'; g.fillRect(px + 3, py + 3, T - 6, 3); g.fillRect(px + 3, py + 3, 3, T - 6);
-    g.fillStyle = 'rgba(30,10,80,0.10)'; g.fillRect(px + 3, py + T - 6, T - 6, 3); g.fillRect(px + T - 6, py + 3, 3, T - 6);
-    g.strokeStyle = th.line; g.lineWidth = 2; g.strokeRect(px + 1, py + 1, T - 2, T - 2);
-    const r = R();
-    if (r < 0.06) { g.fillStyle = hexA(th.line, 0.9); rr(g, px + 14, py + 16, 36, 32, 7); g.fill(); g.fillStyle = mixHex(th.line, '#000000', 0.35); for (let i = 0; i < 4; i++) g.fillRect(px + 19, py + 21 + i * 6, 26, 3); }
-    else if (r < 0.14) { g.fillStyle = hexA(th.line, 0.75); for (const [a, b] of [[10, 10], [T - 10, 10], [10, T - 10], [T - 10, T - 10]]) { g.beginPath(); g.arc(px + a, py + b, 3, 0, TAU); g.fill(); } }
-    else if (r < 0.19) { g.strokeStyle = hexA(th.line, 0.8); g.lineWidth = 2.5; g.beginPath(); for (let i = 0; i <= 6; i++) { const an = i / 6 * TAU, q = 15; i ? g.lineTo(px + T / 2 + Math.cos(an) * q, py + T / 2 + Math.sin(an) * q) : g.moveTo(px + T / 2 + Math.cos(an) * q, py + T / 2 + Math.sin(an) * q); } g.stroke(); }
-    else if (r < 0.23) { g.fillStyle = hexA('#ffffff', 0.25); g.beginPath(); g.arc(px + T / 2, py + T / 2, 5, 0, TAU); g.fill(); }
+    const pnl = ((x >> 1) + (y >> 1)) & 1; g.fillStyle = pnl ? th.a : th.b; g.fillRect(px, py, T, T);
   }
+  // panel seams + bevels on the 2x2 grid
+  for (let y = 0; y < m.H; y += 2) for (let x = 0; x < m.W; x += 2) {
+    const px = x * T, py = y * T, w = Math.min(2, m.W - x) * T, h = Math.min(2, m.H - y) * T;
+    g.fillStyle = 'rgba(255,255,255,0.20)'; g.fillRect(px + 4, py + 4, w - 8, 3); g.fillRect(px + 4, py + 4, 3, h - 8);
+    g.fillStyle = 'rgba(30,10,80,0.08)'; g.fillRect(px + 4, py + h - 7, w - 8, 3); g.fillRect(px + w - 7, py + 4, 3, h - 8);
+    g.strokeStyle = hexA(th.line, 0.85); g.lineWidth = 2; g.strokeRect(px + 1, py + 1, w - 2, h - 2);
+    g.strokeStyle = hexA(th.line, 0.22); g.lineWidth = 1.5; g.beginPath(); g.moveTo(px + w / 2, py + 10); g.lineTo(px + w / 2, py + h - 10); g.moveTo(px + 10, py + h / 2); g.lineTo(px + w - 10, py + h / 2); g.stroke();
+    const r = R();
+    if (r < 0.07) { g.fillStyle = hexA(th.line, 0.8); for (const [a2, b2] of [[14, 14], [w - 14, 14], [14, h - 14], [w - 14, h - 14]]) { g.beginPath(); g.arc(px + a2, py + b2, 3, 0, TAU); g.fill(); } }
+    else if (r < 0.11) { g.fillStyle = hexA(th.line, 0.55); rr(g, px + w / 2 - 22, py + h / 2 - 5, 44, 10, 5); g.fill(); g.fillStyle = hexA(th.neon, 0.55); rr(g, px + w / 2 - 16, py + h / 2 - 2, 32, 4, 2); g.fill(); }
+  }
+  // soft lighting: bright centre, gently shaded edges
+  { const lg = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.15, W / 2, H / 2, Math.max(W, H) * 0.72); lg.addColorStop(0, 'rgba(255,255,255,0.16)'); lg.addColorStop(0.6, 'rgba(255,255,255,0)'); lg.addColorStop(1, 'rgba(30,10,90,0.22)'); g.fillStyle = lg; g.fillRect(0, 0, W, H); }
+  // neon trim around the deck
+  g.strokeStyle = hexA(th.neon, 0.9); g.lineWidth = 4; g.strokeRect(6, 6, W - 12, H - 12); g.strokeStyle = 'rgba(255,255,255,0.5)'; g.lineWidth = 1.5; g.strokeRect(6, 6, W - 12, H - 12);
   // team zones
   if (false) for (const [tm, y0] of [[0, H - 4 * T], [1, 0]]) {
     const col = tm === 0 ? '#3aa0ff' : '#ff3d6e'; g.fillStyle = hexA(col, 0.16); g.fillRect(0, y0, W, 4 * T);
     g.save(); g.beginPath(); g.rect(0, y0, W, 4 * T); g.clip(); g.strokeStyle = hexA(col, 0.12); g.lineWidth = 14; for (let i = -10; i < W / 40 + 10; i++) { g.beginPath(); g.moveTo(i * 40, y0); g.lineTo(i * 40 + 4 * T, y0 + 4 * T); g.stroke(); } g.restore();
     const ly = tm === 0 ? y0 : y0 + 4 * T; g.strokeStyle = INKC; g.lineWidth = 7; g.beginPath(); g.moveTo(0, ly); g.lineTo(W, ly); g.stroke(); g.strokeStyle = col; g.lineWidth = 4; g.setLineDash([22, 14]); g.stroke(); g.setLineDash([]);
   }
-  // centre emblem
+  // centre emblem: thin holo ring
   const cx = W / 2, cy = H / 2;
-  g.fillStyle = hexA(th.line, 0.35); g.beginPath(); g.arc(cx, cy, 150, 0, TAU); g.fill();
-  g.strokeStyle = INKC; g.lineWidth = 8; g.beginPath(); g.arc(cx, cy, 150, 0, TAU); g.stroke(); g.strokeStyle = th.neon; g.lineWidth = 4; g.stroke();
-  g.strokeStyle = hexA('#ffffff', 0.5); g.lineWidth = 3; g.setLineDash([14, 12]); g.beginPath(); g.arc(cx, cy, 118, 0, TAU); g.stroke(); g.setLineDash([]);
-  for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; g.fillStyle = INKC; g.beginPath(); g.arc(cx + Math.cos(a) * 150, cy + Math.sin(a) * 150, 8, 0, TAU); g.fill(); g.fillStyle = '#ffffff'; g.beginPath(); g.arc(cx + Math.cos(a) * 150, cy + Math.sin(a) * 150, 4.5, 0, TAU); g.fill(); }
+  g.fillStyle = hexA('#ffffff', 0.12); g.beginPath(); g.arc(cx, cy, 140, 0, TAU); g.fill();
+  g.strokeStyle = hexA(th.line, 0.9); g.lineWidth = 5; g.beginPath(); g.arc(cx, cy, 140, 0, TAU); g.stroke(); g.strokeStyle = hexA(th.neon, 0.85); g.lineWidth = 2.5; g.stroke();
+  g.strokeStyle = hexA('#ffffff', 0.4); g.lineWidth = 2; g.setLineDash([10, 14]); g.beginPath(); g.arc(cx, cy, 112, 0, TAU); g.stroke(); g.setLineDash([]);
+  for (let i = 0; i < 4; i++) { const a2 = i / 4 * TAU + Math.PI / 4; g.fillStyle = hexA(th.neon, 0.9); g.beginPath(); g.arc(cx + Math.cos(a2) * 140, cy + Math.sin(a2) * 140, 4, 0, TAU); g.fill(); }
   // void holes: show space below, with a cartoon depth wall on the far edge
   for (let y = 0; y < m.H; y++) for (let x = 0; x < m.W; x++) {
     if (m.t[y * m.W + x] !== 3) continue; const px = x * T, py = y * T; g.clearRect(px, py, T, T);
@@ -223,24 +230,23 @@ function buildMapGfx() {
   tg.fillStyle = 'rgba(125,255,239,0.55)'; rr(tg, 0, 0, T, T, 10); tg.fill(); tg.fillStyle = 'rgba(60,190,200,0.75)'; rr(tg, 0, T - 10, T, WH + 10, 10); tg.fill();
   tg.fillStyle = 'rgba(255,255,255,0.5)'; rr(tg, 6, 5, T - 12, 6, 3); tg.fill(); for (let i = 0; i < 4; i++) { tg.fillStyle = 'rgba(255,255,255,0.18)'; tg.fillRect(6, 18 + i * 12, T - 12, 3); }
   MG.temp = tw;
-  // bushes: fluffy cartoon nebula-moss clumps
-  MG.fog = [];
-  const PUFF = [[-20, -54, 20], [14, -60, 22], [-32, -34, 19], [0, -40, 25], [30, -34, 19], [-22, -16, 19], [18, -14, 20]];
-  for (let v = 0; v < 3; v++) {
-    const f = mkCanvas(T + 60, T + 70), q = f.getContext('2d'), Rf = mulberry(v * 77 + 3); q.translate((T + 60) / 2, T + 62);
-    const pf = PUFF.map(([x, y, r]) => [x + (Rf() - 0.5) * 8, y + (Rf() - 0.5) * 8, r * (0.9 + Rf() * 0.2)]);
-    const col = v === 2 ? mixHex(th.bush[0], '#ffffff', 0.12) : v === 1 ? mixHex(th.bush[0], th.bush[1], 0.25) : th.bush[0];
-    q.fillStyle = 'rgba(20,10,60,0.28)'; q.beginPath(); q.ellipse(4, -4, 44, 14, 0, 0, TAU); q.fill();
-    q.fillStyle = INKC; for (const [x, y, r] of pf) { q.beginPath(); q.arc(x, y, r + 4, 0, TAU); q.fill(); }
-    q.fillStyle = th.bush[1]; for (const [x, y, r] of pf) { q.beginPath(); q.arc(x, y, r, 0, TAU); q.fill(); }
-    q.fillStyle = col; for (const [x, y, r] of pf) { q.beginPath(); q.arc(x - 1, y - 4, r - 3, 0, TAU); q.fill(); }
-    q.fillStyle = th.bush[2]; for (const [x, y, r] of pf) { q.beginPath(); q.ellipse(x - r * 0.35, y - r * 0.45, r * 0.38, r * 0.24, -0.5, 0, TAU); q.fill(); }
-    q.strokeStyle = hexA(th.bush[1], 0.9); q.lineWidth = 2.5; q.lineCap = 'round';
-    for (const [x, y, r] of pf) { q.beginPath(); q.arc(x + r * 0.2, y + r * 0.1, r * 0.5, 0.3, 1.3); q.stroke(); }
-    for (let i = 0; i < 3; i++) { const p = pf[(i * 3 + v) % pf.length], sx = p[0] + (Rf() - 0.5) * p[2], sy = p[1] + (Rf() - 0.5) * p[2] * 0.6;
-      q.fillStyle = INKC; q.beginPath(); q.arc(sx, sy, 6, 0, TAU); q.fill(); q.fillStyle = th.spore; q.beginPath(); q.arc(sx, sy, 4, 0, TAU); q.fill(); q.fillStyle = '#ffffff'; q.beginPath(); q.arc(sx - 1.3, sy - 1.3, 1.5, 0, TAU); q.fill(); }
-    MG.fog.push(f);
-  }
+  // bushes: clean merged hedges, drawn in three passes (ink, body, highlight) so neighbours fuse into one shape
+  const BW = T + 16, BH = T + 26, mk = (fn) => { const f = mkCanvas(BW + 16, BH + 28), q = f.getContext('2d'); q.translate((BW + 16) / 2, BH + 10); fn(q); return f; };
+  const BUMPS = [[-BW * 0.3, 15], [0, 18], [BW * 0.3, 15]];
+  const mound = (q, grow) => { const w = BW / 2 + grow, top = -BH + 10 - grow; q.beginPath(); rr(q, -w, top, w * 2, BH - 6 + grow * 2, 22 + grow); q.fill(); for (const [bx, br] of BUMPS) { q.beginPath(); q.arc(bx, top + 4, br + grow, 0, TAU); q.fill(); } };
+  MG.bush = {
+    ink: mk(q => { q.fillStyle = 'rgba(20,10,60,0.22)'; q.beginPath(); q.ellipse(8, 2, BW / 2 + 6, 13, 0, 0, TAU); q.fill(); q.fillStyle = INKC; mound(q, 4); }),
+    body: mk(q => { const gr2 = q.createLinearGradient(0, -BH, 0, -BH * 0.45); gr2.addColorStop(0, mixHex(th.bush[0], '#ffffff', 0.16)); gr2.addColorStop(1, th.bush[0]); q.fillStyle = gr2; mound(q, 0); }),
+    flat: mk(q => { q.fillStyle = th.bush[0]; mound(q, 0); }),
+    dark: mk(q => { q.save(); q.fillStyle = th.bush[1]; q.beginPath(); q.rect(-BW, -22, BW * 2, 40); q.clip(); mound(q, 0); q.restore(); q.fillStyle = hexA(th.bush[1], 0.45); q.beginPath(); q.rect(-BW, -34, BW * 2, 12); q.clip(); }),
+    hi: [0, 1].map(v => mk(q => {
+      q.fillStyle = hexA(th.bush[2], 0.8); for (const [bx, br] of BUMPS) { q.beginPath(); q.ellipse(bx - br * 0.25, -BH + 8, br * 0.5, br * 0.26, -0.2, 0, TAU); q.fill(); }
+      q.strokeStyle = hexA(th.bush[1], 0.5); q.lineWidth = 3; q.lineCap = 'round';
+      q.beginPath(); q.arc(-12 + v * 16, -BH * 0.45, 11, 0.5, 1.5); q.stroke(); q.beginPath(); q.arc(14 - v * 22, -BH * 0.25, 9, 0.4, 1.4); q.stroke();
+    })),
+  };
+  MG.bush.lo = [0, 1].map(v => mk(q => { q.fillStyle = hexA(th.bush[2], 0.35); for (const [bx, by, br] of v ? [[-16, -BH * 0.62, 8], [-6, -BH * 0.66, 7], [12, -BH * 0.36, 7]] : [[14, -BH * 0.6, 8], [22, -BH * 0.56, 6], [-14, -BH * 0.3, 7]]) { q.beginPath(); q.arc(bx, by, br, 0, TAU); q.fill(); } q.strokeStyle = hexA(th.bush[1], 0.45); q.lineWidth = 3; q.lineCap = 'round'; q.beginPath(); q.arc(-14 + v * 20, -BH * 0.5, 10, 0.5, 1.5); q.stroke(); q.beginPath(); q.arc(16 - v * 24, -BH * 0.22, 9, 0.4, 1.4); q.stroke(); }));
+  MG.fog = [MG.bush.body];
 }
 // merged 2.5D wall blocks, one strip per row (built lazily per camera orientation)
 function wallStrips(flip) {
@@ -260,7 +266,7 @@ function wallStrips(flip) {
       const px = x * T, l = isW(x - 1, y) ? E : 0, r = isW(x + 1, y) ? E : 0, fy = py + T - WH - 12;
       const gr = g.createLinearGradient(0, fy, 0, py + T); gr.addColorStop(0, th.front); gr.addColorStop(1, th.side); g.fillStyle = gr; rr(g, px - l, fy, T + l + r, WH + 12, 9); g.fill();
       g.fillStyle = hexA('#000000', 0.16); g.fillRect(px - l, py + T - 9, T + l + r, 6);
-      g.fillStyle = INKC; rr(g, px + 10, py + T - WH + 14, T - 20, 9, 4.5); g.fill(); g.fillStyle = th.neon; rr(g, px + 12, py + T - WH + 16, T - 24, 5, 2.5); g.fill();
+      if (!l) { g.fillStyle = hexA(INKC, 0.55); rr(g, px + 10, py + T - WH + 16, 18, 6, 3); g.fill(); g.fillStyle = th.neon; rr(g, px + 11, py + T - WH + 17, 16, 4, 2); g.fill(); }
       g.fillStyle = hexA(INKC, 0.35); g.fillRect(px + T - 1.5, fy + 14, 2, WH - 14);
     }
     // top faces
@@ -268,8 +274,7 @@ function wallStrips(flip) {
       const px = x * T, l = isW(x - 1, y) ? E : 0, r = isW(x + 1, y) ? E : 0, u = isW(x, y - 1) ? E : 0, d = isW(x, y + 1) ? E : 0, ty = py - WH;
       const gr = g.createLinearGradient(0, ty, 0, ty + T); gr.addColorStop(0, mixHex(th.top, '#ffffff', 0.25)); gr.addColorStop(1, th.top); g.fillStyle = gr; rr(g, px - l, ty - u, T + l + r, T + u + d, 11); g.fill();
       if (!u) { g.fillStyle = 'rgba(255,255,255,0.55)'; rr(g, px + 6 - (l ? 6 : 0), ty + 5, T - 12 + (l ? 6 : 0) + (r ? 6 : 0), 5, 2.5); g.fill(); }
-      g.strokeStyle = hexA(th.front, 0.45); g.lineWidth = 2.5; rr(g, px + 10, ty + 12, T - 20, T - 22, 7); g.stroke();
-      if (((x * 7 + y * 13) & 3) === 0) { g.fillStyle = INKC; g.beginPath(); g.arc(px + T / 2, ty + T / 2 - 4, 7, 0, TAU); g.fill(); g.fillStyle = th.neon; g.beginPath(); g.arc(px + T / 2, ty + T / 2 - 4, 4, 0, TAU); g.fill(); }
+
     }
     out.push({ y, c, ox, oy });
   }

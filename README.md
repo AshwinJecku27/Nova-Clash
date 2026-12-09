@@ -20,7 +20,7 @@ A neon sci-fi arena brawler, 3v3 and battle royale, playable in the browser. It'
   - In the claude.ai version, saves sync to the cloud, so you can sign in from any device, and there's a global leaderboard.
   - Elsewhere (GitHub Pages, opening the file directly), accounts are kept on that device.
 - **Daily rewards:** a 7-day login streak calendar, a free supply drop every 4 hours, a first-win-of-the-day pod, a win-streak Glory bonus, and a pod meter (every 2 wins earns a pod).
-- **Multiplayer:** shared online arenas when played as a claude.ai artifact (it uses the artifact `room` capability).
+- **Multiplayer:** shared online arenas when played as a claude.ai artifact (it uses the artifact `room` capability): live 3v3 arenas plus 3-pilot co-op Titan Raid squads. Remote pilots move with timestamped snapshot interpolation, so they glide smoothly even on uneven connections. If a link drops, the game reconnects by itself, and if the host leaves, another player takes over without resetting the match. A small HUD pill shows seats, who is hosting and link quality.
 - **Quick chat:** keys 1–6 or the chat button. Bots talk back too.
 - **Presentation:** procedural cartoon art, VS intros, KO-streak popups, hit-stop and slow-mo finishers, Super cast banners with camera punch, spawn beams, KO ghosts, level-up celebrations, a synthwave music sequencer and WebAudio SFX. Plays on desktop and touch.
 

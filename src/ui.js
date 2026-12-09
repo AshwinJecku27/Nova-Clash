@@ -66,6 +66,7 @@ const UI = {
       case 'play': this.play(); break;
       case 'online': this.online(); break;
       case 'joinArena': this.joinOnline(v); break;
+      case 'rejoin': if (NET.lastArena && NET.status === 'online') this.joinOnline(NET.lastArena); else this.online(); break;
       case 'shop': this.shop(); break;
       case 'buy': this.buyShop(+v); break;
       case 'path': this.path(); break;
@@ -226,7 +227,7 @@ const UI = {
       <div class="netpill" data-a="online">${netPill()}</div>${dropPill()}${questPanel()}<div class="taphint">Tap your pilot!</div><div id="bubwrap"></div>`, 'home');
     AU.music('menu');
   },
-  netChanged() { const n = document.querySelector('.netpill'); if (n) n.innerHTML = netPill(); if (this.scr === 'online') this.online(); },
+  netChanged() { const n = document.querySelector('.netpill'); if (n) n.innerHTML = netPill(); if (this.scr === 'online') this.online(true); },
   // ---------- PILOTS ----------
   pilots() {
     const s = SAVE.d;
@@ -370,7 +371,7 @@ const UI = {
       <div class="rxtra">${this.rx && this.rx.streak > 1 ? `<span class="streak pop">🔥 ${this.rx.streak} win streak${this.rx.stB ? ` · +${this.rx.stB} bonus Glory` : ''}</span>` : ''}${this.rx ? `<span class="meter pop" title="Win 2 matches to earn a Nova Pod">Pod meter <i class="${this.rx.meter >= 1 ? 'on' : ''}"></i><i></i></span>` : ''}</div>` : ''}
       ${mode !== 'practice' && this.mx ? mastResult(this.mx) : ''}
       ${(mode !== 'practice' && this.qm ? this.qm : []).map(t => `<div class="quest-done pop">Mission complete: ${esc(t)}!</div>`).join('')}
-      <div class="row"><button class="btn ghost" data-a="home">Base</button><button class="btn play sm2" data-a="${G.cfg && G.cfg.net ? 'online' : 'again'}">${G.cfg && G.cfg.net ? 'Back to arenas' : 'Play again'}</button></div></div>`, 'results');
+      <div class="row"><button class="btn ghost" data-a="home">Base</button>${G.cfg && G.cfg.net ? `<button class="btn ghost" data-a="online">Arenas</button><button class="btn play sm2" data-a="rejoin">Play again</button>` : `<button class="btn play sm2" data-a="again">Play again</button>`}</div></div>`, 'results');
     AU.music('menu'); this.confT = r.res === 'win' ? 4 : 0; this.countUp();
     if (this.mx && this.mx.ups.length) { const mx = this.mx; setTimeout(() => { if (this.scr === 'results') { AU.play('upgrade'); this.celebrate(mx.id, MASTERY[mastTier(SAVE.pilot(mx.id).m)][1], 'Mastery tier reached!'); } }, 1900); }
   },
@@ -379,25 +380,30 @@ const UI = {
       const st = () => { const f = clamp((performance.now() - t0) / 900, 0, 1); el.textContent = Math.round(Math.abs(n) * (1 - Math.pow(1 - f, 3))); if (f > 0 && f < 1 && Math.random() < 0.3) AU.play('coin', 1 + f); if (f < 1) requestAnimationFrame(st); else el.parentNode.classList.add('done'); }; requestAnimationFrame(st); });
   },
   // ---------- ONLINE ----------
-  online() {
+  online(quiet) {
     const st = NET.status, c = NET.arenaCounts(), peers = NET.lobbyPeers;
-    const arenas = ['hunt', 'rush', 'uplink'].map((m, i) => `<div class="arena pan pop" style="--i:${i};--c:${MODES[m].c}"><span class="mico big">${modeIco(m)}</span><div><b>${MODES[m].n}</b><p>${MODES[m].d}</p>
-      <div class="slots">${[1, 2, 3].map(i => { const n = `arena-${m}-${i}`, k = c[n] || 0; return `<button class="btn sm ${k ? '' : 'ghost'}" data-a="joinArena" data-v="${n}" ${st === 'online' && k < 6 ? '' : 'disabled'}>Arena ${i} · ${k}/6</button>`; }).join('')}</div></div></div>`).join('');
+    // live refresh: only when something visible changed, and without replaying the entrance animations
+    const sig = JSON.stringify([st, c, peers.map(p => p.presence ? [p.presence.nm, p.presence.b, p.presence.a, p.isMe] : 0)]);
+    if (quiet) { if (sig === this.onlSig) return; const inp = document.getElementById('nm'); if (inp && document.activeElement === inp) return; }
+    this.onlSig = sig;
+    const arenas = ONLINE_MODES.map((m, i) => `<div class="arena pan pop" style="--i:${i};--c:${MODES[m].c}"><span class="mico big">${modeIco(m)}</span><div><b>${MODES[m].n}</b><p>${MODES[m].d}</p>
+      <div class="slots">${[1, 2, 3].map(i => { const n = `arena-${m}-${i}`, k = c[n] || 0; const cap = NET.cap(m); return `<button class="btn sm ${k ? '' : 'ghost'}" data-a="joinArena" data-v="${n}" ${st === 'online' && k < cap ? '' : 'disabled'}>${m === 'raid' ? 'Squad' : 'Arena'} ${i} · ${k}/${cap}</button>`; }).join('')}</div></div></div>`).join('');
     const list = peers.filter(p => p.presence && p.presence.nm).slice(0, 30).map(p => { const b = BRAWLERS[p.presence.b | 0] || BRAWLERS[0]; return `<div class="peer"><canvas data-p="${b.id}" width="36" height="36"></canvas><b>${esc(String(p.presence.nm).slice(0, 16))}${p.isMe ? ' <span class="chip">you</span>' : ''}</b><span class="mut">${p.presence.a ? esc(String(p.presence.a).replace('arena-', '').replace(/-/g, ' ')) : 'in base'}</span></div>`; }).join('');
     this.set(`${this.bar()}<div class="page"><div class="phead"><button class="btn ghost sm" data-a="home">← Back</button><h1>Online arenas</h1></div>
       <div class="onl">
         <div class="arenas">${st === 'online' ? '' : `<div class="warn">${st === 'connecting' ? 'Connecting to the relay…' : 'Live play is not available in this view. Open this page on claude.ai while signed in, and share it with friends in your organization so they can join. Offline modes still work.'}</div>`}${arenas}
-        <p class="mut small">Each arena is a live 3v3. Real pilots take seats first and bots fill the rest. Progress and rewards count just like offline.</p></div>
+        <p class="mut small">Arenas are live 3v3s and Titan squads are 3-pilot co-op raids. Real pilots take seats first and bots fill the rest; if your link drops you rejoin by yourself. Progress and rewards count just like offline.</p></div>
         <div class="peers pan"><h3>Pilots online <span class="mut">${peers.length}</span></h3>${list || '<p class="mut">Nobody else is here yet. Share the page link with a friend.</p>'}
           <h3>Callsign</h3><div class="row"><input id="nm" maxlength="16" value="${esc(SAVE.d.name)}" aria-label="Callsign"><button class="btn sm" data-a="saveName">Save</button></div></div>
       </div></div>`, 'online');
+    if (quiet) this.el.querySelectorAll('.pop').forEach(e => e.classList.remove('pop'));
   },
   async joinOnline(name) {
     const mode = name.split('-')[1];
     this.set(`<div class="loading"><div class="ring"></div><b>${MODES[mode].n}</b><span class="mut">Linking to ${esc(name.replace('arena-', '').replace(/-/g, ' '))}…</span></div>`, 'loading');
     const ok = await NET.join(mode, name);
     if (!ok) { this.toast('Could not join the arena', 1); this.online(); return; }
-    const cfg = Object.assign(this.cfgFor(), { mode, mapIdx: 0, seed: 101 + ['hunt', 'rush', 'uplink'].indexOf(mode), net: { name } });
+    const cfg = Object.assign(this.cfgFor(), { mode, mapIdx: 0, seed: 101 + ONLINE_MODES.indexOf(mode), net: { name } });
     this.el.innerHTML = ''; this.el.className = 'scr-game'; this.scr = 'game'; startMatch(cfg);
   },
   // ---------- SHOP ----------

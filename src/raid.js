@@ -22,20 +22,38 @@ function raidLater(b, dt, fn) { b.tq.push({ t: dt, fn }); }
 function bossShot(b, a, sp, o = {}) {
   addProj(Object.assign({ owner: b, team: 1, col: b.c1, c1: b.c2, ch: 0, x: b.x + Math.cos(a) * 54, y: b.y - 24 + Math.sin(a) * 40, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: 13, dmg: Math.round(480 * b.dm), life: 2.6, kind: 'orb', boss: 1 }, o));
 }
-function updBoss(b, dt) {
-  if (!b.alive) return;
+function bossRoar(b, ph) {
+  b.phase = ph; b.roar = 1.6; b.atkT = 1.8; b.lasers.length = 0;
+  (G.pops = G.pops || []).push({ txt: ph === 2 ? 'PHASE 2 · OVERCLOCKED' : 'FINAL PHASE · ENRAGED', c: b.c1, t: 0, life: 2, size: 34 });
+  AU.play('od'); AU.play('explode', 0.6, 1); G.shake = Math.max(G.shake, 18); G.hitstop = 0.12;
+  for (let i = 0; i < 3; i++) raidLater(b, i * 0.12, () => ring(b.x, b.y, i ? b.c2 : b.c1, 260 + i * 90, 0.6, 10));
+  for (const p of raidPlayers()) { if (!p.auth) continue; const d = Math.hypot(p.x - b.x, p.y - b.y) || 1; if (d < 5 * T) { p.kbx = (p.kbx || 0) + (p.x - b.x) / d * 500; p.kby = (p.kby || 0) + (p.y - b.y) / d * 500; } }
+  if (b.auth) bossSummon(b, ph === 3 ? 3 : 2);
+}
+function bossTick(b, dt) {
   b.flashT -= dt; b.revealT = 1; b.roar = Math.max(0, b.roar - dt);
   for (let i = b.tq.length - 1; i >= 0; i--) { const q = b.tq[i]; q.t -= dt; if (q.t <= 0) { b.tq.splice(i, 1); q.fn(); } }
-  if (G.over) return;
-  const f = b.hp / b.maxHp, ph = f > 0.66 ? 1 : f > 0.33 ? 2 : 3;
-  if (ph > b.phase) {
-    b.phase = ph; b.roar = 1.6; b.atkT = 1.8; b.lasers.length = 0;
-    (G.pops = G.pops || []).push({ txt: ph === 2 ? 'PHASE 2 · OVERCLOCKED' : 'FINAL PHASE · ENRAGED', c: b.c1, t: 0, life: 2, size: 34 });
-    AU.play('od'); AU.play('explode', 0.6, 1); G.shake = Math.max(G.shake, 18); G.hitstop = 0.12;
-    for (let i = 0; i < 3; i++) setTimeout(() => ring(b.x, b.y, i ? b.c2 : b.c1, 260 + i * 90, 0.6, 10), i * 120);
-    for (const p of raidPlayers()) { const d = Math.hypot(p.x - b.x, p.y - b.y) || 1; if (d < 5 * T) { p.kbx = (p.kbx || 0) + (p.x - b.x) / d * 500; p.kby = (p.kby || 0) + (p.y - b.y) / d * 500; } }
-    bossSummon(b, ph === 3 ? 3 : 2);
+  const ps = raidPlayers();
+  // contact zap (each machine applies it to the pilots it controls)
+  b.touchT -= dt;
+  if (b.touchT <= 0 && !G.over) for (const p of ps) { if (!p.auth) continue; const d = Math.hypot(p.x - b.x, p.y - b.y); if (d < b.r + 30) { b.touchT = 0.5; hurt(p, 320 * b.dm, b, { kb: { x: (p.x - b.x) / (d || 1) * 260, y: (p.y - b.y) / (d || 1) * 260 } }); zapFx(b, p, b.c2); } }
+  // lasers
+  for (let i = b.lasers.length - 1; i >= 0; i--) {
+    const L = b.lasers[i]; L.t += dt; if (L.t > L.warm) L.a += L.spin * dt;
+    if (L.t > L.warm) {
+      const sx = b.x, sy = b.y - 24; let len = 13 * T; for (let d = 60; d < len; d += 16) if (blockAt(sx + Math.cos(L.a) * d, sy + Math.sin(L.a) * d + 24)) { len = d; break; } L.len = len;
+      L.tick -= dt; if (L.tick <= 0) { L.tick = 0.12; for (const p of ps) { if (!p.auth) continue; const px = p.x - sx, py = p.y - 24 - sy, al = px * Math.cos(L.a) + py * Math.sin(L.a); if (al < 0 || al > len) continue; if (Math.abs(-px * Math.sin(L.a) + py * Math.cos(L.a)) < 26 + p.r) hurt(p, 230 * b.dm, b, { noCrit: 1 }); } }
+      if (Math.random() < 0.5) addP({ k: 'dot', x: sx + Math.cos(L.a) * len, y: sy + Math.sin(L.a) * len, vx: rnd(-90, 90), vy: rnd(-160, -40), life: 0.4, c: b.c2, s: 12 });
+    } else L.len = 13 * T;
+    if (L.t > L.warm + L.dur) b.lasers.splice(i, 1);
   }
+}
+function updBoss(b, dt) {
+  if (!b.alive) return;
+  bossTick(b, dt);
+  if (G.over || !b.auth) return;
+  const f = b.hp / b.maxHp, ph = f > 0.66 ? 1 : f > 0.33 ? 2 : 3;
+  if (ph > b.phase) bossRoar(b, ph);
   // movement: hover between home and the nearest pilot
   const ps = raidPlayers(); let tgt = null, bd = 1e12;
   for (const p of ps) { const d = dist2(p.x, p.y, b.x, b.y) - (p === G.me ? 0 : 1e4); if (d < bd) { bd = d; tgt = p; } }
@@ -48,19 +66,6 @@ function updBoss(b, dt) {
     let ta = Math.atan2(tgt.y - b.y, tgt.x - b.x), da = Math.atan2(Math.sin(ta - b.aim), Math.cos(ta - b.aim)); b.aim += clamp(da, -dt * 4, dt * 4);
   }
   b.x = clamp(b.x + b.vx * dt, 2 * T, (G.map.W - 2) * T); b.y = clamp(b.y + b.vy * dt, 2 * T, (G.map.H - 2) * T); b.mv = Math.min(1, Math.hypot(b.vx, b.vy) / 60);
-  // contact zap
-  b.touchT -= dt;
-  if (b.touchT <= 0) for (const p of ps) { const d = Math.hypot(p.x - b.x, p.y - b.y); if (d < b.r + 30) { b.touchT = 0.5; hurt(p, 320 * b.dm, b, { kb: { x: (p.x - b.x) / (d || 1) * 260, y: (p.y - b.y) / (d || 1) * 260 } }); zapFx(b, p, b.c2); } }
-  // lasers
-  for (let i = b.lasers.length - 1; i >= 0; i--) {
-    const L = b.lasers[i]; L.t += dt; if (L.t > L.warm) L.a += L.spin * dt;
-    if (L.t > L.warm) {
-      const sx = b.x, sy = b.y - 24; let len = 13 * T; for (let d = 60; d < len; d += 16) if (blockAt(sx + Math.cos(L.a) * d, sy + Math.sin(L.a) * d + 24)) { len = d; break; } L.len = len;
-      L.tick -= dt; if (L.tick <= 0) { L.tick = 0.12; for (const p of ps) { const px = p.x - sx, py = p.y - 24 - sy, al = px * Math.cos(L.a) + py * Math.sin(L.a); if (al < 0 || al > len) continue; if (Math.abs(-px * Math.sin(L.a) + py * Math.cos(L.a)) < 26 + p.r) hurt(p, 230 * b.dm, b, { noCrit: 1 }); } }
-      if (Math.random() < 0.5) addP({ k: 'dot', x: sx + Math.cos(L.a) * len, y: sy + Math.sin(L.a) * len, vx: rnd(-90, 90), vy: rnd(-160, -40), life: 0.4, c: b.c2, s: 12 });
-    } else L.len = 13 * T;
-    if (L.t > L.warm + L.dur) b.lasers.splice(i, 1);
-  }
   // attack cycle
   b.atkT -= dt;
   if (b.atkT <= 0 && b.roar <= 0) {
@@ -69,34 +74,47 @@ function updBoss(b, dt) {
     bossAttack(b, k, ph, tgt);
   }
 }
+// The host decides each attack as a small event; every machine (host and clients) plays it the same way.
+const BOSS_K = ['ring', 'fan', 'slam', 'rain', 'laser', 'spiral', 'summon'];
 function bossAttack(b, k, ph, tgt) {
-  const ps = raidPlayers();
+  const ps = raidPlayers(), ev = { k, ph, a: 0, d: 1, tid: tgt ? tgt.id : '', sp: [] };
+  if (k === 'ring') ev.a = G.t % TAU;
+  else if (k === 'laser') { ev.a = tgt ? Math.atan2(tgt.y - b.y, tgt.x - b.x) : 0; ev.d = Math.random() < 0.5 ? 1 : -1; }
+  else if (k === 'slam' || k === 'rain') {
+    for (const p of ps) ev.sp.push(Math.round(p.x + (p.vx || 0) * 0.5), Math.round(p.y + (p.vy || 0) * 0.5));
+    if (k === 'rain') for (let i = 0; i < 6; i++) { const a = rnd(0, TAU), r = rnd(1.5, 6) * T; ev.sp.push(Math.round(b.x + Math.cos(a) * r), Math.round(b.y + Math.sin(a) * r)); }
+  }
+  if (k === 'summon') bossSummon(b, ph === 3 ? 3 : 2); else bossExec(b, ev);
+  if (G.net && G.host) NET.bossEv(ev);
+}
+function bossExec(b, ev) {
+  const k = ev.k, ph = clamp(ev.ph | 0, 1, 3);
   if (k === 'ring') {
-    const n = 14 + ph * 4, waves = ph;
-    for (let w = 0; w < waves; w++) raidLater(b, w * 0.38, () => { if (!b.alive) return; const o = w * Math.PI / n + G.t; for (let i = 0; i < n; i++) bossShot(b, o + i / n * TAU, 400 + w * 40); AU.play('wave', 0.8, 0.6); ring(b.x, b.y - 30, b.c1, 120, 0.3, 6); });
-  } else if (k === 'fan' && tgt) {
-    for (let v = 0; v < 2 + ph; v++) raidLater(b, v * 0.26, () => { if (!b.alive || !tgt.alive) return; const a0 = Math.atan2(tgt.y - b.y, tgt.x - b.x); for (let i = -2; i <= 2; i++) bossShot(b, a0 + i * 0.16, 640, { r: 11, dmg: Math.round(420 * b.dm), col: b.c2, c1: '#ffffff' }); AU.play('burst', 0.7, 0.6); addP({ k: 'mflash', x: b.x + Math.cos(a0) * 60, y: b.y - 24 + Math.sin(a0) * 44, a: a0, life: 0.12, c: b.c2, s: 40 }); });
+    const n = 14 + ph * 4;
+    for (let w = 0; w < ph; w++) raidLater(b, w * 0.38, () => { if (!b.alive) return; const o = w * Math.PI / n + ev.a; for (let i = 0; i < n; i++) bossShot(b, o + i / n * TAU, 400 + w * 40); AU.play('wave', 0.8, 0.6); ring(b.x, b.y - 30, b.c1, 120, 0.3, 6); });
+  } else if (k === 'fan') {
+    for (let v = 0; v < 2 + ph; v++) raidLater(b, v * 0.26, () => { if (!b.alive) return; const tgt = G.ents.find(e => e.id === ev.tid && e.alive) || raidPlayers()[0]; if (!tgt) return; const a0 = Math.atan2(tgt.y - b.y, tgt.x - b.x); for (let i = -2; i <= 2; i++) bossShot(b, a0 + i * 0.16, 640, { r: 11, dmg: Math.round(420 * b.dm), col: b.c2, c1: '#ffffff' }); AU.play('burst', 0.7, 0.6); addP({ k: 'mflash', x: b.x + Math.cos(a0) * 60, y: b.y - 24 + Math.sin(a0) * 44, a: a0, life: 0.12, c: b.c2, s: 40 }); });
   } else if (k === 'slam' || k === 'rain') {
-    const spots = ps.map(p => ({ x: p.x + (p.vx || 0) * 0.5, y: p.y + (p.vy || 0) * 0.5 }));
-    if (k === 'rain') for (let i = 0; i < 6; i++) { const a = rnd(0, TAU), r = rnd(1.5, 6) * T; spots.push({ x: b.x + Math.cos(a) * r, y: b.y + Math.sin(a) * r }); }
-    spots.forEach((s, i) => { const r = k === 'rain' ? 95 : 120, dur = 1.15 + i * (k === 'rain' ? 0.12 : 0.05); G.tele.push({ x: s.x, y: s.y, r, t: 0, dur, c: b.c1 });
-      raidLater(b, dur, () => { explosion(s.x, s.y, b.c1, r); addP({ k: 'beam', x: s.x, y: s.y - 900, x2: s.x, y2: s.y, life: 0.3, c: b.c2, w: 40 }); aoe(s.x, s.y, r, Math.round(1250 * b.dm), b, 1, b.c1, { kb: 320, crystal: 1 }); AU.play('explode', 1.2, 0.8); G.shake = Math.max(G.shake, 9); }); });
+    const sp = Array.isArray(ev.sp) ? ev.sp.slice(0, 30) : [];
+    for (let i = 0; i + 1 < sp.length; i += 2) { const s = { x: +sp[i] || 0, y: +sp[i + 1] || 0 }, j = i / 2, r = k === 'rain' ? 95 : 120, dur = 1.15 + j * (k === 'rain' ? 0.12 : 0.05);
+      G.tele.push({ x: s.x, y: s.y, r, t: 0, dur, c: b.c1 });
+      raidLater(b, dur, () => { if (!b.alive) return; explosion(s.x, s.y, b.c1, r); addP({ k: 'beam', x: s.x, y: s.y - 900, x2: s.x, y2: s.y, life: 0.3, c: b.c2, w: 40 }); aoe(s.x, s.y, r, Math.round(1250 * b.dm), b, 1, b.c1, { kb: 320, crystal: 1 }); AU.play('explode', 1.2, 0.8); G.shake = Math.max(G.shake, 9); }); }
     AU.play('charge', 0.6);
   } else if (k === 'laser') {
-    const n = ph >= 3 ? 3 : 2, a0 = tgt ? Math.atan2(tgt.y - b.y, tgt.x - b.x) : 0, dir = Math.random() < 0.5 ? 1 : -1;
-    for (let i = 0; i < n; i++) b.lasers.push({ a: a0 + i * TAU / n + 0.5 * dir, spin: dir * (0.7 + ph * 0.1), t: 0, warm: 1.0, dur: 2.6, tick: 0, len: 13 * T });
+    const n = ph >= 3 ? 3 : 2, dir = ev.d < 0 ? -1 : 1;
+    for (let i = 0; i < n; i++) b.lasers.push({ a: ev.a + i * TAU / n + 0.5 * dir, spin: dir * (0.7 + ph * 0.1), t: 0, warm: 1.0, dur: 2.6, tick: 0, len: 13 * T });
     AU.play('charge', 0.5); raidLater(b, 1.0, () => { AU.play('beam', 0.5); G.shake = Math.max(G.shake, 6); });
   } else if (k === 'spiral') {
     const n = 30, arms = ph + 1;
     for (let i = 0; i < n; i++) raidLater(b, i * 0.08, () => { if (!b.alive) return; for (let j = 0; j < arms; j++) bossShot(b, i * 0.33 + j * TAU / arms, 360, { r: 11, life: 3 }); if (i % 3 === 0) AU.play('bolt', 0.6, 0.35); });
-  } else if (k === 'summon') bossSummon(b, ph === 3 ? 3 : 2);
+  }
 }
 function bossSummon(b, n) {
   const alive = G.ents.filter(e => e.minion && e.alive).length; n = Math.min(n, 4 - alive); if (n <= 0) return;
   const pool = BRAWLERS.filter(d => d.role !== 'Support' && d.role !== 'Tank');
   for (let i = 0; i < n; i++) {
     const a = Math.PI / 2 + (i - (n - 1) / 2) * 0.9, x = b.x + Math.cos(a) * 110, y = b.y + Math.sin(a) * 110;
-    const d = pool[(Math.random() * pool.length) | 0], m = mkBrawler(d, { team: 1, lvl: clamp(1 + b.tier, 1, 9), x, y, name: 'Titan Spawn', skin: 0 });
+    const d = pool[(Math.random() * pool.length) | 0], m = mkBrawler(d, { id: 'm:' + (G.net ? NET.hn : 0) + ':' + (G.uid++), team: 1, lvl: clamp(1 + b.tier, 1, 9), x, y, name: 'Titan Spawn', skin: 0 });
     m.maxHp = m.hp = Math.round(m.maxHp * 0.45); m.dmgMul *= 0.6; m.minion = true; m.bot = mkAI(m, 0.45 + b.tier * 0.04); m.st.spawnProt = 0.6;
     if (solidAt(m.x, m.y)) { m.x = b.x; m.y = b.y; }
     G.ents.push(m); spawnBeam(m); flash(x, y - 30, b.c1, 90, 0.4);

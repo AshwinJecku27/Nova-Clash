@@ -177,17 +177,24 @@ function drawWall(g, x, y, v, flip) {
   else { g.save(); g.translate(px + T / 2, py + T / 2); g.rotate(Math.PI); if (below !== 1) g.drawImage(MG.wallFront, -T / 2, T / 2 - 30); g.drawImage(MG.wallTop, -T / 2, -T / 2 - 30); g.restore(); }
 }
 function drawFog(g, tx0, tx1, ty0, ty1, flip) {
-  const m = G.map, my = G.me;
+  const m = G.map, my = G.me, B = MG.bush; if (!B) return;
   const allies = G.ents.filter(e => e.type === 'b' && e.alive && e.team === my.team);
+  const tiles = [];
   for (let yy = ty0; yy <= ty1; yy++) for (let x = tx0; x <= tx1; x++) {
     const y = flip ? ty1 - (yy - ty0) : yy;
     if (m.t[y * m.W + x] !== 2) continue;
     const px = x * T + T / 2, py = y * T + T / 2;
-    let a = 1; for (const e of allies) { const d = Math.hypot(e.x - px, e.y - py); if (d < 1.9 * T) a = Math.min(a, 0.28 + d / (1.9 * T) * 0.5); }
-    g.globalAlpha = a;
-    const sw = Math.sin(G.t * 1.8 + x * 0.9 + y * 0.4) * 0.07, near = a < 1 ? 1 : 0, sq = 1 + Math.sin(G.t * 2.4 + x + y * 1.3) * 0.025 + near * Math.sin(G.t * 14) * 0.03;
-    g.save(); g.translate(px, py + T / 2 - 2); if (flip) g.rotate(Math.PI); g.transform(1, 0, sw, 1, 0, 0); g.scale(1 / sq, sq); const fs = MG.fog[(x * 7 + y * 3) % 3]; g.drawImage(fs, -fs.width / 2, -(T + 62)); g.restore();
+    let a = 1; for (const e of allies) { const d = Math.hypot(e.x - px, e.y - py); if (d < 1.9 * T) a = Math.min(a, 0.3 + d / (1.9 * T) * 0.5); }
+    const sw = Math.sin(G.t * 1.6 + x * 0.9 + y * 0.4) * 0.035, sq = 1 + Math.sin(G.t * 2.2 + x + y * 1.3) * 0.012 + (a < 1 ? Math.sin(G.t * 12) * 0.02 : 0);
+    const up = flip ? y + 1 : y - 1, top = up < 0 || up >= m.H || m.t[up * m.W + x] !== 2;
+    const dn = flip ? y - 1 : y + 1, bot = dn < 0 || dn >= m.H || m.t[dn * m.W + x] !== 2;
+    tiles.push({ px, py, a, sw, sq, v: (x * 7 + y * 3) & 1, top, bot });
   }
+  const put = (img, t) => { g.globalAlpha = t.a; g.save(); g.translate(t.px, t.py); if (flip) g.rotate(Math.PI); g.translate(0, T / 2 + 4); g.transform(1, 0, t.sw, 1, 0, 0); g.scale(1 / t.sq, t.sq); g.drawImage(img, -img.width / 2, -img.height + 18); g.restore(); };
+  for (const t of tiles) put(B.ink, t);
+  for (const t of tiles) put(t.top ? B.body : B.flat, t);
+  for (const t of tiles) if (t.bot) put(B.dark, t);
+  for (const t of tiles) put(t.top ? B.hi[t.v] : B.lo[t.v], t);
   g.globalAlpha = 1;
 }
 function drawEnt(g, e) {
@@ -502,6 +509,7 @@ function drawHUD(g, dt) {
   }
   g.restore();
   if (G.mode === 'raid') drawBossBar(g, sc);
+  if (G.net) drawNetHud(g, sc);
   // ---- kill feed ----
   g.textBaseline = 'alphabetic';
   G.feed.forEach((f, i) => {
@@ -548,6 +556,22 @@ function drawHUD(g, dt) {
     g.rotate(-0.05); otext(g, txt, 0, 0, 100, col, 16); g.restore();
   }
   g.textBaseline = 'alphabetic';
+}
+// live link status: seats filled, host role and connection quality
+function drawNetHud(g, sc) {
+  const h = NET.hud(), x = 66, y = 14, w = 132 * sc + 18, H2 = 44;
+  const col = h.q === 'good' ? '#4dff9a' : h.q === 'weak' ? '#ffd23a' : '#ff3d6e';
+  g.save(); g.fillStyle = 'rgba(8,3,24,0.7)'; rr(g, x, y, w, H2, 12); g.fill(); g.strokeStyle = hexA(col, 0.5); g.lineWidth = 1.5; g.stroke();
+  // signal bars
+  const lit = h.q === 'good' ? 3 : h.q === 'weak' ? 2 : 1;
+  for (let i = 0; i < 3; i++) { g.fillStyle = i < lit ? col : 'rgba(255,255,255,0.18)'; const bh = 6 + i * 5; rr(g, x + 10 + i * 7, y + 30 - bh, 5, bh, 2); g.fill(); }
+  g.textAlign = 'left'; g.textBaseline = 'middle';
+  g.font = `800 ${12 * sc}px "Russo One"`; g.fillStyle = '#ffffff';
+  g.fillText(h.q === 'lost' ? 'Reconnecting…' : `${h.n}/${h.cap} pilots`, x + 36, y + 15);
+  g.font = `600 ${11 * sc}px "Baloo 2"`; g.fillStyle = h.host ? '#7dffef' : 'rgba(255,255,255,0.65)';
+  g.fillText(h.host ? 'You are hosting' : h.q === 'weak' ? 'Unstable link' : 'Live arena', x + 36, y + 31);
+  if (h.q === 'lost') { g.globalAlpha = 0.5 + Math.sin(G.t * 8) * 0.5; g.fillStyle = col; g.beginPath(); g.arc(x + w - 12, y + 12, 4, 0, TAU); g.fill(); }
+  g.restore();
 }
 function drawMinimap(g, sc) {
   const m = G.map; const s = Math.min(150 * sc / Math.max(m.W, m.H), 6), w = m.W * s, h = m.H * s, x0 = 14, y0 = 70;

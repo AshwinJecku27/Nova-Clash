@@ -1147,8 +1147,8 @@ function genMap(mode, seed) {
     const qw = Math.ceil(W / 2), qh = Math.ceil(H / 2);
     const rect = (x, y, w, h, v) => { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (x + i < qw && y + j < qh) set(x + i, y + j, v); };
     if (!prac) {
-      const nW = solo ? 5 : 6, nF = solo ? 5 : 4, nV = solo ? 1 : 1, nC = solo ? 2 : 2;
-      for (let i = 0; i < nF; i++) rect(R() * qw | 0, 1 + R() * (qh - 1) | 0, 2 + (R() * 3 | 0), 2 + (R() * 2 | 0), 2);
+      const nW = solo ? 5 : 6, nF = solo ? 3 : 3, nV = solo ? 1 : 1, nC = solo ? 2 : 2;
+      for (let i = 0; i < nF; i++) rect(R() * qw | 0, 1 + R() * (qh - 1) | 0, 2 + (R() * 2 | 0), 2 + (R() * 2 | 0), 2);
       for (let i = 0; i < nV; i++) rect(2 + R() * (qw - 3) | 0, 3 + R() * (qh - 5) | 0, 2 + (R() * 2 | 0), 2, 3);
       for (let i = 0; i < nW; i++) {
         const x = R() * qw | 0, y = 2 + R() * (qh - 2) | 0, s = R();
@@ -2090,31 +2090,38 @@ function buildMapGfx() {
   for (let i = 0; i < Math.floor(W / 128); i++) { const x = 64 + i * 128; g.fillStyle = mixHex(th.edge, '#000000', 0.35); rr(g, x - 30, H + 18, 60, 26, 8); g.fill(); g.fillStyle = th.neon; rr(g, x - 20, H + 28, 40, 6, 3); g.fill(); }
   // ink lip around the deck
   g.fillStyle = INKC; rr(g, -6, -6, W + 12, H + 12, 14); g.fill();
-  // floor tiles
+  // floor: large calm 2x2 panels, soft seams, very few decals
   for (let y = 0; y < m.H; y++) for (let x = 0; x < m.W; x++) {
     const v = m.t[y * m.W + x], px = x * T, py = y * T; if (v === 3) continue;
-    const base = ((x + y) & 1) ? th.a : th.b; g.fillStyle = base; g.fillRect(px, py, T, T);
-    g.fillStyle = 'rgba(255,255,255,0.22)'; g.fillRect(px + 3, py + 3, T - 6, 3); g.fillRect(px + 3, py + 3, 3, T - 6);
-    g.fillStyle = 'rgba(30,10,80,0.10)'; g.fillRect(px + 3, py + T - 6, T - 6, 3); g.fillRect(px + T - 6, py + 3, 3, T - 6);
-    g.strokeStyle = th.line; g.lineWidth = 2; g.strokeRect(px + 1, py + 1, T - 2, T - 2);
-    const r = R();
-    if (r < 0.06) { g.fillStyle = hexA(th.line, 0.9); rr(g, px + 14, py + 16, 36, 32, 7); g.fill(); g.fillStyle = mixHex(th.line, '#000000', 0.35); for (let i = 0; i < 4; i++) g.fillRect(px + 19, py + 21 + i * 6, 26, 3); }
-    else if (r < 0.14) { g.fillStyle = hexA(th.line, 0.75); for (const [a, b] of [[10, 10], [T - 10, 10], [10, T - 10], [T - 10, T - 10]]) { g.beginPath(); g.arc(px + a, py + b, 3, 0, TAU); g.fill(); } }
-    else if (r < 0.19) { g.strokeStyle = hexA(th.line, 0.8); g.lineWidth = 2.5; g.beginPath(); for (let i = 0; i <= 6; i++) { const an = i / 6 * TAU, q = 15; i ? g.lineTo(px + T / 2 + Math.cos(an) * q, py + T / 2 + Math.sin(an) * q) : g.moveTo(px + T / 2 + Math.cos(an) * q, py + T / 2 + Math.sin(an) * q); } g.stroke(); }
-    else if (r < 0.23) { g.fillStyle = hexA('#ffffff', 0.25); g.beginPath(); g.arc(px + T / 2, py + T / 2, 5, 0, TAU); g.fill(); }
+    const pnl = ((x >> 1) + (y >> 1)) & 1; g.fillStyle = pnl ? th.a : th.b; g.fillRect(px, py, T, T);
   }
+  // panel seams + bevels on the 2x2 grid
+  for (let y = 0; y < m.H; y += 2) for (let x = 0; x < m.W; x += 2) {
+    const px = x * T, py = y * T, w = Math.min(2, m.W - x) * T, h = Math.min(2, m.H - y) * T;
+    g.fillStyle = 'rgba(255,255,255,0.20)'; g.fillRect(px + 4, py + 4, w - 8, 3); g.fillRect(px + 4, py + 4, 3, h - 8);
+    g.fillStyle = 'rgba(30,10,80,0.08)'; g.fillRect(px + 4, py + h - 7, w - 8, 3); g.fillRect(px + w - 7, py + 4, 3, h - 8);
+    g.strokeStyle = hexA(th.line, 0.85); g.lineWidth = 2; g.strokeRect(px + 1, py + 1, w - 2, h - 2);
+    g.strokeStyle = hexA(th.line, 0.22); g.lineWidth = 1.5; g.beginPath(); g.moveTo(px + w / 2, py + 10); g.lineTo(px + w / 2, py + h - 10); g.moveTo(px + 10, py + h / 2); g.lineTo(px + w - 10, py + h / 2); g.stroke();
+    const r = R();
+    if (r < 0.07) { g.fillStyle = hexA(th.line, 0.8); for (const [a2, b2] of [[14, 14], [w - 14, 14], [14, h - 14], [w - 14, h - 14]]) { g.beginPath(); g.arc(px + a2, py + b2, 3, 0, TAU); g.fill(); } }
+    else if (r < 0.11) { g.fillStyle = hexA(th.line, 0.55); rr(g, px + w / 2 - 22, py + h / 2 - 5, 44, 10, 5); g.fill(); g.fillStyle = hexA(th.neon, 0.55); rr(g, px + w / 2 - 16, py + h / 2 - 2, 32, 4, 2); g.fill(); }
+  }
+  // soft lighting: bright centre, gently shaded edges
+  { const lg = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.15, W / 2, H / 2, Math.max(W, H) * 0.72); lg.addColorStop(0, 'rgba(255,255,255,0.16)'); lg.addColorStop(0.6, 'rgba(255,255,255,0)'); lg.addColorStop(1, 'rgba(30,10,90,0.22)'); g.fillStyle = lg; g.fillRect(0, 0, W, H); }
+  // neon trim around the deck
+  g.strokeStyle = hexA(th.neon, 0.9); g.lineWidth = 4; g.strokeRect(6, 6, W - 12, H - 12); g.strokeStyle = 'rgba(255,255,255,0.5)'; g.lineWidth = 1.5; g.strokeRect(6, 6, W - 12, H - 12);
   // team zones
   if (false) for (const [tm, y0] of [[0, H - 4 * T], [1, 0]]) {
     const col = tm === 0 ? '#3aa0ff' : '#ff3d6e'; g.fillStyle = hexA(col, 0.16); g.fillRect(0, y0, W, 4 * T);
     g.save(); g.beginPath(); g.rect(0, y0, W, 4 * T); g.clip(); g.strokeStyle = hexA(col, 0.12); g.lineWidth = 14; for (let i = -10; i < W / 40 + 10; i++) { g.beginPath(); g.moveTo(i * 40, y0); g.lineTo(i * 40 + 4 * T, y0 + 4 * T); g.stroke(); } g.restore();
     const ly = tm === 0 ? y0 : y0 + 4 * T; g.strokeStyle = INKC; g.lineWidth = 7; g.beginPath(); g.moveTo(0, ly); g.lineTo(W, ly); g.stroke(); g.strokeStyle = col; g.lineWidth = 4; g.setLineDash([22, 14]); g.stroke(); g.setLineDash([]);
   }
-  // centre emblem
+  // centre emblem: thin holo ring
   const cx = W / 2, cy = H / 2;
-  g.fillStyle = hexA(th.line, 0.35); g.beginPath(); g.arc(cx, cy, 150, 0, TAU); g.fill();
-  g.strokeStyle = INKC; g.lineWidth = 8; g.beginPath(); g.arc(cx, cy, 150, 0, TAU); g.stroke(); g.strokeStyle = th.neon; g.lineWidth = 4; g.stroke();
-  g.strokeStyle = hexA('#ffffff', 0.5); g.lineWidth = 3; g.setLineDash([14, 12]); g.beginPath(); g.arc(cx, cy, 118, 0, TAU); g.stroke(); g.setLineDash([]);
-  for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; g.fillStyle = INKC; g.beginPath(); g.arc(cx + Math.cos(a) * 150, cy + Math.sin(a) * 150, 8, 0, TAU); g.fill(); g.fillStyle = '#ffffff'; g.beginPath(); g.arc(cx + Math.cos(a) * 150, cy + Math.sin(a) * 150, 4.5, 0, TAU); g.fill(); }
+  g.fillStyle = hexA('#ffffff', 0.12); g.beginPath(); g.arc(cx, cy, 140, 0, TAU); g.fill();
+  g.strokeStyle = hexA(th.line, 0.9); g.lineWidth = 5; g.beginPath(); g.arc(cx, cy, 140, 0, TAU); g.stroke(); g.strokeStyle = hexA(th.neon, 0.85); g.lineWidth = 2.5; g.stroke();
+  g.strokeStyle = hexA('#ffffff', 0.4); g.lineWidth = 2; g.setLineDash([10, 14]); g.beginPath(); g.arc(cx, cy, 112, 0, TAU); g.stroke(); g.setLineDash([]);
+  for (let i = 0; i < 4; i++) { const a2 = i / 4 * TAU + Math.PI / 4; g.fillStyle = hexA(th.neon, 0.9); g.beginPath(); g.arc(cx + Math.cos(a2) * 140, cy + Math.sin(a2) * 140, 4, 0, TAU); g.fill(); }
   // void holes: show space below, with a cartoon depth wall on the far edge
   for (let y = 0; y < m.H; y++) for (let x = 0; x < m.W; x++) {
     if (m.t[y * m.W + x] !== 3) continue; const px = x * T, py = y * T; g.clearRect(px, py, T, T);
@@ -2155,24 +2162,23 @@ function buildMapGfx() {
   tg.fillStyle = 'rgba(125,255,239,0.55)'; rr(tg, 0, 0, T, T, 10); tg.fill(); tg.fillStyle = 'rgba(60,190,200,0.75)'; rr(tg, 0, T - 10, T, WH + 10, 10); tg.fill();
   tg.fillStyle = 'rgba(255,255,255,0.5)'; rr(tg, 6, 5, T - 12, 6, 3); tg.fill(); for (let i = 0; i < 4; i++) { tg.fillStyle = 'rgba(255,255,255,0.18)'; tg.fillRect(6, 18 + i * 12, T - 12, 3); }
   MG.temp = tw;
-  // bushes: fluffy cartoon nebula-moss clumps
-  MG.fog = [];
-  const PUFF = [[-20, -54, 20], [14, -60, 22], [-32, -34, 19], [0, -40, 25], [30, -34, 19], [-22, -16, 19], [18, -14, 20]];
-  for (let v = 0; v < 3; v++) {
-    const f = mkCanvas(T + 60, T + 70), q = f.getContext('2d'), Rf = mulberry(v * 77 + 3); q.translate((T + 60) / 2, T + 62);
-    const pf = PUFF.map(([x, y, r]) => [x + (Rf() - 0.5) * 8, y + (Rf() - 0.5) * 8, r * (0.9 + Rf() * 0.2)]);
-    const col = v === 2 ? mixHex(th.bush[0], '#ffffff', 0.12) : v === 1 ? mixHex(th.bush[0], th.bush[1], 0.25) : th.bush[0];
-    q.fillStyle = 'rgba(20,10,60,0.28)'; q.beginPath(); q.ellipse(4, -4, 44, 14, 0, 0, TAU); q.fill();
-    q.fillStyle = INKC; for (const [x, y, r] of pf) { q.beginPath(); q.arc(x, y, r + 4, 0, TAU); q.fill(); }
-    q.fillStyle = th.bush[1]; for (const [x, y, r] of pf) { q.beginPath(); q.arc(x, y, r, 0, TAU); q.fill(); }
-    q.fillStyle = col; for (const [x, y, r] of pf) { q.beginPath(); q.arc(x - 1, y - 4, r - 3, 0, TAU); q.fill(); }
-    q.fillStyle = th.bush[2]; for (const [x, y, r] of pf) { q.beginPath(); q.ellipse(x - r * 0.35, y - r * 0.45, r * 0.38, r * 0.24, -0.5, 0, TAU); q.fill(); }
-    q.strokeStyle = hexA(th.bush[1], 0.9); q.lineWidth = 2.5; q.lineCap = 'round';
-    for (const [x, y, r] of pf) { q.beginPath(); q.arc(x + r * 0.2, y + r * 0.1, r * 0.5, 0.3, 1.3); q.stroke(); }
-    for (let i = 0; i < 3; i++) { const p = pf[(i * 3 + v) % pf.length], sx = p[0] + (Rf() - 0.5) * p[2], sy = p[1] + (Rf() - 0.5) * p[2] * 0.6;
-      q.fillStyle = INKC; q.beginPath(); q.arc(sx, sy, 6, 0, TAU); q.fill(); q.fillStyle = th.spore; q.beginPath(); q.arc(sx, sy, 4, 0, TAU); q.fill(); q.fillStyle = '#ffffff'; q.beginPath(); q.arc(sx - 1.3, sy - 1.3, 1.5, 0, TAU); q.fill(); }
-    MG.fog.push(f);
-  }
+  // bushes: clean merged hedges, drawn in three passes (ink, body, highlight) so neighbours fuse into one shape
+  const BW = T + 16, BH = T + 26, mk = (fn) => { const f = mkCanvas(BW + 16, BH + 28), q = f.getContext('2d'); q.translate((BW + 16) / 2, BH + 10); fn(q); return f; };
+  const BUMPS = [[-BW * 0.3, 15], [0, 18], [BW * 0.3, 15]];
+  const mound = (q, grow) => { const w = BW / 2 + grow, top = -BH + 10 - grow; q.beginPath(); rr(q, -w, top, w * 2, BH - 6 + grow * 2, 22 + grow); q.fill(); for (const [bx, br] of BUMPS) { q.beginPath(); q.arc(bx, top + 4, br + grow, 0, TAU); q.fill(); } };
+  MG.bush = {
+    ink: mk(q => { q.fillStyle = 'rgba(20,10,60,0.22)'; q.beginPath(); q.ellipse(8, 2, BW / 2 + 6, 13, 0, 0, TAU); q.fill(); q.fillStyle = INKC; mound(q, 4); }),
+    body: mk(q => { const gr2 = q.createLinearGradient(0, -BH, 0, -BH * 0.45); gr2.addColorStop(0, mixHex(th.bush[0], '#ffffff', 0.16)); gr2.addColorStop(1, th.bush[0]); q.fillStyle = gr2; mound(q, 0); }),
+    flat: mk(q => { q.fillStyle = th.bush[0]; mound(q, 0); }),
+    dark: mk(q => { q.save(); q.fillStyle = th.bush[1]; q.beginPath(); q.rect(-BW, -22, BW * 2, 40); q.clip(); mound(q, 0); q.restore(); q.fillStyle = hexA(th.bush[1], 0.45); q.beginPath(); q.rect(-BW, -34, BW * 2, 12); q.clip(); }),
+    hi: [0, 1].map(v => mk(q => {
+      q.fillStyle = hexA(th.bush[2], 0.8); for (const [bx, br] of BUMPS) { q.beginPath(); q.ellipse(bx - br * 0.25, -BH + 8, br * 0.5, br * 0.26, -0.2, 0, TAU); q.fill(); }
+      q.strokeStyle = hexA(th.bush[1], 0.5); q.lineWidth = 3; q.lineCap = 'round';
+      q.beginPath(); q.arc(-12 + v * 16, -BH * 0.45, 11, 0.5, 1.5); q.stroke(); q.beginPath(); q.arc(14 - v * 22, -BH * 0.25, 9, 0.4, 1.4); q.stroke();
+    })),
+  };
+  MG.bush.lo = [0, 1].map(v => mk(q => { q.fillStyle = hexA(th.bush[2], 0.35); for (const [bx, by, br] of v ? [[-16, -BH * 0.62, 8], [-6, -BH * 0.66, 7], [12, -BH * 0.36, 7]] : [[14, -BH * 0.6, 8], [22, -BH * 0.56, 6], [-14, -BH * 0.3, 7]]) { q.beginPath(); q.arc(bx, by, br, 0, TAU); q.fill(); } q.strokeStyle = hexA(th.bush[1], 0.45); q.lineWidth = 3; q.lineCap = 'round'; q.beginPath(); q.arc(-14 + v * 20, -BH * 0.5, 10, 0.5, 1.5); q.stroke(); q.beginPath(); q.arc(16 - v * 24, -BH * 0.22, 9, 0.4, 1.4); q.stroke(); }));
+  MG.fog = [MG.bush.body];
 }
 // merged 2.5D wall blocks, one strip per row (built lazily per camera orientation)
 function wallStrips(flip) {
@@ -2192,7 +2198,7 @@ function wallStrips(flip) {
       const px = x * T, l = isW(x - 1, y) ? E : 0, r = isW(x + 1, y) ? E : 0, fy = py + T - WH - 12;
       const gr = g.createLinearGradient(0, fy, 0, py + T); gr.addColorStop(0, th.front); gr.addColorStop(1, th.side); g.fillStyle = gr; rr(g, px - l, fy, T + l + r, WH + 12, 9); g.fill();
       g.fillStyle = hexA('#000000', 0.16); g.fillRect(px - l, py + T - 9, T + l + r, 6);
-      g.fillStyle = INKC; rr(g, px + 10, py + T - WH + 14, T - 20, 9, 4.5); g.fill(); g.fillStyle = th.neon; rr(g, px + 12, py + T - WH + 16, T - 24, 5, 2.5); g.fill();
+      if (!l) { g.fillStyle = hexA(INKC, 0.55); rr(g, px + 10, py + T - WH + 16, 18, 6, 3); g.fill(); g.fillStyle = th.neon; rr(g, px + 11, py + T - WH + 17, 16, 4, 2); g.fill(); }
       g.fillStyle = hexA(INKC, 0.35); g.fillRect(px + T - 1.5, fy + 14, 2, WH - 14);
     }
     // top faces
@@ -2200,8 +2206,7 @@ function wallStrips(flip) {
       const px = x * T, l = isW(x - 1, y) ? E : 0, r = isW(x + 1, y) ? E : 0, u = isW(x, y - 1) ? E : 0, d = isW(x, y + 1) ? E : 0, ty = py - WH;
       const gr = g.createLinearGradient(0, ty, 0, ty + T); gr.addColorStop(0, mixHex(th.top, '#ffffff', 0.25)); gr.addColorStop(1, th.top); g.fillStyle = gr; rr(g, px - l, ty - u, T + l + r, T + u + d, 11); g.fill();
       if (!u) { g.fillStyle = 'rgba(255,255,255,0.55)'; rr(g, px + 6 - (l ? 6 : 0), ty + 5, T - 12 + (l ? 6 : 0) + (r ? 6 : 0), 5, 2.5); g.fill(); }
-      g.strokeStyle = hexA(th.front, 0.45); g.lineWidth = 2.5; rr(g, px + 10, ty + 12, T - 20, T - 22, 7); g.stroke();
-      if (((x * 7 + y * 13) & 3) === 0) { g.fillStyle = INKC; g.beginPath(); g.arc(px + T / 2, ty + T / 2 - 4, 7, 0, TAU); g.fill(); g.fillStyle = th.neon; g.beginPath(); g.arc(px + T / 2, ty + T / 2 - 4, 4, 0, TAU); g.fill(); }
+
     }
     out.push({ y, c, ox, oy });
   }
@@ -2232,20 +2237,38 @@ function raidLater(b, dt, fn) { b.tq.push({ t: dt, fn }); }
 function bossShot(b, a, sp, o = {}) {
   addProj(Object.assign({ owner: b, team: 1, col: b.c1, c1: b.c2, ch: 0, x: b.x + Math.cos(a) * 54, y: b.y - 24 + Math.sin(a) * 40, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: 13, dmg: Math.round(480 * b.dm), life: 2.6, kind: 'orb', boss: 1 }, o));
 }
-function updBoss(b, dt) {
-  if (!b.alive) return;
+function bossRoar(b, ph) {
+  b.phase = ph; b.roar = 1.6; b.atkT = 1.8; b.lasers.length = 0;
+  (G.pops = G.pops || []).push({ txt: ph === 2 ? 'PHASE 2 · OVERCLOCKED' : 'FINAL PHASE · ENRAGED', c: b.c1, t: 0, life: 2, size: 34 });
+  AU.play('od'); AU.play('explode', 0.6, 1); G.shake = Math.max(G.shake, 18); G.hitstop = 0.12;
+  for (let i = 0; i < 3; i++) raidLater(b, i * 0.12, () => ring(b.x, b.y, i ? b.c2 : b.c1, 260 + i * 90, 0.6, 10));
+  for (const p of raidPlayers()) { if (!p.auth) continue; const d = Math.hypot(p.x - b.x, p.y - b.y) || 1; if (d < 5 * T) { p.kbx = (p.kbx || 0) + (p.x - b.x) / d * 500; p.kby = (p.kby || 0) + (p.y - b.y) / d * 500; } }
+  if (b.auth) bossSummon(b, ph === 3 ? 3 : 2);
+}
+function bossTick(b, dt) {
   b.flashT -= dt; b.revealT = 1; b.roar = Math.max(0, b.roar - dt);
   for (let i = b.tq.length - 1; i >= 0; i--) { const q = b.tq[i]; q.t -= dt; if (q.t <= 0) { b.tq.splice(i, 1); q.fn(); } }
-  if (G.over) return;
-  const f = b.hp / b.maxHp, ph = f > 0.66 ? 1 : f > 0.33 ? 2 : 3;
-  if (ph > b.phase) {
-    b.phase = ph; b.roar = 1.6; b.atkT = 1.8; b.lasers.length = 0;
-    (G.pops = G.pops || []).push({ txt: ph === 2 ? 'PHASE 2 · OVERCLOCKED' : 'FINAL PHASE · ENRAGED', c: b.c1, t: 0, life: 2, size: 34 });
-    AU.play('od'); AU.play('explode', 0.6, 1); G.shake = Math.max(G.shake, 18); G.hitstop = 0.12;
-    for (let i = 0; i < 3; i++) setTimeout(() => ring(b.x, b.y, i ? b.c2 : b.c1, 260 + i * 90, 0.6, 10), i * 120);
-    for (const p of raidPlayers()) { const d = Math.hypot(p.x - b.x, p.y - b.y) || 1; if (d < 5 * T) { p.kbx = (p.kbx || 0) + (p.x - b.x) / d * 500; p.kby = (p.kby || 0) + (p.y - b.y) / d * 500; } }
-    bossSummon(b, ph === 3 ? 3 : 2);
+  const ps = raidPlayers();
+  // contact zap (each machine applies it to the pilots it controls)
+  b.touchT -= dt;
+  if (b.touchT <= 0 && !G.over) for (const p of ps) { if (!p.auth) continue; const d = Math.hypot(p.x - b.x, p.y - b.y); if (d < b.r + 30) { b.touchT = 0.5; hurt(p, 320 * b.dm, b, { kb: { x: (p.x - b.x) / (d || 1) * 260, y: (p.y - b.y) / (d || 1) * 260 } }); zapFx(b, p, b.c2); } }
+  // lasers
+  for (let i = b.lasers.length - 1; i >= 0; i--) {
+    const L = b.lasers[i]; L.t += dt; if (L.t > L.warm) L.a += L.spin * dt;
+    if (L.t > L.warm) {
+      const sx = b.x, sy = b.y - 24; let len = 13 * T; for (let d = 60; d < len; d += 16) if (blockAt(sx + Math.cos(L.a) * d, sy + Math.sin(L.a) * d + 24)) { len = d; break; } L.len = len;
+      L.tick -= dt; if (L.tick <= 0) { L.tick = 0.12; for (const p of ps) { if (!p.auth) continue; const px = p.x - sx, py = p.y - 24 - sy, al = px * Math.cos(L.a) + py * Math.sin(L.a); if (al < 0 || al > len) continue; if (Math.abs(-px * Math.sin(L.a) + py * Math.cos(L.a)) < 26 + p.r) hurt(p, 230 * b.dm, b, { noCrit: 1 }); } }
+      if (Math.random() < 0.5) addP({ k: 'dot', x: sx + Math.cos(L.a) * len, y: sy + Math.sin(L.a) * len, vx: rnd(-90, 90), vy: rnd(-160, -40), life: 0.4, c: b.c2, s: 12 });
+    } else L.len = 13 * T;
+    if (L.t > L.warm + L.dur) b.lasers.splice(i, 1);
   }
+}
+function updBoss(b, dt) {
+  if (!b.alive) return;
+  bossTick(b, dt);
+  if (G.over || !b.auth) return;
+  const f = b.hp / b.maxHp, ph = f > 0.66 ? 1 : f > 0.33 ? 2 : 3;
+  if (ph > b.phase) bossRoar(b, ph);
   // movement: hover between home and the nearest pilot
   const ps = raidPlayers(); let tgt = null, bd = 1e12;
   for (const p of ps) { const d = dist2(p.x, p.y, b.x, b.y) - (p === G.me ? 0 : 1e4); if (d < bd) { bd = d; tgt = p; } }
@@ -2258,19 +2281,6 @@ function updBoss(b, dt) {
     let ta = Math.atan2(tgt.y - b.y, tgt.x - b.x), da = Math.atan2(Math.sin(ta - b.aim), Math.cos(ta - b.aim)); b.aim += clamp(da, -dt * 4, dt * 4);
   }
   b.x = clamp(b.x + b.vx * dt, 2 * T, (G.map.W - 2) * T); b.y = clamp(b.y + b.vy * dt, 2 * T, (G.map.H - 2) * T); b.mv = Math.min(1, Math.hypot(b.vx, b.vy) / 60);
-  // contact zap
-  b.touchT -= dt;
-  if (b.touchT <= 0) for (const p of ps) { const d = Math.hypot(p.x - b.x, p.y - b.y); if (d < b.r + 30) { b.touchT = 0.5; hurt(p, 320 * b.dm, b, { kb: { x: (p.x - b.x) / (d || 1) * 260, y: (p.y - b.y) / (d || 1) * 260 } }); zapFx(b, p, b.c2); } }
-  // lasers
-  for (let i = b.lasers.length - 1; i >= 0; i--) {
-    const L = b.lasers[i]; L.t += dt; if (L.t > L.warm) L.a += L.spin * dt;
-    if (L.t > L.warm) {
-      const sx = b.x, sy = b.y - 24; let len = 13 * T; for (let d = 60; d < len; d += 16) if (blockAt(sx + Math.cos(L.a) * d, sy + Math.sin(L.a) * d + 24)) { len = d; break; } L.len = len;
-      L.tick -= dt; if (L.tick <= 0) { L.tick = 0.12; for (const p of ps) { const px = p.x - sx, py = p.y - 24 - sy, al = px * Math.cos(L.a) + py * Math.sin(L.a); if (al < 0 || al > len) continue; if (Math.abs(-px * Math.sin(L.a) + py * Math.cos(L.a)) < 26 + p.r) hurt(p, 230 * b.dm, b, { noCrit: 1 }); } }
-      if (Math.random() < 0.5) addP({ k: 'dot', x: sx + Math.cos(L.a) * len, y: sy + Math.sin(L.a) * len, vx: rnd(-90, 90), vy: rnd(-160, -40), life: 0.4, c: b.c2, s: 12 });
-    } else L.len = 13 * T;
-    if (L.t > L.warm + L.dur) b.lasers.splice(i, 1);
-  }
   // attack cycle
   b.atkT -= dt;
   if (b.atkT <= 0 && b.roar <= 0) {
@@ -2279,34 +2289,47 @@ function updBoss(b, dt) {
     bossAttack(b, k, ph, tgt);
   }
 }
+// The host decides each attack as a small event; every machine (host and clients) plays it the same way.
+const BOSS_K = ['ring', 'fan', 'slam', 'rain', 'laser', 'spiral', 'summon'];
 function bossAttack(b, k, ph, tgt) {
-  const ps = raidPlayers();
+  const ps = raidPlayers(), ev = { k, ph, a: 0, d: 1, tid: tgt ? tgt.id : '', sp: [] };
+  if (k === 'ring') ev.a = G.t % TAU;
+  else if (k === 'laser') { ev.a = tgt ? Math.atan2(tgt.y - b.y, tgt.x - b.x) : 0; ev.d = Math.random() < 0.5 ? 1 : -1; }
+  else if (k === 'slam' || k === 'rain') {
+    for (const p of ps) ev.sp.push(Math.round(p.x + (p.vx || 0) * 0.5), Math.round(p.y + (p.vy || 0) * 0.5));
+    if (k === 'rain') for (let i = 0; i < 6; i++) { const a = rnd(0, TAU), r = rnd(1.5, 6) * T; ev.sp.push(Math.round(b.x + Math.cos(a) * r), Math.round(b.y + Math.sin(a) * r)); }
+  }
+  if (k === 'summon') bossSummon(b, ph === 3 ? 3 : 2); else bossExec(b, ev);
+  if (G.net && G.host) NET.bossEv(ev);
+}
+function bossExec(b, ev) {
+  const k = ev.k, ph = clamp(ev.ph | 0, 1, 3);
   if (k === 'ring') {
-    const n = 14 + ph * 4, waves = ph;
-    for (let w = 0; w < waves; w++) raidLater(b, w * 0.38, () => { if (!b.alive) return; const o = w * Math.PI / n + G.t; for (let i = 0; i < n; i++) bossShot(b, o + i / n * TAU, 400 + w * 40); AU.play('wave', 0.8, 0.6); ring(b.x, b.y - 30, b.c1, 120, 0.3, 6); });
-  } else if (k === 'fan' && tgt) {
-    for (let v = 0; v < 2 + ph; v++) raidLater(b, v * 0.26, () => { if (!b.alive || !tgt.alive) return; const a0 = Math.atan2(tgt.y - b.y, tgt.x - b.x); for (let i = -2; i <= 2; i++) bossShot(b, a0 + i * 0.16, 640, { r: 11, dmg: Math.round(420 * b.dm), col: b.c2, c1: '#ffffff' }); AU.play('burst', 0.7, 0.6); addP({ k: 'mflash', x: b.x + Math.cos(a0) * 60, y: b.y - 24 + Math.sin(a0) * 44, a: a0, life: 0.12, c: b.c2, s: 40 }); });
+    const n = 14 + ph * 4;
+    for (let w = 0; w < ph; w++) raidLater(b, w * 0.38, () => { if (!b.alive) return; const o = w * Math.PI / n + ev.a; for (let i = 0; i < n; i++) bossShot(b, o + i / n * TAU, 400 + w * 40); AU.play('wave', 0.8, 0.6); ring(b.x, b.y - 30, b.c1, 120, 0.3, 6); });
+  } else if (k === 'fan') {
+    for (let v = 0; v < 2 + ph; v++) raidLater(b, v * 0.26, () => { if (!b.alive) return; const tgt = G.ents.find(e => e.id === ev.tid && e.alive) || raidPlayers()[0]; if (!tgt) return; const a0 = Math.atan2(tgt.y - b.y, tgt.x - b.x); for (let i = -2; i <= 2; i++) bossShot(b, a0 + i * 0.16, 640, { r: 11, dmg: Math.round(420 * b.dm), col: b.c2, c1: '#ffffff' }); AU.play('burst', 0.7, 0.6); addP({ k: 'mflash', x: b.x + Math.cos(a0) * 60, y: b.y - 24 + Math.sin(a0) * 44, a: a0, life: 0.12, c: b.c2, s: 40 }); });
   } else if (k === 'slam' || k === 'rain') {
-    const spots = ps.map(p => ({ x: p.x + (p.vx || 0) * 0.5, y: p.y + (p.vy || 0) * 0.5 }));
-    if (k === 'rain') for (let i = 0; i < 6; i++) { const a = rnd(0, TAU), r = rnd(1.5, 6) * T; spots.push({ x: b.x + Math.cos(a) * r, y: b.y + Math.sin(a) * r }); }
-    spots.forEach((s, i) => { const r = k === 'rain' ? 95 : 120, dur = 1.15 + i * (k === 'rain' ? 0.12 : 0.05); G.tele.push({ x: s.x, y: s.y, r, t: 0, dur, c: b.c1 });
-      raidLater(b, dur, () => { explosion(s.x, s.y, b.c1, r); addP({ k: 'beam', x: s.x, y: s.y - 900, x2: s.x, y2: s.y, life: 0.3, c: b.c2, w: 40 }); aoe(s.x, s.y, r, Math.round(1250 * b.dm), b, 1, b.c1, { kb: 320, crystal: 1 }); AU.play('explode', 1.2, 0.8); G.shake = Math.max(G.shake, 9); }); });
+    const sp = Array.isArray(ev.sp) ? ev.sp.slice(0, 30) : [];
+    for (let i = 0; i + 1 < sp.length; i += 2) { const s = { x: +sp[i] || 0, y: +sp[i + 1] || 0 }, j = i / 2, r = k === 'rain' ? 95 : 120, dur = 1.15 + j * (k === 'rain' ? 0.12 : 0.05);
+      G.tele.push({ x: s.x, y: s.y, r, t: 0, dur, c: b.c1 });
+      raidLater(b, dur, () => { if (!b.alive) return; explosion(s.x, s.y, b.c1, r); addP({ k: 'beam', x: s.x, y: s.y - 900, x2: s.x, y2: s.y, life: 0.3, c: b.c2, w: 40 }); aoe(s.x, s.y, r, Math.round(1250 * b.dm), b, 1, b.c1, { kb: 320, crystal: 1 }); AU.play('explode', 1.2, 0.8); G.shake = Math.max(G.shake, 9); }); }
     AU.play('charge', 0.6);
   } else if (k === 'laser') {
-    const n = ph >= 3 ? 3 : 2, a0 = tgt ? Math.atan2(tgt.y - b.y, tgt.x - b.x) : 0, dir = Math.random() < 0.5 ? 1 : -1;
-    for (let i = 0; i < n; i++) b.lasers.push({ a: a0 + i * TAU / n + 0.5 * dir, spin: dir * (0.7 + ph * 0.1), t: 0, warm: 1.0, dur: 2.6, tick: 0, len: 13 * T });
+    const n = ph >= 3 ? 3 : 2, dir = ev.d < 0 ? -1 : 1;
+    for (let i = 0; i < n; i++) b.lasers.push({ a: ev.a + i * TAU / n + 0.5 * dir, spin: dir * (0.7 + ph * 0.1), t: 0, warm: 1.0, dur: 2.6, tick: 0, len: 13 * T });
     AU.play('charge', 0.5); raidLater(b, 1.0, () => { AU.play('beam', 0.5); G.shake = Math.max(G.shake, 6); });
   } else if (k === 'spiral') {
     const n = 30, arms = ph + 1;
     for (let i = 0; i < n; i++) raidLater(b, i * 0.08, () => { if (!b.alive) return; for (let j = 0; j < arms; j++) bossShot(b, i * 0.33 + j * TAU / arms, 360, { r: 11, life: 3 }); if (i % 3 === 0) AU.play('bolt', 0.6, 0.35); });
-  } else if (k === 'summon') bossSummon(b, ph === 3 ? 3 : 2);
+  }
 }
 function bossSummon(b, n) {
   const alive = G.ents.filter(e => e.minion && e.alive).length; n = Math.min(n, 4 - alive); if (n <= 0) return;
   const pool = BRAWLERS.filter(d => d.role !== 'Support' && d.role !== 'Tank');
   for (let i = 0; i < n; i++) {
     const a = Math.PI / 2 + (i - (n - 1) / 2) * 0.9, x = b.x + Math.cos(a) * 110, y = b.y + Math.sin(a) * 110;
-    const d = pool[(Math.random() * pool.length) | 0], m = mkBrawler(d, { team: 1, lvl: clamp(1 + b.tier, 1, 9), x, y, name: 'Titan Spawn', skin: 0 });
+    const d = pool[(Math.random() * pool.length) | 0], m = mkBrawler(d, { id: 'm:' + (G.net ? NET.hn : 0) + ':' + (G.uid++), team: 1, lvl: clamp(1 + b.tier, 1, 9), x, y, name: 'Titan Spawn', skin: 0 });
     m.maxHp = m.hp = Math.round(m.maxHp * 0.45); m.dmgMul *= 0.6; m.minion = true; m.bot = mkAI(m, 0.45 + b.tier * 0.04); m.st.spawnProt = 0.6;
     if (solidAt(m.x, m.y)) { m.x = b.x; m.y = b.y; }
     G.ents.push(m); spawnBeam(m); flash(x, y - 30, b.c1, 90, 0.4);
@@ -2596,17 +2619,24 @@ function drawWall(g, x, y, v, flip) {
   else { g.save(); g.translate(px + T / 2, py + T / 2); g.rotate(Math.PI); if (below !== 1) g.drawImage(MG.wallFront, -T / 2, T / 2 - 30); g.drawImage(MG.wallTop, -T / 2, -T / 2 - 30); g.restore(); }
 }
 function drawFog(g, tx0, tx1, ty0, ty1, flip) {
-  const m = G.map, my = G.me;
+  const m = G.map, my = G.me, B = MG.bush; if (!B) return;
   const allies = G.ents.filter(e => e.type === 'b' && e.alive && e.team === my.team);
+  const tiles = [];
   for (let yy = ty0; yy <= ty1; yy++) for (let x = tx0; x <= tx1; x++) {
     const y = flip ? ty1 - (yy - ty0) : yy;
     if (m.t[y * m.W + x] !== 2) continue;
     const px = x * T + T / 2, py = y * T + T / 2;
-    let a = 1; for (const e of allies) { const d = Math.hypot(e.x - px, e.y - py); if (d < 1.9 * T) a = Math.min(a, 0.28 + d / (1.9 * T) * 0.5); }
-    g.globalAlpha = a;
-    const sw = Math.sin(G.t * 1.8 + x * 0.9 + y * 0.4) * 0.07, near = a < 1 ? 1 : 0, sq = 1 + Math.sin(G.t * 2.4 + x + y * 1.3) * 0.025 + near * Math.sin(G.t * 14) * 0.03;
-    g.save(); g.translate(px, py + T / 2 - 2); if (flip) g.rotate(Math.PI); g.transform(1, 0, sw, 1, 0, 0); g.scale(1 / sq, sq); const fs = MG.fog[(x * 7 + y * 3) % 3]; g.drawImage(fs, -fs.width / 2, -(T + 62)); g.restore();
+    let a = 1; for (const e of allies) { const d = Math.hypot(e.x - px, e.y - py); if (d < 1.9 * T) a = Math.min(a, 0.3 + d / (1.9 * T) * 0.5); }
+    const sw = Math.sin(G.t * 1.6 + x * 0.9 + y * 0.4) * 0.035, sq = 1 + Math.sin(G.t * 2.2 + x + y * 1.3) * 0.012 + (a < 1 ? Math.sin(G.t * 12) * 0.02 : 0);
+    const up = flip ? y + 1 : y - 1, top = up < 0 || up >= m.H || m.t[up * m.W + x] !== 2;
+    const dn = flip ? y - 1 : y + 1, bot = dn < 0 || dn >= m.H || m.t[dn * m.W + x] !== 2;
+    tiles.push({ px, py, a, sw, sq, v: (x * 7 + y * 3) & 1, top, bot });
   }
+  const put = (img, t) => { g.globalAlpha = t.a; g.save(); g.translate(t.px, t.py); if (flip) g.rotate(Math.PI); g.translate(0, T / 2 + 4); g.transform(1, 0, t.sw, 1, 0, 0); g.scale(1 / t.sq, t.sq); g.drawImage(img, -img.width / 2, -img.height + 18); g.restore(); };
+  for (const t of tiles) put(B.ink, t);
+  for (const t of tiles) put(t.top ? B.body : B.flat, t);
+  for (const t of tiles) if (t.bot) put(B.dark, t);
+  for (const t of tiles) put(t.top ? B.hi[t.v] : B.lo[t.v], t);
   g.globalAlpha = 1;
 }
 function drawEnt(g, e) {
@@ -2921,6 +2951,7 @@ function drawHUD(g, dt) {
   }
   g.restore();
   if (G.mode === 'raid') drawBossBar(g, sc);
+  if (G.net) drawNetHud(g, sc);
   // ---- kill feed ----
   g.textBaseline = 'alphabetic';
   G.feed.forEach((f, i) => {
@@ -2967,6 +2998,22 @@ function drawHUD(g, dt) {
     g.rotate(-0.05); otext(g, txt, 0, 0, 100, col, 16); g.restore();
   }
   g.textBaseline = 'alphabetic';
+}
+// live link status: seats filled, host role and connection quality
+function drawNetHud(g, sc) {
+  const h = NET.hud(), x = 66, y = 14, w = 132 * sc + 18, H2 = 44;
+  const col = h.q === 'good' ? '#4dff9a' : h.q === 'weak' ? '#ffd23a' : '#ff3d6e';
+  g.save(); g.fillStyle = 'rgba(8,3,24,0.7)'; rr(g, x, y, w, H2, 12); g.fill(); g.strokeStyle = hexA(col, 0.5); g.lineWidth = 1.5; g.stroke();
+  // signal bars
+  const lit = h.q === 'good' ? 3 : h.q === 'weak' ? 2 : 1;
+  for (let i = 0; i < 3; i++) { g.fillStyle = i < lit ? col : 'rgba(255,255,255,0.18)'; const bh = 6 + i * 5; rr(g, x + 10 + i * 7, y + 30 - bh, 5, bh, 2); g.fill(); }
+  g.textAlign = 'left'; g.textBaseline = 'middle';
+  g.font = `800 ${12 * sc}px "Russo One"`; g.fillStyle = '#ffffff';
+  g.fillText(h.q === 'lost' ? 'Reconnecting…' : `${h.n}/${h.cap} pilots`, x + 36, y + 15);
+  g.font = `600 ${11 * sc}px "Baloo 2"`; g.fillStyle = h.host ? '#7dffef' : 'rgba(255,255,255,0.65)';
+  g.fillText(h.host ? 'You are hosting' : h.q === 'weak' ? 'Unstable link' : 'Live arena', x + 36, y + 31);
+  if (h.q === 'lost') { g.globalAlpha = 0.5 + Math.sin(G.t * 8) * 0.5; g.fillStyle = col; g.beginPath(); g.arc(x + w - 12, y + 12, 4, 0, TAU); g.fill(); }
+  g.restore();
 }
 function drawMinimap(g, sc) {
   const m = G.map; const s = Math.min(150 * sc / Math.max(m.W, m.H), 6), w = m.W * s, h = m.H * s, x0 = 14, y0 = 70;
@@ -3162,11 +3209,17 @@ function frame(now) {
 }
 
 // ===================== ONLINE MULTIPLAYER (room presence) =====================
-// Each client is authoritative for its own pilot. The lowest-labelled peer in an arena
-// hosts: it runs the bots, the objective, the clock and team assignment, all shared via presence.
+// Each client is authoritative for its own pilot. One peer hosts: it runs the bots, the objective,
+// the clock, team seats and (in co-op raids) the Titan, all shared through presence.
+// Remote motion uses timestamped snapshot interpolation, so other pilots glide smoothly even when
+// packets arrive in uneven bursts. Arenas reconnect by themselves if the link drops.
+const ONLINE_MODES = ['hunt', 'rush', 'uplink', 'raid'];
+const ARENA_CAP = { hunt: 6, rush: 6, uplink: 6, raid: 3 };
+const fin = (v, d = 0) => (typeof v === 'number' && isFinite(v) ? v : d);
 const NET = {
-  room: null, status: 'connecting', lobbyPeers: [], arena: null, arenaName: '', myPeer: null,
-  seq: 0, shots: [], botShots: [], lastSeen: {}, remotes: new Map(), hostCache: null, epoch: 0, pubT: 0, joinedAt: 0,
+  room: null, status: 'connecting', lobbyPeers: [], arena: null, arenaName: '', lastArena: '', myPeer: null,
+  seq: 0, shots: [], botShots: [], lastSeen: {}, remotes: new Map(), hostCache: null, epoch: 0, hn: 0, pubT: 0, joinedAt: 0,
+  clk: {}, rx: {}, conn: true, rejoinT: 0, rejoinN: 0, bossSeq: 0, bossEvs: [], lastBossEv: 0, ping: 0,
   async init() {
     try {
       if (!window.claude || typeof window.claude.use !== 'function') { this.status = 'offline'; UI.netChanged(); return; }
@@ -3174,24 +3227,42 @@ const NET = {
       if (!room) { this.status = 'offline'; UI.netChanged(); return; }
       this.room = room; this.status = 'online';
       room.onPeers(ch => { this.lobbyPeers = ch.peers; UI.netChanged(); }, () => { this.status = 'offline'; UI.netChanged(); });
+      if (typeof room.onConnection === 'function') room.onConnection(up => { this.status = up ? 'online' : 'connecting'; UI.netChanged(); });
       this.lobbyPresence();
       UI.netChanged();
     } catch (e) { this.status = 'offline'; UI.netChanged(); }
   },
   lobbyPresence() { if (!this.room) return; const s = SAVE.d; this.room.presence({ nm: s.name.slice(0, 16), b: BY_ID[s.sel].idx, a: this.arenaName || '', g: s.glory | 0 }).catch(() => { }); },
   arenaCounts() { const c = {}; for (const p of this.lobbyPeers) { const a = p.presence && p.presence.a; if (typeof a === 'string' && a) c[a] = (c[a] || 0) + 1; } return c; },
+  cap(mode) { return ARENA_CAP[mode] || 6; },
   pickArena(mode) {
-    const c = this.arenaCounts(); let best = null, bn = -1;
-    for (let i = 1; i <= 3; i++) { const n = `arena-${mode}-${i}`, k = c[n] || 0; if (k < 6 && k > bn) { bn = k; best = n; } }
+    const c = this.arenaCounts(), cap = this.cap(mode); let best = null, bn = -1;
+    for (let i = 1; i <= 3; i++) { const n = `arena-${mode}-${i}`, k = c[n] || 0; if (k < cap && k > bn) { bn = k; best = n; } }
     return best || `arena-${mode}-1`;
   },
   async join(mode, name) {
     if (!this.room) return false;
+    if (this.arena) await this.leave();
     try { this.arena = await this.room.join(name); } catch (e) { return false; }
-    this.arenaName = name; this.mode = mode; this.remotes = new Map(); this.lastSeen = {}; this.shots = []; this.botShots = []; this.hostCache = null; this.joinedAt = performance.now();
-    this.waiting = true; this.lobbyPresence();
-    this.arena.onPeers(() => { }, () => { if (G.on && G.net) { UI.toast('Connection to arena lost'); } });
+    this.arenaName = name; this.lastArena = name; this.mode = mode; this.remotes = new Map(); this.lastSeen = {}; this.shots = []; this.botShots = []; this.hostCache = null; this.joinedAt = performance.now();
+    this.clk = {}; this.rx = {}; this.bossEvs = []; this.lastBossEv = 0; this.hn = 0; this.conn = true; this.rejoinN = 0; this.rejoinT = 0;
+    this.waiting = true; this.lobbyPresence(); this.watch(this.arena);
     return true;
+  },
+  watch(a) {
+    a.onPeers(() => { }, err => {
+      if (a !== this.arena) return;
+      const code = err && err.code;
+      if (code === 'not_permitted') { this.conn = false; if (G.on && G.net) UI.toast('This arena is no longer available'); return; }
+      this.conn = false; this.rejoinT = Math.min(8, 0.8 * Math.pow(1.7, this.rejoinN++));
+    });
+    if (typeof a.onConnection === 'function') a.onConnection(up => { if (a === this.arena) this.conn = !!up; });
+  },
+  async rejoin() {
+    const name = this.arenaName; if (!this.room || !name) return;
+    this.rejoinT = -1;
+    try { const a = await this.room.join(name); if (this.arenaName !== name) { try { a.leave(); } catch (e) { } return; } this.arena = a; this.conn = true; this.rejoinT = 0; this.rejoinN = 0; this.watch(a); this.publish(true); UI.toast('Reconnected to the arena'); }
+    catch (e) { this.rejoinT = Math.min(8, 0.8 * Math.pow(1.7, this.rejoinN++)); }
   },
   async leave() {
     const a = this.arena; this.arena = null; this.arenaName = ''; this.lobbyPresence();
@@ -3199,94 +3270,160 @@ const NET = {
   },
   peers() { return this.arena ? this.arena.peers().filter(p => p.kind === 'viewer' && p.presence && p.presence.v === 1) : []; },
   meP() { return this.arena ? this.arena.peers().find(p => p.isMe && p.sameTab) : null; },
+  // a peer is fresh while its timestamp keeps moving (a backgrounded or crashed tab goes stale)
+  fresh(p) { if (p.isMe && p.sameTab) return true; const r = this.rx[p.peer]; return !r || performance.now() - r.at < 3500; },
   hostPeer() {
     const ps = this.peers(); if (!ps.length) return null;
-    // a host that is already publishing state keeps it; else lowest label
-    const withH = ps.filter(p => p.presence.H && p.presence.H.ep != null).sort((a, b) => a.peer < b.peer ? -1 : 1);
+    // the newest host term among live peers wins (ties: lowest label); else the lowest label hosts
+    const withH = ps.filter(p => p.presence.H && p.presence.H.ep != null && this.fresh(p)).sort((a, b) => (fin(b.presence.H.hn) - fin(a.presence.H.hn)) || (a.peer < b.peer ? -1 : 1));
     if (withH.length) return withH[0];
-    return ps.slice().sort((a, b) => a.peer < b.peer ? -1 : 1)[0];
+    const live = ps.filter(p => this.fresh(p)); return (live.length ? live : ps).slice().sort((a, b) => a.peer < b.peer ? -1 : 1)[0];
+  },
+  // ---------- clocks & snapshot interpolation ----------
+  // Every presence carries the sender's clock (t). Per sender we keep the smallest observed
+  // (receive - send) gap as the clock offset and the spread above it as jitter, then render remote
+  // things slightly in the past so there is always a pair of snapshots to blend between.
+  noteClock(peer, t) {
+    const now = performance.now(); let c = this.clk[peer];
+    if (!c) c = this.clk[peer] = { lag: [], off: now - t, jit: 30, delay: 100, last: -1 };
+    if (t === c.last) return false; c.last = t;
+    const lag = now - t; c.lag.push(lag); if (c.lag.length > 40) c.lag.shift();
+    c.off = Math.min(...c.lag);
+    const mean = c.lag.reduce((a, b) => a + b, 0) / c.lag.length; c.jit = lerp(c.jit, mean - c.off, 0.2);
+    c.delay = clamp(70 + c.jit * 1.6, 70, 240);
+    this.rx[peer] = { at: now };
+    return true;
+  },
+  pushSnap(e, peer, t, x, y, vx, vy, z, aim) {
+    const c = this.clk[peer]; if (!c) return; const lt = t + c.off; const nb = e.nb || (e.nb = []);
+    const last = nb[nb.length - 1];
+    if (last && lt <= last.t) return;
+    if (last && Math.hypot(x - last.x, y - last.y) > 300) nb.length = 0; // teleport / respawn: no blending across it
+    nb.push({ t: lt, x, y, vx, vy, z, aim }); if (nb.length > 16) nb.shift();
+    e.nbPeer = peer;
+  },
+  interp(e) {
+    const nb = e.nb; if (!nb || !nb.length) return;
+    const c = this.clk[e.nbPeer]; const rt = performance.now() - (c ? c.delay : 100);
+    let x, y, aim = nb[nb.length - 1].aim, z = nb[nb.length - 1].z;
+    if (rt <= nb[0].t) { x = nb[0].x; y = nb[0].y; }
+    else {
+      let i = nb.length - 1; while (i > 0 && nb[i - 1].t > rt) i--;
+      const b = nb[i], a = nb[i - 1];
+      if (a && rt <= b.t) { const f = clamp((rt - a.t) / Math.max(1, b.t - a.t), 0, 1); x = lerp(a.x, b.x, f); y = lerp(a.y, b.y, f); z = lerp(a.z, b.z, f); const da = Math.atan2(Math.sin(b.aim - a.aim), Math.cos(b.aim - a.aim)); aim = a.aim + da * f; }
+      else { const ex = Math.min(0.2, (rt - b.t) / 1000); x = b.x + b.vx * ex; y = b.y + b.vy * ex; z = b.z; } // brief extrapolation when packets are late
+    }
+    if (Math.hypot(x - e.x, y - e.y) > 260) { e.x = x; e.y = y; } else { e.x = lerp(e.x, x, 0.6); e.y = lerp(e.y, y, 0.6); }
+    if (!solidAt(e.x, e.y) || solidAt(x, y)) { /* keep */ }
+    e.z = z; e.aim = aim; const s = nb[nb.length - 1]; e.vx = s.vx; e.vy = s.vy; e.mv = Math.min(1, Math.hypot(e.vx, e.vy) / 120);
   },
   // ---------- match setup ----------
   setupMatch(sp) {
     this.sp = sp; const cfg = G.cfg; const mp = this.meP(); this.myPeer = mp ? mp.peer : 'me' + Math.random();
     G.me = mkBrawler(cfg.def, { id: 'p:' + this.myPeer, team: 0, lvl: cfg.lvl, lo: cfg.lo, skin: cfg.skin, x: sp[0][1].x, y: sp[0][1].y, name: cfg.name, local: true });
     G.ents.push(G.me); G.me.pending = true; G.me.alive = false; G.me.rsp = 0;
-    this.botSeq = {}; this.bots = []; this.tm = {}; this.slot = {};
+    this.botSeq = {}; this.bots = []; this.tm = {}; this.slot = {}; this.tier = cfg.tier || 0;
     G.host = false;
   },
-  decideHost(first) {
+  raid() { return G.mode === 'raid'; },
+  decideHost() {
     const hp = this.hostPeer(); const meP = this.meP();
     const amHost = !hp || (meP && hp.peer === meP.peer);
     if (amHost && !G.host) {
       G.host = true;
-      const H = this.hostCache;
-      if (H && H.ph === 'play') { G.time = H.tl; G.score = H.sc || [0, 0]; G.prog = H.pr || [0, 0]; this.tm = Object.assign({}, H.tm); this.slot = Object.assign({}, H.sl); this.epoch = H.ep; }
-      else { this.epoch = (H ? H.ep : 0) + 1; G.time = MODES[G.mode].t; G.score = [0, 0]; G.prog = [0, 0]; this.tm = {}; this.slot = {}; G.over = false; }
-      // remove remote bot ghosts and spawn real bots
+      const H = this.hostCache && this.hostCache.ep != null ? this.hostCache : null;
+      this.hn = (H ? fin(H.hn) : 0) + 1;
+      if (H && H.ph === 'play') { G.time = fin(H.tl, G.time); G.score = Array.isArray(H.sc) ? H.sc.slice(0, 2) : [0, 0]; G.prog = Array.isArray(H.pr) ? H.pr.slice(0, 2) : [0, 0]; this.tm = Object.assign({}, H.tm); this.slot = Object.assign({}, H.sl); this.epoch = H.ep; }
+      else { this.epoch = (H ? fin(H.ep) : 0) + 1; G.time = MODES[G.mode].t; G.score = [0, 0]; G.prog = [0, 0]; this.tm = {}; this.slot = {}; G.over = false; if (G.boss) { G.ents = G.ents.filter(e => e !== G.boss); G.boss = null; } }
+      // remote bot ghosts become real bots under this host
       G.ents = G.ents.filter(e => !e.netBot); this.bots = [];
       this.assignTeams(); this.fillBots();
-      if (G.mode === 'rush' && H && H.co) G.picks = H.co.map(c => ({ k: 'core', x: c[1], y: c[2], vx: 0, vy: 0, t: 1, id: c[0] }));
+      if (this.raid()) this.hostBoss(H && H.ph === 'play' ? H : null);
+      if (G.mode === 'rush' && H && Array.isArray(H.co)) G.picks = H.co.filter(Array.isArray).map(c => ({ k: 'core', x: fin(c[1]), y: fin(c[2]), vx: 0, vy: 0, t: 1, id: c[0] }));
       this.applyMyTeam();
     }
   },
+  hostBoss(H) {
+    const m = G.map, bo = H && Array.isArray(H.bo) ? H.bo : null;
+    if (bo && !bo[7]) return; // already beaten
+    if (!G.boss) { const tier = bo ? clamp(fin(bo[6]) | 0, 0, 40) : this.tier; G.boss = mkTitan(m.W * T / 2, (m.H / 2 - 3) * T + 32, tier); G.ents.push(G.boss); G.mapName = TITANS[tier % TITANS.length].n + ' · ' + MAP_NAMES.raid[0]; }
+    const b = G.boss; b.auth = true; b.nb = null;
+    if (bo) { b.hp = clamp(fin(bo[2], b.hp), 1, b.maxHp); b.phase = clamp(fin(bo[4], 1) | 0, 1, 3); }
+    b.atkT = Math.max(b.atkT, 1.5);
+  },
+  stepDown() {
+    G.host = false; G.ents = G.ents.filter(e => !e.hostBot && !(e.minion && !e.netBot)); this.bots = [];
+    if (G.boss) { G.boss.auth = false; G.boss.tq.length = 0; }
+  },
   assignTeams() {
-    const ps = this.peers(); const meP = this.meP(); const ids = ps.map(p => p.peer); if (meP && !ids.includes(meP.peer)) ids.push(meP.peer);
+    const ps = this.peers().filter(p => this.fresh(p)); const meP = this.meP(); const ids = ps.map(p => p.peer); if (meP && !ids.includes(meP.peer)) ids.push(meP.peer);
     for (const k of Object.keys(this.tm)) if (!ids.includes(k)) { delete this.tm[k]; delete this.slot[k]; }
     for (const id of ids.sort()) if (this.tm[id] == null) {
       const n0 = Object.values(this.tm).filter(t => t === 0).length, n1 = Object.values(this.tm).filter(t => t === 1).length;
-      const t = n0 <= n1 ? 0 : 1; this.tm[id] = t;
+      const t = this.raid() || n0 <= n1 ? 0 : 1; this.tm[id] = t;
       const used = Object.keys(this.slot).filter(k => this.tm[k] === t).map(k => this.slot[k]); let s = 1; for (const c of [1, 0, 2, 3, 4, 5]) if (!used.includes(c)) { s = c; break; } this.slot[id] = s;
     }
   },
   fillBots() {
     const cnt = [0, 0]; for (const k of Object.keys(this.tm)) cnt[this.tm[k]]++;
-    for (const t of [0, 1]) {
+    const raid = this.raid();
+    for (const t of raid ? [0] : [0, 1]) {
       let mine = this.bots.filter(b => b.team === t);
       while (mine.length + cnt[t] > 3 && mine.length) { const b = mine.pop(); b.alive = false; G.ents = G.ents.filter(e => e !== b); this.bots = this.bots.filter(x => x !== b); }
       const usedSlots = Object.keys(this.slot).filter(k => this.tm[k] === t).map(k => this.slot[k]).concat(mine.map(b => b.slotN));
       while (mine.length + cnt[t] < 3) {
         let s = 0; for (const c of [0, 2, 1]) if (!usedSlots.includes(c)) { s = c; break; } usedSlots.push(s);
-        const pool = BRAWLERS; const d = pool[(Math.random() * pool.length) | 0]; const lvl = clamp(botLevelFor(SAVE.d.glory) + 1, 1, 11);
+        const pool = raid ? BRAWLERS.filter(b => ['Support', 'Tank', 'Sniper', 'Striker'].includes(b.role)) : BRAWLERS; const d = pool[(Math.random() * pool.length) | 0];
+        const lvl = raid ? clamp((G.cfg.lvl || 5) + 1, 1, 11) : clamp(botLevelFor(SAVE.d.glory) + 1, 1, 11);
         const pt = this.sp[t][s % 3]; const nm = BOT_NAMES[(Math.random() * BOT_NAMES.length) | 0] + ' [BOT]';
-        const b = mkBrawler(d, { id: 'b:' + this.epoch + ':' + (G.uid++), team: t, lvl, x: pt.x, y: pt.y, name: nm, lo: { tech: d.tech[0], trait: d.tr[0], mods: ['plating'], od: 1 } });
-        b.bot = mkAI(b, botSkill(SAVE.d.glory, 0.5)); b.slotN = s; b.hostBot = true; b.st.spawnProt = 2;
+        const b = mkBrawler(d, { id: 'b:' + this.hn + ':' + (G.uid++), team: t, lvl, x: pt.x, y: pt.y, name: nm, lo: { tech: d.tech[0], trait: d.tr[0], mods: ['plating'], od: 1 } });
+        b.bot = mkAI(b, raid ? 0.8 : botSkill(SAVE.d.glory, 0.5)); b.slotN = s; b.hostBot = true; b.st.spawnProt = 2;
         G.ents.push(b); this.bots.push(b); mine.push(b);
       }
     }
   },
   applyMyTeam() {
     const me = G.me; const H = G.host ? { tm: this.tm, sl: this.slot } : this.hostCache; if (!H || !H.tm) return;
-    const t = H.tm[this.myPeer], s = H.sl[this.myPeer]; if (t == null) return;
-    const pt = this.sp[t][(s == null ? 1 : s) % 3];
+    const t = H.tm[this.myPeer], s = H.sl ? H.sl[this.myPeer] : null; if (t !== 0 && t !== 1) return;
+    const pt = this.sp[t][(s == null ? 1 : clamp(s | 0, 0, 5)) % 3];
     if (me.pending || me.team !== t) { me.team = t; me.spawn = { x: pt.x, y: pt.y }; me.pending = false; respawn(me); me.st.spawnProt = 3; CAM.x = me.x; CAM.y = me.y; this.waiting = false; }
-    for (const e of G.ents) if (e.remote && H.tm[e.peer] != null) e.team = H.tm[e.peer];
+    for (const e of G.ents) if (e.remote && (H.tm[e.peer] === 0 || H.tm[e.peer] === 1)) e.team = H.tm[e.peer];
   },
   // ---------- outgoing ----------
   shot(e, ang, dist, seed, kind) {
     const rec = [0, Math.round(ang * 1000), Math.round(dist || 0), seed | 0, kind];
     if (e.local) { rec[0] = ++this.seq; this.shots.push({ r: rec, t: G.t }); }
-    else if (G.host && e.hostBot) { this.botSeq[e.id] = (this.botSeq[e.id] || 0) + 1; rec[0] = this.botSeq[e.id]; this.botShots.push({ id: e.id, r: rec, t: G.t }); }
+    else if (G.host && (e.hostBot || e.minion)) { this.botSeq[e.id] = (this.botSeq[e.id] || 0) + 1; rec[0] = this.botSeq[e.id]; this.botShots.push({ id: e.id, r: rec, t: G.t }); }
+  },
+  bossEv(ev) {
+    const sp = (ev.sp || []).slice(0, 30);
+    this.bossEvs.push({ r: [++this.bossSeq, BOSS_K.indexOf(ev.k), ev.ph, Math.round(ev.a * 1000), ev.d, ev.tid || '', sp], t: G.t });
   },
   matchOver(win) { this.endWin = win; this.publish(true); },
+  hostedBots() { return this.raid() ? this.bots.concat(G.ents.filter(e => e.minion && !e.netBot)) : this.bots; },
   publish(force) {
     if (!this.arena) return;
     const me = G.me, s = SAVE.d;
     this.shots = this.shots.filter(x => G.t - x.t < 1.2).slice(-8);
     const st = (me.st.shield > 0 ? 1 : 0) | (me.st.cloak > 0 ? 2 : 0) | (me.st.stun > 0 ? 4 : 0) | (me.st.slow > 0 ? 8 : 0) | (me.st.bubble > 0 ? 16 : 0) | (me.st.buff > 0 ? 32 : 0) | (me.odT > 0 ? 64 : 0) | (me.st.spawnProt > 0 ? 128 : 0);
     const P = {
-      v: 1, nm: s.name.slice(0, 16), b: me.def.idx, lv: me.lvl, sk: me.skin, tc: me.tech || '', od: me.hasOD ? 1 : 0,
+      v: 1, t: Math.round(performance.now()), nm: s.name.slice(0, 16), b: me.def.idx, lv: me.lvl, sk: me.skin, tc: me.tech || '', od: me.hasOD ? 1 : 0,
       p: [Math.round(me.x), Math.round(me.y), Math.round(me.aim * 100), Math.ceil(me.hp), me.maxHp, me.alive && !me.pending ? 1 : 0, Math.round(me.vx), Math.round(me.vy), Math.round(me.z || 0)],
       f: st, sh: this.shots.map(x => x.r), dn: G.netDeath || 0, kb: G.killedBy || '', bo: me.bounty, k: me.kills, ch: me.chat ? [me.chat.i, me.chat.n] : 0,
     };
     if (G.host) {
       this.botShots = this.botShots.filter(x => G.t - x.t < 1.2).slice(-16);
+      this.bossEvs = this.bossEvs.filter(x => G.t - x.t < 1.5).slice(-4);
+      const b = G.boss;
       P.H = {
-        ep: this.epoch, m: G.mode, tl: Math.round(G.time * 10) / 10, sc: G.score, pr: G.prog.map(v => Math.round(v * 10) / 10), ph: G.over ? 'end' : 'play', w: G.over ? this.endWin : null,
+        ep: this.epoch, hn: this.hn, m: G.mode, tl: Math.round(G.time * 10) / 10, sc: G.score, pr: G.prog.map(v => Math.round(v * 10) / 10), ph: G.over ? 'end' : 'play', w: G.over ? this.endWin : null,
         ho: G.hold ? [G.hold.team, Math.round(G.hold.t * 10) / 10] : null, zs: G.zoneState, tm: this.tm, sl: this.slot,
-        bt: this.bots.map(b => [b.id, b.def.idx, Math.round(b.x), Math.round(b.y), Math.round(b.aim * 100), Math.ceil(b.hp), b.maxHp, b.alive ? 1 : 0, b.team, b.lvl, b.skin, b.cores, b.bounty, b.name, b.lastKiller || '', Math.round(b.vx), Math.round(b.vy), Math.round(b.z || 0)]),
+        bt: this.hostedBots().map(b => [b.id, b.def.idx, Math.round(b.x), Math.round(b.y), Math.round(b.aim * 100), Math.ceil(b.hp), b.maxHp, b.alive ? 1 : 0, b.team, b.lvl, b.skin, b.cores, b.bounty, b.name, b.lastKiller || '', Math.round(b.vx), Math.round(b.vy), Math.round(b.z || 0), b.minion ? 1 : 0]),
         bs: this.botShots.map(x => [x.id].concat(x.r)),
         co: G.mode === 'rush' ? G.picks.filter(p => p.k === 'core').slice(0, 30).map(p => [p.id, Math.round(p.x), Math.round(p.y)]) : null,
         pc: G.mode === 'rush' ? Object.fromEntries(G.ents.filter(e => e.remote).map(e => [e.peer, e.cores])) : null,
+        bo: this.raid() && b ? [Math.round(b.x), Math.round(b.y), Math.ceil(b.hp), b.maxHp, b.phase, Math.round(b.aim * 100), b.tier, b.alive ? 1 : 0, Math.round(b.vx), Math.round(b.vy)] : null,
+        ba: this.raid() ? this.bossEvs.map(x => x.r) : null,
       };
       if (G.mode === 'rush') P.H.pc[this.myPeer] = me.cores;
     }
@@ -3295,40 +3432,51 @@ const NET = {
   // ---------- incoming ----------
   tick(dt) {
     if (!this.arena) return;
-    this.pubT -= dt; if (this.pubT <= 0) { this.pubT = 1 / 15; this.publish(); }
+    if (this.rejoinT > 0) { this.rejoinT -= dt; if (this.rejoinT <= 0) this.rejoin(); }
+    this.pubT -= dt; if (this.pubT <= 0) { this.pubT = 1 / 20; this.publish(); }
     if (!G.host) { if (performance.now() - this.joinedAt > 1600) this.decideHost(); } else if (Math.random() < dt * 2) { this.assignTeams(); this.fillBots(); }
     const ps = this.peers(); const meP = this.meP(); const seen = new Set();
+    for (const p of ps) if (!(meP && p.peer === meP.peer)) { const t = fin(p.presence.t, -1); if (t >= 0) p._new = this.noteClock(p.peer, t); }
     const hp = this.hostPeer();
     if (hp && (!meP || hp.peer !== meP.peer) && hp.presence.H) {
-      const H = hp.presence.H; this.hostCache = H;
-      if (G.host) { G.host = false; G.ents = G.ents.filter(e => !e.hostBot); this.bots = []; } // another host already established
-      this.applyHost(H, dt);
-    }
+      const H = hp.presence.H; this.hostCache = H; this.hostId = hp.peer;
+      if (G.host) this.stepDown(); // another, newer host is established
+      this.applyHost(H, dt, hp);
+    } else if (G.host) this.hostId = meP ? meP.peer : '';
     for (const p of ps) {
       if (meP && p.peer === meP.peer) continue; seen.add(p.peer);
       this.applyRemote(p, dt);
     }
     for (const [peer, e] of this.remotes) if (!seen.has(peer)) { e.alive = false; G.ents = G.ents.filter(x => x !== e); this.remotes.delete(peer); pushFeed(null, { name: e.name + ' left', team: -1 }); }
+    for (const e of G.ents) if (e.nb && e.alive) this.interp(e);
     if (G.me.pending) { if (G.host) { this.assignTeams(); this.applyMyTeam(); } else this.applyMyTeam(); }
   },
+  // HUD status: players in the arena, who hosts, and link health
+  hud() {
+    const n = this.peers().filter(p => this.fresh(p)).length || 1;
+    let q = 'good';
+    if (!this.conn || this.rejoinT !== 0) q = 'lost';
+    else if (!G.host) { const r = this.hostId && this.rx[this.hostId]; const age = r ? performance.now() - r.at : 0; const c = this.hostId && this.clk[this.hostId]; q = age > 1500 ? 'lost' : age > 600 || (c && c.jit > 120) ? 'weak' : 'good'; }
+    return { n, q, host: G.host, cap: this.cap(G.mode) };
+  },
   applyRemote(p, dt) {
-    const P = p.presence; if (!Array.isArray(P.p)) return;
+    const P = p.presence; if (!Array.isArray(P.p) || P.p.length < 9) return;
+    const a = P.p.map(v => fin(v));
     let e = this.remotes.get(p.peer);
-    const def = BRAWLERS[P.b | 0] || BRAWLERS[0];
+    const def = BRAWLERS[clamp(P.b | 0, 0, BRAWLERS.length - 1)];
     if (!e || e.def !== def) {
       if (e) G.ents = G.ents.filter(x => x !== e);
-      e = mkBrawler(def, { id: 'p:' + p.peer, team: 1, lvl: clamp(P.lv | 0, 1, 11), skin: clamp(P.sk | 0, 0, SKINS.length - 1), name: String(P.nm || 'Pilot').slice(0, 16), x: P.p[0], y: P.p[1], auth: false, remote: true, peer: p.peer, lo: { tech: TECH[P.tc] ? P.tc : null, od: P.od } });
-      e.lastDn = P.dn | 0; this.remotes.set(p.peer, e); G.ents.push(e); this.lastSeen[p.peer] = Math.max(0, ...(P.sh || []).map(r => r[0] | 0), 0);
-      const H = G.host ? { tm: this.tm } : this.hostCache; if (H && H.tm && H.tm[p.peer] != null) e.team = H.tm[p.peer];
+      e = mkBrawler(def, { id: 'p:' + p.peer, team: 1, lvl: clamp(P.lv | 0, 1, 11), skin: clamp(P.sk | 0, 0, SKINS.length - 1), name: String(P.nm || 'Pilot').slice(0, 16), x: a[0], y: a[1], auth: false, remote: true, peer: p.peer, lo: { tech: TECH[P.tc] ? P.tc : null, od: P.od } });
+      e.lastDn = P.dn | 0; this.remotes.set(p.peer, e); G.ents.push(e); this.lastSeen[p.peer] = Math.max(0, ...(Array.isArray(P.sh) ? P.sh : []).map(r => Array.isArray(r) ? r[0] | 0 : 0));
     }
-    const H = G.host ? { tm: this.tm } : this.hostCache; if (H && H.tm && H.tm[p.peer] != null) e.team = H.tm[p.peer];
-    this.syncEnt(e, P.p, dt);
+    const H = G.host ? { tm: this.tm } : this.hostCache; if (H && H.tm && (H.tm[p.peer] === 0 || H.tm[p.peer] === 1)) e.team = H.tm[p.peer];
+    this.syncEnt(e, a, p.peer, P.t);
     const f = P.f | 0; e.st.shield = f & 1 ? 0.2 : 0; e.st.cloak = f & 2 ? 0.2 : 0; e.st.stun = f & 4 ? 0.2 : 0; e.st.slow = f & 8 ? 0.2 : 0; e.st.bubble = f & 16 ? 1 : 0; e.st.bubbleT = f & 16 ? 0.2 : 0; e.st.buff = f & 32 ? 0.2 : 0; e.odT = f & 64 ? 0.2 : 0; e.st.spawnProt = f & 128 ? 0.2 : 0;
-    e.bounty = clamp(P.bo | 0, 0, 9); e.kills = P.k | 0;
+    e.bounty = clamp(P.bo | 0, 0, 9); e.kills = Math.max(0, P.k | 0);
     if (Array.isArray(P.ch) && (P.ch[1] | 0) !== (e.chatN | 0)) { e.chatN = P.ch[1] | 0; if (e.chatN) e.chat = { i: clamp(P.ch[0] | 0, 0, QC.length - 1), t: G.t, n: e.chatN }; }
     // shots
     const last = this.lastSeen[p.peer] || 0; let mx = last;
-    for (const r of (Array.isArray(P.sh) ? P.sh : [])) { if (!Array.isArray(r)) continue; const sq = r[0] | 0; if (sq <= last) continue; mx = Math.max(mx, sq); this.replay(e, r); }
+    for (const r of (Array.isArray(P.sh) ? P.sh.slice(0, 12) : [])) { if (!Array.isArray(r)) continue; const sq = r[0] | 0; if (sq <= last) continue; mx = Math.max(mx, sq); this.replay(e, r); }
     this.lastSeen[p.peer] = mx;
     // deaths
     const dn = P.dn | 0;
@@ -3342,58 +3490,84 @@ const NET = {
     }
     if (G.mode === 'rush' && !G.host && this.hostCache && this.hostCache.pc) e.cores = this.hostCache.pc[p.peer] | 0;
   },
-  syncEnt(e, a, dt) {
+  syncEnt(e, a, peer, t) {
     const alive = !!a[5];
-    if (alive && !e.alive) { e.alive = true; e.x = a[0]; e.y = a[1]; flash(e.x, e.y - 30, '#7dffef', 100, 0.4); }
+    if (alive && !e.alive) { e.alive = true; e.x = a[0]; e.y = a[1]; e.nb = null; flash(e.x, e.y - 30, '#7dffef', 100, 0.4); }
     e.alive = alive;
-    e.tx = a[0]; e.ty = a[1]; e.vx = a[6] || 0; e.vy = a[7] || 0; e.z = a[8] || 0;
-    const d = Math.hypot(e.tx - e.x, e.ty - e.y);
-    if (d > 260) { e.x = e.tx; e.y = e.ty; } else { const k = Math.min(1, dt * 14); e.x += (e.tx - e.x) * k + e.vx * dt * 0.5; e.y += (e.ty - e.y) * k + e.vy * dt * 0.5; }
-    e.aim = (a[2] | 0) / 100; e.hp = Math.max(0, a[3] | 0); e.maxHp = Math.max(1, a[4] | 0); e.mv = Math.min(1, Math.hypot(e.vx, e.vy) / 120);
+    if (typeof t === 'number' && this.clk[peer]) this.pushSnap(e, peer, t, a[0], a[1], clamp(a[6], -2000, 2000), clamp(a[7], -2000, 2000), clamp(a[8], 0, 400), a[2] / 100);
+    else { e.x = a[0]; e.y = a[1]; e.aim = a[2] / 100; }
+    e.hp = clamp(a[3], 0, 1e6); e.maxHp = clamp(a[4], 1, 1e6);
   },
   replay(e, r) {
-    const a = (r[1] | 0) / 1000, d = r[2] | 0, seed = r[3] | 0, k = r[4] | 0;
+    const a = fin(r[1]) / 1000, d = clamp(fin(r[2]), 0, 4000), seed = r[3] | 0, k = r[4] | 0;
     if (!e.alive) return;
     if (k === 0) { e.fire = 1; e.lastAtk = G.t; e.revealT = 1; fireAtk(e, a, d, seed); }
     else if (k === 1) { castSuper(e, a, d, seed, e.odT > 0); e.dash = null; e.leap = null; }
     else if (k === 2 && e.tech) { if (['blink', 'heal', 'reload', 'surge', 'haste', 'shield'].includes(e.tech)) { ring(e.x, e.y - 20, palOf(e.def, e.skin).c2, 70, 0.35, 4); } else applyTech(e, a); }
     else if (k === 3) { ring(e.x, e.y, '#ffffff', 200, 0.6, 12); AU.play('od'); }
   },
-  applyHost(H, dt) {
-    if (H.ep !== this.epoch) {
-      // new match epoch from host: reset scores
-      if (this.epoch && H.ph === 'play' && G.over) return;
-      this.epoch = H.ep;
+  applyBoss(H, peer) {
+    const bo = H.bo; if (!Array.isArray(bo) || bo.length < 10) return;
+    const v = bo.map(x => fin(x));
+    let b = G.boss;
+    if (!b) { b = G.boss = mkTitan(v[0], v[1], clamp(v[6] | 0, 0, 40)); b.auth = false; b.atkT = 99; G.ents.push(b); G.mapName = TITANS[b.tier % TITANS.length].n + ' · ' + MAP_NAMES.raid[0]; }
+    b.auth = false;
+    if (!b.alive) return;
+    const ph = clamp(v[4] | 0, 1, 3); if (ph > b.phase) bossRoar(b, ph);
+    b.hp = clamp(v[2], 0, b.maxHp); b.maxHp = Math.max(1, v[3]);
+    this.pushSnap(b, peer, fin(H._t, 0), v[0], v[1], v[8], v[9], 0, v[5] / 100);
+    // attacks
+    for (const r of (Array.isArray(H.ba) ? H.ba.slice(0, 6) : [])) {
+      if (!Array.isArray(r)) continue; const sq = r[0] | 0; if (sq <= this.lastBossEv) continue; this.lastBossEv = sq;
+      const k = BOSS_K[r[1] | 0]; if (!k) continue;
+      const ev = { k, ph: clamp(r[2] | 0, 1, 3), a: fin(r[3]) / 1000, d: r[4] < 0 ? -1 : 1, tid: String(r[5] || ''), sp: Array.isArray(r[6]) ? r[6].slice(0, 30).map(x => fin(x)) : [] };
+      if (k === 'summon') { AU.play('tech', 0.7); (G.pops = G.pops || []).push({ txt: 'SPAWNS INCOMING', c: b.c2, t: 0, life: 1.1, size: 24, small: 1 }); }
+      else bossExec(b, ev);
     }
-    if (H.ph === 'end' && !G.over) { if (this.waiting) return; G.score = H.sc || G.score; endMatch(H.w == null ? -1 : H.w); return; }
-    G.time = typeof H.tl === 'number' ? H.tl : G.time; G.score = Array.isArray(H.sc) ? H.sc : G.score; G.prog = Array.isArray(H.pr) ? H.pr : G.prog;
-    G.hold = Array.isArray(H.ho) ? { team: H.ho[0], t: H.ho[1] } : null; G.zoneState = H.zs;
+    if (!v[7]) { bossDown(b); }
+  },
+  applyHost(H, dt, hp) {
+    if (H.ep !== this.epoch) {
+      // new match epoch from host
+      if (this.epoch && H.ph === 'play' && G.over) return;
+      this.epoch = H.ep; this.lastBossEv = 0;
+    }
+    if (this.raid()) { H._t = fin(hp.presence.t, 0); if (!this.waiting) this.applyBoss(H, hp.peer); }
+    if (H.ph === 'end' && !G.over) { if (this.waiting) return; G.score = Array.isArray(H.sc) ? H.sc : G.score; endMatch(H.w == null ? -1 : H.w); return; }
+    G.time = fin(H.tl, G.time); G.score = Array.isArray(H.sc) ? H.sc.slice(0, 2).map(v => fin(v)) : G.score; G.prog = Array.isArray(H.pr) ? H.pr.slice(0, 2).map(v => fin(v)) : G.prog;
+    G.hold = Array.isArray(H.ho) ? { team: H.ho[0] | 0, t: fin(H.ho[1]) } : null; G.zoneState = H.zs;
     this.applyMyTeam();
     // bots
     const ids = new Set();
-    for (const b of (Array.isArray(H.bt) ? H.bt : [])) {
-      if (!Array.isArray(b)) continue; const id = String(b[0]); ids.add(id);
-      let e = G.ents.find(x => x.id === id);
-      const def = BRAWLERS[b[1] | 0] || BRAWLERS[0];
-      if (!e) { e = mkBrawler(def, { id, team: b[8] | 0, lvl: clamp(b[9] | 0, 1, 11), skin: clamp(b[10] | 0, 0, SKINS.length - 1), name: String(b[13] || 'Bot').slice(0, 22), x: b[2], y: b[3], auth: false }); e.netBot = true; e.alive = !!b[7]; G.ents.push(e); }
+    for (const b of (Array.isArray(H.bt) ? H.bt.slice(0, 12) : [])) {
+      if (!Array.isArray(b) || b.length < 18) continue; const id = String(b[0]); if (id.startsWith('p:')) continue; ids.add(id);
+      let e = G.ents.find(x => x.id === id && x.netBot);
+      const def = BRAWLERS[clamp(b[1] | 0, 0, BRAWLERS.length - 1)];
+      if (!e) { e = mkBrawler(def, { id, team: b[8] ? 1 : 0, lvl: clamp(b[9] | 0, 1, 11), skin: clamp(b[10] | 0, 0, SKINS.length - 1), name: String(b[13] || 'Bot').slice(0, 22), x: fin(b[2]), y: fin(b[3]), auth: false }); e.netBot = true; e.minion = !!b[18]; e.alive = !!b[7]; if (e.minion) { spawnBeam(e); } G.ents.push(e); }
       const wasAlive = e.alive;
-      this.syncEnt(e, [b[2], b[3], b[4], b[5], b[6], b[7], b[15], b[16], b[17]], dt);
-      e.cores = b[11] | 0; e.bounty = b[12] | 0;
-      if (wasAlive && !e.alive) { explosion(e.x, e.y - 20, palOf(e.def, e.skin).c1, 70); AU.play('explode', 0.8, 0.5 * soundFalloff(e)); const killer = G.ents.find(x => x.id === String(b[14])); if (killer === G.me) { G.me.kills++; G.me.bounty = Math.min(7, G.me.bounty + 1); AU.play('kill'); } pushFeed(killer || null, e); }
+      this.syncEnt(e, [b[2], b[3], b[4], b[5], b[6], b[7], b[15], b[16], b[17]].map(v => fin(v)), hp.peer, fin(hp.presence.t, undefined));
+      e.cores = b[11] | 0; e.bounty = clamp(b[12] | 0, 0, 9);
+      if (wasAlive && !e.alive) this.botDied(e, String(b[14]));
     }
-    for (const e of G.ents.filter(x => x.netBot && !ids.has(x.id))) G.ents.splice(G.ents.indexOf(e), 1);
+    for (const e of G.ents.filter(x => x.netBot && !ids.has(x.id))) { if (e.minion && e.alive) this.botDied(e, ''); G.ents.splice(G.ents.indexOf(e), 1); }
     // bot shots
-    for (const r of (Array.isArray(H.bs) ? H.bs : [])) {
+    for (const r of (Array.isArray(H.bs) ? H.bs.slice(0, 20) : [])) {
       if (!Array.isArray(r)) continue; const id = String(r[0]); const sq = r[1] | 0; const k = 'bot' + id;
       if (sq <= (this.lastSeen[k] || 0)) continue; this.lastSeen[k] = sq;
-      const e = G.ents.find(x => x.id === id); if (e) this.replay(e, r.slice(1));
+      const e = G.ents.find(x => x.id === id && x.netBot); if (e) this.replay(e, r.slice(1));
     }
     // cores
     if (G.mode === 'rush' && Array.isArray(H.co)) {
       const cur = new Map(G.picks.map(p => [p.id, p]));
-      G.picks = H.co.filter(Array.isArray).map(c => { const p = cur.get(c[0]) || { k: 'core', x: c[1], y: c[2], vx: 0, vy: 0, t: 1, id: c[0] }; p.x = lerp(p.x, c[1], 0.3); p.y = lerp(p.y, c[2], 0.3); return p; });
+      G.picks = H.co.filter(Array.isArray).slice(0, 30).map(c => { const p = cur.get(c[0]) || { k: 'core', x: fin(c[1]), y: fin(c[2]), vx: 0, vy: 0, t: 1, id: c[0] }; p.x = lerp(p.x, fin(c[1]), 0.3); p.y = lerp(p.y, fin(c[2]), 0.3); return p; });
       if (H.pc && H.pc[this.myPeer] != null) { const n = H.pc[this.myPeer] | 0; if (n > G.me.cores) AU.play('pickup'); G.me.cores = n; }
     }
+  },
+  botDied(e, kid) {
+    e.alive = false; explosion(e.x, e.y - 20, palOf(e.def, e.skin).c1, 70); AU.play('explode', 0.8, 0.5 * soundFalloff(e));
+    const killer = kid ? G.ents.find(x => x.id === kid) : null;
+    if (killer === G.me) { G.me.kills++; if (!this.raid()) G.me.bounty = Math.min(7, G.me.bounty + 1); AU.play('kill'); koPopup(); }
+    pushFeed(killer || null, e);
   },
   hostRemoteDied(e, killer) {
     if (G.mode === 'hunt' && killer) G.score[killer.team] += e.bounty || 2;
@@ -3469,6 +3643,7 @@ const UI = {
       case 'play': this.play(); break;
       case 'online': this.online(); break;
       case 'joinArena': this.joinOnline(v); break;
+      case 'rejoin': if (NET.lastArena && NET.status === 'online') this.joinOnline(NET.lastArena); else this.online(); break;
       case 'shop': this.shop(); break;
       case 'buy': this.buyShop(+v); break;
       case 'path': this.path(); break;
@@ -3629,7 +3804,7 @@ const UI = {
       <div class="netpill" data-a="online">${netPill()}</div>${dropPill()}${questPanel()}<div class="taphint">Tap your pilot!</div><div id="bubwrap"></div>`, 'home');
     AU.music('menu');
   },
-  netChanged() { const n = document.querySelector('.netpill'); if (n) n.innerHTML = netPill(); if (this.scr === 'online') this.online(); },
+  netChanged() { const n = document.querySelector('.netpill'); if (n) n.innerHTML = netPill(); if (this.scr === 'online') this.online(true); },
   // ---------- PILOTS ----------
   pilots() {
     const s = SAVE.d;
@@ -3773,7 +3948,7 @@ const UI = {
       <div class="rxtra">${this.rx && this.rx.streak > 1 ? `<span class="streak pop">🔥 ${this.rx.streak} win streak${this.rx.stB ? ` · +${this.rx.stB} bonus Glory` : ''}</span>` : ''}${this.rx ? `<span class="meter pop" title="Win 2 matches to earn a Nova Pod">Pod meter <i class="${this.rx.meter >= 1 ? 'on' : ''}"></i><i></i></span>` : ''}</div>` : ''}
       ${mode !== 'practice' && this.mx ? mastResult(this.mx) : ''}
       ${(mode !== 'practice' && this.qm ? this.qm : []).map(t => `<div class="quest-done pop">Mission complete: ${esc(t)}!</div>`).join('')}
-      <div class="row"><button class="btn ghost" data-a="home">Base</button><button class="btn play sm2" data-a="${G.cfg && G.cfg.net ? 'online' : 'again'}">${G.cfg && G.cfg.net ? 'Back to arenas' : 'Play again'}</button></div></div>`, 'results');
+      <div class="row"><button class="btn ghost" data-a="home">Base</button>${G.cfg && G.cfg.net ? `<button class="btn ghost" data-a="online">Arenas</button><button class="btn play sm2" data-a="rejoin">Play again</button>` : `<button class="btn play sm2" data-a="again">Play again</button>`}</div></div>`, 'results');
     AU.music('menu'); this.confT = r.res === 'win' ? 4 : 0; this.countUp();
     if (this.mx && this.mx.ups.length) { const mx = this.mx; setTimeout(() => { if (this.scr === 'results') { AU.play('upgrade'); this.celebrate(mx.id, MASTERY[mastTier(SAVE.pilot(mx.id).m)][1], 'Mastery tier reached!'); } }, 1900); }
   },
@@ -3782,25 +3957,30 @@ const UI = {
       const st = () => { const f = clamp((performance.now() - t0) / 900, 0, 1); el.textContent = Math.round(Math.abs(n) * (1 - Math.pow(1 - f, 3))); if (f > 0 && f < 1 && Math.random() < 0.3) AU.play('coin', 1 + f); if (f < 1) requestAnimationFrame(st); else el.parentNode.classList.add('done'); }; requestAnimationFrame(st); });
   },
   // ---------- ONLINE ----------
-  online() {
+  online(quiet) {
     const st = NET.status, c = NET.arenaCounts(), peers = NET.lobbyPeers;
-    const arenas = ['hunt', 'rush', 'uplink'].map((m, i) => `<div class="arena pan pop" style="--i:${i};--c:${MODES[m].c}"><span class="mico big">${modeIco(m)}</span><div><b>${MODES[m].n}</b><p>${MODES[m].d}</p>
-      <div class="slots">${[1, 2, 3].map(i => { const n = `arena-${m}-${i}`, k = c[n] || 0; return `<button class="btn sm ${k ? '' : 'ghost'}" data-a="joinArena" data-v="${n}" ${st === 'online' && k < 6 ? '' : 'disabled'}>Arena ${i} · ${k}/6</button>`; }).join('')}</div></div></div>`).join('');
+    // live refresh: only when something visible changed, and without replaying the entrance animations
+    const sig = JSON.stringify([st, c, peers.map(p => p.presence ? [p.presence.nm, p.presence.b, p.presence.a, p.isMe] : 0)]);
+    if (quiet) { if (sig === this.onlSig) return; const inp = document.getElementById('nm'); if (inp && document.activeElement === inp) return; }
+    this.onlSig = sig;
+    const arenas = ONLINE_MODES.map((m, i) => `<div class="arena pan pop" style="--i:${i};--c:${MODES[m].c}"><span class="mico big">${modeIco(m)}</span><div><b>${MODES[m].n}</b><p>${MODES[m].d}</p>
+      <div class="slots">${[1, 2, 3].map(i => { const n = `arena-${m}-${i}`, k = c[n] || 0; const cap = NET.cap(m); return `<button class="btn sm ${k ? '' : 'ghost'}" data-a="joinArena" data-v="${n}" ${st === 'online' && k < cap ? '' : 'disabled'}>${m === 'raid' ? 'Squad' : 'Arena'} ${i} · ${k}/${cap}</button>`; }).join('')}</div></div></div>`).join('');
     const list = peers.filter(p => p.presence && p.presence.nm).slice(0, 30).map(p => { const b = BRAWLERS[p.presence.b | 0] || BRAWLERS[0]; return `<div class="peer"><canvas data-p="${b.id}" width="36" height="36"></canvas><b>${esc(String(p.presence.nm).slice(0, 16))}${p.isMe ? ' <span class="chip">you</span>' : ''}</b><span class="mut">${p.presence.a ? esc(String(p.presence.a).replace('arena-', '').replace(/-/g, ' ')) : 'in base'}</span></div>`; }).join('');
     this.set(`${this.bar()}<div class="page"><div class="phead"><button class="btn ghost sm" data-a="home">← Back</button><h1>Online arenas</h1></div>
       <div class="onl">
         <div class="arenas">${st === 'online' ? '' : `<div class="warn">${st === 'connecting' ? 'Connecting to the relay…' : 'Live play is not available in this view. Open this page on claude.ai while signed in, and share it with friends in your organization so they can join. Offline modes still work.'}</div>`}${arenas}
-        <p class="mut small">Each arena is a live 3v3. Real pilots take seats first and bots fill the rest. Progress and rewards count just like offline.</p></div>
+        <p class="mut small">Arenas are live 3v3s and Titan squads are 3-pilot co-op raids. Real pilots take seats first and bots fill the rest; if your link drops you rejoin by yourself. Progress and rewards count just like offline.</p></div>
         <div class="peers pan"><h3>Pilots online <span class="mut">${peers.length}</span></h3>${list || '<p class="mut">Nobody else is here yet. Share the page link with a friend.</p>'}
           <h3>Callsign</h3><div class="row"><input id="nm" maxlength="16" value="${esc(SAVE.d.name)}" aria-label="Callsign"><button class="btn sm" data-a="saveName">Save</button></div></div>
       </div></div>`, 'online');
+    if (quiet) this.el.querySelectorAll('.pop').forEach(e => e.classList.remove('pop'));
   },
   async joinOnline(name) {
     const mode = name.split('-')[1];
     this.set(`<div class="loading"><div class="ring"></div><b>${MODES[mode].n}</b><span class="mut">Linking to ${esc(name.replace('arena-', '').replace(/-/g, ' '))}…</span></div>`, 'loading');
     const ok = await NET.join(mode, name);
     if (!ok) { this.toast('Could not join the arena', 1); this.online(); return; }
-    const cfg = Object.assign(this.cfgFor(), { mode, mapIdx: 0, seed: 101 + ['hunt', 'rush', 'uplink'].indexOf(mode), net: { name } });
+    const cfg = Object.assign(this.cfgFor(), { mode, mapIdx: 0, seed: 101 + ONLINE_MODES.indexOf(mode), net: { name } });
     this.el.innerHTML = ''; this.el.className = 'scr-game'; this.scr = 'game'; startMatch(cfg);
   },
   // ---------- SHOP ----------
