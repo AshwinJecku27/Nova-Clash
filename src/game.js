@@ -292,7 +292,7 @@ function aoe(x, y, r, dmg, src, team, col, o = {}) {
 function breakCrystal(x, y, r) {
   const m = G.map; for (let ty = Math.floor((y - r) / T); ty <= Math.floor((y + r) / T); ty++) for (let tx = Math.floor((x - r) / T); tx <= Math.floor((x + r) / T); tx++) {
     if (tx < 0 || ty < 0 || tx >= m.W || ty >= m.H) continue;
-    if (m.t[ty * m.W + tx] === 4 && Math.hypot(tx * T + T / 2 - x, ty * T + T / 2 - y) < r + T * 0.7) { setTile(tx, ty, 0); burst(tx * T + 32, ty * T + 32, '#9ff6ff', 20, 400, 0.7, 4); AU.play('crack'); }
+    if (m.t[ty * m.W + tx] === 4 && Math.hypot(tx * T + T / 2 - x, ty * T + T / 2 - y) < r + T * 0.7) { setTile(tx, ty, 0); burst(tx * T + 32, ty * T + 32, (MG.th && MG.th.crys) || '#9ff6ff', 20, 400, 0.7, 4); AU.play('crack'); }
   }
 }
 

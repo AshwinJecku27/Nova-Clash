@@ -138,16 +138,19 @@ function endMatch(win) {
 
 // ===================== MAP GRAPHICS =====================
 const MG = { floor: null, wallTop: null, wallFront: null, crystal: null, fog: [], temp: null };
+// each mode is a cartoon planetoid biome: turf (a/b), rock walls (top = mossy cap, front/side = rock),
+// flora (bush), glowing bulbs (spore), crystals (crys), island underside (dirt), and an accent (neon)
 const THEMES = {
-  hunt:    { a: '#8f96e8', b: '#9aa1f0', line: '#6e74cc', top: '#c9b8ff', front: '#7a62d8', side: '#4e3aa6', neon: '#ffd23a', edge: '#5a48b8', bush: ['#3fe6b4', '#1fa982', '#a8ffe0'], spore: '#ff6ad5' },
-  rush:    { a: '#7fcfd8', b: '#8bd8e0', line: '#5cabb8', top: '#e0b8ff', front: '#9a62dc', side: '#5e34a8', neon: '#c04dff', edge: '#3f8a9a', bush: ['#6ce86e', '#36aa48', '#c8ffb4'], spore: '#ffd23a' },
-  uplink:  { a: '#8cb4f2', b: '#98bef8', line: '#6a92d4', top: '#b8e8ff', front: '#4f8ad8', side: '#2e5aa8', neon: '#30f0ff', edge: '#3e6ab8', bush: ['#45e0c8', '#1fa596', '#aafff0'], spore: '#ff8a3d' },
-  orbit:   { a: '#c9a0dc', b: '#d3abe4', line: '#a67fbe', top: '#ffc0d8', front: '#d0608e', side: '#8e3462', neon: '#ff3d6e', edge: '#8a5aa8', bush: ['#5ee88a', '#2aa860', '#c4ffd2'], spore: '#ffe14d' },
-  raid:    { a: '#c8a890', b: '#d2b29a', line: '#a88a74', top: '#ffd0a0', front: '#d0703e', side: '#8a3a1e', neon: '#ff8a2a', edge: '#9a6a4a', bush: ['#62e07a', '#2aa050', '#c8ffc8'], spore: '#ff3d6e' },
-  practice:{ a: '#9fb0cc', b: '#aabad6', line: '#7f90ae', top: '#d0e0ff', front: '#6a84b8', side: '#435a8a', neon: '#4dff9a', edge: '#5a6a92', bush: ['#4de89a', '#22a86a', '#b8ffd8'], spore: '#ff6ad5' },
+  hunt:    { n: 'Meadow Moon', a: '#5ccf7e', b: '#52c274', line: '#3aa25e', top: '#a6e872', front: '#a48ad8', side: '#6a55a8', neon: '#ffd23a', edge: '#3a9a5a', bush: ['#ff7ac8', '#d6489c', '#ffc8ec'], spore: '#fff27a', crys: '#5ee8ff', dirt: ['#9a6e5c', '#4a3150'] },
+  rush:    { n: 'Mint Comet', a: '#8fe3ca', b: '#84d8bf', line: '#5fbfa4', top: '#fff0b0', front: '#ffa06c', side: '#c4623f', neon: '#c04dff', edge: '#4aa88e', bush: ['#a77bff', '#7046d6', '#dccbff'], spore: '#ffe14d', crys: '#ff7ad8', dirt: ['#a8706a', '#55304c'] },
+  uplink:  { n: 'Frost Moon', a: '#dbeeff', b: '#cde4fb', line: '#a9c8ec', top: '#ffffff', front: '#86a3ea', side: '#4f66b4', neon: '#30f0ff', edge: '#8fb0de', bush: ['#40e0c8', '#1ea596', '#b4fff0'], spore: '#ff8a3d', crys: '#4ff0ff', dirt: ['#8494cc', '#383c78'] },
+  orbit:   { n: 'Ember Dunes', a: '#ffd28c', b: '#f8c77d', line: '#e0a65e', top: '#ffeab8', front: '#e7794e', side: '#a64a33', neon: '#ff3d6e', edge: '#d99a52', bush: ['#a9e84a', '#6caf28', '#e6ffb6'], spore: '#ff4f9a', crys: '#ff5fd0', dirt: ['#c47c50', '#6a3a3c'] },
+  raid:    { n: 'Forge Moon', a: '#6c5c92', b: '#63558a', line: '#4c4072', top: '#9a8ac6', front: '#54467e', side: '#2e2450', neon: '#ff8a2a', edge: '#4a3c70', bush: ['#ff7a4a', '#c8442a', '#ffc89a'], spore: '#ffd23a', crys: '#ff9a3c', dirt: ['#4c3c6a', '#1e1638'], glow: '#ff6a2a' },
+  practice:{ n: 'Training Moon', a: '#79d6a2', b: '#6ecb97', line: '#4ead7a', top: '#b8f08a', front: '#8ea4dc', side: '#5a6aaa', neon: '#4dff9a', edge: '#4a9a72', bush: ['#ffb44a', '#d9822a', '#ffe0a8'], spore: '#ffffff', crys: '#7af0ff', dirt: ['#9a7a62', '#4a3a52'] },
 };
 const WH = 44; // wall height (2.5D)
 function buildMapGfx() {
+  G.miniC = null; G.mapDirty = true;
   const m = G.map, W = m.W * T, H = m.H * T, R = mulberry(m.seed * 13 + 5), th = THEMES[G.mode] || THEMES.hunt; MG.th = th;
   const c = mkCanvas(W + 160, H + 240), g = c.getContext('2d'); g.translate(80, 80);
   const isSolo = G.mode === 'orbit', INKC = '#0b0420';

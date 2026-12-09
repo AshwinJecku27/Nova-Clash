@@ -495,18 +495,19 @@ const UI = {
   },
   // ---------- menu background frame ----------
   menuFrame(dt, t) {
-    if (R3.shown) { R3.show(false); R3.shown = false; }
-    const g = CX; g.setTransform(DPR, 0, 0, DPR, 0, 0);
-    drawSpace(g, VW, VH, t * 20, t * 6, t);
-    drawAmbient(g, dt, t);
-    if (this.scr === 'pod') { POD_FX.draw(g, dt, t); return; }
+    // menus sit on the same 3D planetoid world as the matches (biome follows the selected mode)
+    const g = CX; g.setTransform(DPR, 0, 0, DPR, 0, 0); const in3 = R3.ok, biome = (SAVE.d && SAVE.d.mode) || 'hunt';
+    if (in3) { if (!R3.shown) { R3.show(true); R3.shown = true; } g.clearRect(0, 0, VW, VH); }
+    else { if (R3.shown) { R3.show(false); R3.shown = false; } drawSpace(g, VW, VH, t * 20, t * 6, t); drawAmbient(g, dt, t); }
+    if (this.scr === 'pod') { if (in3) { R3.menu({ t, d: null, cx: VW / 2, cy: VH * 0.85, h: VH * 0.4, biome }); g.fillStyle = 'rgba(5,1,15,0.45)'; g.fillRect(0, 0, VW, VH); } POD_FX.draw(g, dt, t); return; }
     if (this.scr !== 'home' && this.scr !== 'title') {
-      g.fillStyle = 'rgba(5,1,15,0.2)'; g.fillRect(0, 0, VW, VH);
+      if (in3) R3.menu({ t, d: null, cx: VW * 0.5, cy: VH * 0.8, h: VH * 0.4, biome });
+      g.fillStyle = in3 ? 'rgba(8,3,24,0.38)' : 'rgba(5,1,15,0.2)'; g.fillRect(0, 0, VW, VH);
       if (this.scr === 'results' && this.confT > 0) { this.confT -= dt; for (let i = 0; i < 4; i++) addP({ k: 'conf', x: Math.random() * VW, y: -20, vx: rnd(-60, 60), vy: rnd(80, 200), life: rnd(2.5, 4), c: ['#30f0ff', '#ff3df2', '#ffd23a', '#4dff9a', '#ffffff'][Math.random() * 5 | 0], s: rnd(6, 12), rot: rnd(0, 6), vr: rnd(-8, 8) }); }
       updParts(dt); drawParts(g, 1); return;
     }
     updParts(dt);
-    if (this.scr === 'title' && VW > VH * 1.1) {
+    if (this.scr === 'title' && VW > VH * 1.1 && !in3) {
       const k = Math.floor(t / 4), ph = (t % 4) / 4, s2 = Math.min(VW, VH) / 200;
       [[BRAWLERS[(k * 7) % BRAWLERS.length], VW * 0.17, -0.25], [BRAWLERS[(k * 7 + 19) % BRAWLERS.length], VW * 0.83, Math.PI + 0.25]].forEach(([d, x, aim], j) => {
         const pal = palOf(d, k % 5 === j ? 1 : 0), y = VH * 0.82, pop = ph < 0.08 ? ph / 0.08 : ph > 0.94 ? (1 - ph) / 0.06 : 1;
@@ -523,6 +524,22 @@ const UI = {
     const portrait = VH > VW;
     const cx = this.scr === 'title' ? VW / 2 : portrait ? VW / 2 : VW * 0.5, cy = this.scr === 'title' ? VH * 0.82 : portrait ? VH * 0.56 : VH * 0.7;
     const sc = Math.min(VW, VH) / (this.scr === 'title' ? 260 : 200);
+    if (in3) {
+      const h = this.scr === 'title' ? VH * 0.3 : portrait ? Math.min(VH * 0.25, VW * 0.55) : VH * 0.5, fy = this.scr === 'title' ? VH * 0.86 : portrait ? VH * 0.62 : VH * 0.8;
+      this.sc = { cx, cy: fy, s: h / 125 };
+      // tap emote: hop + spin, then a blaster volley
+      let jump = 0, spin = 0, fire = 0; const E = this.emo;
+      if (E && E.d === d) {
+        const et = performance.now() / 1000 - E.t0;
+        if (et < 0.6) { jump = Math.sin(et / 0.6 * Math.PI) * 0.9; spin = et / 0.6 * TAU; }
+        else if (et < 1.4) { fire = 1 - ((et - 0.6) % 0.16) / 0.16; if (!E.f || et - E.f > 0.16) { E.f = et; burst(cx + h * 0.22, fy - h * 0.55, pal.c2, 4, 500, 0.4, 3); AU.play('burst', 1.2); } }
+        else if (!E.land) { E.land = 1; ring(cx, fy, pal.c2, h * 0.6, 0.5, 8); burst(cx, fy - h * 0.4, pal.c1, 30, 500, 0.8, 4); AU.play('reveal', 3); }
+        if (et > 2) this.emo = null;
+        if (et < 0.6 && et + dt >= 0.6) { ring(cx, fy, '#ffffff', h * 0.5, 0.4, 6); AU.play('explode', 0.5, 0.4); }
+      }
+      R3.menu({ t, d, pal, cx, cy: fy, h, jump, spin, fire, biome });
+      drawParts(g, 1); return;
+    }
     // pedestal
     g.save(); g.translate(cx, cy);
     g.globalCompositeOperation = 'lighter';

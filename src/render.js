@@ -628,7 +628,7 @@ function drawMinimap(g, sc) {
   const s = Math.min(138 * sc / Math.max(m.W, m.H), 6), w = m.W * s, h = m.H * s, x0 = 18, y0 = 70;
   if (!G.miniC || G.mapDirty) {
     const c = G.miniC || mkCanvas(m.W * 4, m.H * 4); const mg = c.getContext('2d'); mg.clearRect(0, 0, c.width, c.height); const th = MG.th || {};
-    for (let y = 0; y < m.H; y++) for (let x = 0; x < m.W; x++) { const v = m.t[y * m.W + x]; mg.fillStyle = v === 1 ? mixHex(th.top || '#9a8aff', '#ffffff', 0.1) : v === 2 ? (th.bush ? th.bush[0] : '#3fe6b4') : v === 3 ? 'rgba(0,0,0,0)' : v === 4 ? '#62f6ff' : v === 5 ? '#7dffef' : mixHex(th.a || '#1a1040', '#0b0420', 0.55); mg.fillRect(x * 4, y * 4, 4, 4); }
+    for (let y = 0; y < m.H; y++) for (let x = 0; x < m.W; x++) { const v = m.t[y * m.W + x]; mg.fillStyle = v === 1 ? mixHex(th.top || '#9a8aff', '#ffffff', 0.1) : v === 2 ? (th.bush ? th.bush[0] : '#3fe6b4') : v === 3 ? 'rgba(0,0,0,0)' : v === 4 ? (th.crys || '#62f6ff') : v === 5 ? '#7dffef' : mixHex(th.a || '#1a1040', '#0b0420', 0.3); mg.fillRect(x * 4, y * 4, 4, 4); }
     G.miniC = c; G.mapDirty = false;
   }
   glass(g, x0 - 5, y0 - 5, w + 10, h + 10, 10);

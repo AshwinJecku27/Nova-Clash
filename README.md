@@ -30,7 +30,10 @@ A neon sci-fi arena brawler, 3v3 and battle royale, playable in the browser. It'
 - **Full 3D:** rendered with three.js, with real-time shadows, bloom and ACES tone mapping.
   - **Camera:** a wide tactical view shows the whole arena width on desktop. The mouse wheel zooms.
   - **Pilots:** chibi sci-fi robots with big heads, blinking LED eyes that squint when firing, arms that hold the weapon, chunky boots and ink outlines with a rim glow. They walk, bob, glance around, recoil, pop when knocked out and spring back in on respawn. Each limb is baked into a single mesh, so they're cheap to draw.
-  - **Maps:** a floating space platform with armoured bulkheads, cargo crates and pylons, neon trim on exposed edges, baked contact shadows and floor panel detail. Bushes are glowing puffballs that sway.
+  - **Art direction, "toybox planetoids":** everything is cel-shaded with ink outlines, so pilots, maps and menus share one cartoon look under a starry sky.
+  - **Biomes:** each mode has its own floating moon: Meadow Moon, Mint Comet, Frost Moon, Ember Dunes, Forge Moon (with lava cracks) and Training Moon. Each has its own turf, flora, crystal colour and lighting.
+  - **Maps:** grassy turf with blades, flowers and pebbles, mossy boulders, crates and mushrooms as walls, glowing crystal clusters, and swaying puffball flora you can see through when you hide in it. Arenas float over dirt cliffs with mini islands drifting below.
+  - **3D lobby:** your selected pilot stands on a floating island in the current mode's biome. Tap it to make it hop, spin and fire. The title screen and the other menus use the same living scene.
   - **HUD:** glass panels, team rosters with health rings beside the score, a player card (HP, ammo, Super), a minimap with a view frame, redesigned action buttons and styled touch sticks.
   - Quality steps down by itself on slower devices. Add `?gfx=2d` to the URL for the classic 2D renderer.
 - **Presentation:** VS intros, KO-streak popups, hit-stop and slow-mo finishers, Super cast banners with camera punch, spawn beams, KO ghosts, level-up celebrations, a synthwave music sequencer and WebAudio SFX. Plays on desktop and touch.
