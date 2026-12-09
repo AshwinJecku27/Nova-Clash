@@ -20,9 +20,19 @@ A neon sci-fi arena brawler, 3v3 and battle royale, playable in the browser. It'
   - In the claude.ai version, saves sync to the cloud, so you can sign in from any device, and there's a global leaderboard.
   - Elsewhere (GitHub Pages, opening the file directly), accounts are kept on that device.
 - **Daily rewards:** a 7-day login streak calendar, a free supply drop every 4 hours, a first-win-of-the-day pod, a win-streak Glory bonus, and a pod meter (every 2 wins earns a pod).
-- **Multiplayer:** shared online arenas when played as a claude.ai artifact (it uses the artifact `room` capability): live 3v3 arenas plus 3-pilot co-op Titan Raid squads. Remote pilots move with timestamped snapshot interpolation, so they glide smoothly even on uneven connections. If a link drops, the game reconnects by itself, and if the host leaves, another player takes over without resetting the match. A small HUD pill shows seats, who is hosting and link quality.
+- **Multiplayer anywhere:** live 3v3 arenas and 3-pilot co-op Titan Raid squads work on GitHub Pages, phones, any browser and inside claude.ai.
+  - Players meet through free public MQTT-over-WebSocket relays (EMQX, HiveMQ, Mosquitto). The game talks to several at once and merges what it hears, so one relay going down doesn't stop a match.
+  - Inside claude.ai, if the relays can't be reached, it falls back to the artifact `room` capability.
+  - **Private squads:** friends who type the same code on the Online screen get their own arenas.
+  - Remote pilots glide smoothly thanks to timestamped snapshot interpolation. Dropped links reconnect by themselves, and if the host leaves, another player takes over without resetting the match.
+  - URL options: `?net=relay` or `?net=room` to force a transport; `?relay=wss://your-broker/mqtt` to use your own broker.
 - **Quick chat:** keys 1–6 or the chat button. Bots talk back too.
-- **Full 3D:** rendered with three.js. The arena is a floating platform in deep space, with real-time shadows, bloom and ACES tone mapping. It has neon-seamed metal floors, holes that open onto space, drifting asteroids and a ringed planet. Every pilot is a procedural 3D model built from its body, head, accessory and weapon. They walk, hover, recoil and flash on hits. The Titans are 3D war machines. Shots, sparks and explosions use instanced billboards, and aim cones and warning zones are painted onto the floor. Quality steps down by itself on slower devices; add `?gfx=2d` to the URL for the classic 2D renderer.
+- **Full 3D:** rendered with three.js, with real-time shadows, bloom and ACES tone mapping.
+  - **Camera:** a wide tactical view shows the whole arena width on desktop. The mouse wheel zooms.
+  - **Pilots:** chibi sci-fi robots with big heads, blinking LED eyes that squint when firing, arms that hold the weapon, chunky boots and ink outlines with a rim glow. They walk, bob, glance around, recoil, pop when knocked out and spring back in on respawn. Each limb is baked into a single mesh, so they're cheap to draw.
+  - **Maps:** a floating space platform with armoured bulkheads, cargo crates and pylons, neon trim on exposed edges, baked contact shadows and floor panel detail. Bushes are glowing puffballs that sway.
+  - **HUD:** glass panels, team rosters with health rings beside the score, a player card (HP, ammo, Super), a minimap with a view frame, redesigned action buttons and styled touch sticks.
+  - Quality steps down by itself on slower devices. Add `?gfx=2d` to the URL for the classic 2D renderer.
 - **Presentation:** VS intros, KO-streak popups, hit-stop and slow-mo finishers, Super cast banners with camera punch, spawn beams, KO ghosts, level-up celebrations, a synthwave music sequencer and WebAudio SFX. Plays on desktop and touch.
 
 ## Build
@@ -32,8 +42,8 @@ python3 build.py   # concatenates vendor/three.js + src/*.js + src/style.css int
 Open `index.html` in a browser. Single file, no dependencies.
 
 ## Controls
-WASD move · mouse aim · click attack · E / right-click Super · Q Tech · F Overdrive · Space auto-aim. On touch devices, use the twin sticks.
+WASD move · mouse aim · click attack · E / right-click Super · Q Tech · F Overdrive · Space auto-aim · mouse wheel zoom. On touch devices, use the twin sticks.
 
 ## Deploy
 Every push to `main` deploys to GitHub Pages via `.github/workflows/pages.yml`. To turn it on: **Settings → Pages → Source: GitHub Actions**.
-Online multiplayer only works inside claude.ai. The Pages build plays offline against bots.
+The Pages build includes online multiplayer through the public relays. Share the link and play together.

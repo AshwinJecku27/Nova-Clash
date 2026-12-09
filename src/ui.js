@@ -76,6 +76,7 @@ const UI = {
       case 'claimRoad': this.claimRoad(+v); break;
       case 'pods': this.openPods(); break;
       case 'settings': this.settings(); break;
+      case 'setCode': { const inp = document.getElementById('pcode'); NET.code = (inp.value || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 12); this.toast(NET.code ? 'Private squad code set' : 'Back to public arenas'); this.online(); break; }
       case 'saveName': { const inp = document.getElementById('nm'); const n = (inp.value || '').replace(/[^\w\- .]/g, '').trim().slice(0, 16); if (n) { s.name = n; SAVE.save(); NET.lobbyPresence(); this.toast('Callsign updated'); } break; }
       case 'reset': this.modal(`<h2>Reset all progress?</h2><p class="mut">This wipes pilots, currencies and ranks on this device.</p><div class="row"><button class="btn ghost" data-a="closeModal">Cancel</button><button class="btn red" data-a="doReset">Reset</button></div>`); break;
       case 'doReset': SAVE.d = SAVE.fresh(); SAVE.save(); this.closeModal(); this.home(); break;
@@ -383,24 +384,26 @@ const UI = {
   online(quiet) {
     const st = NET.status, c = NET.arenaCounts(), peers = NET.lobbyPeers;
     // live refresh: only when something visible changed, and without replaying the entrance animations
-    const sig = JSON.stringify([st, c, peers.map(p => p.presence ? [p.presence.nm, p.presence.b, p.presence.a, p.isMe] : 0)]);
-    if (quiet) { if (sig === this.onlSig) return; const inp = document.getElementById('nm'); if (inp && document.activeElement === inp) return; }
+    const sig = JSON.stringify([st, NET.code, c, peers.map(p => p.presence ? [p.presence.nm, p.presence.b, p.presence.a, p.isMe] : 0)]);
+    if (quiet) { if (sig === this.onlSig) return; const ae = document.activeElement; if (ae && (ae.id === 'nm' || ae.id === 'pcode')) return; }
     this.onlSig = sig;
     const arenas = ONLINE_MODES.map((m, i) => `<div class="arena pan pop" style="--i:${i};--c:${MODES[m].c}"><span class="mico big">${modeIco(m)}</span><div><b>${MODES[m].n}</b><p>${MODES[m].d}</p>
-      <div class="slots">${[1, 2, 3].map(i => { const n = `arena-${m}-${i}`, k = c[n] || 0; const cap = NET.cap(m); return `<button class="btn sm ${k ? '' : 'ghost'}" data-a="joinArena" data-v="${n}" ${st === 'online' && k < cap ? '' : 'disabled'}>${m === 'raid' ? 'Squad' : 'Arena'} ${i} · ${k}/${cap}</button>`; }).join('')}</div></div></div>`).join('');
-    const list = peers.filter(p => p.presence && p.presence.nm).slice(0, 30).map(p => { const b = BRAWLERS[p.presence.b | 0] || BRAWLERS[0]; return `<div class="peer"><canvas data-p="${b.id}" width="36" height="36"></canvas><b>${esc(String(p.presence.nm).slice(0, 16))}${p.isMe ? ' <span class="chip">you</span>' : ''}</b><span class="mut">${p.presence.a ? esc(String(p.presence.a).replace('arena-', '').replace(/-/g, ' ')) : 'in base'}</span></div>`; }).join('');
+      <div class="slots">${[1, 2, 3].map(i => { const n = NET.aname(m, i), k = c[n] || 0; const cap = NET.cap(m); return `<button class="btn sm ${k ? '' : 'ghost'}" data-a="joinArena" data-v="${n}" ${st === 'online' && k < cap ? '' : 'disabled'}>${m === 'raid' ? 'Squad' : 'Arena'} ${i} · ${k}/${cap}</button>`; }).join('')}</div></div></div>`).join('');
+    const list = peers.filter(p => p.presence && p.presence.nm).slice(0, 30).map(p => { const b = BRAWLERS[p.presence.b | 0] || BRAWLERS[0]; return `<div class="peer"><canvas data-p="${b.id}" width="36" height="36"></canvas><b>${esc(String(p.presence.nm).slice(0, 16))}${p.isMe ? ' <span class="chip">you</span>' : ''}</b><span class="mut">${p.presence.a ? esc(NET.label(p.presence.a)) : 'in base'}</span></div>`; }).join('');
     this.set(`${this.bar()}<div class="page"><div class="phead"><button class="btn ghost sm" data-a="home">← Back</button><h1>Online arenas</h1></div>
       <div class="onl">
-        <div class="arenas">${st === 'online' ? '' : `<div class="warn">${st === 'connecting' ? 'Connecting to the relay…' : 'Live play is not available in this view. Open this page on claude.ai while signed in, and share it with friends in your organization so they can join. Offline modes still work.'}</div>`}${arenas}
+        <div class="arenas">${st === 'online' ? '' : `<div class="warn">${st === 'connecting' ? 'Connecting to the multiplayer relay… (if this takes long, your network may block it; offline modes still work)' : 'Live play can\'t start in this view. Offline modes still work.'}</div>`}${arenas}
         <p class="mut small">Arenas are live 3v3s and Titan squads are 3-pilot co-op raids. Real pilots take seats first and bots fill the rest; if your link drops you rejoin by yourself. Progress and rewards count just like offline.</p></div>
         <div class="peers pan"><h3>Pilots online <span class="mut">${peers.length}</span></h3>${list || '<p class="mut">Nobody else is here yet. Share the page link with a friend.</p>'}
-          <h3>Callsign</h3><div class="row"><input id="nm" maxlength="16" value="${esc(SAVE.d.name)}" aria-label="Callsign"><button class="btn sm" data-a="saveName">Save</button></div></div>
+          <h3>Callsign</h3><div class="row"><input id="nm" maxlength="16" value="${esc(SAVE.d.name)}" aria-label="Callsign"><button class="btn sm" data-a="saveName">Save</button></div>
+          <h3>Private squad</h3><div class="row"><input id="pcode" maxlength="12" placeholder="Any code" value="${esc(NET.code)}" aria-label="Private squad code"><button class="btn sm" data-a="setCode">${NET.code ? 'Change' : 'Use'}</button></div>
+          <p class="mut small">${NET.code ? `Private arenas for code <b>${esc(NET.code)}</b>. Clear it to go back to public arenas.` : 'Friends who enter the same code get their own private arenas, on any device.'}</p></div>
       </div></div>`, 'online');
     if (quiet) this.el.querySelectorAll('.pop').forEach(e => e.classList.remove('pop'));
   },
   async joinOnline(name) {
     const mode = name.split('-')[1];
-    this.set(`<div class="loading"><div class="ring"></div><b>${MODES[mode].n}</b><span class="mut">Linking to ${esc(name.replace('arena-', '').replace(/-/g, ' '))}…</span></div>`, 'loading');
+    this.set(`<div class="loading"><div class="ring"></div><b>${MODES[mode].n}</b><span class="mut">Linking to ${esc(NET.label(name))}…</span></div>`, 'loading');
     const ok = await NET.join(mode, name);
     if (!ok) { this.toast('Could not join the arena', 1); this.online(); return; }
     const cfg = Object.assign(this.cfgFor(), { mode, mapIdx: 0, seed: 101 + ONLINE_MODES.indexOf(mode), net: { name } });

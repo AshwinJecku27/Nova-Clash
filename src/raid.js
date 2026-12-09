@@ -211,16 +211,16 @@ function drawBoss(g, b) {
 }
 function drawBossBar(g, sc) {
   const b = G.boss; if (!b) return;
-  const w = Math.min(560, VW - 40) * (VW < 520 ? 1 : sc), x = VW / 2 - w / 2, y = 12 + 62 * sc + 18, h = 22, f = clamp(b.hp / b.maxHp, 0, 1);
+  const w = Math.min(460, VW - 40) * (VW < 520 ? 1 : sc), x = VW / 2 - w / 2, y = 12 + 52 * sc + 12, h = 16, f = clamp(b.hp / b.maxHp, 0, 1);
   b.dispHp = b.dispHp == null ? f : Math.max(f, b.dispHp - 0.004);
   g.save(); g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillStyle = '#0b0420'; rr(g, x - 4, y - 4, w + 8, h + 8, 12); g.fill();
-  g.fillStyle = '#2a1050'; rr(g, x, y, w, h, 9); g.fill();
-  g.fillStyle = '#ffffff'; rr(g, x, y, Math.max(0, w * b.dispHp), h, 9); g.fill();
-  const gr = g.createLinearGradient(0, y, 0, y + h); gr.addColorStop(0, mixHex(b.c1, '#ffffff', 0.3)); gr.addColorStop(1, b.c1); g.fillStyle = gr; rr(g, x, y, Math.max(0, w * f), h, 9); g.fill();
-  g.fillStyle = 'rgba(255,255,255,0.35)'; rr(g, x + 4, y + 3, Math.max(0, w * f - 8), 5, 2.5); g.fill();
+  glass(g, x - 5, y - 5, w + 10, h + 10, 11, b.c2);
+  g.fillStyle = '#1a0838'; rr(g, x, y, w, h, 7); g.fill();
+  g.fillStyle = '#ffffff'; rr(g, x, y, Math.max(0, w * b.dispHp), h, 7); g.fill();
+  const gr = g.createLinearGradient(0, y, 0, y + h); gr.addColorStop(0, mixHex(b.c1, '#ffffff', 0.3)); gr.addColorStop(1, b.c1); g.fillStyle = gr; rr(g, x, y, Math.max(0, w * f), h, 7); g.fill();
+  g.fillStyle = 'rgba(255,255,255,0.35)'; rr(g, x + 4, y + 2.5, Math.max(0, w * f - 8), 4, 2); g.fill();
   g.fillStyle = '#0b0420'; for (const m of [0.33, 0.66]) g.fillRect(x + w * m - 2, y - 2, 4, h + 4);
-  g.font = `900 ${13 * sc}px "Russo One"`; g.lineWidth = 4; g.strokeStyle = '#0b0420'; const txt = `${b.name.toUpperCase()} · ${fmt(Math.ceil(b.hp))}`; g.strokeText(txt, VW / 2, y + h / 2 + 1); g.fillStyle = '#fff'; g.fillText(txt, VW / 2, y + h / 2 + 1);
-  otext(g, `PHASE ${['I', 'II', 'III'][b.phase - 1]}`, VW / 2, y + h + 18 * sc, 14 * sc, b.c2, 5);
+  g.font = `900 ${11 * sc}px "Russo One"`; g.lineWidth = 4; g.strokeStyle = '#0b0420'; const txt = `${b.name.toUpperCase()} · ${fmt(Math.ceil(b.hp))}`; g.strokeText(txt, VW / 2, y + h / 2 + 1); g.fillStyle = '#fff'; g.fillText(txt, VW / 2, y + h / 2 + 1);
+  otext(g, `PHASE ${['I', 'II', 'III'][b.phase - 1]}`, VW / 2, y + h + 16 * sc, 12 * sc, b.c2, 4);
   g.restore();
 }

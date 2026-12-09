@@ -1,6 +1,8 @@
 // ===================== MATCH / MODES =====================
 const MODE_HOOK = {};
 const INP = { mx: 0, my: 0, ax: 0, ay: 0, mouse: { x: 0, y: 0, wx: 0, wy: 0, down: false, rdown: false }, keys: {}, aimMode: null, touch: null, auto: false, lastAimAng: 0 };
+// phones and tablets start in touch layout before the first tap
+try { if (matchMedia('(pointer: coarse)').matches && !matchMedia('(pointer: fine)').matches) { INP.touchOn = true; INP.touch = {}; } } catch (e) { }
 
 function spawnPts(mode) {
   const m = G.map, W = m.W, H = m.H;

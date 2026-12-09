@@ -10,25 +10,51 @@ const NET = {
   room: null, status: 'connecting', lobbyPeers: [], arena: null, arenaName: '', lastArena: '', myPeer: null,
   seq: 0, shots: [], botShots: [], lastSeen: {}, remotes: new Map(), hostCache: null, epoch: 0, hn: 0, pubT: 0, joinedAt: 0,
   clk: {}, rx: {}, conn: true, rejoinT: 0, rejoinN: 0, bossSeq: 0, bossEvs: [], lastBossEv: 0, ping: 0,
+  via: '',
+  // Transport: the public relay first (works on any site, any device); inside claude.ai the built-in
+  // room is the fallback when the relay can't be reached. ?net=room / ?net=relay force one, and
+  // ?relay=wss://a,wss://b points at your own brokers.
   async init() {
+    const q = new URLSearchParams(location.search), want = q.get('net');
+    const urls = q.get('relay') ? q.get('relay').split(',').filter(u => /^wss?:\/\//.test(u)) : RELAY_BROKERS;
+    const hasClaude = !!(window.claude && typeof window.claude.use === 'function');
+    let room = null;
     try {
-      if (!window.claude || typeof window.claude.use !== 'function') { this.status = 'offline'; UI.netChanged(); return; }
-      const room = await window.claude.use('room');
-      if (!room) { this.status = 'offline'; UI.netChanged(); return; }
-      this.room = room; this.status = 'online';
-      room.onPeers(ch => { this.lobbyPeers = ch.peers; UI.netChanged(); }, () => { this.status = 'offline'; UI.netChanged(); });
-      if (typeof room.onConnection === 'function') room.onConnection(up => { this.status = up ? 'online' : 'connecting'; UI.netChanged(); });
-      this.lobbyPresence();
-      UI.netChanged();
-    } catch (e) { this.status = 'offline'; UI.netChanged(); }
+      if (want !== 'room' && typeof WebSocket !== 'undefined') {
+        room = await RELAY.open(urls, hasClaude ? 3500 : 6000);
+        if (room) this.via = 'relay';
+      }
+      if (!room && hasClaude && want !== 'relay') { room = await window.claude.use('room'); if (room) { this.via = 'claude'; RELAY.stop(); } }
+    } catch (e) { room = null; }
+    if (!room) {
+      if (want === 'room' || typeof WebSocket === 'undefined') { this.status = 'offline'; UI.netChanged(); return; }
+      // keep trying the relay quietly; attach as soon as any broker answers
+      this.status = 'connecting'; UI.netChanged();
+      RELAY.onConnection(u => { if (u && !this.room) { this.via = 'relay'; this.attach(RELAY.open(urls)); } });
+      return;
+    }
+    this.attach(room);
+  },
+  async attach(room) {
+    room = await room; if (!room || this.room) return;
+    this.room = room; this.status = 'online';
+    room.onPeers(ch => { this.lobbyPeers = ch.peers; UI.netChanged(); }, () => { this.status = 'offline'; UI.netChanged(); });
+    if (typeof room.onConnection === 'function') room.onConnection(up => { this.status = up ? 'online' : 'connecting'; UI.netChanged(); });
+    if (this.via === 'relay') addEventListener('pagehide', () => RELAY.bye());
+    this.lobbyPresence();
+    UI.netChanged();
   },
   lobbyPresence() { if (!this.room) return; const s = SAVE.d; this.room.presence({ nm: s.name.slice(0, 16), b: BY_ID[s.sel].idx, a: this.arenaName || '', g: s.glory | 0 }).catch(() => { }); },
   arenaCounts() { const c = {}; for (const p of this.lobbyPeers) { const a = p.presence && p.presence.a; if (typeof a === 'string' && a) c[a] = (c[a] || 0) + 1; } return c; },
+  // private squads: friends who type the same code get their own set of arenas
+  code: '',
+  aname(mode, i) { return `arena-${mode}-${i}` + (this.code ? '-p-' + this.code : ''); },
+  label(a) { a = String(a || ''); const pv = a.includes('-p-'); return a.replace(/-p-.*$/, '').replace('arena-', '').replace(/-/g, ' ') + (pv ? ' · private' : ''); },
   cap(mode) { return ARENA_CAP[mode] || 6; },
   pickArena(mode) {
     const c = this.arenaCounts(), cap = this.cap(mode); let best = null, bn = -1;
-    for (let i = 1; i <= 3; i++) { const n = `arena-${mode}-${i}`, k = c[n] || 0; if (k < cap && k > bn) { bn = k; best = n; } }
-    return best || `arena-${mode}-1`;
+    for (let i = 1; i <= 3; i++) { const n = this.aname(mode, i), k = c[n] || 0; if (k < cap && k > bn) { bn = k; best = n; } }
+    return best || this.aname(mode, 1);
   },
   async join(mode, name) {
     if (!this.room) return false;

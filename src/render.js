@@ -486,48 +486,25 @@ function drawHUD(g, dt) {
   if (low > 0 || G.dmgFlash > 0) { const a = Math.max(low * (0.35 + Math.sin(G.t * 6) * 0.12), G.dmgFlash); const gr = g.createRadialGradient(VW / 2, VH / 2, Math.min(VW, VH) * 0.3, VW / 2, VH / 2, Math.max(VW, VH) * 0.75); gr.addColorStop(0, 'rgba(255,0,60,0)'); gr.addColorStop(1, `rgba(255,0,60,${a})`); g.fillStyle = gr; g.fillRect(0, 0, VW, VH); }
   const vg = g.createRadialGradient(VW / 2, VH / 2, Math.min(VW, VH) * 0.45, VW / 2, VH / 2, Math.max(VW, VH) * 0.8); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(3,0,12,0.28)'); g.fillStyle = vg; g.fillRect(0, 0, VW, VH);
   const sc = Math.min(1, VW / 900) * 0.25 + 0.75;
-  // ---- top score panel ----
-  g.save(); g.translate(VW / 2, 12);
-  const pw = Math.min(360 * sc, VW - 150), ph = 62 * sc;
-  g.fillStyle = '#0b0420'; rr(g, -pw / 2 - 3, -3, pw + 6, ph + 9, 17); g.fill(); { const pg = g.createLinearGradient(0, 0, 0, ph); pg.addColorStop(0, '#2e1870'); pg.addColorStop(1, '#170a40'); g.fillStyle = pg; } rr(g, -pw / 2, 0, pw, ph, 14); g.fill(); g.strokeStyle = hexA(MODES[G.mode].c, 0.9); g.lineWidth = 2.5; g.stroke(); g.fillStyle = 'rgba(255,255,255,0.12)'; rr(g, -pw / 2 + 6, 4, pw - 12, ph * 0.3, 8); g.fill();
-  g.textAlign = 'center'; g.textBaseline = 'middle';
-  const tm = G.mode === 'practice' ? '∞' : `${Math.max(0, Math.floor(G.time / 60))}:${String(Math.max(0, Math.floor(G.time % 60))).padStart(2, '0')}`;
-  g.font = `800 ${16 * sc}px "Russo One"`; g.fillStyle = G.time < 20 && G.mode !== 'practice' && G.mode !== 'orbit' ? '#ff3d6e' : '#ffffff';
-  if (G.mode !== 'orbit') g.fillText(tm, 0, ph * 0.32);
-  const myT = me.team, sA = G.score[myT] | 0, sB = G.score[1 - myT] | 0;
-  if (G.mode === 'orbit') {
-    const alive = G.ents.filter(e => e.type === 'b' && e.alive && !e.decoy).length;
-    g.font = `900 ${22 * sc}px "Russo One"`; g.fillStyle = '#ff3d6e'; g.fillText(`${alive} PILOTS LEFT`, 0, ph / 2);
-  } else if (G.mode === 'raid') {
-    g.font = `700 ${11 * sc}px "Russo One"`; g.fillStyle = hexA(MODES.raid.c, 0.95); g.fillText('TITAN RAID', 0, ph * 0.72);
-  } else if (G.mode === 'practice') {
-    g.font = `700 ${13 * sc}px "Russo One"`; g.fillStyle = '#4dff9a'; g.fillText('PRACTICE BAY', 0, ph * 0.72);
-  } else {
-    otext(g, sA + (G.mode === 'uplink' ? '%' : ''), -pw * 0.3, ph * 0.5, 28 * sc, '#3aa0ff', 6);
-    otext(g, sB + (G.mode === 'uplink' ? '%' : ''), pw * 0.3, ph * 0.5, 28 * sc, '#ff3d6e', 6);
-    if (G.mode === 'uplink') { const bw = pw * 0.36; g.fillStyle = 'rgba(255,255,255,0.1)'; g.fillRect(-bw / 2, ph * 0.62, bw, 6); g.fillStyle = '#3aa0ff'; g.fillRect(-bw / 2, ph * 0.62, bw / 2 * sA / 100, 6); g.fillStyle = '#ff3d6e'; g.fillRect(bw / 2 - bw / 2 * sB / 100, ph * 0.62, bw / 2 * sB / 100, 6); }
-    else { g.font = `700 ${11 * sc}px "Russo One"`; g.fillStyle = hexA(MODES[G.mode].c, 0.95); g.fillText(MODES[G.mode].n.toUpperCase(), 0, ph * 0.72); }
-    if (G.mode === 'rush' && G.hold) { const mine = G.hold.team === myT; g.font = `900 ${20 * sc}px "Russo One"`; g.fillStyle = mine ? '#3aa0ff' : '#ff3d6e'; g.fillText(`${mine ? 'HOLD' : 'STOP THEM'}  ${Math.ceil(G.hold.t)}`, 0, ph + 24 * sc); }
-  }
-  g.restore();
+  drawTopBar(g, sc);
   if (G.mode === 'raid') drawBossBar(g, sc);
   if (G.net) drawNetHud(g, sc);
-  // ---- kill feed ----
-  g.textBaseline = 'alphabetic';
+  // ---- kill feed (top right) ----
+  g.textBaseline = 'middle';
   G.feed.forEach((f, i) => {
-    f.t -= dt / Math.max(1, G.feed.length); if (f.t <= 0) return; const a = Math.min(1, f.t);
-    const y = 96 * sc + i * 26, x = VW - 16; g.globalAlpha = a; g.font = '700 13px "Russo One"'; g.textAlign = 'right';
-    const vw = g.measureText(f.v).width; g.fillStyle = 'rgba(8,3,24,0.7)'; const kw = g.measureText(f.k).width; rr(g, x - vw - kw - 44, y - 16, vw + kw + 52, 22, 8); g.fill();
-    g.fillStyle = f.vc; g.fillText(f.v, x, y); g.fillStyle = '#ffffff'; g.fillText('✕', x - vw - 10, y); g.fillStyle = f.kc; g.fillText(f.k, x - vw - 28, y); g.globalAlpha = 1;
+    f.t -= dt / Math.max(1, G.feed.length); if (f.t <= 0 || i > 3) return; const a = Math.min(1, f.t), slide = Math.max(0, 1 - (4.2 - f.t) * 6);
+    const y = 26 + i * 30, x = VW - 16 + slide * 60; g.globalAlpha = a; g.font = '800 13px "Russo One"'; g.textAlign = 'right';
+    const vw = g.measureText(f.v).width, kw = g.measureText(f.k).width, w = vw + kw + 50;
+    glass(g, x - w, y - 13, w, 26, 9, f.kc); g.fillStyle = f.vc; g.fillText(f.v, x - 10, y + 1);
+    g.fillStyle = '#ffffff'; g.font = '900 12px "Russo One"'; g.fillText('✦', x - vw - 18, y + 1); g.font = '800 13px "Russo One"'; g.fillStyle = f.kc; g.fillText(f.k, x - vw - 32, y + 1); g.globalAlpha = 1;
   });
   G.feed = G.feed.filter(f => f.t > 0);
-  // ---- minimap ----
+  g.textBaseline = 'alphabetic';
   drawMinimap(g, sc);
-  // ---- exit button ----
-  BTN.exit = { x: 14, y: 14, w: 44, h: 44 };
-  g.fillStyle = 'rgba(8,3,24,0.7)'; rr(g, 14, 14, 44, 44, 12); g.fill(); g.strokeStyle = 'rgba(255,255,255,0.3)'; g.stroke();
-  g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.moveTo(28, 28); g.lineTo(44, 44); g.moveTo(44, 28); g.lineTo(28, 44); g.stroke();
-  // ---- ability buttons ----
+  // ---- exit ----
+  BTN.exit = { x: 14, y: 14, w: 42, h: 42 };
+  glass(g, 14, 14, 42, 42, 13); g.strokeStyle = '#fff'; g.lineWidth = 3; g.lineCap = 'round'; g.beginPath(); g.moveTo(28, 28); g.lineTo(42, 42); g.moveTo(42, 28); g.lineTo(28, 42); g.stroke(); g.lineCap = 'butt';
+  drawPlayerCard(g, sc);
   drawButtons(g, sc);
   // ---- countdown ----
   if (G.cd > 3.2 && G.vs) drawVS(g);
@@ -559,90 +536,165 @@ function drawHUD(g, dt) {
   }
   g.textBaseline = 'alphabetic';
 }
+// ---------- HUD widgets ----------
+// frosted glass panel with a thin light edge and an optional accent glow along the bottom
+function glass(g, x, y, w, h, r, acc) {
+  g.save(); g.shadowColor = 'rgba(0,0,10,0.45)'; g.shadowBlur = 10; g.shadowOffsetY = 3;
+  const gr = g.createLinearGradient(0, y, 0, y + h); gr.addColorStop(0, 'rgba(38,24,96,0.86)'); gr.addColorStop(1, 'rgba(14,7,40,0.86)');
+  g.fillStyle = gr; rr(g, x, y, w, h, r); g.fill(); g.restore();
+  g.strokeStyle = 'rgba(255,255,255,0.16)'; g.lineWidth = 1.2; rr(g, x + 0.5, y + 0.5, w - 1, h - 1, r); g.stroke();
+  g.fillStyle = 'rgba(255,255,255,0.07)'; rr(g, x + 3, y + 2, w - 6, Math.min(h * 0.42, 14), Math.max(2, r - 3)); g.fill();
+  if (acc) { g.fillStyle = hexA(acc, 0.9); rr(g, x + r * 0.6, y + h - 2.5, w - r * 1.2, 2.5, 1.25); g.fill(); }
+}
+function keyChip(g, x, y, k) { g.font = '800 10px "Russo One"'; const w = Math.max(16, g.measureText(k).width + 8); g.fillStyle = 'rgba(8,3,24,0.85)'; rr(g, x - w / 2, y - 8, w, 16, 5); g.fill(); g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = 1; g.stroke(); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(k, x, y + 0.5); }
+// one pilot in the team roster: hp ring, initial, respawn count when down
+function rosterDot(g, e, x, y, r) {
+  const pal = palOf(e.def, e.skin), col = teamCol(e), dead = !e.alive;
+  g.save(); g.globalAlpha = dead ? 0.55 : 1;
+  const gr = g.createLinearGradient(0, y - r, 0, y + r); gr.addColorStop(0, mixHex(pal.c1, '#ffffff', 0.15)); gr.addColorStop(1, mixHex(pal.c1, '#0b0420', 0.45));
+  g.fillStyle = dead ? '#251a40' : gr; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill();
+  g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,0.5)'; g.beginPath(); g.arc(x, y, r + 1, 0, TAU); g.stroke();
+  if (!dead) { g.strokeStyle = col; g.beginPath(); g.arc(x, y, r + 1, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(e.hp / e.maxHp, 0, 1)); g.stroke(); }
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `900 ${Math.round(r * 0.95)}px "Russo One"`; g.fillStyle = '#fff';
+  g.fillText(dead && e.rsp > 0 && G.mode !== 'orbit' ? String(Math.ceil(e.rsp)) : dead ? '✕' : (e.def.name || '?')[0], x, y + 1);
+  g.restore();
+  if (e === G.me) { g.fillStyle = '#7dffef'; g.beginPath(); g.moveTo(x - 4, y + r + 4); g.lineTo(x + 4, y + r + 4); g.lineTo(x, y + r + 9); g.fill(); }
+}
+function drawTopBar(g, sc) {
+  const me = G.me, myT = me.team, mode = MODES[G.mode], cx = VW / 2, y = 12, ph = 52 * sc, pw = 132 * sc;
+  const timeTxt = G.mode === 'practice' ? '∞' : `${Math.max(0, Math.floor(G.time / 60))}:${String(Math.max(0, Math.floor(G.time % 60))).padStart(2, '0')}`;
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  // centre: clock + mode
+  glass(g, cx - pw / 2, y, pw, ph, 16, mode.c);
+  if (G.mode === 'orbit') { const alive = G.ents.filter(e => e.type === 'b' && e.alive && !e.decoy).length; otext(g, String(alive), cx, y + ph * 0.42, 24 * sc, '#ff3d6e', 5); g.font = `800 ${9.5 * sc}px "Russo One"`; g.fillStyle = 'rgba(255,255,255,0.8)'; g.fillText('PILOTS LEFT', cx, y + ph * 0.8); }
+  else { const hurry = G.time < 20 && G.mode !== 'practice'; const pulse = hurry ? 1 + Math.max(0, Math.sin(G.t * 8)) * 0.08 : 1; g.save(); g.translate(cx, y + ph * 0.4); g.scale(pulse, pulse); otext(g, timeTxt, 0, 0, 22 * sc, hurry ? '#ff3d6e' : '#ffffff', 5); g.restore(); g.font = `800 ${9.5 * sc}px "Russo One"`; g.fillStyle = hexA(mode.c, 0.95); g.fillText((G.mode === 'practice' ? 'PRACTICE BAY' : mode.n).toUpperCase(), cx, y + ph * 0.8); }
+  // scores + rosters
+  const roster = t => G.ents.filter(e => e.type === 'b' && e.team === t && !e.decoy && !e.minion && !e.pending).slice(0, 5);
+  const wide = VW >= 620, R = 13 * sc;
+  if (G.mode !== 'orbit' && G.mode !== 'practice') {
+    const sides = G.mode === 'raid' ? [[myT, -1]] : [[myT, -1], [1 - myT, 1]];
+    for (const [t, s] of sides) {
+      const mine = t === myT, col = mine ? '#3aa0ff' : '#ff3d6e', bw = 62 * sc, bx = cx + s * (pw / 2 + 8) + (s < 0 ? -bw : 0);
+      if (G.mode !== 'raid') {
+        const gr = g.createLinearGradient(0, y, 0, y + ph); gr.addColorStop(0, mixHex(col, '#ffffff', 0.15)); gr.addColorStop(1, mixHex(col, '#0b0420', 0.5));
+        g.save(); g.shadowColor = hexA(col, 0.5); g.shadowBlur = 12; g.fillStyle = gr; rr(g, bx, y + 4, bw, ph - 8, 13); g.fill(); g.restore();
+        g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = 1.5; rr(g, bx + 0.5, y + 4.5, bw - 1, ph - 9, 13); g.stroke();
+        const sv = G.score[t] | 0; otext(g, sv + (G.mode === 'uplink' ? '%' : ''), bx + bw / 2, y + ph / 2 + 1, (sv >= 100 ? 20 : 25) * sc, '#ffffff', 5);
+      }
+      if (wide || G.mode === 'raid') { const list = roster(t), x0 = G.mode === 'raid' ? cx - pw / 2 - 10 - R : s < 0 ? bx - 10 - R : bx + bw + 10 + R; list.forEach((e, i) => rosterDot(g, e, x0 + s * i * (R * 2 + 7), y + ph / 2, R)); }
+    }
+    if (G.mode === 'uplink') { const bw = pw - 24, sA = G.score[myT] | 0, sB = G.score[1 - myT] | 0, by = y + ph + 6; g.fillStyle = 'rgba(8,3,24,0.75)'; rr(g, cx - bw / 2 - 2, by - 2, bw + 4, 9, 4); g.fill(); g.fillStyle = '#3aa0ff'; rr(g, cx - bw / 2, by, bw / 2 * sA / 100, 5, 2.5); g.fill(); g.fillStyle = '#ff3d6e'; rr(g, cx + bw / 2 - bw / 2 * sB / 100, by, bw / 2 * sB / 100, 5, 2.5); g.fill(); }
+    if (G.mode === 'rush' && G.hold) { const mine = G.hold.team === myT; otext(g, `${mine ? 'HOLD ON' : 'STOP THEM'}  ${Math.ceil(G.hold.t)}`, cx, y + ph + 22 * sc, 19 * sc, mine ? '#3aa0ff' : '#ff3d6e', 5); }
+  }
+  g.textBaseline = 'alphabetic';
+}
+// bottom-left card: portrait, name, big hp bar, ammo cells, super charge
+function drawPlayerCard(g, sc) {
+  const me = G.me; if (INP.touchOn || VW < 700) return;
+  const x = 16, w = 250, h = 64, y = VH - h - 16;
+  if (!G.cardP || G.cardP.d !== me.def || G.cardP.s !== me.skin) { const c = mkCanvas(132, 132), q = c.getContext('2d'); q.translate(66, 122); q.scale(1.05, 1.05); try { drawFigure(q, me.def, palOf(me.def, me.skin), -0.35, 0.4, 0, {}); } catch (e) { } G.cardP = { d: me.def, s: me.skin, c }; }
+  glass(g, x, y, w, h, 16, me.alive ? null : '#ff3d6e');
+  g.save(); g.beginPath(); g.arc(x + 34, y + h / 2, 27, 0, TAU); const pg = g.createRadialGradient(x + 34, y + 18, 4, x + 34, y + h / 2, 30); pg.addColorStop(0, mixHex(palOf(me.def, me.skin).c2, '#ffffff', 0.2)); pg.addColorStop(1, '#170a40'); g.fillStyle = pg; g.fill(); g.clip(); g.drawImage(G.cardP.c, x + 34 - 40, y + h / 2 - 50, 80, 80); g.restore();
+  g.strokeStyle = '#7dffef'; g.lineWidth = 2.5; g.beginPath(); g.arc(x + 34, y + h / 2, 27, 0, TAU); g.stroke();
+  const lx = x + 70, bw = w - 84;
+  g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.font = '800 13px "Russo One"'; g.fillStyle = '#ffffff'; g.fillText(me.def.name, lx, y + 19);
+  g.font = '800 10px "Russo One"'; g.fillStyle = '#ffd23a'; g.textAlign = 'right'; g.fillText('PWR ' + me.lvl, x + w - 14, y + 19);
+  // hp
+  const f = clamp(me.hp / me.maxHp, 0, 1); me.dispHp = me.dispHp == null ? f : Math.max(f, me.dispHp - 0.01);
+  g.fillStyle = 'rgba(5,1,16,0.8)'; rr(g, lx, y + 25, bw, 15, 6); g.fill(); g.fillStyle = 'rgba(255,255,255,0.85)'; rr(g, lx, y + 25, bw * me.dispHp, 15, 6); g.fill();
+  const hc = f > 0.5 ? '#4dff9a' : f > 0.25 ? '#ffd23a' : '#ff3d6e', hg = g.createLinearGradient(0, y + 25, 0, y + 40); hg.addColorStop(0, mixHex(hc, '#ffffff', 0.3)); hg.addColorStop(1, hc); g.fillStyle = hg; rr(g, lx, y + 25, Math.max(6, bw * f), 15, 6); g.fill();
+  g.textAlign = 'center'; g.font = '900 10.5px "Russo One"'; g.lineWidth = 3; g.strokeStyle = '#0b0420'; g.strokeText(Math.ceil(me.hp) + ' / ' + me.maxHp, lx + bw / 2, y + 36.5); g.fillStyle = '#fff'; g.fillText(Math.ceil(me.hp) + ' / ' + me.maxHp, lx + bw / 2, y + 36.5);
+  // ammo + super
+  const n = me.maxAmmo, aw = (bw * 0.62 - (n - 1) * 4) / n;
+  for (let i = 0; i < n; i++) { const fx = lx + i * (aw + 4), fy = y + 46, fill = i < Math.floor(me.ammo) ? 1 : i === Math.floor(me.ammo) ? me.rl : 0; g.fillStyle = 'rgba(5,1,16,0.8)'; rr(g, fx, fy, aw, 8, 3); g.fill(); g.fillStyle = fill >= 1 ? '#ffb020' : '#8a6420'; rr(g, fx, fy, aw * fill, 8, 3); g.fill(); }
+  const sx = lx + bw * 0.66, sw = bw * 0.34; g.fillStyle = 'rgba(5,1,16,0.8)'; rr(g, sx, y + 46, sw, 8, 3); g.fill(); g.fillStyle = me.sup >= 1 ? '#ffd23a' : '#b8901a'; rr(g, sx, y + 46, sw * clamp(me.sup, 0, 1), 8, 3); g.fill();
+  if (me.sup >= 1) { g.globalAlpha = 0.5 + Math.sin(G.t * 8) * 0.5; g.strokeStyle = '#fff'; g.lineWidth = 1.5; rr(g, sx, y + 46, sw, 8, 3); g.stroke(); g.globalAlpha = 1; }
+}
 // live link status: seats filled, host role and connection quality
 function drawNetHud(g, sc) {
-  const h = NET.hud(), x = 66, y = 14, w = 132 * sc + 18, H2 = 44;
+  const h = NET.hud(), x = 62, y = 14, w = 128, H2 = 42;
   const col = h.q === 'good' ? '#4dff9a' : h.q === 'weak' ? '#ffd23a' : '#ff3d6e';
-  g.save(); g.fillStyle = 'rgba(8,3,24,0.7)'; rr(g, x, y, w, H2, 12); g.fill(); g.strokeStyle = hexA(col, 0.5); g.lineWidth = 1.5; g.stroke();
-  // signal bars
+  glass(g, x, y, w, H2, 13, col);
   const lit = h.q === 'good' ? 3 : h.q === 'weak' ? 2 : 1;
-  for (let i = 0; i < 3; i++) { g.fillStyle = i < lit ? col : 'rgba(255,255,255,0.18)'; const bh = 6 + i * 5; rr(g, x + 10 + i * 7, y + 30 - bh, 5, bh, 2); g.fill(); }
+  for (let i = 0; i < 3; i++) { g.fillStyle = i < lit ? col : 'rgba(255,255,255,0.18)'; const bh = 6 + i * 5; rr(g, x + 10 + i * 7, y + 29 - bh, 5, bh, 2); g.fill(); }
   g.textAlign = 'left'; g.textBaseline = 'middle';
-  g.font = `800 ${12 * sc}px "Russo One"`; g.fillStyle = '#ffffff';
-  g.fillText(h.q === 'lost' ? 'Reconnecting…' : `${h.n}/${h.cap} pilots`, x + 36, y + 15);
-  g.font = `600 ${11 * sc}px "Baloo 2"`; g.fillStyle = h.host ? '#7dffef' : 'rgba(255,255,255,0.65)';
-  g.fillText(h.host ? 'You are hosting' : h.q === 'weak' ? 'Unstable link' : 'Live arena', x + 36, y + 31);
-  if (h.q === 'lost') { g.globalAlpha = 0.5 + Math.sin(G.t * 8) * 0.5; g.fillStyle = col; g.beginPath(); g.arc(x + w - 12, y + 12, 4, 0, TAU); g.fill(); }
-  g.restore();
+  g.font = '800 12px "Russo One"'; g.fillStyle = '#ffffff'; g.fillText(h.q === 'lost' ? 'Reconnecting…' : `${h.n}/${h.cap} pilots`, x + 36, y + 14);
+  g.font = '600 11px "Baloo 2"'; g.fillStyle = h.host ? '#7dffef' : 'rgba(255,255,255,0.65)'; g.fillText(h.host ? 'You are hosting' : h.q === 'weak' ? 'Unstable link' : 'Live arena', x + 36, y + 29);
+  if (h.q === 'lost') { g.globalAlpha = 0.5 + Math.sin(G.t * 8) * 0.5; g.fillStyle = col; g.beginPath(); g.arc(x + w - 12, y + 12, 4, 0, TAU); g.fill(); g.globalAlpha = 1; }
+  g.textBaseline = 'alphabetic';
 }
 function drawMinimap(g, sc) {
-  const m = G.map; const s = Math.min(150 * sc / Math.max(m.W, m.H), 6), w = m.W * s, h = m.H * s, x0 = 14, y0 = 70;
-  if (VW < 520) return;
+  const m = G.map; if (VW < 520) return;
+  const s = Math.min(138 * sc / Math.max(m.W, m.H), 6), w = m.W * s, h = m.H * s, x0 = 18, y0 = 70;
   if (!G.miniC || G.mapDirty) {
-    const c = G.miniC || mkCanvas(m.W * 4, m.H * 4); const mg = c.getContext('2d'); mg.clearRect(0, 0, c.width, c.height);
-    for (let y = 0; y < m.H; y++) for (let x = 0; x < m.W; x++) { const v = m.t[y * m.W + x]; const th = MG.th || {}; mg.fillStyle = v === 1 ? (th.front || '#5a4aa8') : v === 2 ? (th.bush ? th.bush[1] : '#5a1a7a') : v === 3 ? 'rgba(0,0,0,0)' : v === 4 ? '#62f6ff' : v === 5 ? '#7dffef' : (th.a || '#1a1040'); mg.fillRect(x * 4, y * 4, 4, 4); }
+    const c = G.miniC || mkCanvas(m.W * 4, m.H * 4); const mg = c.getContext('2d'); mg.clearRect(0, 0, c.width, c.height); const th = MG.th || {};
+    for (let y = 0; y < m.H; y++) for (let x = 0; x < m.W; x++) { const v = m.t[y * m.W + x]; mg.fillStyle = v === 1 ? mixHex(th.top || '#9a8aff', '#ffffff', 0.1) : v === 2 ? (th.bush ? th.bush[0] : '#3fe6b4') : v === 3 ? 'rgba(0,0,0,0)' : v === 4 ? '#62f6ff' : v === 5 ? '#7dffef' : mixHex(th.a || '#1a1040', '#0b0420', 0.55); mg.fillRect(x * 4, y * 4, 4, 4); }
     G.miniC = c; G.mapDirty = false;
   }
-  g.save(); g.globalAlpha = 0.92; g.fillStyle = '#0b0420'; rr(g, x0 - 4, y0 - 4, w + 8, h + 8, 8); g.fill(); g.beginPath(); g.rect(x0, y0, w, h); g.clip();
+  glass(g, x0 - 5, y0 - 5, w + 10, h + 10, 10);
+  g.save(); rr(g, x0, y0, w, h, 6); g.clip(); g.globalAlpha = 0.9;
   if (G.flip) { g.translate(x0 + w, y0 + h); g.rotate(Math.PI); g.translate(-x0, -y0); }
-  g.drawImage(G.miniC, x0, y0, w, h);
-  for (const e of G.ents) { if (!e.alive || e.type !== 'b' || !visibleTo(e, G.me.team)) continue; g.fillStyle = teamCol(e); g.beginPath(); g.arc(x0 + e.x / T * s, y0 + e.y / T * s, e === G.me ? 3.5 : 2.5, 0, TAU); g.fill(); }
+  g.drawImage(G.miniC, x0, y0, w, h); g.globalAlpha = 1;
+  // what the camera sees
+  { const tanH = Math.tan(R3.ok ? R3.cam.fov * Math.PI / 360 : 0.35), cd = R3.cd || 14, hw = R3.ok ? cd * tanH * VW / VH : VW / CAM.z / T / 2, hh = R3.ok ? cd * tanH / Math.sin(R3.PITCH) : VH / CAM.z / T / 2; g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = 1; g.strokeRect(x0 + (CAM.x / T - hw) * s, y0 + (CAM.y / T - hh) * s, hw * 2 * s, hh * 2 * s); }
+  for (const e of G.ents) { if (!e.alive || e.type !== 'b' || !visibleTo(e, G.me.team) || e === G.me) continue; g.fillStyle = teamCol(e); g.strokeStyle = '#0b0420'; g.lineWidth = 1.5; g.beginPath(); g.arc(x0 + e.x / T * s, y0 + e.y / T * s, 2.8, 0, TAU); g.fill(); g.stroke(); }
   if (G.boss && G.boss.alive) { g.fillStyle = G.boss.c1; g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.beginPath(); g.arc(x0 + G.boss.x / T * s, y0 + G.boss.y / T * s, 6, 0, TAU); g.fill(); g.stroke(); }
   if (G.ring) { g.strokeStyle = '#ff3d6e'; g.lineWidth = 1.5; g.beginPath(); g.arc(x0 + G.ring.x / T * s, y0 + G.ring.y / T * s, G.ring.r / T * s, 0, TAU); g.stroke(); }
+  if (G.me.alive) { const mx = x0 + G.me.x / T * s, my = y0 + G.me.y / T * s; g.fillStyle = hexA('#7dffef', 0.3); g.beginPath(); g.arc(mx, my, 5 + Math.sin(G.t * 5) * 1.5, 0, TAU); g.fill(); g.save(); g.translate(mx, my); g.rotate(G.me.aim); g.fillStyle = '#7dffef'; g.strokeStyle = '#0b0420'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(5, 0); g.lineTo(-3.5, 3.5); g.lineTo(-2, 0); g.lineTo(-3.5, -3.5); g.closePath(); g.fill(); g.stroke(); g.restore(); }
   g.restore();
 }
+// round action button: glassy core, charge ring, icon, optional key hint
+function actBtn(g, x, y, r, col, frac, ready, icon, key) {
+  g.save(); g.shadowColor = 'rgba(0,0,10,0.5)'; g.shadowBlur = 12; g.shadowOffsetY = 4; g.fillStyle = '#0b0420'; g.beginPath(); g.arc(x, y, r + 4, 0, TAU); g.fill(); g.restore();
+  const gr = g.createRadialGradient(x, y - r * 0.5, r * 0.1, x, y, r); gr.addColorStop(0, ready ? mixHex(col, '#ffffff', 0.35) : '#3a2a78'); gr.addColorStop(1, ready ? mixHex(col, '#0b0420', 0.35) : '#140a38');
+  g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill();
+  g.strokeStyle = 'rgba(255,255,255,0.14)'; g.lineWidth = 5; g.beginPath(); g.arc(x, y, r - 2.5, 0, TAU); g.stroke();
+  if (frac > 0) { g.strokeStyle = ready ? '#ffffff' : col; g.lineCap = 'round'; g.beginPath(); g.arc(x, y, r - 2.5, -Math.PI / 2, -Math.PI / 2 + TAU * Math.min(1, frac)); g.stroke(); g.lineCap = 'butt'; }
+  if (ready) { g.globalCompositeOperation = 'lighter'; drawGlow(g, col, x, y, r * 1.6 + Math.sin(G.t * 6) * 5, 0.55); g.globalCompositeOperation = 'source-over'; }
+  g.fillStyle = 'rgba(255,255,255,0.18)'; g.beginPath(); g.ellipse(x, y - r * 0.45, r * 0.55, r * 0.25, 0, 0, TAU); g.fill();
+  icon(x, y);
+  if (key) keyChip(g, x + r * 0.72, y + r * 0.72, key);
+}
 function drawButtons(g, sc) {
-  const me = G.me, touch = INP.touchOn;
+  const me = G.me, touch = INP.touchOn, port = VH > VW;
   const R = touch ? 64 : 40, bx = VW - (touch ? 110 : 70), by = VH - (touch ? 120 : 70);
-  // attack (touch only shows stick)
   if (touch) {
+    // attack stick
     BTN.atk = { cx: bx, cy: by, r: R };
-    g.fillStyle = 'rgba(255,176,32,0.12)'; g.beginPath(); g.arc(bx, by, R, 0, TAU); g.fill(); g.strokeStyle = 'rgba(255,176,32,0.6)'; g.lineWidth = 3; g.stroke();
     const t = INP.touch && INP.touch.atk; const kx = t ? bx + t.dx : bx, ky = t ? by + t.dy : by;
-    g.fillStyle = '#ffb020'; g.beginPath(); g.arc(kx, ky, R * 0.45, 0, TAU); g.fill();
+    g.fillStyle = 'rgba(255,176,32,0.1)'; g.beginPath(); g.arc(bx, by, R, 0, TAU); g.fill(); g.strokeStyle = 'rgba(255,176,32,0.55)'; g.lineWidth = 3; g.stroke();
+    for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + Math.PI / 4; g.fillStyle = 'rgba(255,176,32,0.5)'; g.beginPath(); g.arc(bx + Math.cos(a) * (R - 10), by + Math.sin(a) * (R - 10), 2.5, 0, TAU); g.fill(); }
+    actBtn(g, kx, ky, R * 0.45, '#ffb020', me.ammo / me.maxAmmo, me.ammo >= 1, (x, y) => { g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.arc(x, y, 9, 0, TAU); g.moveTo(x - 15, y); g.lineTo(x - 5, y); g.moveTo(x + 5, y); g.lineTo(x + 15, y); g.moveTo(x, y - 15); g.lineTo(x, y - 5); g.moveTo(x, y + 5); g.lineTo(x, y + 15); g.stroke(); });
     // move stick
-    const mv = INP.touch && INP.touch.mv; if (mv) { g.fillStyle = 'rgba(48,240,255,0.1)'; g.beginPath(); g.arc(mv.ox, mv.oy, 64, 0, TAU); g.fill(); g.strokeStyle = 'rgba(48,240,255,0.5)'; g.stroke(); g.fillStyle = 'rgba(48,240,255,0.8)'; g.beginPath(); g.arc(mv.ox + mv.dx, mv.oy + mv.dy, 28, 0, TAU); g.fill(); }
-    else { g.fillStyle = 'rgba(255,255,255,0.06)'; g.beginPath(); g.arc(110, VH - 120, 64, 0, TAU); g.fill(); g.strokeStyle = 'rgba(255,255,255,0.18)'; g.stroke(); }
+    const mv = INP.touch && INP.touch.mv, ox = mv ? mv.ox : 110, oy = mv ? mv.oy : VH - 120;
+    g.fillStyle = 'rgba(48,240,255,0.08)'; g.beginPath(); g.arc(ox, oy, 64, 0, TAU); g.fill(); g.strokeStyle = mv ? 'rgba(48,240,255,0.6)' : 'rgba(255,255,255,0.2)'; g.lineWidth = 3; g.stroke();
+    for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2; g.fillStyle = mv ? 'rgba(48,240,255,0.7)' : 'rgba(255,255,255,0.25)'; g.save(); g.translate(ox + Math.cos(a) * 50, oy + Math.sin(a) * 50); g.rotate(a); g.beginPath(); g.moveTo(5, 0); g.lineTo(-3, -5); g.lineTo(-3, 5); g.fill(); g.restore(); }
+    const kg = g.createRadialGradient(ox + (mv ? mv.dx : 0), oy + (mv ? mv.dy : 0) - 8, 2, ox + (mv ? mv.dx : 0), oy + (mv ? mv.dy : 0), 28); kg.addColorStop(0, mv ? '#c8fbff' : 'rgba(255,255,255,0.5)'); kg.addColorStop(1, mv ? '#1aa0c0' : 'rgba(255,255,255,0.12)');
+    g.fillStyle = kg; g.beginPath(); g.arc(ox + (mv ? mv.dx : 0), oy + (mv ? mv.dy : 0), 28, 0, TAU); g.fill();
   }
   // super
-  const port = VH > VW;
-  const sx = touch ? (port ? bx - 10 : bx - 130) : VW - 80, sy = touch ? (port ? by - 150 : by - 20) : VH - 80, sr = touch ? 48 : 38;
+  const sx = touch ? (port ? bx - 10 : bx - 130) : VW - 84, sy = touch ? (port ? by - 150 : by - 20) : VH - 84, sr = touch ? 48 : 40;
   BTN.sup = { cx: sx, cy: sy, r: sr };
-  const ready = me.sup >= 1;
-  g.fillStyle = '#0b0420'; g.beginPath(); g.arc(sx, sy + 3, sr + 4, 0, TAU); g.fill();
-  g.fillStyle = ready ? 'rgba(255,210,58,0.25)' : 'rgba(8,3,24,0.7)'; g.beginPath(); g.arc(sx, sy, sr, 0, TAU); g.fill();
-  g.strokeStyle = 'rgba(255,255,255,0.15)'; g.lineWidth = 6; g.beginPath(); g.arc(sx, sy, sr - 3, 0, TAU); g.stroke();
-  g.strokeStyle = ready ? '#ffd23a' : '#d0a020'; g.beginPath(); g.arc(sx, sy, sr - 3, -Math.PI / 2, -Math.PI / 2 + TAU * me.sup); g.stroke();
-  if (ready) { g.globalCompositeOperation = 'lighter'; drawGlow(g, '#ffd23a', sx, sy, sr * 1.6 + Math.sin(G.t * 6) * 6, 0.6); g.globalCompositeOperation = 'source-over'; }
-  drawStar(g, sx, sy, sr * 0.42, ready ? '#ffffff' : 'rgba(255,255,255,0.35)');
-  if (!touch) { g.font = '700 11px "Russo One"'; g.textAlign = 'center'; g.fillStyle = '#fff'; g.fillText('E / RMB', sx, sy + sr + 15); }
-  // tech
-  const tx = touch ? (port ? bx - 115 : bx - 60) : VW - 170, ty = touch ? (port ? by - 100 : by - 120) : VH - 66, tr = touch ? 34 : 28;
+  actBtn(g, sx, sy, sr, '#ffd23a', me.sup, me.sup >= 1, (x, y) => drawStar(g, x, y, sr * 0.42, me.sup >= 1 ? '#ffffff' : 'rgba(255,255,255,0.4)'), touch ? '' : 'E');
+  if (me.sup < 1) { g.font = '900 11px "Russo One"'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#ffd23a'; g.fillText(Math.floor(me.sup * 100) + '%', sx, sy + sr * 0.62); }
+  // tech gadget
+  const tx = touch ? (port ? bx - 115 : bx - 60) : VW - 176, ty = touch ? (port ? by - 100 : by - 120) : VH - 62, tr = touch ? 34 : 28;
   if (me.tech) {
     BTN.tech = { cx: tx, cy: ty, r: tr };
     const ok = me.techN > 0 && me.techCD <= 0;
-    g.fillStyle = ok ? 'rgba(77,255,154,0.25)' : 'rgba(8,3,24,0.7)'; g.beginPath(); g.arc(tx, ty, tr, 0, TAU); g.fill(); g.strokeStyle = ok ? '#4dff9a' : '#335'; g.lineWidth = 3; g.stroke();
-    if (me.techCD > 0) { g.fillStyle = 'rgba(0,0,0,0.5)'; g.beginPath(); g.moveTo(tx, ty); g.arc(tx, ty, tr, -Math.PI / 2, -Math.PI / 2 + TAU * me.techCD / 6); g.fill(); }
-    g.font = '900 11px "Russo One"'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.fillText({ heal: 'HEAL', blink: 'BLINK', shield: 'GUARD', pulse: 'PULSE', haste: 'BOOST', reload: 'AMMO', mine: 'MINE', emp: 'EMP', barrier: 'WALL', surge: 'SURGE' }[me.tech], tx, ty - 2);
-    g.font = '900 10px "Russo One"'; g.fillStyle = '#4dff9a'; g.fillText('×' + me.techN, tx, ty + 12); g.textBaseline = 'alphabetic';
-    if (!touch) { g.font = '700 11px "Russo One"'; g.fillStyle = '#fff'; g.fillText('Q', tx, ty + tr + 15); }
+    actBtn(g, tx, ty, tr, '#4dff9a', me.techCD > 0 ? 1 - me.techCD / 6 : me.techN > 0 ? 1 : 0, ok, (x, y) => { g.font = '900 10px "Russo One"'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.fillText({ heal: 'HEAL', blink: 'BLINK', shield: 'GUARD', pulse: 'PULSE', haste: 'BOOST', reload: 'AMMO', mine: 'MINE', emp: 'EMP', barrier: 'WALL', surge: 'SURGE' }[me.tech], x, y - 3); g.font = '900 10px "Russo One"'; g.fillStyle = '#4dff9a'; g.fillText('×' + me.techN, x, y + 10); }, touch ? '' : 'Q');
   } else BTN.tech = null;
   // overdrive
   if (me.hasOD) {
-    const ox = touch ? (port ? bx - 95 : bx - 150) : VW - 250, oy = touch ? (port ? by - 205 : by - 110) : VH - 66, orr = touch ? 30 : 26;
+    const ox = touch ? (port ? bx - 95 : bx - 150) : VW - 250, oy = touch ? (port ? by - 205 : by - 110) : VH - 62, orr = touch ? 30 : 26;
     BTN.od = { cx: ox, cy: oy, r: orr };
-    const ok = me.od >= 1;
-    g.fillStyle = me.odT > 0 ? 'rgba(255,61,242,0.4)' : ok ? 'rgba(255,61,242,0.25)' : 'rgba(8,3,24,0.7)'; g.beginPath(); g.arc(ox, oy, orr, 0, TAU); g.fill();
-    g.strokeStyle = '#ff3df2'; g.lineWidth = 4; g.beginPath(); g.arc(ox, oy, orr - 2, -Math.PI / 2, -Math.PI / 2 + TAU * (me.odT > 0 ? me.odT / 5.5 : me.od)); g.stroke();
-    if (ok) { g.globalCompositeOperation = 'lighter'; drawGlow(g, '#ff3df2', ox, oy, orr * 1.7, 0.5 + Math.sin(G.t * 8) * 0.3); g.globalCompositeOperation = 'source-over'; }
-    g.font = '900 11px "Russo One"'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.fillText('OVR', ox, oy); g.textBaseline = 'alphabetic';
-    if (!touch) { g.font = '700 11px "Russo One"'; g.fillText('F', ox, oy + orr + 15); }
+    actBtn(g, ox, oy, orr, '#ff3df2', me.odT > 0 ? me.odT / 5.5 : me.od, me.od >= 1 || me.odT > 0, (x, y) => { g.font = '900 11px "Russo One"'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.fillText('OVR', x, y + 1); }, touch ? '' : 'F');
   } else BTN.od = null;
-  if (!touch) { g.font = '600 12px "Baloo 2"'; g.textAlign = 'left'; g.fillStyle = 'rgba(255,255,255,0.55)'; g.fillText('WASD move · Mouse aim · Click attack · Space auto-aim · 1-6 quick chat', 16, VH - 16); }
+  g.textBaseline = 'alphabetic';
+  if (!touch && G.t < 25) { g.globalAlpha = clamp((25 - G.t) / 3, 0, 1) * 0.7; g.font = '600 12px "Baloo 2"'; g.textAlign = 'center'; g.fillStyle = '#fff'; g.fillText('WASD move · Mouse aim · Click attack · Space auto-aim · Wheel zoom · 1-6 quick chat', VW / 2, VH - 14); g.globalAlpha = 1; }
   // quick chat
-  const cx = VW - 36, cy = port ? 150 : 110; BTN.chat = { cx, cy, r: 22 };
-  g.fillStyle = '#0b0420'; g.beginPath(); g.arc(cx, cy + 3, 25, 0, TAU); g.fill(); g.fillStyle = INP.chatOpen ? '#ffd23a' : '#2e1870'; g.beginPath(); g.arc(cx, cy, 22, 0, TAU); g.fill(); g.strokeStyle = '#7dffef'; g.lineWidth = 2; g.stroke();
-  g.fillStyle = '#ffffff'; rr(g, cx - 11, cy - 9, 22, 15, 5); g.fill(); g.beginPath(); g.moveTo(cx - 4, cy + 5); g.lineTo(cx - 7, cy + 11); g.lineTo(cx + 2, cy + 5); g.fill();
+  const cx = VW - 36, cy = port ? 170 : 160; BTN.chat = { cx, cy, r: 22 };
+  actBtn(g, cx, cy, 20, '#7dffef', 0, INP.chatOpen, (x, y) => { g.fillStyle = '#ffffff'; rr(g, x - 10, y - 8, 20, 14, 5); g.fill(); g.beginPath(); g.moveTo(x - 4, y + 5); g.lineTo(x - 7, y + 10); g.lineTo(x + 2, y + 5); g.fill(); });
   BTN.chatOpts = [];
   if (INP.chatOpen) QC.forEach((q, i) => { const bx2 = cx - 70, by2 = cy + 36 + i * 44; BTN.chatOpts.push({ cx: bx2, cy: by2, r: 22, i, w: 110 });
     g.fillStyle = '#0b0420'; rr(g, bx2 - 63, by2 - 19, 126, 40, 16); g.fill(); g.fillStyle = '#ffffff'; rr(g, bx2 - 60, by2 - 18, 120, 34, 14); g.fill();
