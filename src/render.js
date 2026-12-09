@@ -325,7 +325,7 @@ function drawOverhead(g) {
       const col = e.type === 'crate' ? '#4dff9a' : teamCol(e);
       if (e.type === 'b') {
         g.font = '15px "Russo One", sans-serif'; g.textAlign = 'center'; g.lineWidth = 5; g.lineJoin = 'round'; g.strokeStyle = '#0b0420';
-        const nm = e.name + (e.decoy ? '' : ''); g.strokeText(nm, e.x, y0 - 8); g.fillStyle = col; g.fillText(nm, e.x, y0 - 8);
+        const nm = e.mate ? '♦ ' + e.name : e.name; g.strokeText(nm, e.x, y0 - 8); g.fillStyle = e.mate ? '#ffd23a' : col; g.fillText(nm, e.x, y0 - 8);
       }
       g.fillStyle = '#0b0420'; rr(g, x0 - 3, y0 - 3, w + 6, 16, 6); g.fill();
       const f = clamp(e.hp / e.maxHp, 0, 1);

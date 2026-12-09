@@ -828,7 +828,7 @@ R3.overlay = function (g) {
 };
 function overheadAt(g, e) {
   const w = e.type === 'b' ? 78 : 56, x0 = -w / 2, y0 = 0, col = e.type === 'crate' ? '#4dff9a' : teamCol(e);
-  if (e.type === 'b') { g.font = '15px "Russo One", sans-serif'; g.textAlign = 'center'; g.lineWidth = 5; g.lineJoin = 'round'; g.strokeStyle = '#0b0420'; g.strokeText(e.name, 0, y0 - 8); g.fillStyle = col; g.fillText(e.name, 0, y0 - 8); }
+  if (e.type === 'b') { g.font = '15px "Russo One", sans-serif'; g.textAlign = 'center'; g.lineWidth = 5; g.lineJoin = 'round'; g.strokeStyle = '#0b0420'; const nm = e.mate ? '♦ ' + e.name : e.name; g.strokeText(nm, 0, y0 - 8); g.fillStyle = e.mate ? '#ffd23a' : col; g.fillText(nm, 0, y0 - 8); }
   g.fillStyle = '#0b0420'; rr(g, x0 - 3, y0 - 3, w + 6, 16, 6); g.fill();
   const f = clamp(e.hp / e.maxHp, 0, 1), gr = g.createLinearGradient(x0, 0, x0 + w, 0); gr.addColorStop(0, mixHex(col, '#ffffff', 0.2)); gr.addColorStop(1, col);
   g.fillStyle = gr; rr(g, x0, y0, Math.max(4, w * f), 10, 4); g.fill();
@@ -882,14 +882,17 @@ function mkMenuScene(th) {
   const pad = new TH3.Mesh(new TH3.CylinderGeometry(0.85, 0.9, 0.08, 28), mToon(mixHex(th.line, '#ffffff', 0.35))); pad.position.y = 0.04; pad.receiveShadow = true; isl.add(pad);
   const ringM = new TH3.Mesh(new TH3.TorusGeometry(0.88, 0.035, 8, 48), mNeon(th.neon, 1.6)); ringM.rotation.x = Math.PI / 2; ringM.position.y = 0.09; isl.add(ringM); M.ring = ringM;
   const fern = fernGeo(th), fm = mToon('#ffffff', { vertexColors: true, emissive: new TH3.Color(th.bush[0]), emissiveIntensity: 0.08 });
-  [[-1.85, 0.75, 0.62], [-1.35, -1.25, 0.7], [1.6, -1.2, 0.72], [1.95, 0.7, 0.55]].forEach(([x, z, s], i) => isl.add(add(fern, fm, x, 0, z, s, i)));
+  [[-1.95, 0.8, 0.6], [-0.75, -1.8, 0.66], [2.05, -1.25, 0.62], [2.0, 0.8, 0.55]].forEach(([x, z, s], i) => isl.add(add(fern, fm, x, 0, z, s, i)));
   const cg = crystalGeo(th), cm = mToon('#ffffff', { vertexColors: true, flatShading: true, emissive: new TH3.Color(th.crys), emissiveIntensity: 0.35 });
-  isl.add(add(cg, cm, 1.35, 0, 1.15, 0.9, 0.5)); isl.add(add(cg, cm, -0.4, 0, -1.9, 0.7, 2));
-  const wg = wallGeos(th); isl.add(add(wg[2], toon, -1.7, 0, -1.6, 1.0, 0.4)); isl.add(add(wg[0][1], toon, 0.6, 0, -2.0, 0.75, 0.3));
+  isl.add(add(cg, cm, 0.95, 0, -1.95, 0.85, 0.5)); isl.add(add(cg, cm, -1.1, 0, -2.0, 0.65, 2));
+  const wg = wallGeos(th); isl.add(add(wg[2], toon, -2.0, 0, -1.35, 0.95, 0.4)); isl.add(add(wg[0][1], toon, -0.05, 0, -2.25, 0.7, 0.3));
   // mini islands drifting behind
   M.minis = [];
   [[-9, -1.5, -10, 1.3], [8.5, -3, -12, 1.6], [-6, 3.5, -18, 1.1], [12, 2.5, -20, 1.4], [-14, -4, -8, 1.0], [5, -6, -6, 0.8]].forEach(([x, y, z, s], i) => { const o = add(islandGeo(th, 1, 1.6, i + 20), toon, x, y, z, s, i, false); sc.add(o); M.minis.push([o, y, i]); });
   M.slot = new TH3.Group(); M.slot.position.y = 0.08; isl.add(M.slot);
+  // party slots either side of the hero
+  const padG = new TH3.CylinderGeometry(0.5, 0.55, 0.07, 24), padM = mToon(mixHex(th.line, '#ffffff', 0.25)), rg = new TH3.TorusGeometry(0.52, 0.028, 6, 40), rm = mNeon(th.neon, 1.1);
+  M.mslots = [-1, 1].map(sx => { const g = new TH3.Group(); g.position.set(sx * 1.5, 0.035, -0.5); g.rotation.y = -sx * 0.3; isl.add(g); const pad = new TH3.Mesh(padG, padM); pad.receiveShadow = true; g.add(pad); const r = new TH3.Mesh(rg, rm); r.rotation.x = Math.PI / 2; r.position.y = 0.045; g.add(r); const slot = new TH3.Group(); slot.position.y = 0.04; slot.scale.setScalar(0.9); g.add(slot); g.visible = false; return { g, slot, ring: r, cur: null }; });
   M.cam = new TH3.PerspectiveCamera(32, 1, 0.3, 1400);
   return M;
 }
@@ -898,15 +901,28 @@ R3.menu = function (o) {
   const th = THEMES[o.biome] || THEMES.hunt;
   if (!R3.ms || R3.ms.th !== th) { if (R3.ms) R3.ms.sc.traverse(x => { if (x.geometry && !Object.values(GEO).includes(x.geometry)) x.geometry.dispose(); }); R3.ms = mkMenuScene(th); }
   const M = R3.ms, t = o.t;
-  // pilot
+  // pilots are cached per slot; the cache never evicts one that's on stage
+  const get = (tag, d, pal) => {
+    const key = tag + '|' + d.id + '|' + pal.c1 + pal.c2 + (pal.holo ? 'h' : '');
+    let P = M.cache.get(key); if (P) { M.cache.delete(key); M.cache.set(key, P); return P; }
+    P = buildPilot(d, pal); P.rigS = 1.25; P.seed = 0.3; P.root.traverse(x => { if (x.isMesh && !x.userData.ink) x.castShadow = true; }); M.cache.set(key, P);
+    const live = new Set([M.cur, ...M.mslots.map(S => S.cur), P]);
+    for (const [k, v] of M.cache) { if (M.cache.size <= 9) break; if (!live.has(v)) { disposeView(v.root); M.cache.delete(k); } }
+    return P;
+  };
   let P = null;
   if (o.d) {
-    const key = o.d.id + '|' + o.pal.c1 + o.pal.c2 + (o.pal.holo ? 'h' : '');
-    P = M.cache.get(key); if (!P) { P = buildPilot(o.d, o.pal); P.rigS = 1.25; P.seed = 0.3; P.root.traverse(x => { if (x.isMesh && !x.userData.ink) x.castShadow = true; }); M.cache.set(key, P); if (M.cache.size > 6) { const k0 = M.cache.keys().next().value; const old = M.cache.get(k0); if (old !== M.cur) { disposeView(old.root); M.cache.delete(k0); } } }
+    P = get('h', o.d, o.pal);
     if (M.cur !== P) { if (M.cur) M.slot.remove(M.cur.root); M.slot.add(P.root); M.cur = P; }
     P.root.position.y = o.jump || 0; P.root.rotation.y = -Math.PI / 2 + 0.55 + Math.sin(t * 0.5) * 0.25 + (o.spin || 0);
     animPilot(P, t, 0, o.fire || 0, 0, 0, 0, null);
   } else if (M.cur) { M.slot.remove(M.cur.root); M.cur = null; }
+  M.mslots.forEach((S, i) => {
+    S.g.visible = !!o.slots; const m = o.slots && o.mates && o.mates[i]; const Q = m ? get('m' + i, m.d, m.pal) : null;
+    if (S.cur !== Q) { if (S.cur) S.slot.remove(S.cur.root); if (Q) S.slot.add(Q.root); S.cur = Q; }
+    S.ring.scale.setScalar(Q ? 1 : 0.85 + Math.sin(t * 3 + i) * 0.06);
+    if (Q) { Q.root.rotation.y = -Math.PI / 2 + 0.55 + Math.sin(t * 0.45 + i * 2) * 0.2; animPilot(Q, t + 1.7 * (i + 1), 0, 0, 0, 0, 0, null); }
+  });
   // world motion
   M.isl.position.y = Math.sin(t * 0.8) * 0.08; M.isl.rotation.y = Math.sin(t * 0.2) * 0.08; M.ring.rotation.z = t * 0.5;
   for (const [m, y, i] of M.minis) { m.position.y = y + Math.sin(t * 0.6 + i * 1.7) * 0.35; m.rotation.y += 0.002; }
@@ -919,5 +935,7 @@ R3.menu = function (o) {
   cam.clearViewOffset(); cam.setViewOffset(w, hgt, w / 2 - o.cx, hgt / 2 - (o.cy - o.h * 0.5), w, hgt); cam.updateProjectionMatrix();
   M.space.position.copy(cam.position);
   const rp = R3.rp, s0 = rp.scene, c0 = rp.camera; rp.scene = M.sc; rp.camera = cam; R3.comp.render(); rp.scene = s0; rp.camera = c0;
+  // screen spots above each party slot, for the name tags
+  if (o.slots) { const v = R3._v || (R3._v = new TH3.Vector3()); o.out = M.mslots.map(S => { S.g.getWorldPosition(v); v.y += S.cur ? 1.4 : 0.75; v.project(cam); return { x: (v.x + 1) / 2 * w, y: (1 - v.y) / 2 * hgt }; }); }
   return true;
 };

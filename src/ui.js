@@ -62,10 +62,33 @@ const UI = {
       case 'buyOD': { const p = SAVE.pilot(this.sel); if (p.lvl < OD_LVL) return this.deny(`Reach Power ${OD_LVL} first`); if (s.flux < OD_COST) return this.deny('Not enough Flux'); s.flux -= OD_COST; p.od = 1; SAVE.save(); AU.play('od'); this.toast('Overdrive installed!'); this.pilot(this.sel); break; }
       case 'skin': { const p = SAVE.pilot(this.sel), i = +v; if (p.skins.includes(i)) { p.skin = i; SAVE.save(); this.pilot(this.sel); } else { const c = SKINS[i].p; if (s.prisms >= c) { s.prisms -= c; p.skins.push(i); p.skin = i; SAVE.save(); AU.play('reveal', 2); this.toast(`${SKINS[i].n} ${BY_ID[this.sel].name} unlocked`); this.pilot(this.sel); } else this.deny('Not enough Prisms'); } break; }
       case 'modes': this.modes(); break;
-      case 'mode': s.mode = v; SAVE.save(); this.home(); break;
+      case 'mode': if (!SOC.isLeader()) { this.deny('The party leader picks the mode'); this.home(); break; } s.mode = v; SAVE.save(); NET.lobbyPresence(); this.home(); break;
       case 'play': this.play(); break;
       case 'online': this.online(); break;
-      case 'joinArena': this.joinOnline(v); break;
+      case 'joinArena': if (SOC.members().length > 1) SOC.launch(v); else this.joinOnline(v); break;
+      // ----- social -----
+      case 'pCreate': SOC.create(); break;
+      case 'pJoin': { const i = document.getElementById('jcode'); if (i && SOC.join(i.value)) i.value = ''; break; }
+      case 'pJoinU': this.closeModal(); SOC.joinOf(v); break;
+      case 'pLeave': SOC.leave(); break;
+      case 'joinMatch': this.closeModal(); if (SOC.members().length > 1) SOC.launch(v); else this.joinOnline(v); break;
+      case 'inviteU': SOC.invite(v); break;
+      case 'kick': this.closeModal(); SOC.kick(v); break;
+      case 'ready': SOC.setReady(!SOC.ready); break;
+      case 'readyHome': SOC.setReady(1); this.home(); break;
+      case 'invOk': SOC.acceptInvite(v); break;
+      case 'invNo': SOC.dropInvite(v); break;
+      case 'prof': if (v && v !== SOC.uid()) this.profile(v); break;
+      case 'friend': SOC.toggleFriend(v); this.profile(v); if (this.scr === 'online') this.online(true); break;
+      case 'block': SOC.toggleBlock(v); this.profile(v); if (this.scr === 'online') this.online(true); break;
+      case 'stab': SOC.stab = v; this.online(); break;
+      case 'copyCode': { const c = SOC.code; const done = () => this.toast(`Code ${c} copied. Friends join from Online → Party.`); try { navigator.clipboard.writeText(c).then(done, () => this.toast(`Party code: ${c}`)); } catch (e) { this.toast(`Party code: ${c}`); } break; }
+      case 'chatT': SOC.open ? SOC.closeChat() : SOC.openChat(); break;
+      case 'chatX': SOC.closeChat(); break;
+      case 'openChatP': SOC.openChat('p'); break;
+      case 'ctab': SOC.tab = v; SOC.unread[v] = 0; SOC.renderChat(); SOC.badge(); break;
+      case 'csend': { const i = document.getElementById('cin'); if (i && SOC.send(SOC.tab, i.value)) i.value = ''; break; }
+      case 'cq': SOC.send(SOC.tab, QUICK[+v] || 'GG!'); break;
       case 'rejoin': if (NET.lastArena && NET.status === 'online') this.joinOnline(NET.lastArena); else this.online(); break;
       case 'shop': this.shop(); break;
       case 'buy': this.buyShop(+v); break;
@@ -105,7 +128,7 @@ const UI = {
   modal(html) { let m = document.getElementById('modal'); if (!m) { m = document.createElement('div'); m.id = 'modal'; this.el.appendChild(m); } m.innerHTML = `<div class="mbox pan">${html}</div>`; m.style.display = 'flex'; },
   closeModal() { const m = document.getElementById('modal'); if (m) m.style.display = 'none'; },
   set(html, scr) {
-    this.scr = scr; this.el.innerHTML = html; this.el.className = 'scr-' + scr; this.paintPortraits(); this.showT = 0; navI = 0;
+    this.scr = scr; this.el.innerHTML = html; this.el.className = 'scr-' + scr; this.paintPortraits(); this.showT = 0; navI = 0; SOC.ui();
     const s = SAVE.d, prev = this.prevCur || {};
     for (const k of ['flux', 'cores', 'signal', 'prisms']) { if (prev[k] != null && prev[k] !== s[k]) { const el = document.getElementById('cur-' + k); if (el) { el.classList.add('bump'); AU.play('coin', 1 + Math.random() * 0.2); } } prev[k] = s[k]; }
     this.prevCur = prev;
@@ -117,6 +140,7 @@ const UI = {
     if (anchor) { const r = anchor.getBoundingClientRect(); b.style.position = 'fixed'; b.style.left = (r.left + r.width / 2) + 'px'; b.style.top = Math.max(10, r.top - 30) + 'px'; }
     wrap.querySelectorAll('.bubble').forEach(x => x.remove()); wrap.appendChild(b); setTimeout(() => b.remove(), 2200);
   },
+  placeMates(out) { for (let i = 0; i < 2; i++) { const el = document.getElementById('mate' + i); if (el && out[i]) el.style.transform = `translate(${out[i].x.toFixed(1)}px,${out[i].y.toFixed(1)}px)`; } },
   canvasTap(x, y) {
     if (this.scr === 'home' && this.sc && Math.abs(x - this.sc.cx) < 110 * this.sc.s && y < this.sc.cy + 30 && y > this.sc.cy - 260 * this.sc.s) {
       const d = BY_ID[SAVE.d.sel]; this.emo = { t0: performance.now() / 1000, d }; AU.play('super');
@@ -220,15 +244,33 @@ const UI = {
       </div>
       <div class="bottom">
         <button class="pods pan slideU ${nPods ? 'has' : ''}" data-a="pods">${ico('pod')}<span><b>${nPods}</b> Nova Pods</span></button>
-        <div class="playbox slideU" style="--i:2">
-          <button class="modebtn pan" data-a="modes" style="--c:${md.c}"><span class="mico">${modeIco(s.mode)}</span><span><small>Mode</small><b>${md.n}</b></span></button>
-          <button class="btn play" data-a="play">PLAY</button>
-        </div>
+        <div class="playbox slideU" style="--i:2">${playBox()}</div>
       </div>
-      <div class="netpill" data-a="online">${netPill()}</div>${dropPill()}${questPanel()}<div class="taphint">Tap your pilot!</div><div id="bubwrap"></div>`, 'home');
+      <div class="netrow">${netRow()}</div><div id="mates">${matesHtml()}</div>${dropPill()}${questPanel()}<div class="taphint">Tap your pilot!</div><div id="bubwrap"></div>`, 'home');
+    this.hpSig = this.partySig(); NET.lobbyPresence();
     AU.music('menu');
   },
-  netChanged() { const n = document.querySelector('.netpill'); if (n) n.innerHTML = netPill(); if (this.scr === 'online') this.online(true); },
+  netChanged() { this.partyChanged(); },
+  partySig() { return JSON.stringify([NET.status, NET.lobbyPeers.length, SOC.code, SOC.ready, SOC.mSig, SAVE.d.mode]); },
+  // live party / presence refresh without re-running the screen's entrance animations
+  partyChanged() {
+    if (this.scr === 'home') {
+      const sig = this.partySig();
+      if (sig !== this.hpSig) { this.hpSig = sig; const r = document.querySelector('.netrow'); if (r) r.innerHTML = netRow(); const m = document.getElementById('mates'); if (m) m.innerHTML = matesHtml(); const p = document.querySelector('.playbox'); if (p) p.innerHTML = playBox(); }
+    }
+    if (this.scr === 'online') this.online(true);
+    SOC.ui();
+  },
+  // ---------- PLAYER PROFILE ----------
+  profile(u) {
+    const P = SOC.info(u); if (!P) return;
+    const b = BRAWLERS[clamp(P.b | 0, 0, BRAWLERS.length - 1)], on = P.on !== false, fr = SOC.isFriend(u), bl = SOC.blocked(u), M = SOC.members(), inMine = M.some(m => m.u === u), lead = SOC.isLeader(), rk = rankOf((P.g | 0) / 10);
+    const canJoin = on && fr && P.pt && P.pt !== SOC.code && SOC.partyOf(P) < PARTY_MAX, jm = on && fr ? SOC.matchOf(P) : '';
+    this.modal(`<div class="profc"><canvas data-p="${b.id}" data-s="${clamp(P.sk | 0, 0, SKINS.length - 1)}" width="120" height="120"></canvas><div class="pcol"><h2>${esc(String(P.nm).slice(0, 16))}</h2><span class="glory">◆ ${fmt(P.g | 0)} Glory · <span style="color:${rk[2]}">${rk[1]}</span></span><span class="mut">${P.w != null ? `${P.w | 0} wins · ` : ''}Playing ${esc(b.name)}</span><span class="pst ${on ? 'ok' : ''}"><i class="dot ${on ? 'on' : 'off'}"></i>${SOC.status(on ? P : null)}</span></div></div>
+      ${on && !bl ? `<div class="row">${!inMine ? `<button class="btn sm" data-a="inviteU" data-v="${esc(u)}" ${lead ? '' : 'disabled'}>Invite to party</button>` : ''}${canJoin ? `<button class="btn green sm" data-a="pJoinU" data-v="${esc(u)}">Join their party</button>` : ''}${inMine && lead ? `<button class="btn red sm" data-a="kick" data-v="${esc(u)}">Remove from party</button>` : ''}${jm ? `<button class="btn gold sm" data-a="joinMatch" data-v="${esc(jm)}">Join their match</button>` : ''}</div>` : ''}
+      <div class="row"><button class="btn ${fr ? 'ghost' : 'gold'} sm" data-a="friend" data-v="${esc(u)}">${fr ? 'Remove friend' : '★ Add friend'}</button><button class="btn ghost sm" data-a="block" data-v="${esc(u)}">${bl ? 'Unblock' : 'Block'}</button><button class="btn ghost sm" data-a="closeModal">Close</button></div>`);
+    this.paintPortraits();
+  },
   // ---------- PILOTS ----------
   pilots() {
     const s = SAVE.d;
@@ -313,6 +355,7 @@ const UI = {
     return { def: d, lvl: p.lvl, skin: p.skin, lo: { tech: p.tech, trait: p.trait, mods: p.mods, od: p.od }, name: s.name, glory: p.g, tier: s.raidTier || 0, tip: s.games < 4 ? s.games : -1 };
   },
   play() {
+    if (SOC.launch()) return;
     const s = SAVE.d; const mi = s.mapI[s.mode] || 0;
     const cfg = Object.assign(this.cfgFor(), { mode: s.mode, mapIdx: mi });
     this.launch(cfg);
@@ -320,7 +363,7 @@ const UI = {
   launch(cfg) {
     this.wipe();
     this.set(`<div class="loading"><div class="ring"></div><b>${MODES[cfg.mode].n}</b><span class="mut">${cfg.net ? 'Linking to arena…' : 'Warping to arena…'}</span></div>`, 'loading');
-    setTimeout(() => { this.el.innerHTML = ''; this.el.className = 'scr-game'; this.scr = 'game'; startMatch(cfg); }, 450);
+    setTimeout(() => { this.el.innerHTML = ''; this.el.className = 'scr-game'; this.scr = 'game'; SOC.ui(); startMatch(cfg); NET.lobbyPresence(); }, 450);
   },
   confirmExit() {
     if (!G.on || G.over) return;
@@ -334,7 +377,7 @@ const UI = {
   results() {
     if (this.scr === 'results') return;
     const s = SAVE.d, me = G.me, r = G.result || { res: 'lose' }, p = SAVE.pilot(me.def.id), mode = G.mode;
-    G.on = false; if (G.net) NET.leave();
+    G.on = false; if (G.net) NET.leave(); else NET.lobbyPresence();
     let dg = 0, flux = 0, xp = 0, pods = 0; this.mx = null;
     if (mode !== 'practice') {
       const g = p.g;
@@ -372,7 +415,7 @@ const UI = {
       <div class="rxtra">${this.rx && this.rx.streak > 1 ? `<span class="streak pop">🔥 ${this.rx.streak} win streak${this.rx.stB ? ` · +${this.rx.stB} bonus Glory` : ''}</span>` : ''}${this.rx ? `<span class="meter pop" title="Win 2 matches to earn a Nova Pod">Pod meter <i class="${this.rx.meter >= 1 ? 'on' : ''}"></i><i></i></span>` : ''}</div>` : ''}
       ${mode !== 'practice' && this.mx ? mastResult(this.mx) : ''}
       ${(mode !== 'practice' && this.qm ? this.qm : []).map(t => `<div class="quest-done pop">Mission complete: ${esc(t)}!</div>`).join('')}
-      <div class="row"><button class="btn ghost" data-a="home">Base</button>${G.cfg && G.cfg.net ? `<button class="btn ghost" data-a="online">Arenas</button><button class="btn play sm2" data-a="rejoin">Play again</button>` : `<button class="btn play sm2" data-a="again">Play again</button>`}</div></div>`, 'results');
+      <div class="row"><button class="btn ghost" data-a="home">Base</button>${G.cfg && G.cfg.net && SOC.members().length > 1 ? (SOC.isLeader() ? `<button class="btn ghost" data-a="online">Party</button><button class="btn play sm2" data-a="play">Play again</button>` : `<button class="btn green sm2" data-a="readyHome">Ready for another</button>`) : G.cfg && G.cfg.net ? `<button class="btn ghost" data-a="online">Arenas</button><button class="btn play sm2" data-a="rejoin">Play again</button>` : `<button class="btn play sm2" data-a="again">Play again</button>`}</div></div>`, 'results');
     AU.music('menu'); this.confT = r.res === 'win' ? 4 : 0; this.countUp();
     if (this.mx && this.mx.ups.length) { const mx = this.mx; setTimeout(() => { if (this.scr === 'results') { AU.play('upgrade'); this.celebrate(mx.id, MASTERY[mastTier(SAVE.pilot(mx.id).m)][1], 'Mastery tier reached!'); } }, 1900); }
   },
@@ -382,24 +425,57 @@ const UI = {
   },
   // ---------- ONLINE ----------
   online(quiet) {
-    const st = NET.status, c = NET.arenaCounts(), peers = NET.lobbyPeers;
-    // live refresh: only when something visible changed, and without replaying the entrance animations
-    const sig = JSON.stringify([st, NET.code, c, peers.map(p => p.presence ? [p.presence.nm, p.presence.b, p.presence.a, p.isMe] : 0)]);
-    if (quiet) { if (sig === this.onlSig) return; const ae = document.activeElement; if (ae && (ae.id === 'nm' || ae.id === 'pcode')) return; }
+    const st = NET.status, c = NET.arenaCounts(), M = SOC.members(), inP = M.length > 1, lead = !inP || M[0].me, d = SOC.lists(), on = st === 'online';
+    const others = SOC.others().filter(p => !SOC.blocked(p.presence.u));
+    // live refresh: only when something visible changed, and never while typing
+    const sig = JSON.stringify([st, NET.code, c, SOC.stab, SOC.code, SOC.ready, SOC.mSig, others.map(p => { const P = p.presence; return [P.u, P.nm, P.b, P.sk, P.s, P.pt, P.a, P.g]; }), d.friends.length, d.blocked.length, d.recent.length]);
+    if (quiet) { if (sig === this.onlSig) return; const ae = document.activeElement; if (ae && ae.tagName === 'INPUT' && this.el.contains(ae)) return; }
     this.onlSig = sig;
+    const pg = this.el.querySelector('.page'), sy = quiet && pg ? pg.scrollTop : 0, lst = this.el.querySelector('.plist'), ly = quiet && lst ? lst.scrollTop : 0;
+    const B = i => BRAWLERS[clamp(i | 0, 0, BRAWLERS.length - 1)];
+    const msub = m => (m.s | 0) ? 'In a match' : m === M[0] ? 'Leader' : m.rd ? '✔ Ready' : 'Not ready';
+    // ---- party card ----
+    const party = !SOC.code ? `<div class="party pan slideL"><h3>${ico('party')}Party</h3><p class="mut small">Team up with up to 2 friends. You queue together and always play on the same team.</p>
+        <div class="row"><button class="btn green" data-a="pCreate" ${on ? '' : 'disabled'}>Create party</button><span class="mut small">or</span><input id="jcode" maxlength="8" placeholder="Party code" aria-label="Party code" autocomplete="off"><button class="btn sm" data-a="pJoin" ${on ? '' : 'disabled'}>Join</button></div></div>`
+      : `<div class="party pan on slideL"><div class="phd"><h3>${ico('party')}Party</h3><button class="codechip" data-a="copyCode" title="Copy the party code">${esc(SOC.code)}<small>copy</small></button></div>
+        <div class="pmem">${[0, 1, 2].map(i => { const m = M[i]; if (!m) return `<button class="pm empty" data-a="stab" data-v="on"><span>+</span><small>Invite a pilot</small></button>`; return `<div class="pm${m.me ? ' me' : ''}"${m.me ? '' : ` data-a="prof" data-v="${esc(m.u)}"`}><canvas data-p="${B(m.b).id}" data-s="${clamp(m.sk | 0, 0, SKINS.length - 1)}" width="72" height="72"></canvas>${i === 0 ? CROWN : ''}<b>${esc(String(m.nm).slice(0, 16))}</b><span class="${i === 0 || m.rd ? 'ok' : ''}">${m.me && i ? (SOC.ready ? '✔ Ready' : 'Not ready') : msub(m)}</span>${M[0].me && !m.me ? `<button class="kick" data-a="kick" data-v="${esc(m.u)}" aria-label="Remove ${esc(m.nm)}">✕</button>` : ''}</div>`; }).join('')}</div>
+        <div class="row prow2"><span class="pmode" style="--c:${MODES[SOC.mode()].c}"><span class="mico">${modeIco(SOC.mode())}</span><span><small>${lead ? 'Mode' : 'Leader picks'}</small><b>${MODES[SOC.mode()].n}</b></span></span>
+          ${lead ? (inP ? `<button class="btn play sm2" data-a="play">Play</button>` : `<span class="mut small">Invite pilots from the list. They join you here.</span>`) : `<button class="btn ${SOC.ready ? 'ghost' : 'green'}" data-a="ready">${SOC.ready ? 'Cancel ready' : 'Ready'}</button>`}
+          <span class="grow"></span><button class="btn ghost sm" data-a="openChatP">Chat</button><button class="btn red sm" data-a="pLeave">Leave</button></div></div>`;
+    // ---- arenas ----
     const arenas = ONLINE_MODES.map((m, i) => `<div class="arena pan pop" style="--i:${i};--c:${MODES[m].c}"><span class="mico big">${modeIco(m)}</span><div><b>${MODES[m].n}</b><p>${MODES[m].d}</p>
-      <div class="slots">${[1, 2, 3].map(i => { const n = NET.aname(m, i), k = c[n] || 0; const cap = NET.cap(m); return `<button class="btn sm ${k ? '' : 'ghost'}" data-a="joinArena" data-v="${n}" ${st === 'online' && k < cap ? '' : 'disabled'}>${m === 'raid' ? 'Squad' : 'Arena'} ${i} · ${k}/${cap}</button>`; }).join('')}</div></div></div>`).join('');
-    const list = peers.filter(p => p.presence && p.presence.nm).slice(0, 30).map(p => { const b = BRAWLERS[p.presence.b | 0] || BRAWLERS[0]; return `<div class="peer"><canvas data-p="${b.id}" width="36" height="36"></canvas><b>${esc(String(p.presence.nm).slice(0, 16))}${p.isMe ? ' <span class="chip">you</span>' : ''}</b><span class="mut">${p.presence.a ? esc(NET.label(p.presence.a)) : 'in base'}</span></div>`; }).join('');
-    this.set(`${this.bar()}<div class="page"><div class="phead"><button class="btn ghost sm" data-a="home">← Back</button><h1>Online arenas</h1></div>
-      <div class="onl">
-        <div class="arenas">${st === 'online' ? '' : `<div class="warn">${st === 'connecting' ? 'Connecting to the multiplayer relay… (if this takes long, your network may block it; offline modes still work)' : 'Live play can\'t start in this view. Offline modes still work.'}</div>`}${arenas}
-        <p class="mut small">Arenas are live 3v3s and Titan squads are 3-pilot co-op raids. Real pilots take seats first and bots fill the rest; if your link drops you rejoin by yourself. Progress and rewards count just like offline.</p></div>
-        <div class="peers pan"><h3>Pilots online <span class="mut">${peers.length}</span></h3>${list || '<p class="mut">Nobody else is here yet. Share the page link with a friend.</p>'}
-          <h3>Callsign</h3><div class="row"><input id="nm" maxlength="16" value="${esc(SAVE.d.name)}" aria-label="Callsign"><button class="btn sm" data-a="saveName">Save</button></div>
-          <h3>Private squad</h3><div class="row"><input id="pcode" maxlength="12" placeholder="Any code" value="${esc(NET.code)}" aria-label="Private squad code"><button class="btn sm" data-a="setCode">${NET.code ? 'Change' : 'Use'}</button></div>
-          <p class="mut small">${NET.code ? `Private arenas for code <b>${esc(NET.code)}</b>. Clear it to go back to public arenas.` : 'Friends who enter the same code get their own private arenas, on any device.'}</p></div>
+      <div class="slots">${[1, 2, 3].map(i => { const n = NET.aname(m, i), k = c[n] || 0; const cap = NET.cap(m); return `<button class="btn sm ${k ? '' : 'ghost'}" data-a="joinArena" data-v="${n}" ${on && k + (inP ? M.length : 1) <= cap && lead ? '' : 'disabled'}>${m === 'raid' ? 'Squad' : 'Arena'} ${i} · ${k}/${cap}</button>`; }).join('')}</div></div></div>`).join('');
+    // ---- people ----
+    const row = (P, live) => {
+      const fr = SOC.isFriend(P.u), inMine = M.some(m => m.u === P.u), canJoin = live && fr && P.pt && P.pt !== SOC.code && SOC.partyOf(P) < PARTY_MAX;
+      let btn = '';
+      const jm = live && fr && !inMine ? SOC.matchOf(P) : '';
+      if (inMine) btn = '<span class="chip gold">Party</span>';
+      else if (jm && lead) btn = `<button class="btn gold sm" data-a="joinMatch" data-v="${esc(jm)}">Join match</button>`;
+      else if (live && on) btn = canJoin ? `<button class="btn green sm" data-a="pJoinU" data-v="${esc(P.u)}">Join</button>` : `<button class="btn sm" data-a="inviteU" data-v="${esc(P.u)}" ${lead && M.length < PARTY_MAX ? '' : 'disabled'}>Invite</button>`;
+      return `<div class="prow${live ? '' : ' off'}" data-a="prof" data-v="${esc(P.u)}" data-n="${esc(String(P.nm).toLowerCase())}"><canvas data-p="${B(P.b).id}" data-s="${clamp(P.sk | 0, 0, SKINS.length - 1)}" width="44" height="44"></canvas><div class="pi"><b>${esc(String(P.nm).slice(0, 16))}${fr ? ' <i class="fstar">★</i>' : ''}</b><span class="${live && !(P.s | 0) ? 'ok' : ''}">${SOC.status(live ? P : null)}</span></div>${P.g != null ? `<span class="glory">◆ ${fmt(P.g | 0)}</span>` : ''}${btn}</div>`;
+    };
+    const live = u => SOC.byUid(u);
+    let rows = '', empty = '';
+    if (SOC.stab === 'fr') { const L = d.friends.map(f => { const p = live(f.u); return p ? Object.assign({ on: true }, p.presence) : { u: f.u, nm: f.n, b: f.b, sk: f.sk, g: f.g, on: false }; }).sort((a, b) => (b.on - a.on) || String(a.nm).localeCompare(String(b.nm))); rows = L.map(P => row(P, P.on)).join(''); empty = 'No friends yet. Tap any pilot and choose ★ Add friend.'; }
+    else if (SOC.stab === 'rc') { rows = d.recent.filter(r => !SOC.blocked(r.u)).map(r => { const p = live(r.u); return p ? row(p.presence, true) : row({ u: r.u, nm: r.n, b: r.b, sk: r.sk }, false); }).join(''); empty = 'Pilots you meet in online matches show up here.'; }
+    else { const L = others.slice().sort((a, b) => (SOC.isFriend(b.presence.u) - SOC.isFriend(a.presence.u)) || ((a.presence.s | 0) - (b.presence.s | 0)) || ((b.presence.g | 0) - (a.presence.g | 0))).slice(0, 80); rows = L.map(p => row(p.presence, true)).join(''); empty = on ? 'Nobody else is here right now. Share the game link or a party code with a friend.' : 'Connect to see who is online.'; }
+    const fOn = d.friends.filter(f => live(f.u)).length, nIn = others.filter(p => !(p.presence.s | 0)).length;
+    this.set(`${this.bar()}<div class="page"><div class="phead"><button class="btn ghost sm" data-a="home">← Back</button><h1>Online</h1><span class="netpill2">${netPill()}${on ? ` <span class="mut">· ${nIn} in base · ${others.length - nIn} playing</span>` : ''}</span></div>
+      ${on ? '' : `<div class="warn">${st === 'connecting' ? 'Connecting to the multiplayer relay… (if this takes long, your network may block it; offline modes still work)' : 'Live play can\'t start in this view. Offline modes still work.'}</div>`}
+      <div class="onl"><div class="lcol">${party}<h3 class="ah">Arenas</h3><div class="arenas">${arenas}</div>
+        <p class="mut small">Live 3v3 arenas and 3-pilot Titan squads. Real pilots take seats first and bots fill the rest. With a party, the leader's Play button finds an arena with room for everyone.</p></div>
+        <div class="people pan slideR"><div class="stabs"><button class="${SOC.stab === 'on' ? 'on' : ''}" data-a="stab" data-v="on">Online <i>${others.length}</i></button><button class="${SOC.stab === 'fr' ? 'on' : ''}" data-a="stab" data-v="fr">Friends <i>${fOn}/${d.friends.length}</i></button><button class="${SOC.stab === 'rc' ? 'on' : ''}" data-a="stab" data-v="rc">Recent</button></div>
+          <input id="psearch" placeholder="Search pilots" aria-label="Search pilots" autocomplete="off">
+          <div class="plist">${rows || `<p class="mut cempty">${empty}</p>`}</div>
+          <details class="more"><summary>Callsign &amp; private arenas</summary>
+            <div class="row"><input id="nm" maxlength="16" value="${esc(SAVE.d.name)}" aria-label="Callsign"><button class="btn sm" data-a="saveName">Save</button></div>
+            <div class="row"><input id="pcode" maxlength="12" placeholder="Private arena code" value="${esc(NET.code)}" aria-label="Private arena code"><button class="btn sm" data-a="setCode">${NET.code ? 'Change' : 'Use'}</button></div>
+            <p class="mut small">${NET.code ? `Private arenas for code <b>${esc(NET.code)}</b>. Clear it to go back to public arenas.` : 'Friends who enter the same code get their own private arenas, on any device.'}</p></details></div>
       </div></div>`, 'online');
-    if (quiet) this.el.querySelectorAll('.pop').forEach(e => e.classList.remove('pop'));
+    if (quiet) { this.el.querySelectorAll('.pop,.slideL,.slideR').forEach(e => e.classList.remove('pop', 'slideL', 'slideR')); const pg2 = this.el.querySelector('.page'); if (pg2) pg2.scrollTop = sy; const l2 = this.el.querySelector('.plist'); if (l2) l2.scrollTop = ly; }
+    const si = document.getElementById('psearch'); if (si) { si.value = this.psq || ''; const f = () => { this.psq = si.value; const q = si.value.trim().toLowerCase(); this.el.querySelectorAll('.prow').forEach(r => r.style.display = !q || r.dataset.n.includes(q) ? '' : 'none'); }; si.addEventListener('input', f); f(); }
+    const jc = document.getElementById('jcode'); if (jc) jc.addEventListener('keydown', e => { if (e.key === 'Enter') this.act('pJoin'); });
   },
   async joinOnline(name) {
     const mode = name.split('-')[1];
@@ -407,7 +483,7 @@ const UI = {
     const ok = await NET.join(mode, name);
     if (!ok) { this.toast('Could not join the arena', 1); this.online(); return; }
     const cfg = Object.assign(this.cfgFor(), { mode, mapIdx: 0, seed: 101 + ONLINE_MODES.indexOf(mode), net: { name } });
-    this.el.innerHTML = ''; this.el.className = 'scr-game'; this.scr = 'game'; startMatch(cfg);
+    this.el.innerHTML = ''; this.el.className = 'scr-game'; this.scr = 'game'; SOC.ui(); startMatch(cfg); NET.lobbyPresence();
   },
   // ---------- SHOP ----------
   shopItems() {
@@ -466,6 +542,7 @@ const UI = {
       <label class="fl">Callsign<div class="row"><input id="nm" maxlength="16" value="${esc(s.name)}"><button class="btn sm" data-a="saveName">Save</button></div></label>
       <label class="fl">Effects volume<input type="range" id="vs" min="0" max="1" step="0.05" value="${s.vol.sfx}"></label>
       <label class="fl">Music volume<input type="range" id="vm" min="0" max="1" step="0.05" value="${s.vol.mus}"></label>
+      <label class="chk"><input type="checkbox" id="chatg" ${s.chatG !== 0 ? 'checked' : ''}> Show global chat from other pilots</label>
       <div class="statsum"><span class="pan">Matches <b>${s.games}</b></span><span class="pan">Wins <b>${s.wins}</b></span><span class="pan">Pilots <b>${BRAWLERS.filter(b => SAVE.own(b.id)).length}/${BRAWLERS.length}</b></span></div>
       <h3>Controls</h3><p class="mut">Desktop: WASD or arrows to move, mouse to aim, click to attack, Space to auto-aim, E or right-click to aim and release a Super, Q for Tech, F for Overdrive, Esc to leave. Touch: left stick moves; drag the right stick to aim and release to fire, or tap it to auto-aim; drag the star for Supers.</p>
       <h3>Account</h3>${ACCT.user ? `<div class="acctrow pan"><b>${esc(ACCT.user)}</b><span class="mut" id="syncst">${this.syncText()}</span><button class="btn ghost sm" data-a="logout">Log out</button></div>` : `<div class="acctrow pan"><span>Playing as guest. Progress is saved in this browser only.</span><button class="btn green sm" data-a="toAcct">Create account</button></div>`}
@@ -473,6 +550,7 @@ const UI = {
       <button class="btn red sm" data-a="reset">Reset progress</button></div>`, 'settings');
     const bind = (id, k) => { const el = document.getElementById(id); el.addEventListener('input', () => { s.vol[k] = +el.value; AU.vol = s.vol; AU.setVol(); SAVE.save(); }); };
     bind('vs', 'sfx'); bind('vm', 'mus');
+    const cg = document.getElementById('chatg'); cg.addEventListener('change', () => { s.chatG = cg.checked ? 1 : 0; if (!s.chatG) SOC.unread.g = 0; SAVE.save(); SOC.badge(); });
   },
   // ---------- NOVA PODS ----------
   openPods() {
@@ -524,8 +602,11 @@ const UI = {
     const portrait = VH > VW;
     const cx = this.scr === 'title' ? VW / 2 : portrait ? VW / 2 : VW * 0.5, cy = this.scr === 'title' ? VH * 0.82 : portrait ? VH * 0.56 : VH * 0.7;
     const sc = Math.min(VW, VH) / (this.scr === 'title' ? 260 : 200);
+    // party mates stand beside you (and empty invite slots when online)
+    const slots = this.scr === 'home' && NET.status === 'online';
+    const mates = slots ? SOC.members().filter(m => !m.me).slice(0, 2).map(m => { const md = BRAWLERS[clamp(m.b | 0, 0, BRAWLERS.length - 1)]; return { d: md, pal: palOf(md, clamp(m.sk | 0, 0, SKINS.length - 1)) }; }) : null;
     if (in3) {
-      const h = this.scr === 'title' ? VH * 0.3 : portrait ? Math.min(VH * 0.25, VW * 0.55) : VH * 0.5, fy = this.scr === 'title' ? VH * 0.86 : portrait ? VH * 0.62 : VH * 0.8;
+      const h = this.scr === 'title' ? VH * 0.3 : portrait ? Math.min(VH * 0.25, VW * (slots ? 0.42 : 0.55)) : VH * (slots ? 0.44 : 0.5), fy = this.scr === 'title' ? VH * 0.86 : portrait ? VH * 0.62 : VH * 0.8;
       this.sc = { cx, cy: fy, s: h / 125 };
       // tap emote: hop + spin, then a blaster volley
       let jump = 0, spin = 0, fire = 0; const E = this.emo;
@@ -537,7 +618,8 @@ const UI = {
         if (et > 2) this.emo = null;
         if (et < 0.6 && et + dt >= 0.6) { ring(cx, fy, '#ffffff', h * 0.5, 0.4, 6); AU.play('explode', 0.5, 0.4); }
       }
-      R3.menu({ t, d, pal, cx, cy: fy, h, jump, spin, fire, biome });
+      const o = { t, d, pal, cx, cy: fy, h, jump, spin, fire, biome, slots, mates };
+      R3.menu(o); if (slots && o.out) this.placeMates(o.out);
       drawParts(g, 1); return;
     }
     // pedestal
@@ -565,6 +647,13 @@ const UI = {
     g.scale(sc * 1.25 * flipX, sc * 1.25); g.translate(0, -6 + jy);
     drawFigure(g, d, pal, aim, t, 0, { fire });
     g.restore();
+    if (slots) {
+      const ms = sc * 0.8, off = Math.min(VW * 0.26, 140 * sc);
+      const out = [-1, 1].map((sx, i) => { const x = cx + sx * off, y = cy - 14 * sc, m = mates[i]; g.fillStyle = 'rgba(0,0,0,0.35)'; g.beginPath(); g.ellipse(x, y + 4, 40 * ms, 11 * ms, 0, 0, TAU); g.fill();
+        if (m) { g.save(); g.translate(x, y); g.scale(ms * (sx < 0 ? 1 : -1), ms); drawFigure(g, m.d, m.pal, -0.3, t + i * 1.3, 0, {}); g.restore(); }
+        return { x, y: m ? y - 108 * ms : y - 40 * ms }; });
+      this.placeMates(out);
+    }
     drawParts(g, 1);
   },
 };
@@ -634,6 +723,24 @@ function roadClaimable() { const s = SAVE.d, g = SAVE.glory(); return ROAD.filte
 function rewTxt(r) { return r.k === 'pod' ? `${POD[r.r].n} Pod` : `${r.v} ${{ flux: 'Flux', cores: 'Cores', signal: 'Signal', prisms: 'Prisms' }[r.k]}`; }
 function rewIco(r) { return `<span class="ri" style="--c:${r.k === 'pod' ? POD[r.r].c : ''}">${ico(r.k)}</span>`; }
 let navI = 0; function navBtn(a, n, ic, badge) { return `<button class="nav pan slideL" style="--i:${navI++ % 5}" data-a="${a}"><span class="icw">${ico(ic)}</span><span>${n}</span>${badge ? `<i class="badge">${badge}</i>` : ''}</button>`; }
+function netRow() {
+  const on = NET.status === 'online', n = SOC.code ? SOC.members().length : 0;
+  return `<button class="netpill" data-a="online">${netPill()}</button>${on ? (SOC.code ? `<button class="ppill on" data-a="online">${ico('party')}<b>Party</b><span>${Math.min(n, PARTY_MAX)}/${PARTY_MAX}</span></button>` : `<button class="ppill" data-a="pCreate">${ico('party')}<b>Create party</b></button>`) : ''}`;
+}
+// party mates beside your pilot (positions are set every frame by the menu renderer)
+function matesHtml() {
+  if (NET.status !== 'online') return '';
+  const M = SOC.members(), o = M.filter(m => !m.me);
+  return [0, 1].map(i => { const m = o[i]; return `<div class="mate" id="mate${i}">${m ? `<button class="mtag${m.rd ? ' rd' : ''}${(m.s | 0) ? ' busy' : ''}" data-a="prof" data-v="${esc(m.u)}">${M[0] === m ? CROWN : ''}<b>${esc(String(m.nm).slice(0, 16))}</b><span>${(m.s | 0) ? 'In a match' : M[0] === m ? 'Leader' : m.rd ? '✔ Ready' : 'Not ready'}</span></button>` : `<button class="minv" data-a="online" aria-label="Invite a pilot"><span>+</span><small>Invite</small></button>`}</div>`; }).join('');
+}
+function playBox() {
+  const s = SAVE.d, M = SOC.members(), inP = M.length > 1, lead = !inP || M[0].me, mode = inP ? SOC.mode() : s.mode, md = MODES[mode];
+  let btn;
+  if (!inP) btn = `<button class="btn play" data-a="play">PLAY</button>`;
+  else if (lead) { const n = M.filter(m => !m.me && m.rd).length; btn = `<button class="btn play" data-a="play">PLAY<small>${n}/${M.length - 1} ready</small></button>`; }
+  else btn = `<button class="btn play green${SOC.ready ? ' rdy' : ''}" data-a="play">${SOC.ready ? 'READY ✔' : 'READY'}<small>${SOC.ready ? 'Tap to cancel' : 'Leader starts'}</small></button>`;
+  return `<button class="modebtn pan" data-a="modes" style="--c:${md.c}"><span class="mico">${modeIco(mode)}</span><span><small>${inP && !lead ? 'Leader picks' : 'Mode'}</small><b>${md.n}</b></span></button>${btn}`;
+}
 function netPill() { const st = NET.status; const n = NET.lobbyPeers.length; return st === 'online' ? `<i class="dot on"></i>${n} online` : st === 'connecting' ? '<i class="dot"></i>Connecting' : '<i class="dot off"></i>Offline play'; }
 function atkDesc(d) {
   const A = d.atk; const m = {
@@ -664,6 +771,7 @@ function ico(k) {
     xp: '<path d="M12 2l3 7 7 .6-5.4 4.6 1.7 7-6.3-3.9-6.3 3.9 1.7-7L2 9.6 9 9z" fill="#7dffef"/>',
     trophy: '<path d="M7 4h10v5a5 5 0 01-10 0z" fill="#ffd23a" stroke="#fff6b0"/><path d="M7 6H4c0 3 1.5 4.5 3.5 4.5M17 6h3c0 3-1.5 4.5-3.5 4.5" fill="none" stroke="#ffd23a" stroke-width="1.8"/><path d="M10.5 14h3v3h-3zM8 17h8v3H8z" fill="#ffd23a"/>',
     board: '<path d="M3 20h18M5 20v-6h4v6M10 20V8h4v12M15 20v-9h4v9" fill="none" stroke="currentColor" stroke-width="2"/>',
+    party: '<circle cx="8" cy="8" r="3.2" fill="#30f0ff" stroke="#0b0420" stroke-width="1.5"/><circle cx="16" cy="8" r="3.2" fill="#ff4dc4" stroke="#0b0420" stroke-width="1.5"/><path d="M2.5 19c.6-4 2.8-6 5.5-6s4.9 2 5.5 6zM10.5 19c.6-4 2.8-6 5.5-6s4.9 2 5.5 6z" fill="#ffd23a" stroke="#0b0420" stroke-width="1.5"/>',
     gift: '<rect x="4" y="9" width="16" height="12" rx="2" fill="#c04dff"/><rect x="3" y="7" width="18" height="4" rx="1" fill="#ff4dc4"/><path d="M12 7v14" stroke="#ffd23a" stroke-width="2.5"/>',
   };
   return `<svg viewBox="0 0 24 24" class="ico">${P[k] || P.flux}</svg>`;

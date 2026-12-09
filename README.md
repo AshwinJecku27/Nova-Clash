@@ -26,6 +26,17 @@ A neon sci-fi arena brawler, 3v3 and battle royale, playable in the browser. It'
   - **Private squads:** friends who type the same code on the Online screen get their own arenas.
   - Remote pilots glide smoothly thanks to timestamped snapshot interpolation. Dropped links reconnect by themselves, and if the host leaves, another player takes over without resetting the match.
   - URL options: `?net=relay` or `?net=room` to force a transport; `?relay=wss://your-broker/mqtt` to use your own broker.
+- **Parties:** squads of up to 3.
+  - Create a party from the home screen. Invite anyone online with one tap, or share the 5-letter party code.
+  - Your party mates stand next to your pilot on the 3D lobby island, with name tags showing who's leading and who's ready.
+  - The leader picks the mode and presses Play. Members press Ready. The whole party drops into the same arena on the same team, with strangers and bots filling the other seats. Party mates have gold ♦ nameplates in matches.
+  - The party stays together between matches. The leader can kick players, and if the leader leaves the next member takes over. Open `?party=CODE` to join a party straight from a link.
+- **Online hub:** see everyone online, in base or playing, with search.
+  - **Friends:** shows who's online right now, lets you join a friend's party, and lets you hop into a friend's match when it has room.
+  - **Recent:** pilots you met in online matches.
+  - **Profiles:** a card for each player with their pilot, Glory, rank and status, plus Invite, Add friend and Block.
+- **Chat:** party and global chat with quick phrases, unread badges and message previews.
+  - There's a profanity filter, rate limiting and a block list. Global chat can be turned off in Settings.
 - **Quick chat:** keys 1–6 or the chat button. Bots talk back too.
 - **Full 3D:** rendered with three.js, with real-time shadows, bloom and ACES tone mapping.
   - **Camera:** a wide tactical view shows the whole arena width on desktop. The mouse wheel zooms.

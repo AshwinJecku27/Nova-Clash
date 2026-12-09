@@ -38,13 +38,15 @@ const NET = {
   async attach(room) {
     room = await room; if (!room || this.room) return;
     this.room = room; this.status = 'online';
-    room.onPeers(ch => { this.lobbyPeers = ch.peers; UI.netChanged(); }, () => { this.status = 'offline'; UI.netChanged(); });
+    room.onPeers(ch => { this.lobbyPeers = ch.peers; SOC.sync(); UI.netChanged(); }, () => { this.status = 'offline'; UI.netChanged(); });
     if (typeof room.onConnection === 'function') room.onConnection(up => { this.status = up ? 'online' : 'connecting'; UI.netChanged(); });
     if (this.via === 'relay') addEventListener('pagehide', () => RELAY.bye());
     this.lobbyPresence();
     UI.netChanged();
   },
-  lobbyPresence() { if (!this.room) return; const s = SAVE.d; this.room.presence({ nm: s.name.slice(0, 16), b: BY_ID[s.sel].idx, a: this.arenaName || '', g: s.glory | 0 }).catch(() => { }); },
+  lobbyPresence() { SOC.dirty(); if (!this.room) return; const s = SAVE.d; this.room.presence(Object.assign({ nm: s.name.slice(0, 16), b: BY_ID[s.sel].idx, sk: SAVE.pilot(s.sel).skin | 0, a: this.arenaName || '', g: SAVE.glory() | 0 }, SOC.pres())).catch(() => { }); },
+  // 0 in base, 1 in an online match, 2 in a solo match
+  myStatus() { return G.on && !G.over ? (G.net ? 1 : 2) : 0; },
   arenaCounts() { const c = {}; for (const p of this.lobbyPeers) { const a = p.presence && p.presence.a; if (typeof a === 'string' && a) c[a] = (c[a] || 0) + 1; } return c; },
   // private squads: friends who type the same code get their own set of arenas
   code: '',
@@ -55,6 +57,13 @@ const NET = {
     const c = this.arenaCounts(), cap = this.cap(mode); let best = null, bn = -1;
     for (let i = 1; i <= 3; i++) { const n = this.aname(mode, i), k = c[n] || 0; if (k < cap && k > bn) { bn = k; best = n; } }
     return best || this.aname(mode, 1);
+  },
+  // a whole party needs an arena where it can sit together on one team
+  pickFor(mode, ps) {
+    if (ps <= 1) return this.pickArena(mode);
+    const c = this.arenaCounts(), cap = this.cap(mode), raid = mode === 'raid'; let best = null, bn = -1;
+    for (let i = 1; i <= 6; i++) { const n = this.aname(mode, i), k = c[n] || 0; const ok = raid ? k + ps <= cap : ps >= 3 ? k === 0 : k <= 3; if (ok && k > bn) { bn = k; best = n; } }
+    return best || this.aname(mode, 6);
   },
   async join(mode, name) {
     if (!this.room) return false;
@@ -81,6 +90,7 @@ const NET = {
     catch (e) { this.rejoinT = Math.min(8, 0.8 * Math.pow(1.7, this.rejoinN++)); }
   },
   async leave() {
+    if (this.remotes.size) { SOC.met([...this.remotes.values()].filter(e => e.uid).map(e => ({ u: e.uid, n: e.name, b: e.def.idx, sk: e.skin, m: this.mode }))); SAVE.save(); }
     const a = this.arena; this.arena = null; this.arenaName = ''; this.lobbyPresence();
     if (a) try { await a.leave(); } catch (e) { }
   },
@@ -174,9 +184,22 @@ const NET = {
   assignTeams() {
     const ps = this.peers().filter(p => this.fresh(p)); const meP = this.meP(); const ids = ps.map(p => p.peer); if (meP && !ids.includes(meP.peer)) ids.push(meP.peer);
     for (const k of Object.keys(this.tm)) if (!ids.includes(k)) { delete this.tm[k]; delete this.slot[k]; }
+    // party members share a team: the first one to arrive picks a side with room for the whole party
+    const pres = id => { const p = ps.find(q => q.peer === id) || (meP && meP.peer === id ? meP : null); return (p && p.presence) || {}; };
+    const humans = t => Object.values(this.tm).filter(x => x === t).length;
     for (const id of ids.sort()) if (this.tm[id] == null) {
-      const n0 = Object.values(this.tm).filter(t => t === 0).length, n1 = Object.values(this.tm).filter(t => t === 1).length;
-      const t = this.raid() || n0 <= n1 ? 0 : 1; this.tm[id] = t;
+      const P = pres(id), pt = typeof P.pt === 'string' && P.pt ? P.pt : '';
+      let t;
+      if (this.raid()) t = 0;
+      else {
+        const mate = pt ? Object.keys(this.tm).find(k => pres(k).pt === pt) : null;
+        if (mate != null && humans(this.tm[mate]) < 3) t = this.tm[mate];
+        else {
+          const need = pt ? clamp(P.ps | 0, 1, 3) : 1, f0 = 3 - humans(0), f1 = 3 - humans(1);
+          if (need > 1 && f0 >= need && f1 < need) t = 0; else if (need > 1 && f1 >= need && f0 < need) t = 1; else t = humans(0) <= humans(1) ? 0 : 1;
+        }
+      }
+      this.tm[id] = t;
       const used = Object.keys(this.slot).filter(k => this.tm[k] === t).map(k => this.slot[k]); let s = 1; for (const c of [1, 0, 2, 3, 4, 5]) if (!used.includes(c)) { s = c; break; } this.slot[id] = s;
     }
   },
@@ -223,7 +246,7 @@ const NET = {
     this.shots = this.shots.filter(x => G.t - x.t < 1.2).slice(-8);
     const st = (me.st.shield > 0 ? 1 : 0) | (me.st.cloak > 0 ? 2 : 0) | (me.st.stun > 0 ? 4 : 0) | (me.st.slow > 0 ? 8 : 0) | (me.st.bubble > 0 ? 16 : 0) | (me.st.buff > 0 ? 32 : 0) | (me.odT > 0 ? 64 : 0) | (me.st.spawnProt > 0 ? 128 : 0);
     const P = {
-      v: 1, t: Math.round(performance.now()), nm: s.name.slice(0, 16), b: me.def.idx, lv: me.lvl, sk: me.skin, tc: me.tech || '', od: me.hasOD ? 1 : 0,
+      v: 1, t: Math.round(performance.now()), nm: s.name.slice(0, 16), u: SOC.uid(), pt: SOC.code || 0, ps: SOC.size(), b: me.def.idx, lv: me.lvl, sk: me.skin, tc: me.tech || '', od: me.hasOD ? 1 : 0,
       p: [Math.round(me.x), Math.round(me.y), Math.round(me.aim * 100), Math.ceil(me.hp), me.maxHp, me.alive && !me.pending ? 1 : 0, Math.round(me.vx), Math.round(me.vy), Math.round(me.z || 0)],
       f: st, sh: this.shots.map(x => x.r), dn: G.netDeath || 0, kb: G.killedBy || '', bo: me.bounty, k: me.kills, ch: me.chat ? [me.chat.i, me.chat.n] : 0,
     };
@@ -285,6 +308,7 @@ const NET = {
       e = mkBrawler(def, { id: 'p:' + p.peer, team: 1, lvl: clamp(P.lv | 0, 1, 11), skin: clamp(P.sk | 0, 0, SKINS.length - 1), name: String(P.nm || 'Pilot').slice(0, 16), x: a[0], y: a[1], auth: false, remote: true, peer: p.peer, lo: { tech: TECH[P.tc] ? P.tc : null, od: P.od } });
       e.lastDn = P.dn | 0; this.remotes.set(p.peer, e); G.ents.push(e); this.lastSeen[p.peer] = Math.max(0, ...(Array.isArray(P.sh) ? P.sh : []).map(r => Array.isArray(r) ? r[0] | 0 : 0));
     }
+    e.mate = !!(SOC.code && P.pt === SOC.code); e.uid = typeof P.u === 'string' ? P.u.slice(0, 12) : '';
     const H = G.host ? { tm: this.tm } : this.hostCache; if (H && H.tm && (H.tm[p.peer] === 0 || H.tm[p.peer] === 1)) e.team = H.tm[p.peer];
     this.syncEnt(e, a, p.peer, P.t);
     const f = P.f | 0; e.st.shield = f & 1 ? 0.2 : 0; e.st.cloak = f & 2 ? 0.2 : 0; e.st.stun = f & 4 ? 0.2 : 0; e.st.slow = f & 8 ? 0.2 : 0; e.st.bubble = f & 16 ? 1 : 0; e.st.bubbleT = f & 16 ? 0.2 : 0; e.st.buff = f & 32 ? 0.2 : 0; e.odT = f & 64 ? 0.2 : 0; e.st.spawnProt = f & 128 ? 0.2 : 0;
