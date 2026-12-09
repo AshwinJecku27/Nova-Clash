@@ -94,7 +94,8 @@ function metal(g, p, y0, y1) { const gr = g.createLinearGradient(0, y0, 0, y1); 
 function dark(g, p, y0, y1) { const gr = g.createLinearGradient(0, y0, 0, y1); gr.addColorStop(0, mixHex(p.c3, '#ffffff', 0.18)); gr.addColorStop(1, mixHex(p.c3, '#000000', 0.4)); return gr; }
 
 // draws at origin = feet. a = aim angle, t = time, mv = moving(0..1)
-function drawFigure(g, d, p, a, t, mv, opt = {}) {
+function drawFigure(g, d, p, a, t, mv, opt = {}) { if (R3.ok && R3.fig(g, d, p, a, t, mv, opt)) return; drawFigure2D(g, d, p, a, t, mv, opt); }
+function drawFigure2D(g, d, p, a, t, mv, opt = {}) {
   const face = Math.cos(a) < 0 ? -1 : 1;
   const hover = d.body === 'orb' || d.body === 'drone' || d.body === 'crystal';
   const bob = hover ? Math.sin(t * 3.2) * 3 - 6 : (mv ? -Math.abs(Math.sin(t * 13)) * 3 : Math.sin(t * 2.6) * 1.2);

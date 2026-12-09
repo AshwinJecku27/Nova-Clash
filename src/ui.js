@@ -492,6 +492,7 @@ const UI = {
   },
   // ---------- menu background frame ----------
   menuFrame(dt, t) {
+    if (R3.shown) { R3.show(false); R3.shown = false; }
     const g = CX; g.setTransform(DPR, 0, 0, DPR, 0, 0);
     drawSpace(g, VW, VH, t * 20, t * 6, t);
     drawAmbient(g, dt, t);

@@ -247,6 +247,7 @@ function buildMapGfx() {
   };
   MG.bush.lo = [0, 1].map(v => mk(q => { q.fillStyle = hexA(th.bush[2], 0.35); for (const [bx, by, br] of v ? [[-16, -BH * 0.62, 8], [-6, -BH * 0.66, 7], [12, -BH * 0.36, 7]] : [[14, -BH * 0.6, 8], [22, -BH * 0.56, 6], [-14, -BH * 0.3, 7]]) { q.beginPath(); q.arc(bx, by, br, 0, TAU); q.fill(); } q.strokeStyle = hexA(th.bush[1], 0.45); q.lineWidth = 3; q.lineCap = 'round'; q.beginPath(); q.arc(-14 + v * 20, -BH * 0.5, 10, 0.5, 1.5); q.stroke(); q.beginPath(); q.arc(16 - v * 24, -BH * 0.22, 9, 0.4, 1.4); q.stroke(); }));
   MG.fog = [MG.bush.body];
+  if (R3.ok) R3.buildWorld();
 }
 // merged 2.5D wall blocks, one strip per row (built lazily per camera orientation)
 function wallStrips(flip) {

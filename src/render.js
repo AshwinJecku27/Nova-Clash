@@ -11,6 +11,7 @@ function w2s(x, y) { return { x: (x - CAM.x) * CAM.z + VW / 2, y: (y - CAM.y) * 
 function s2w(x, y) { return { x: (x - VW / 2) / CAM.z + CAM.x, y: (y - VH / 2) / CAM.z + CAM.y }; }
 
 function renderGame(g, dt) {
+  if (R3.ok) { if (!R3.shown) { R3.show(true); R3.shown = true; } return R3.frame(g, dt); }
   const me = G.me, m = G.map;
   G.zoomP = Math.max(0, (G.zoomP || 0) - dt * 0.4); CAM.z = viewZoom() * (1 + G.zoomP);
   // camera
@@ -101,8 +102,9 @@ function drawGround(g, vx0, vy0, vx1, vy1) {
     g.strokeStyle = hexA(col, 0.9); g.lineWidth = 4; g.setLineDash([20, 12]); g.lineDashOffset = -t * 40; g.beginPath(); g.arc(cx, cy, 2.4 * T, 0, TAU); g.stroke(); g.setLineDash([]);
     drawGlow(g, col, cx, cy, 120, 0.6);
     // beacon pylon
+    if (!R3.ok) {
     g.globalCompositeOperation = 'source-over'; g.fillStyle = '#1a1040'; rr(g, cx - 16, cy - 70, 32, 70, 8); g.fill(); g.strokeStyle = col; g.lineWidth = 2; g.stroke();
-    g.globalCompositeOperation = 'lighter'; drawGlow(g, col, cx, cy - 80, 40 + Math.sin(t * 6) * 6, 1); g.fillStyle = hexA(col, 0.15); g.fillRect(cx - 6, cy - 900, 12, 820);
+    g.globalCompositeOperation = 'lighter'; drawGlow(g, col, cx, cy - 80, 40 + Math.sin(t * 6) * 6, 1); g.fillStyle = hexA(col, 0.15); g.fillRect(cx - 6, cy - 900, 12, 820); }
   }
   if (G.mode === 'rush') {
     g.fillStyle = hexA('#c04dff', 0.2); g.beginPath(); g.arc(cx, cy, 44, 0, TAU); g.fill();
@@ -133,7 +135,7 @@ function drawGround(g, vx0, vy0, vx1, vy1) {
     if (blink) drawGlow(g, p.col, p.x, p.y, 16, 1);
   }
   // pickups
-  for (const p of G.picks) {
+  if (!R3.ok) for (const p of G.picks) {
     const bob = Math.sin(G.t * 4 + p.id) * 5;
     if (p.k === 'core') {
       drawGlow(g, '#c04dff', p.x, p.y - 18 + bob, 30, 0.8);
@@ -160,7 +162,7 @@ function drawGround(g, vx0, vy0, vx1, vy1) {
   g.globalCompositeOperation = 'source-over';
   // shadows
   g.fillStyle = 'rgba(0,0,0,0.38)';
-  for (const e of G.ents) if (e.alive && (e.type !== 'b' || drawableFor(e))) { g.beginPath(); g.ellipse(e.x, e.y, e.r * (e.z ? 0.7 : 1.05), e.r * 0.42, 0, 0, TAU); g.fill(); }
+  if (!R3.ok) for (const e of G.ents) if (e.alive && (e.type !== 'b' || drawableFor(e))) { g.beginPath(); g.ellipse(e.x, e.y, e.r * (e.z ? 0.7 : 1.05), e.r * 0.42, 0, 0, TAU); g.fill(); }
 }
 function drawableFor(e) { return e.type !== 'b' || visibleTo(e, G.me.team); }
 function drawStrip(g, s, flip) {
@@ -733,8 +735,8 @@ function updInput() {
     if (t && Math.hypot(t.dx, t.dy) > 10) { let a = Math.atan2(t.dy, t.dx); if (G.flip) a += Math.PI; INP.aimAng = a; const rng = INP.touch.sup ? supRange(me) : atkRange(me); INP.aimDist = Math.hypot(t.dx, t.dy) / 64 * rng; me.aim = a; }
     else if (Math.hypot(mx, my) > 0.1) { me.aim = Math.atan2(my, mx); INP.aimAng = me.aim; INP.aimDist = null; }
   } else {
-    let w = s2w(INP.mouse.x, INP.mouse.y);
-    if (G.flip) w = { x: 2 * CAM.x - w.x, y: 2 * CAM.y - w.y };
+    let w = R3.ok ? R3.s2w(INP.mouse.x, INP.mouse.y) : s2w(INP.mouse.x, INP.mouse.y);
+    if (G.flip && !R3.ok) w = { x: 2 * CAM.x - w.x, y: 2 * CAM.y - w.y };
     INP.mouse.wx = w.x; INP.mouse.wy = w.y;
     INP.aimAng = Math.atan2(w.y - (me.y - 24), w.x - me.x); INP.aimDist = Math.hypot(w.x - me.x, w.y - me.y);
     if (me.alive) me.aim = INP.aimAng;

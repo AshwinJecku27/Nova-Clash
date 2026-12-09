@@ -22,11 +22,12 @@ A neon sci-fi arena brawler, 3v3 and battle royale, playable in the browser. It'
 - **Daily rewards:** a 7-day login streak calendar, a free supply drop every 4 hours, a first-win-of-the-day pod, a win-streak Glory bonus, and a pod meter (every 2 wins earns a pod).
 - **Multiplayer:** shared online arenas when played as a claude.ai artifact (it uses the artifact `room` capability): live 3v3 arenas plus 3-pilot co-op Titan Raid squads. Remote pilots move with timestamped snapshot interpolation, so they glide smoothly even on uneven connections. If a link drops, the game reconnects by itself, and if the host leaves, another player takes over without resetting the match. A small HUD pill shows seats, who is hosting and link quality.
 - **Quick chat:** keys 1–6 or the chat button. Bots talk back too.
-- **Presentation:** procedural cartoon art, VS intros, KO-streak popups, hit-stop and slow-mo finishers, Super cast banners with camera punch, spawn beams, KO ghosts, level-up celebrations, a synthwave music sequencer and WebAudio SFX. Plays on desktop and touch.
+- **Full 3D:** rendered with three.js. The arena is a floating platform in deep space, with real-time shadows, bloom and ACES tone mapping. It has neon-seamed metal floors, holes that open onto space, drifting asteroids and a ringed planet. Every pilot is a procedural 3D model built from its body, head, accessory and weapon. They walk, hover, recoil and flash on hits. The Titans are 3D war machines. Shots, sparks and explosions use instanced billboards, and aim cones and warning zones are painted onto the floor. Quality steps down by itself on slower devices; add `?gfx=2d` to the URL for the classic 2D renderer.
+- **Presentation:** VS intros, KO-streak popups, hit-stop and slow-mo finishers, Super cast banners with camera punch, spawn beams, KO ghosts, level-up celebrations, a synthwave music sequencer and WebAudio SFX. Plays on desktop and touch.
 
 ## Build
 ```bash
-python3 build.py   # concatenates src/*.js + src/style.css into index.html
+python3 build.py   # concatenates vendor/three.js + src/*.js + src/style.css into index.html
 ```
 Open `index.html` in a browser. Single file, no dependencies.
 
