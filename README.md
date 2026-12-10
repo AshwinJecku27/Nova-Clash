@@ -68,6 +68,8 @@ A neon sci-fi arena brawler, 3v3 and battle royale, playable in the browser. It'
 - **Match moments:** the kill feed shows both pilots' faces, with a gold rim on your own takedowns. Badly hurt pilots trail smoke. At the final whistle the camera pushes in while the winners cheer and the losers facepalm.
 - **Toy debris:** knocked-out pilots burst into tumbling 3D blocks in their colours; crystals shatter into gem shards and crates into bits that bounce and settle (or fall off the edge).
 - **Arena finish:** softer shadows on High, bevelled floor slabs with painted colour variation, and crystals that pulse and glint.
+- **Arena previews:** every mode card shows a small floating diorama of the arena it will load, and the loading screen reveals it with the arena name.
+- **Tilt-shift:** on High quality the far and near edges of the view soften slightly, like a photo of a tabletop model.
 - **Settings:** graphics quality (Auto, Low, Medium or High), screen shake, damage numbers, weather and an FPS counter.
 - **Presentation:** VS intros, KO-streak popups, hit-stop and slow-mo finishers, Super cast banners with camera punch, spawn beams, KO ghosts, level-up celebrations, a synthwave music sequencer and WebAudio SFX. Plays on desktop and touch.
 

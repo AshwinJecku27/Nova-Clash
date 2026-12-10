@@ -364,7 +364,7 @@ const UI = {
   modes() {
     const s = SAVE.d;
     this.set(`${this.bar()}<div class="page"><div class="phead"><button class="btn ghost sm" data-a="home">← Back</button><h1>Choose a mode</h1></div>
-      <div class="modes">${Object.entries(MODES).map(([k, m], mi) => `<button class="mode pan pop tilt ${s.mode === k ? 'on' : ''}" data-a="mode" data-v="${k}" style="--c:${m.c};--i:${mi}"><span class="mico big">${modeIco(k)}</span><b>${m.n}</b><p>${m.d}</p><small>${k === 'orbit' ? 'Solo · 10 pilots' : k === 'practice' ? 'Training' : k === 'raid' ? `Co-op · Titan Mk.${(s.raidTier || 0) + 1}` : '3 vs 3'} · ${MAP_NAMES[k][(s.mapI[k] || 0) % MAP_NAMES[k].length]}</small></button>`).join('')}</div>
+      <div class="modes">${Object.entries(MODES).map(([k, m], mi) => `<button class="mode pan pop tilt ${s.mode === k ? 'on' : ''}" data-a="mode" data-v="${k}" style="--c:${m.c};--i:${mi}"><span class="mico big">${modeIco(k)}</span><span class="mprev"><img src="${mapPreview(k, s.mapI[k] || 0)}" alt=""></span><b>${m.n}</b><p>${m.d}</p><small>${k === 'orbit' ? 'Solo · 10 pilots' : k === 'practice' ? 'Training' : k === 'raid' ? `Co-op · Titan Mk.${(s.raidTier || 0) + 1}` : '3 vs 3'} · ${MAP_NAMES[k][(s.mapI[k] || 0) % MAP_NAMES[k].length]}</small></button>`).join('')}</div>
       <p class="mut center">Want real players? Open <a href="#" data-a="online">Online arenas</a> for live 3v3 with friends (bots fill empty seats).</p></div>`, 'modes');
   },
   // ---------- PLAY ----------
@@ -380,8 +380,9 @@ const UI = {
   },
   launch(cfg) {
     this.wipe();
-    this.set(`<div class="loading"><div class="ring"></div><b>${MODES[cfg.mode].n}</b><span class="mut">${cfg.net ? 'Linking to arena…' : 'Warping to arena…'}</span></div>`, 'loading');
-    setTimeout(() => { this.el.innerHTML = ''; this.el.className = 'scr-game'; this.scr = 'game'; SOC.ui(); startMatch(cfg); NET.lobbyPresence(); }, 450);
+    const pv = cfg.seed == null ? mapPreview(cfg.mode, cfg.mapIdx || 0) : '';
+    this.set(`<div class="loading" style="--c:${MODES[cfg.mode].c}">${pv ? `<span class="lprev"><img src="${pv}" alt=""></span>` : '<div class="ring"></div>'}<b>${MODES[cfg.mode].n}</b>${pv ? `<span class="lmap">${MAP_NAMES[cfg.mode][(cfg.mapIdx || 0) % MAP_NAMES[cfg.mode].length]}</span>` : ''}<span class="mut">${cfg.net ? 'Linking to arena…' : 'Warping to arena…'}</span></div>`, 'loading');
+    setTimeout(() => { this.el.innerHTML = ''; this.el.className = 'scr-game'; this.scr = 'game'; SOC.ui(); startMatch(cfg); NET.lobbyPresence(); }, pv ? 1050 : 450);
   },
   confirmExit() {
     if (!G.on || G.over) return;
@@ -780,6 +781,25 @@ function atkDesc(d) {
     pierce: 'A lance that passes through every enemy it touches.', cone: 'A powerful close-range sweep.', flame: 'A short torrent of plasma that pierces.', chain: `Lightning that arcs to ${A.jumps} more enemies.`,
     homing: `Releases ${A.n} seekers that curve toward targets.`, ricochet: `Bolts that bounce off walls up to ${A.bounce || 2} times.`, split: 'A shard that bursts into 3 fragments on impact.', wave: 'A wide, slow shockwave that passes through enemies.', mine: 'Places a hidden mine that detonates on contact.'
   }; return m[A.k];
+}
+// tiny diorama of the arena a mode will load: painted top-down, tilted in CSS
+const MPV = new Map();
+function mapPreview(k, mi) {
+  const key = k + mi; if (MPV.has(key)) return MPV.get(key);
+  let url = '';
+  try {
+    const m = genMap(k, mi + 1 + Object.keys(MODES).indexOf(k) * 10), th = THEMES[k] || THEMES.hunt, px = 7, c = mkCanvas(m.W * px + 4, m.H * px + 8), g = c.getContext('2d');
+    for (let pass = 0; pass < 2; pass++) for (let y = 0; y < m.H; y++) for (let x = 0; x < m.W; x++) {
+      const v = m.t[y * m.W + x], X = x * px + 2, Y = y * px + 2; if (v === 3) continue;
+      if (pass === 0) { g.fillStyle = th.dirt[1]; g.fillRect(X, Y + 4, px, px); g.fillStyle = ((x >> 1) + (y >> 1)) & 1 ? th.a : th.b; g.fillRect(X, Y, px, px); continue; }
+      if (v === 1 || v === 5) { g.fillStyle = th.side; g.fillRect(X, Y + 1, px, px); g.fillStyle = th.top; g.fillRect(X, Y - 2, px, px); }
+      else if (v === 2) { g.fillStyle = th.bush[1]; g.beginPath(); g.arc(X + px / 2, Y + px / 2 + 1, px * 0.62, 0, TAU); g.fill(); g.fillStyle = th.bush[0]; g.beginPath(); g.arc(X + px / 2, Y + px / 2 - 0.5, px * 0.55, 0, TAU); g.fill(); }
+      else if (v === 4) { g.fillStyle = th.crys; g.beginPath(); g.moveTo(X + px / 2, Y - 3); g.lineTo(X + px, Y + px / 2); g.lineTo(X + px / 2, Y + px); g.lineTo(X, Y + px / 2); g.fill(); }
+    }
+    g.globalCompositeOperation = 'lighter'; g.fillStyle = hexA(th.neon, 0.9); g.beginPath(); g.arc(m.W * px / 2 + 2, m.H * px / 2 + 2, px * 1.2, 0, TAU); g.fill();
+    url = c.toDataURL();
+  } catch (e) { url = ''; }
+  MPV.set(key, url); return url;
 }
 function modeIco(k) {
   const c = { core: '<path d="M12 2l6 10-6 10-6-10z"/>', star: '<path d="M12 2l3 7 7 .6-5.4 4.6 1.7 7-6.3-3.9-6.3 3.9 1.7-7L2 9.6 9 9z"/>', beacon: '<path d="M12 3v4M5 8l3 2M19 8l-3 2"/><circle cx="12" cy="14" r="4"/><path d="M8 21h8"/>', titan: '<path d="M5 10a7 7 0 0114 0v6H5z"/><path d="M9 12h6M8 16v4M16 16v4M12 3V1"/>', ring: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>', meteor: '<circle cx="15" cy="15" r="5"/><path d="M11 11L3 3M14 9L8 2M9 14L2 8"/>', target: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1"/>' }[MODES[k].ico];

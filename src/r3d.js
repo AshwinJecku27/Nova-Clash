@@ -469,13 +469,21 @@ R3.init = function () {
 // gentle contrast and saturation, vignette, a red edge pulse on damage, desaturation while KO'd,
 // a white punch on Supers, and a touch of dither to stop gradient banding in the sky.
 function gradePass(P) {
-  const U = P.uniforms; Object.assign(U, { uSat: { value: 1.1 }, uCon: { value: 1.06 }, uVig: { value: 0.32 }, uAb: { value: 0.0012 }, uDmg: { value: 0 }, uDead: { value: 0 }, uPunch: { value: 0 }, uRes: { value: new TH3.Vector2(1, 1) }, uT: { value: 0 } });
+  const U = P.uniforms; Object.assign(U, { uSat: { value: 1.1 }, uCon: { value: 1.06 }, uVig: { value: 0.32 }, uAb: { value: 0.0012 }, uDmg: { value: 0 }, uDead: { value: 0 }, uPunch: { value: 0 }, uRes: { value: new TH3.Vector2(1, 1) }, uT: { value: 0 }, uTilt: { value: 0 } });
   let fs = P.material.fragmentShader;
-  fs = fs.replace('void main() {', `uniform float uSat, uCon, uVig, uAb, uDmg, uDead, uPunch, uT; uniform vec2 uRes;
+  fs = fs.replace('void main() {', `uniform float uSat, uCon, uVig, uAb, uDmg, uDead, uPunch, uT, uTilt; uniform vec2 uRes;
 float h12(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 void main() {`);
   fs = fs.replace('gl_FragColor = texture2D( tDiffuse, vUv );', `vec2 dc = vUv - 0.5; float r2 = dot(dc, dc); vec2 off = dc * (uAb + uDmg * 0.006) * (0.4 + r2 * 4.0);
-      vec4 base = texture2D( tDiffuse, vUv ); gl_FragColor = vec4(texture2D( tDiffuse, vUv + off ).r, base.g, texture2D( tDiffuse, vUv - off ).b, base.a);`);
+      vec4 base = texture2D( tDiffuse, vUv ); gl_FragColor = vec4(texture2D( tDiffuse, vUv + off ).r, base.g, texture2D( tDiffuse, vUv - off ).b, base.a);
+      // tilt-shift: the far and near edges of the view go soft, so the arena reads like a toy diorama
+      float tb = uTilt * smoothstep(0.3, 0.5, abs(vUv.y - 0.5));
+      if (tb > 0.02) { vec2 px = tb * 2.4 / uRes; vec4 acc = gl_FragColor * 2.0;
+        acc += texture2D(tDiffuse, vUv + px * vec2(2.0, 0.0)); acc += texture2D(tDiffuse, vUv - px * vec2(2.0, 0.0));
+        acc += texture2D(tDiffuse, vUv + px * vec2(0.0, 2.0)); acc += texture2D(tDiffuse, vUv - px * vec2(0.0, 2.0));
+        acc += texture2D(tDiffuse, vUv + px * vec2(1.4, 1.4)); acc += texture2D(tDiffuse, vUv - px * vec2(1.4, 1.4));
+        acc += texture2D(tDiffuse, vUv + px * vec2(1.4, -1.4)); acc += texture2D(tDiffuse, vUv - px * vec2(1.4, -1.4));
+        gl_FragColor = acc / 10.0; }`);
   fs = fs.replace('// color space', `{ vec3 c = clamp(gl_FragColor.rgb, 0.0, 1.0); float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
         c = mix(vec3(l), c, uSat * (1.0 - uDead * 0.75)); c = (c - 0.5) * uCon + 0.5;
         float v = smoothstep(0.85, 0.18, r2 * (1.0 + uDmg * 0.6)); c *= mix(1.0 - uVig, 1.0, v);
@@ -491,7 +499,7 @@ R3.grade = function (dt) {
   const low = me && me.alive ? clamp(1 - me.hp / me.maxHp / 0.3, 0, 1) * (0.25 + Math.sin(G.t * 6) * 0.08) : 0;
   U.uDmg.value = me ? Math.min(1, Math.max(G.dmgFlash || 0, low)) : 0;
   U.uPunch.value = G.supCine && G.supCine.t < 0.25 ? (1 - G.supCine.t / 0.25) * 0.8 : Math.max(0, U.uPunch.value - dt * 4);
-  U.uAb.value = R3.q > 0 ? 0.0012 : 0;
+  U.uAb.value = R3.q > 0 ? 0.0012 : 0; U.uTilt.value = R3.q > 1 ? 1 : 0;
 };
 // borrow the dimmest pooled light for a flash at (x, y) world px
 R3.flash = function (x, y, hex, r, k) {
