@@ -1122,7 +1122,43 @@ R3.lasers = function () {
 // Uploading it is the costly part, so it refreshes at ~30 Hz and not at all while there's nothing to show.
 // Everything flat on the floor: mode zones, areas, mines, storm ring, Titan telegraphs, swings, shock
 // rings and mortar targets. Rebuilt every frame from crisp SDF shapes; no canvas, no texture upload.
+// super sigils: each super kind stamps its own glyph on the floor in the caster's colours, so a glance at the
+// ground tells you what was just cast (and by whom) even through the particle storm
+const SIGO = {};
+function sigilDraw(A, s, t) {
+  const f = s.t / s.life, ein = Math.min(1, s.t / 0.16), e2 = 1 - Math.pow(1 - ein, 3), al = Math.min(1, (1 - f) * 2.2) * 0.95, c = s.c, w = s.c1;
+  const R = 70 * (0.55 + e2 * 0.45), spin = s.t * 1.4, ca = Math.cos(s.a), sa = Math.sin(s.a);
+  const o = (k, v) => { SIGO.w = 0; SIGO.dash = 0; SIGO.off = 0; SIGO.arc = null; SIGO.glow = 0; SIGO.grad = 0; for (let i = 0; i < k.length; i++) SIGO[k[i]] = v[i]; return SIGO; };
+  const poly = (x, y, n, r, rot, lw, col, a) => { for (let i = 0; i < n; i++) { const a0 = rot + i / n * TAU, a1 = rot + (i + 1) / n * TAU; A.line(x + Math.cos(a0) * r, y + Math.sin(a0) * r, x + Math.cos(a1) * r, y + Math.sin(a1) * r, lw, col, a); } };
+  const rays = (x, y, n, r0, r1, rot, lw, col, a) => { for (let i = 0; i < n; i++) { const q = rot + i / n * TAU; A.line(x + Math.cos(q) * r0, y + Math.sin(q) * r0, x + Math.cos(q) * r1, y + Math.sin(q) * r1, lw, col, a); } };
+  const x = s.x, y = s.y;
+  switch (s.k) {
+    case 'barrage': A.circle(x, y, R, c, al, o(['w', 'dash', 'off'], [4, 14, -spin * 0.3])); A.circle(x, y, R * 0.62, w, al * 0.8, o(['w', 'dash', 'off'], [3, 9, spin * 0.4])); rays(x, y, 4, R * 0.2, R * 1.15, s.a, 3, '#ffffff', al * 0.8); break;
+    case 'dash': for (let i = 0; i < 4; i++) { const d = 40 + i * 46 * e2, px = x + ca * d, py = y + sa * d, b = 26; A.line(px - ca * b - sa * b, py - sa * b + ca * b, px, py, 5, i % 2 ? w : c, al * (1 - i * 0.15)); A.line(px - ca * b + sa * b, py - sa * b - ca * b, px, py, 5, i % 2 ? w : c, al * (1 - i * 0.15)); } break;
+    case 'leap': case 'orbital': case 'missile': { const X = s.tx, Y = s.ty; A.circle(X, Y, R, c, al, o(['w', 'glow'], [4, 8])); A.circle(X, Y, R * 0.3, '#ffffff', al, o(['w'], [3])); rays(X, Y, 4, R * 0.45, R * 1.25, spin * 0.5 + Math.PI / 4, 4, w, al); break; }
+    case 'heal': A.circle(x, y, R * 1.2, c, al * 0.18, o(['grad'], [0.7])); A.line(x - R * 0.5, y, x + R * 0.5, y, 14, '#ffffff', al * 0.85); A.line(x, y - R * 0.5, x, y + R * 0.5, 14, '#ffffff', al * 0.85); A.circle(x, y, R * 1.2, c, al, o(['w', 'dash', 'off'], [3, 22, spin * 0.2])); break;
+    case 'turret': poly(s.tx, s.ty, 6, R * 0.8, spin * 0.3, 4, c, al); poly(s.tx, s.ty, 6, R * 0.45, -spin * 0.5, 3, w, al); break;
+    case 'laser': { const L = 560 * e2; A.line(x, y, x + ca * L, y + sa * L, 26, c, al * 0.35); A.line(x, y, x + ca * L, y + sa * L, 6, '#ffffff', al); for (let i = 1; i < 6; i++) { const d = L * i / 6; A.line(x + ca * d - sa * 22, y + sa * d + ca * 22, x + ca * d + sa * 22, y + sa * d - ca * 22, 3, w, al * 0.7); } break; }
+    case 'blackhole': { const X = s.tx, Y = s.ty; for (let i = 0; i < 4; i++) A.circle(X, Y, R * (0.35 + i * 0.25), i % 2 ? w : c, al * (1 - i * 0.18), o(['w', 'arc'], [4, [-spin * (2 + i) + i, 1.1]])); A.circle(X, Y, R * 0.25, '#05010c', al * 0.8, NOO); break; }
+    case 'shield': poly(x, y, 6, R * 0.95, spin * 0.2, 5, c, al); poly(x, y, 6, R * 1.15, -spin * 0.2 + Math.PI / 6, 2, w, al * 0.7); break;
+    case 'decoy': A.circle(x - 26, y, R * 0.6, c, al, o(['w', 'dash'], [3, 10])); A.circle(x + 26, y, R * 0.6, w, al, o(['w', 'dash'], [3, 10])); break;
+    case 'buff': rays(x, y, 8, R * 0.4, R * 1.3, spin * 0.25, 5, c, al); A.circle(x, y, R * 1.3, w, al * 0.8, o(['w'], [3])); break;
+    case 'stun': A.circle(x, y, R * 2.3, c, al * 0.28, o(['grad', 'arc'], [0.6, [s.a, 0.55]])); A.circle(x, y, R * 2.3, '#fffbe0', al, o(['w', 'arc'], [4, [s.a, 0.55]])); for (let i = -1; i <= 1; i++) { const q = s.a + i * 0.3; A.line(x + Math.cos(q) * R * 0.6, y + Math.sin(q) * R * 0.6, x + Math.cos(q) * R * 2.1, y + Math.sin(q) * R * 2.1, 3, w, al * 0.7); } break;
+    case 'blink': A.circle(x, y, R * 0.8, c, al, o(['w', 'dash'], [3, 8])); A.circle(s.tx, s.ty, R * 0.9, w, al, o(['w', 'glow'], [5, 10])); A.line(x, y, s.tx, s.ty, 3, '#ffffff', al * 0.5, o(['dash'], [18])); break;
+    case 'drones': for (let i = 0; i < 6; i++) { const q = spin * 2 + i / 6 * TAU; A.circle(x + Math.cos(q) * R, y + Math.sin(q) * R, 10, i % 2 ? c : w, al, NOO); } A.circle(x, y, R, c, al * 0.6, o(['w', 'dash'], [2, 6])); break;
+    case 'cloak': A.circle(x, y, R * (1 + f * 0.6), c, al * 0.7, o(['w', 'dash', 'off'], [2, 5, spin])); A.circle(x, y, R * (0.6 + f * 0.6), w, al * 0.5, o(['w', 'dash'], [2, 5])); break;
+    case 'wall': { const X = s.tx, Y = s.ty, px = -sa, py = ca, L = 120 * e2; A.line(X - px * L, Y - py * L, X + px * L, Y + py * L, 16, c, al * 0.4); A.line(X - px * L, Y - py * L, X + px * L, Y + py * L, 4, '#ffffff', al); break; }
+    case 'freeze': { const X = s.tx, Y = s.ty; rays(X, Y, 6, 0, R * 1.1, spin * 0.15, 4, '#e8fbff', al); for (let i = 0; i < 6; i++) { const q = spin * 0.15 + i / 6 * TAU, bx = X + Math.cos(q) * R * 0.65, by = Y + Math.sin(q) * R * 0.65; A.line(bx, by, bx + Math.cos(q + 0.7) * R * 0.3, by + Math.sin(q + 0.7) * R * 0.3, 3, c, al); A.line(bx, by, bx + Math.cos(q - 0.7) * R * 0.3, by + Math.sin(q - 0.7) * R * 0.3, 3, c, al); } break; }
+    case 'nova': rays(x, y, 12, R * 0.5, R * (1.1 + e2 * 0.6), spin * 0.2, 4, c, al); A.circle(x, y, R * 1.7 * e2, w, al, o(['w', 'glow'], [4, 10])); break;
+    default: A.circle(x, y, R, c, al, o(['w'], [4]));
+  }
+}
+R3.sigils = function () {
+  const L = G.sigils; if (!L || !L.length) return; const dt = R3.dt || 0.016, A = R3.ga;
+  for (let i = L.length - 1; i >= 0; i--) { const s = L[i]; s.t += dt; if (s.t >= s.life) { L.splice(i, 1); continue; } sigilDraw(A, s, s.t); }
+};
 R3.decals = function () {
+  R3.sigils();
   const A = R3.ga, N = R3.gn, t = G.t, m = G.map, me = G.me, cx = m.W * T / 2, cy = m.H * T / 2;
   if (G.mode === 'uplink' && me) {
     const st = G.zoneState, col = st === 0 ? (me.team === 0 ? '#3aa0ff' : '#ff3d6e') : st === 1 ? (me.team === 1 ? '#3aa0ff' : '#ff3d6e') : st === 2 ? '#ffd23a' : '#30f0ff', R = 2.4 * T;
