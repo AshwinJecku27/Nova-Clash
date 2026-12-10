@@ -5780,9 +5780,12 @@ function kill(t, src) {
   t.deaths++; t.rsp = G.mode === 'orbit' || t.minion ? 0 : G.mode === 'raid' ? 5 : 3.5;
   const killer = src && (src.type === 'b' || src.type === 'boss') ? (src.owner || src) : null; t.lastKiller = killer ? killer.id : '';
   if (t.local) { G.killedBy = killer ? killer.id : null; G.netDeath = (G.netDeath || 0) + 1; }
-  t.spree = 0;
+  const wasSpree = t.spree || 0; t.spree = 0;
   if (killer && killer !== t) {
     killer.kills++; killer.spree = (killer.spree || 0) + 1;
+    // callouts: ending a streak, or paying back whoever last took you down
+    if (killer.local && t.type === 'b') { const tag = wasSpree >= 3 ? 'SHUTDOWN!' : G.killedBy && t.id === G.killedBy ? 'REVENGE!' : null;
+      if (tag) { (G.pops = G.pops || []).push({ txt: tag + (wasSpree >= 3 ? ` · ${wasSpree} STREAK ENDED` : ''), c: wasSpree >= 3 ? '#ff8a2a' : '#ff3df2', t: 0, life: 1.6, size: 38, y: 0.36 }); if (tag === 'REVENGE!') G.killedBy = null; } }
     if (killer.local) { AU.play('kill'); G.myKillFlash = 1; G.myKoT = G.t; G.hitMk = { t: 0, big: true }; G.impact = 1; ring(t.x, t.y, '#ffd23a', 220, 0.55, 12); ring(t.x, t.y, '#ffffff', 140, 0.4, 6); R3.flash && R3.flash(t.x, t.y, '#ffd23a', 220, 1.4); koPopup(); G.hitstop = 0.09; G.zoomP = Math.max(G.zoomP || 0, 0.07); }
     else if (killer.bot && Math.random() < 0.3) quickChat(killer, [0, 3, 5][Math.random() * 3 | 0]);
     pushFeed(killer, t);
@@ -6261,7 +6264,7 @@ function updPicks(dt) {
     if (p.t < 0.4 || (G.net && !G.host)) continue;
     for (const e of G.ents) if (e.alive && e.type === 'b' && !e.decoy && dist2(e.x, e.y, p.x, p.y) < 48 * 48) {
       if (p.k === 'core') e.cores++; else if (p.k === 'cell') { e.cells++; e.maxHp = Math.round(e.maxHp * 1.08); heal(e, e.maxHp * 0.1); }
-      else if (p.k === 'orb') { const O = ORBS[p.pw];
+      else if (p.k === 'orb') { const O = ORBS[p.pw]; e.orbs = (e.orbs || 0) + 1;
         if (p.pw === 'heal') heal(e, e.maxHp * 0.45); else if (p.pw === 'sup') e.sup = Math.min(1, e.sup + 0.5); else if (p.pw === 'speed') e.st.haste = Math.max(e.st.haste || 0, 5); else e.st.buff = Math.max(e.st.buff || 0, 5);
         dmgText(e.x, e.y - 96, O.n, O.c); ring(p.x, p.y, O.c, 90, 0.5, 6); burst(p.x, p.y, O.c, 18, 280, 0.5); if (e === G.me) AU.play('reveal', 2); }
       if (e.local || (!G.net && e === G.me)) AU.play('pickup'); burst(p.x, p.y, p.k === 'core' ? '#d06bff' : p.k === 'orb' ? ORBS[p.pw].c : '#4dff9a', 10, 200, 0.4);
@@ -7594,7 +7597,7 @@ function drawPops(g, dt) {
   G.pops = (G.pops || []).filter(p => (p.t += dt) < p.life);
   G.pops.forEach((p, i) => {
     const f = p.t / p.life, s = f < 0.12 ? 0.3 + f / 0.12 * 0.9 : f < 0.2 ? 1.2 - (f - 0.12) / 0.08 * 0.2 : 1;
-    g.save(); g.globalAlpha = f > 0.75 ? 1 - (f - 0.75) / 0.25 : 1; g.translate(VW / 2, VH * (p.small ? 0.7 : 0.24) - i * 10 - (f > 0.75 ? (f - 0.75) * 120 : 0)); g.scale(s, s); g.rotate(-0.05);
+    g.save(); g.globalAlpha = f > 0.75 ? 1 - (f - 0.75) / 0.25 : 1; g.translate(VW / 2, VH * (p.y || (p.small ? 0.7 : 0.24)) - i * 10 - (f > 0.75 ? (f - 0.75) * 120 : 0)); g.scale(s, s); g.rotate(-0.05);
     if (!p.small) { g.globalCompositeOperation = 'lighter'; for (let k = 0; k < 12; k++) { const a = k / 12 * TAU + p.t * 2; g.fillStyle = hexA(p.c, 0.18); g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, 160, a, a + 0.13); g.closePath(); g.fill(); } g.globalCompositeOperation = 'source-over'; }
     otext(g, p.txt, 0, 0, p.size, p.c, p.small ? 8 : 12); g.restore();
   });
@@ -10813,7 +10816,7 @@ const UI = {
       p.g = Math.max(0, p.g + dg); s.flux += flux; s.xp += xp; s.pods[0] = (s.pods[0] || 0) + pods;
       this.rx = { mut: G.mut, stB, bonusPod, streak: s.winStreak, meter: s.podMeter || 0 };
       s.mapI[mode] = ((s.mapI[mode] || 0) + 1) % MAP_NAMES[mode].length;
-      const ctx = { win: won, ko: me.kills, dmg: me.dmgDone, sup: me.supN || 0, mode, role: me.def.role, top4: mode === 'orbit' && (r.place || 10) <= 4 };
+      const ctx = { orbs: me.orbs || 0, mut: G.mut, win: won, ko: me.kills, dmg: me.dmgDone, sup: me.supN || 0, mode, role: me.def.role, top4: mode === 'orbit' && (r.place || 10) <= 4 };
       this.qm = questProgress(ctx);
       s.bestStreak = Math.max(s.bestStreak || 0, s.winStreak || 0); s.supT = (s.supT || 0) + (me.supN || 0);
       const mg = mastGain(ctx), m0 = p.m || 0, ups = addMastery(p, mg); this.mx = { mg, m0, ups, id: me.def.id };
@@ -11294,6 +11297,9 @@ const MISSIONS = [
   { id: 'rush', t: 'Win 2 Core Rush matches', n: 2, f: c => +(c.mode === 'rush' && c.win), r: { k: 'signal', v: 90 } },
   { id: 'uplink', t: 'Win 2 Uplink matches', n: 2, f: c => +(c.mode === 'uplink' && c.win), r: { k: 'cores', v: 100 } },
   { id: 'skirm', t: 'Win 2 Starfall Skirmish matches', n: 2, f: c => +(c.mode === 'skirmish' && c.win), r: { k: 'prisms', v: 10 } },
+  { id: 'duel', t: 'Win 2 Duels', n: 2, f: c => +(c.mode === 'duel' && c.win), r: { k: 'prisms', v: 12 } },
+  { id: 'orbs', t: 'Grab 4 power orbs', n: 4, f: c => c.orbs || 0, r: { k: 'cores', v: 80 } },
+  { id: 'mut', t: 'Win 2 matches with the Daily Mutator on', n: 2, f: c => +(!!c.mut && c.win), r: { k: 'flux', v: 200 } },
   { id: 'orbit', t: 'Finish top 4 in Last Orbit twice', n: 2, f: c => +(c.mode === 'orbit' && c.top4), r: { k: 'flux', v: 200 } },
   { id: 'tank', t: 'Win a match as a Tank', n: 1, f: c => +(c.role === 'Tank' && c.win), r: { k: 'cores', v: 80 } },
   { id: 'support', t: 'Win a match as a Support', n: 1, f: c => +(c.role === 'Support' && c.win), r: { k: 'signal', v: 90 } },

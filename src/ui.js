@@ -451,7 +451,7 @@ const UI = {
       p.g = Math.max(0, p.g + dg); s.flux += flux; s.xp += xp; s.pods[0] = (s.pods[0] || 0) + pods;
       this.rx = { mut: G.mut, stB, bonusPod, streak: s.winStreak, meter: s.podMeter || 0 };
       s.mapI[mode] = ((s.mapI[mode] || 0) + 1) % MAP_NAMES[mode].length;
-      const ctx = { win: won, ko: me.kills, dmg: me.dmgDone, sup: me.supN || 0, mode, role: me.def.role, top4: mode === 'orbit' && (r.place || 10) <= 4 };
+      const ctx = { orbs: me.orbs || 0, mut: G.mut, win: won, ko: me.kills, dmg: me.dmgDone, sup: me.supN || 0, mode, role: me.def.role, top4: mode === 'orbit' && (r.place || 10) <= 4 };
       this.qm = questProgress(ctx);
       s.bestStreak = Math.max(s.bestStreak || 0, s.winStreak || 0); s.supT = (s.supT || 0) + (me.supN || 0);
       const mg = mastGain(ctx), m0 = p.m || 0, ups = addMastery(p, mg); this.mx = { mg, m0, ups, id: me.def.id };

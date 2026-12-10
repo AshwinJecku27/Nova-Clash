@@ -221,9 +221,12 @@ function kill(t, src) {
   t.deaths++; t.rsp = G.mode === 'orbit' || t.minion ? 0 : G.mode === 'raid' ? 5 : 3.5;
   const killer = src && (src.type === 'b' || src.type === 'boss') ? (src.owner || src) : null; t.lastKiller = killer ? killer.id : '';
   if (t.local) { G.killedBy = killer ? killer.id : null; G.netDeath = (G.netDeath || 0) + 1; }
-  t.spree = 0;
+  const wasSpree = t.spree || 0; t.spree = 0;
   if (killer && killer !== t) {
     killer.kills++; killer.spree = (killer.spree || 0) + 1;
+    // callouts: ending a streak, or paying back whoever last took you down
+    if (killer.local && t.type === 'b') { const tag = wasSpree >= 3 ? 'SHUTDOWN!' : G.killedBy && t.id === G.killedBy ? 'REVENGE!' : null;
+      if (tag) { (G.pops = G.pops || []).push({ txt: tag + (wasSpree >= 3 ? ` · ${wasSpree} STREAK ENDED` : ''), c: wasSpree >= 3 ? '#ff8a2a' : '#ff3df2', t: 0, life: 1.6, size: 38, y: 0.36 }); if (tag === 'REVENGE!') G.killedBy = null; } }
     if (killer.local) { AU.play('kill'); G.myKillFlash = 1; G.myKoT = G.t; G.hitMk = { t: 0, big: true }; G.impact = 1; ring(t.x, t.y, '#ffd23a', 220, 0.55, 12); ring(t.x, t.y, '#ffffff', 140, 0.4, 6); R3.flash && R3.flash(t.x, t.y, '#ffd23a', 220, 1.4); koPopup(); G.hitstop = 0.09; G.zoomP = Math.max(G.zoomP || 0, 0.07); }
     else if (killer.bot && Math.random() < 0.3) quickChat(killer, [0, 3, 5][Math.random() * 3 | 0]);
     pushFeed(killer, t);
@@ -702,7 +705,7 @@ function updPicks(dt) {
     if (p.t < 0.4 || (G.net && !G.host)) continue;
     for (const e of G.ents) if (e.alive && e.type === 'b' && !e.decoy && dist2(e.x, e.y, p.x, p.y) < 48 * 48) {
       if (p.k === 'core') e.cores++; else if (p.k === 'cell') { e.cells++; e.maxHp = Math.round(e.maxHp * 1.08); heal(e, e.maxHp * 0.1); }
-      else if (p.k === 'orb') { const O = ORBS[p.pw];
+      else if (p.k === 'orb') { const O = ORBS[p.pw]; e.orbs = (e.orbs || 0) + 1;
         if (p.pw === 'heal') heal(e, e.maxHp * 0.45); else if (p.pw === 'sup') e.sup = Math.min(1, e.sup + 0.5); else if (p.pw === 'speed') e.st.haste = Math.max(e.st.haste || 0, 5); else e.st.buff = Math.max(e.st.buff || 0, 5);
         dmgText(e.x, e.y - 96, O.n, O.c); ring(p.x, p.y, O.c, 90, 0.5, 6); burst(p.x, p.y, O.c, 18, 280, 0.5); if (e === G.me) AU.play('reveal', 2); }
       if (e.local || (!G.net && e === G.me)) AU.play('pickup'); burst(p.x, p.y, p.k === 'core' ? '#d06bff' : p.k === 'orb' ? ORBS[p.pw].c : '#4dff9a', 10, 200, 0.4);
