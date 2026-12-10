@@ -21,25 +21,48 @@ const RANKS = [[0, 'Cadet', '#9db4ff'], [100, 'Ensign', '#4dff9a'], [250, 'Pilot
 const rankOf = g => { let r = RANKS[0]; for (const x of RANKS) if (g >= x[0]) r = x; return r; };
 
 // ===================== PORTRAITS =====================
+// Portraits: each pilot is rendered in 3D once, at one high resolution (a "master"), and every card,
+// avatar or reward of any size is a cheap scaled copy of it. Locked pilots reuse the same master as a silhouette.
+const FIGM = new Map(), FIGH = 240;
+function figKey(def, skin, locked) { return def.id + '|' + skin + '|' + (locked ? 1 : 0) + (R3.ok && R3.pr ? '3' : '2'); }
+function figMaster(def, skin, locked) {
+  const key = figKey(def, skin, locked); let c = FIGM.get(key);
+  if (c) { FIGM.delete(key); FIGM.set(key, c); return c; } // keep recently used ones alive
+  if (locked) { const src = figMaster(def, skin, false); c = mkCanvas(FIGH, FIGH); const q = c.getContext('2d'); q.drawImage(src, 0, 0); q.globalCompositeOperation = 'source-atop'; q.fillStyle = 'rgba(14,9,32,0.9)'; q.fillRect(0, 0, FIGH, FIGH); }
+  else { c = mkCanvas(FIGH, FIGH); const q = c.getContext('2d'), s = FIGH / 105; q.translate(FIGH / 2, FIGH * 0.92); q.scale(s, s); try { drawFigure(q, def, palOf(def, skin), -0.4, 0.5, 0, {}); } catch (e) { } }
+  FIGM.set(key, c); if (FIGM.size > 110) FIGM.delete(FIGM.keys().next().value);
+  return c;
+}
+function portraitBg(g, w, h, pal) {
+  const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, mixHex(pal.c1, '#0a0420', 0.75)); gr.addColorStop(1, '#07021a'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  g.globalCompositeOperation = 'lighter'; drawGlow(g, pal.c2, w / 2, h * 0.55, w * 0.6, 0.5); g.globalCompositeOperation = 'source-over';
+}
 function drawPortrait(cv, def, skin, opt = {}) {
   const g = cv.getContext('2d'), w = cv.width, h = cv.height; g.clearRect(0, 0, w, h);
-  const pal = palOf(def, skin);
-  if (!opt.noBg) {
-    const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, mixHex(pal.c1, '#0a0420', 0.75)); gr.addColorStop(1, '#07021a'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
-    g.globalCompositeOperation = 'lighter'; drawGlow(g, pal.c2, w / 2, h * 0.55, w * 0.6, 0.5); g.globalCompositeOperation = 'source-over';
-  }
-  // the figure itself is a 3D render read back from the GPU, so draw each one once and reuse it
-  const key = def.id + '|' + skin + '|' + (opt.locked ? 1 : 0) + '|' + w + 'x' + h + (R3.ok && R3.pr ? '3' : '2');
-  let c = PORTS.get(key);
-  if (!c) {
-    c = mkCanvas(w, h); const q = c.getContext('2d'), s = h / 105; q.save(); q.translate(w / 2, h * 0.92); q.scale(s, s);
-    if (opt.locked) q.filter = 'brightness(0.15) saturate(0)';
-    try { drawFigure(q, def, pal, -0.4, 0.5, 0, {}); } catch (e) { } q.restore();
-    PORTS.set(key, c); if (PORTS.size > 160) PORTS.delete(PORTS.keys().next().value);
-  }
-  g.drawImage(c, 0, 0);
+  if (!opt.noBg) portraitBg(g, w, h, palOf(def, skin));
+  if (opt.bgOnly) return;
+  const M = figMaster(def, skin, opt.locked), k = h / FIGH; g.drawImage(M, w / 2 - FIGH / 2 * k, 0, FIGH * k, FIGH * k);
 }
-const PORTS = new Map();
+// paint a batch of portrait canvases: cached ones at once, new renders a few per frame so a screen never freezes
+const PQ = [];
+function queuePortraits(list) {
+  for (const c of list) { const d = BY_ID[c.dataset.p]; if (!d) continue; const sk = +(c.dataset.s || 0), o = { locked: c.dataset.l === '1', noBg: c.dataset.nb === '1' };
+    if (FIGM.has(figKey(d, sk, o.locked)) || (o.locked && FIGM.has(figKey(d, sk, false)))) drawPortrait(c, d, sk, o);
+    else { drawPortrait(c, d, sk, Object.assign({ bgOnly: true }, o)); PQ.push([c, d, sk, o]); } }
+  if (PQ.length && !PQ.on) { PQ.on = 1; requestAnimationFrame(pumpPortraits); }
+}
+function pumpPortraits() {
+  const t0 = performance.now(); let n = 0;
+  while (PQ.length && (n < 1 || performance.now() - t0 < 7)) { const [c, d, sk, o] = PQ.shift(); n++; if (!c.isConnected) continue; drawPortrait(c, d, sk, o); c.classList.add('pin'); }
+  if (PQ.length) requestAnimationFrame(pumpPortraits); else PQ.on = 0;
+}
+// while the player idles on the home screen, render every pilot's master ahead of time
+function warmPortraits() {
+  if (warmPortraits.on || !R3.ok) return; warmPortraits.on = 1; const list = UNLOCK_ORDER.slice(); let i = 0;
+  const step = dl => { const t0 = performance.now(); while (i < list.length && (performance.now() - t0 < 6) && (!dl || dl.timeRemaining() > 3)) { const b = list[i++]; if (UI.scr === 'game') { i--; break; } const own = SAVE.own(b.id); figMaster(b, own ? SAVE.pilot(b.id).skin : 0, !own); }
+    if (i < list.length) (window.requestIdleCallback || (f => setTimeout(f, 50)))(step, { timeout: 400 }); };
+  (window.requestIdleCallback || (f => setTimeout(f, 300)))(step, { timeout: 1500 });
+}
 // graphics options (kept in the save so they follow the account)
 function gfx() { const d = SAVE.d || {}; if (!d.gfx) d.gfx = {}; return Object.assign(d.gfx, Object.assign({ q: 'auto', shake: 1, dmg: 1, fps: 0, wx: 1 }, d.gfx)); }
 function applyGfx() {
@@ -168,7 +191,7 @@ const UI = {
     }
     burst(x, y, ['#30f0ff', '#ff3df2', '#ffd23a'][Math.random() * 3 | 0], 14, 380, 0.6, 3); ring(x, y, '#ffffff', 50, 0.35, 3); AU.play('hover');
   },
-  paintPortraits() { this.el.querySelectorAll('canvas[data-p]').forEach(c => { const d = BY_ID[c.dataset.p]; drawPortrait(c, d, +(c.dataset.s || 0), { locked: c.dataset.l === '1', noBg: c.dataset.nb === '1' }); }); },
+  paintPortraits() { queuePortraits(this.el.querySelectorAll('canvas[data-p]')); if (document.getElementById('modal')) queuePortraits(document.getElementById('modal').querySelectorAll('canvas[data-p]')); },
   bar() {
     const s = SAVE.d, gl = SAVE.glory(), rk = rankOf(gl / 10);
     return `<div class="topbar">
@@ -267,6 +290,7 @@ const UI = {
       <div class="netrow">${netRow()}</div><div id="mates">${matesHtml()}</div>${dropPill()}${questPanel()}<div class="taphint">Tap your pilot!</div><div id="bubwrap"></div>`, 'home');
     this.hpSig = this.partySig(); NET.lobbyPresence();
     AU.music('menu'); AU.ambient(null);
+    warmPortraits();
   },
   netChanged() { this.partyChanged(); },
   partySig() { return JSON.stringify([NET.status, NET.lobbyPeers.length, SOC.code, SOC.ready, SOC.mSig, SAVE.d.mode]); },
@@ -382,7 +406,7 @@ const UI = {
     this.wipe();
     const pv = cfg.seed == null ? mapPreview(cfg.mode, cfg.mapIdx || 0) : '';
     this.set(`<div class="loading" style="--c:${MODES[cfg.mode].c}">${pv ? `<span class="lprev"><img src="${pv}" alt=""></span>` : '<div class="ring"></div>'}<b>${MODES[cfg.mode].n}</b>${pv ? `<span class="lmap">${MAP_NAMES[cfg.mode][(cfg.mapIdx || 0) % MAP_NAMES[cfg.mode].length]}</span>` : ''}<span class="mut">${cfg.net ? 'Linking to arena…' : 'Warping to arena…'}</span></div>`, 'loading');
-    setTimeout(() => { this.el.innerHTML = ''; this.el.className = 'scr-game'; this.scr = 'game'; SOC.ui(); startMatch(cfg); NET.lobbyPresence(); }, pv ? 1050 : 450);
+    setTimeout(() => { this.el.innerHTML = ''; this.el.className = 'scr-game'; this.scr = 'game'; SOC.ui(); startMatch(cfg); NET.lobbyPresence(); }, pv ? 650 : 380);
   },
   confirmExit() {
     if (!G.on || G.over) return;
@@ -607,9 +631,10 @@ const UI = {
     const g = CX; g.setTransform(DPR, 0, 0, DPR, 0, 0); const in3 = R3.ok, biome = (SAVE.d && SAVE.d.mode) || 'hunt';
     if (in3) { if (!R3.shown) { R3.show(true); R3.shown = true; } g.clearRect(0, 0, VW, VH); }
     else { if (R3.shown) { R3.show(false); R3.shown = false; } drawSpace(g, VW, VH, t * 20, t * 6, t); drawAmbient(g, dt, t); }
-    if (this.scr === 'pod') { if (in3) { R3.menu({ t, d: null, cx: VW / 2, cy: VH * 0.85, h: VH * 0.4, biome }); g.fillStyle = 'rgba(5,1,15,0.45)'; g.fillRect(0, 0, VW, VH); } POD_FX.draw(g, dt, t); return; }
+    if (this.scr === 'pod') { if (in3) { if ((this.bgF = (this.bgF | 0) + 1) % 2) R3.menu({ t, d: null, cx: VW / 2, cy: VH * 0.85, h: VH * 0.4, biome, half: 1 }); g.fillStyle = 'rgba(5,1,15,0.45)'; g.fillRect(0, 0, VW, VH); } POD_FX.draw(g, dt, t); return; }
     if (this.scr !== 'home' && this.scr !== 'title') {
-      if (in3) R3.menu({ t, d: null, cx: VW * 0.5, cy: VH * 0.8, h: VH * 0.4, biome });
+      // behind a sub-screen the world is dimmed and covered, so it only needs every other frame (the canvas keeps the last one)
+      if (in3 && (this.bgF = (this.bgF | 0) + 1) % 2) R3.menu({ t, d: null, cx: VW * 0.5, cy: VH * 0.8, h: VH * 0.4, biome, half: 1 });
       g.fillStyle = in3 ? 'rgba(8,3,24,0.38)' : 'rgba(5,1,15,0.2)'; g.fillRect(0, 0, VW, VH);
       if (this.scr === 'results' && this.confT > 0) { this.confT -= dt; for (let i = 0; i < 4; i++) addP({ k: 'conf', x: Math.random() * VW, y: -20, vx: rnd(-60, 60), vy: rnd(80, 200), life: rnd(2.5, 4), c: ['#30f0ff', '#ff3df2', '#ffd23a', '#4dff9a', '#ffffff'][Math.random() * 5 | 0], s: rnd(6, 12), rot: rnd(0, 6), vr: rnd(-8, 8) }); }
       updParts(dt); drawParts(g, 1); return;

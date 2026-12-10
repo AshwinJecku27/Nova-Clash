@@ -1421,7 +1421,7 @@ R3.menu = function (o) {
   cam.position.set(fx + Math.sin(t * 0.13) * 0.4, fy + Math.sin(pitch) * D, Math.cos(pitch) * D); cam.lookAt(fx, fy, 0);
   cam.clearViewOffset(); cam.setViewOffset(w, hgt, w / 2 - o.cx, hgt / 2 - (o.cy - o.h * 0.5), w, hgt); cam.updateProjectionMatrix();
   M.space.position.copy(cam.position); if (M.space.userData.tick) M.space.userData.tick(t);
-  { const dt = clamp(t - (R3._mt == null ? t : R3._mt), 0, 0.1); R3._mt = t; R3.adapt(dt); }
+  { const dt = clamp(t - (R3._mt == null ? t : R3._mt), 0, 0.1); R3._mt = t; R3.adapt(o.half ? dt / 2 : dt); }
   R3.grade(0.05); const rp = R3.rp, s0 = rp.scene, c0 = rp.camera; rp.scene = M.sc; rp.camera = cam; R3.comp.render(); rp.scene = s0; rp.camera = c0;
   // screen spots above each party slot, for the name tags
   if (o.slots) { const v = R3._v || (R3._v = new TH3.Vector3()); o.out = M.mslots.map(S => { S.g.getWorldPosition(v); v.y += S.cur ? 1.4 : 0.75; v.project(cam); return { x: (v.x + 1) / 2 * w, y: (1 - v.y) / 2 * hgt }; }); }
