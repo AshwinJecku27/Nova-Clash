@@ -544,6 +544,14 @@ function drawHUD(g, dt) {
     g.font = '500 15px "Baloo 2"'; g.fillStyle = 'rgba(255,255,255,0.75)'; g.fillText(MODES[G.mode].d, VW / 2, VH * 0.42 + 108);
   } else if (G.t - G.goT < 0.9) { const f = (G.t - G.goT) / 0.9; g.save(); g.globalAlpha = 1 - Math.max(0, f - 0.6) / 0.4; g.translate(VW / 2, VH * 0.42); g.rotate(-0.06); g.scale(f < 0.15 ? 2.4 - f / 0.15 * 1.4 : 1, f < 0.15 ? 2.4 - f / 0.15 * 1.4 : 1); otext(g, 'FIGHT!', 0, 0, 110, '#ffd23a', 16); g.restore(); }
   drawPops(g, dt);
+  // mutator ribbon through the countdown and just after FIGHT
+  if (G.mut && !G.over && (G.cd > 0 || G.t - (G.goT || 0) < 2.5)) { const mt = MUTATORS.find(m => m.id === G.mut); if (mt) {
+    const a = G.cd > 0 ? 1 : Math.max(0, 1 - (G.t - G.goT - 1.8) / 0.7), y = VH * 0.85, w = Math.min(VW - 40, 440), pul = 0.5 + 0.5 * Math.sin(G.t * 6);
+    g.save(); g.globalAlpha = a; g.textAlign = 'center';
+    g.fillStyle = 'rgba(8,3,24,0.82)'; rr(g, VW / 2 - w / 2, y - 34, w, 70, 16); g.fill(); g.strokeStyle = mt.c; g.lineWidth = 3 + pul * 1.5; g.stroke();
+    g.font = '800 13px "Russo One"'; g.fillStyle = hexA(mt.c, 0.9); g.fillText('DAILY MUTATOR', VW / 2, y - 15);
+    g.font = '400 24px Bungee'; g.fillStyle = mt.c; g.fillText(mt.n.toUpperCase(), VW / 2, y + 9);
+    g.font = '700 13px "Baloo 2"'; g.fillStyle = '#e8e0ff'; g.fillText(mt.d, VW / 2, y + 28); g.restore(); } }
   drawSupCine(g, dt);
   if (G.tip >= 0 && G.cd <= 0 && !G.over) { G.tipT += dt; const T2 = INP.touchOn ? TIPS_T : TIPS; const L = 8; if (G.tipT > L) G.tip = -1; else { const a = Math.min(1, G.tipT * 3, (L - G.tipT) * 2), txt = T2[G.tip % T2.length]; g.save(); g.globalAlpha = a; g.font = '700 16px "Baloo 2"'; const w = Math.min(VW - 40, g.measureText(txt).width + 70), x = VW / 2 - w / 2, y = VH - (INP.touchOn ? 260 : 150) - (1 - a) * 20; g.fillStyle = '#0b0420'; rr(g, x - 3, y - 3, w + 6, 46, 16); g.fill(); g.fillStyle = '#2a1878'; rr(g, x, y, w, 40, 14); g.fill(); g.fillStyle = '#ffd23a'; g.beginPath(); g.arc(x + 22, y + 20, 11, 0, TAU); g.fill(); g.fillStyle = '#0b0420'; g.font = '900 15px "Russo One"'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('!', x + 22, y + 21); g.fillStyle = '#fff'; g.font = '700 16px "Baloo 2"'; g.textAlign = 'left'; g.fillText(txt, x + 42, y + 21, w - 52); g.restore(); } }
   if (G.net && me.pending) { g.textAlign = 'center'; g.fillStyle = 'rgba(8,3,24,0.8)'; rr(g, VW / 2 - 200, VH * 0.45 - 34, 400, 64, 14); g.fill(); g.font = '800 18px "Russo One"'; g.fillStyle = '#7dffef'; g.fillText(NET.hostCache && NET.hostCache.ph === 'end' ? 'Round ending, next one soon…' : 'Syncing with arena…', VW / 2, VH * 0.45); return; }

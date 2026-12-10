@@ -102,6 +102,7 @@ const UI = {
       case 'buyOD': { const p = SAVE.pilot(this.sel); if (p.lvl < OD_LVL) return this.deny(`Reach Power ${OD_LVL} first`); if (s.flux < OD_COST) return this.deny('Not enough Flux'); s.flux -= OD_COST; p.od = 1; SAVE.save(); AU.play('od'); this.toast('Overdrive installed!'); this.pilot(this.sel); break; }
       case 'skin': { const p = SAVE.pilot(this.sel), i = +v; if (p.skins.includes(i)) { p.skin = i; SAVE.save(); this.pilot(this.sel); } else { const c = SKINS[i].p; if (s.prisms >= c) { s.prisms -= c; p.skins.push(i); p.skin = i; SAVE.save(); AU.play('reveal', 2); this.toast(`${SKINS[i].n} ${BY_ID[this.sel].name} unlocked`); this.pilot(this.sel); } else this.deny('Not enough Prisms'); } break; }
       case 'modes': this.modes(); break;
+      case 'mut': { s.mutOn = !s.mutOn; SAVE.save(); const mt = todayMut(); AU.play(s.mutOn ? 'reveal' : 'click', s.mutOn ? 2 : 1); this.toast(s.mutOn ? `Mutator ON: ${mt.n}. ${mt.d}` : 'Mutator off'); this.home(); break; }
       case 'mode': if (!SOC.isLeader()) { this.deny('The party leader picks the mode'); this.home(); break; } s.mode = v; SAVE.save(); NET.lobbyPresence(); this.home(); break;
       case 'play': this.play(); break;
       case 'online': this.online(); break;
@@ -394,7 +395,7 @@ const UI = {
   // ---------- PLAY ----------
   cfgFor() {
     const s = SAVE.d, d = BY_ID[s.sel], p = SAVE.pilot(s.sel);
-    return { def: d, lvl: p.lvl, skin: p.skin, lo: { tech: p.tech, trait: p.trait, mods: p.mods, od: p.od }, name: s.name, glory: p.g, tier: s.raidTier || 0, tip: s.games < 4 ? s.games : -1 };
+    return { def: d, lvl: p.lvl, skin: p.skin, lo: { tech: p.tech, trait: p.trait, mods: p.mods, od: p.od }, name: s.name, glory: p.g, tier: s.raidTier || 0, mut: s.mutOn ? todayMut().id : null, tip: s.games < 4 ? s.games : -1 };
   },
   play() {
     if (SOC.launch()) return;
@@ -406,7 +407,17 @@ const UI = {
     this.wipe();
     const pv = cfg.seed == null ? mapPreview(cfg.mode, cfg.mapIdx || 0) : '';
     this.set(`<div class="loading" style="--c:${MODES[cfg.mode].c}">${pv ? `<span class="lprev"><img src="${pv}" alt=""></span>` : '<div class="ring"></div>'}<b>${MODES[cfg.mode].n}</b>${pv ? `<span class="lmap">${MAP_NAMES[cfg.mode][(cfg.mapIdx || 0) % MAP_NAMES[cfg.mode].length]}</span>` : ''}<span class="mut">${cfg.net ? 'Linking to arena…' : 'Warping to arena…'}</span></div>`, 'loading');
-    setTimeout(() => { this.el.innerHTML = ''; this.el.className = 'scr-game'; this.scr = 'game'; SOC.ui(); startMatch(cfg); NET.lobbyPresence(); }, pv ? 650 : 380);
+    // build the arena behind the loading card and let the GPU compile its shaders in the background;
+    // the card lifts once both the minimum show time has passed and the shaders are ready (capped, so it never hangs)
+    const t0 = performance.now(), minShow = pv ? 650 : 380;
+    setTimeout(() => {
+      this.scr = 'game'; R3.warming = null; startMatch(cfg); NET.lobbyPresence();
+      const w = R3.warming || Promise.resolve(); R3.warming = null;
+      let done = 0; const reveal = () => { if (done++) return; this.el.innerHTML = ''; this.el.className = 'scr-game'; SOC.ui(); };
+      // the first arena frames (where any remaining shader work lands) are drawn underneath the card; dt is clamped so the countdown barely moves
+      const later = () => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(reveal, Math.max(0, minShow - (performance.now() - t0)))));
+      w.then(later); setTimeout(reveal, 4000);
+    }, 200);
   },
   confirmExit() {
     if (!G.on || G.over) return;
@@ -431,13 +442,14 @@ const UI = {
       s.winStreak = won ? (s.winStreak || 0) + 1 : 0; const stB = Math.min(5, Math.max(0, s.winStreak - 1)) * 2; if (won) dg += stB;
       flux = (won ? 80 : r.res === 'draw' ? 50 : 35) + me.kills * 8 + Math.round(me.dmgDone / 1500);
       xp = (won ? 160 : 90) + me.kills * 12;
+      if (G.mut) { flux = Math.round(flux * 1.3); xp = Math.round(xp * 1.15); }
       if (mode === 'raid') { const tier = s.raidTier || 0, pct = G.boss ? 1 - G.boss.hp / G.boss.maxHp : 0; flux += won ? 120 + tier * 25 : Math.round(pct * 80); if (won) { s.raidTier = tier + 1; s.raidWins = (s.raidWins || 0) + 1; } s.raidBest = Math.max(s.raidBest || 0, Math.round(pct * 100)); }
       pods = 0; if (won) { s.podMeter = (s.podMeter || 0) + 1; if (s.podMeter >= 2) { s.podMeter = 0; pods = 1; } } s.games++; if (won) s.wins++;
       let bonusPod = -1; if (won && s.firstWinDay !== SAVE.today()) { s.firstWinDay = SAVE.today(); bonusPod = 1; s.pods[1] = (s.pods[1] || 0) + 1; }
       if (s.first) { s.first = 0; pods++; }
       s.kos = (s.kos || 0) + me.kills; s.dmgT = (s.dmgT || 0) + me.dmgDone; s.best = Math.max(s.best || 0, me.kills);
       p.g = Math.max(0, p.g + dg); s.flux += flux; s.xp += xp; s.pods[0] = (s.pods[0] || 0) + pods;
-      this.rx = { stB, bonusPod, streak: s.winStreak, meter: s.podMeter || 0 };
+      this.rx = { mut: G.mut, stB, bonusPod, streak: s.winStreak, meter: s.podMeter || 0 };
       s.mapI[mode] = ((s.mapI[mode] || 0) + 1) % MAP_NAMES[mode].length;
       const ctx = { win: won, ko: me.kills, dmg: me.dmgDone, sup: me.supN || 0, mode, role: me.def.role, top4: mode === 'orbit' && (r.place || 10) <= 4 };
       this.qm = questProgress(ctx);
@@ -455,7 +467,7 @@ const UI = {
       <div class="rgrid"><div class="rme"><canvas data-p="${me.def.id}" data-s="${me.skin}" width="220" height="220"></canvas><b>${esc(me.name)}</b><span class="mut">${me.kills} takedowns · ${fmt(me.dmgDone)} damage</span></div>
       <div class="rteams">${teams}</div></div>
       ${mode !== 'practice' ? `<div class="rew"><span class="pan ${dg >= 0 ? 'up' : 'down'}" style="--i:0">◆ ${dg >= 0 ? '+' : '−'}<b data-n="${dg}">0</b> Glory</span><span class="pan" style="--i:1">${ico('flux')} +<b data-n="${flux}">0</b></span><span class="pan" style="--i:2">${ico('xp')} +<b data-n="${xp}">0</b> XP</span>${pods ? `<span class="pan podr" style="--i:3">${ico('pod')} +${pods} Nova Pod</span>` : ''}${this.rx && this.rx.bonusPod >= 0 ? `<span class="pan podr" style="--i:4">${ico('pod')} First win of the day!</span>` : ''}</div>
-      <div class="rxtra">${this.rx && this.rx.streak > 1 ? `<span class="streak pop">🔥 ${this.rx.streak} win streak${this.rx.stB ? ` · +${this.rx.stB} bonus Glory` : ''}</span>` : ''}${this.rx ? `<span class="meter pop" title="Win 2 matches to earn a Nova Pod">Pod meter <i class="${this.rx.meter >= 1 ? 'on' : ''}"></i><i></i></span>` : ''}</div>` : ''}
+      <div class="rxtra">${this.rx && this.rx.mut ? `<span class="streak pop" style="--c:${(MUTATORS.find(m => m.id === this.rx.mut) || {}).c}">🌀 ${(MUTATORS.find(m => m.id === this.rx.mut) || {}).n} · +30% Flux</span>` : ''}${this.rx && this.rx.streak > 1 ? `<span class="streak pop">🔥 ${this.rx.streak} win streak${this.rx.stB ? ` · +${this.rx.stB} bonus Glory` : ''}</span>` : ''}${this.rx ? `<span class="meter pop" title="Win 2 matches to earn a Nova Pod">Pod meter <i class="${this.rx.meter >= 1 ? 'on' : ''}"></i><i></i></span>` : ''}</div>` : ''}
       ${mode !== 'practice' && this.mx ? mastResult(this.mx) : ''}
       ${(mode !== 'practice' && this.qm ? this.qm : []).map(t => `<div class="quest-done pop">Mission complete: ${esc(t)}!</div>`).join('')}
       <div class="row"><button class="btn ghost" data-a="home">Base</button>${G.cfg && G.cfg.net && SOC.members().length > 1 ? (SOC.isLeader() ? `<button class="btn ghost" data-a="online">Party</button><button class="btn play sm2" data-a="play">Play again</button>` : `<button class="btn green sm2" data-a="readyHome">Ready for another</button>`) : G.cfg && G.cfg.net ? `<button class="btn ghost" data-a="online">Arenas</button><button class="btn play sm2" data-a="rejoin">Play again</button>` : `<button class="btn play sm2" data-a="again">Play again</button>`}</div></div>`, 'results');
@@ -796,7 +808,9 @@ function playBox() {
   if (!inP) btn = `<button class="btn play" data-a="play">PLAY</button>`;
   else if (lead) { const n = M.filter(m => !m.me && m.rd).length; btn = `<button class="btn play" data-a="play">PLAY<small>${n}/${M.length - 1} ready</small></button>`; }
   else btn = `<button class="btn play green${SOC.ready ? ' rdy' : ''}" data-a="play">${SOC.ready ? 'READY ✔' : 'READY'}<small>${SOC.ready ? 'Tap to cancel' : 'Leader starts'}</small></button>`;
-  return `<button class="modebtn pan" data-a="modes" style="--c:${md.c}"><span class="mico">${modeIco(mode)}</span><span><small>${inP && !lead ? 'Leader picks' : 'Mode'}</small><b>${md.n}</b></span></button>${btn}`;
+  const mt = todayMut(), mOn = !!s.mutOn && mode !== 'practice' && mode !== 'raid';
+  const mchip = inP ? '' : `<button class="mutchip${mOn ? ' on' : ''}" data-a="mut" style="--c:${mt.c}" title="${mt.d}"><i></i><span><small>Daily Mutator · ${mOn ? 'ON +30% Flux' : s.mutOn ? 'not in this mode' : 'tap to enable'}</small><b>${mt.n}</b></span></button>`;
+  return mchip + `<button class="modebtn pan" data-a="modes" style="--c:${md.c}"><span class="mico">${modeIco(mode)}</span><span><small>${inP && !lead ? 'Leader picks' : 'Mode'}</small><b>${md.n}</b></span></button>${btn}`;
 }
 function netPill() { const st = NET.status; const n = NET.lobbyPeers.length; return st === 'online' ? `<i class="dot on"></i>${n} online` : st === 'connecting' ? '<i class="dot"></i>Connecting' : '<i class="dot off"></i>Offline play'; }
 function atkDesc(d) {

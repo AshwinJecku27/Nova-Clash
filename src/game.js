@@ -129,12 +129,16 @@ function mkBrawler(def, o) {
   e.maxAmmo = e.trait === 'ammo' ? 4 : 3; e.ammo = e.maxAmmo; e.rl = 0; e.cd = 0;
   e.sup = 0; e.od = 0; e.odT = 0; e.techN = 3; e.techCD = 0; e.alive = true; e.rsp = 0; e.regenT = 0;
   e.rngMul = e.trait === 'range' ? 1.12 : 1;
+  if (G.mut === 'glass') { e.maxHp = e.hp = Math.round(e.maxHp * 0.7); e.dmgMul *= 1.6; }
+  else if (G.mut === 'tank') e.maxHp = e.hp = e.maxHp * 2;
+  else if (G.mut === 'long') e.rngMul *= 1.35;
   return e;
 }
-function reloadTime(e) { return (e.def.atk.rl || (e.def.atk.k === 'flame' ? 0.9 : e.def.atk.k === 'cone' ? 1.1 : 1.45)) / (e.mods.includes('coolant') ? 1.12 : 1) / (e.odT > 0 ? 1.2 : 1); }
+function reloadTime(e) { return (e.def.atk.rl || (e.def.atk.k === 'flame' ? 0.9 : e.def.atk.k === 'cone' ? 1.1 : 1.45)) / (e.mods.includes('coolant') ? 1.12 : 1) / (e.odT > 0 ? 1.2 : 1) / (G.mut === 'ammo' ? 2 : 1); }
 function spdOf(e) {
   let s = 300 * e.def.spd; const st = e.st;
   if (e.trait === 'swift') s *= 1.1;
+  if (G.mut === 'zoom') s *= 1.35;
   if (st.haste > 0) s *= 1.4; if (st.buff > 0) s *= 1.25; if (st.cloak > 0) s *= 1.3; if (e.odT > 0) s *= 1.22;
   if (st.slow > 0) s *= (1 - (st.slowV || 0.3));
   if (e.mods.includes('thruster') && tileAt(e.x, e.y) === 2) s *= 1.15;
@@ -185,7 +189,7 @@ function hurt(t, amt, src, o = {}) {
   if (t.local && d > 0) { AU.play('hurt'); G.shake = Math.max(G.shake, Math.min(12, 3 + d / 300)); G.dmgFlash = 0.35; }
   // super / overdrive charge for attacker that this machine controls
   if (src && src.type === 'b' && src.auth && src !== t) {
-    if (o.ch) { let c = o.ch * (src.trait === 'quick' ? 1.25 : 1) * (src.mods.includes('capacitor') ? 1.12 : 1); const was = src.sup; src.sup = Math.min(1, src.sup + c); if (was < 1 && src.sup >= 1 && src.local) { AU.play('superReady'); (G.pops = G.pops || []).push({ txt: 'SUPER READY!', c: '#ffd23a', t: 0, life: 1.2, size: 30, small: 1 }); } }
+    if (o.ch) { let c = o.ch * (src.trait === 'quick' ? 1.25 : 1) * (src.mods.includes('capacitor') ? 1.12 : 1) * (G.mut === 'super' ? 2.5 : G.mut === 'tank' ? 1.5 : 1); const was = src.sup; src.sup = Math.min(1, src.sup + c); if (was < 1 && src.sup >= 1 && src.local) { AU.play('superReady'); (G.pops = G.pops || []).push({ txt: 'SUPER READY!', c: '#ffd23a', t: 0, life: 1.2, size: 30, small: 1 }); } }
     if (src.hasOD && src.odT <= 0) src.od = Math.min(1, src.od + d / 16000);
     src.dmgDone += d;
     if (src.trait === 'vamp' && d > 0) heal(src, d * 0.12);
@@ -197,6 +201,7 @@ function hurt(t, amt, src, o = {}) {
   if (o.kb && t.type === 'b' && t.auth) { t.kbx = (t.kbx || 0) + o.kb.x; t.kby = (t.kby || 0) + o.kb.y; }
   if (!t.auth) return; // remote-controlled: its owner applies damage
   t.hp -= d; t.regenT = 0; t.hurtT = 0;
+  if (G.mut === 'vamp' && src && src.type === 'b' && src.alive && src !== t && src.hp < src.maxHp) heal(src, d * 0.3);
   if (t.type === 'b' && t.trait === 'thorns' && src && src.alive && src !== t && !o.reflect) hurt(src, d * 0.15, t, { reflect: true, noCrit: true });
   if (t.hp <= 0) kill(t, src);
 }

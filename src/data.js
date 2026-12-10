@@ -193,6 +193,17 @@ const MODES = {
   skirmish:{ n: 'Starfall Skirmish', d: 'First team to 12 takedowns wins. Dodge the falling stars!', c: '#8a7aff', team: 3, t: 150, ico: 'meteor' },
   practice:{ n: 'Practice Bay', d: 'Try any pilot against target drones.', c: '#4dff9a', team: 3, t: 9999, ico: 'target' },
 };
+// Daily Mutator: one rule-twist per day for bot matches, opt-in for bonus rewards
+const MUTATORS = [
+  { id: 'super', n: 'Supercharged', d: 'Supers charge 2.5x faster.', c: '#ffd23a' },
+  { id: 'glass', n: 'Glass Cannons', d: 'Everyone hits 60% harder with 30% less health.', c: '#ff3d6e' },
+  { id: 'zoom', n: 'Hyperdrive', d: 'Everyone moves 35% faster.', c: '#30f0ff' },
+  { id: 'ammo', n: 'Bottomless Mags', d: 'Ammo reloads twice as fast.', c: '#4dff9a' },
+  { id: 'vamp', n: 'Vampire Void', d: 'Heal for 30% of the damage you deal.', c: '#c04dff' },
+  { id: 'long', n: 'Long Shot', d: 'Attack range +35% for everyone.', c: '#ff8a2a' },
+  { id: 'tank', n: 'Juggernauts', d: 'Double health for all, supers charge 1.5x faster.', c: '#8a7aff' },
+];
+function todayMut() { return MUTATORS[Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5) % MUTATORS.length]; }
 const MAP_NAMES = {
   rush: ['Crystal Drift', 'Pulsar Yard', 'Kepler Mines', 'Comet Quarry', 'Glow Garden', 'Prism Vault'],
   hunt: ['Orion Docks', 'Ion Canyon', 'Halo Ruins', 'Nebula Market', 'Starlight Arcade', 'Moonbase Alpha'],
