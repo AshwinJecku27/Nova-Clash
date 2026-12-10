@@ -217,7 +217,7 @@ function kill(t, src) {
   if (t.local) { G.killedBy = killer ? killer.id : null; G.netDeath = (G.netDeath || 0) + 1; }
   if (killer && killer !== t) {
     killer.kills++;
-    if (killer.local) { AU.play('kill'); G.myKillFlash = 1; koPopup(); G.hitstop = 0.09; G.zoomP = Math.max(G.zoomP || 0, 0.07); }
+    if (killer.local) { AU.play('kill'); G.myKillFlash = 1; G.impact = 1; koPopup(); G.hitstop = 0.09; G.zoomP = Math.max(G.zoomP || 0, 0.07); }
     else if (killer.bot && Math.random() < 0.3) quickChat(killer, [0, 3, 5][Math.random() * 3 | 0]);
     pushFeed(killer, t);
   } else pushFeed(null, t);
@@ -443,7 +443,7 @@ function castSuper(e, ang, dist, seed, od) {
   const d = clamp(dist == null ? rngS : dist, T, rngS), tx = e.x + Math.cos(ang) * d, ty = e.y + Math.sin(ang) * d;
   const base = { owner: e, team: e.team, col, c1, ch: 0 };
   AU.play('super'); ring(e.x, e.y - 20, col, 90, 0.4, 5);
-  if (e.local) { G.shake = Math.max(G.shake, 6); e.supN = (e.supN || 0) + 1; G.supCine = { t: 0, n: supName(e.def), p: e.def.name, c: col, c1 }; G.zoomP = 0.14; G.hitstop = Math.max(G.hitstop || 0, 0.06); for (let i = 0; i < 2; i++) ring(e.x, e.y - 20, i ? c1 : '#ffffff', 160 + i * 60, 0.45, 8); }
+  if (e.local) { G.shake = Math.max(G.shake, 6); e.supN = (e.supN || 0) + 1; G.supCine = { t: 0, n: supName(e.def), p: e.def.name, c: col, c1, d: e.def, sk: e.skin }; G.zoomP = 0.14; G.hitstop = Math.max(G.hitstop || 0, 0.06); for (let i = 0; i < 2; i++) ring(e.x, e.y - 20, i ? c1 : '#ffffff', 160 + i * 60, 0.45, 8); }
   e.supT = G.t; R3.flash(e.x, e.y, col, 130, 0.9);
   const X = sigOf(e.def).x || {}, Q = (dt2, fn) => e.q.push({ at: G.t + dt2, fn });
   switch (k) {

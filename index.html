@@ -5704,7 +5704,7 @@ function kill(t, src) {
   if (t.local) { G.killedBy = killer ? killer.id : null; G.netDeath = (G.netDeath || 0) + 1; }
   if (killer && killer !== t) {
     killer.kills++;
-    if (killer.local) { AU.play('kill'); G.myKillFlash = 1; koPopup(); G.hitstop = 0.09; G.zoomP = Math.max(G.zoomP || 0, 0.07); }
+    if (killer.local) { AU.play('kill'); G.myKillFlash = 1; G.impact = 1; koPopup(); G.hitstop = 0.09; G.zoomP = Math.max(G.zoomP || 0, 0.07); }
     else if (killer.bot && Math.random() < 0.3) quickChat(killer, [0, 3, 5][Math.random() * 3 | 0]);
     pushFeed(killer, t);
   } else pushFeed(null, t);
@@ -5930,7 +5930,7 @@ function castSuper(e, ang, dist, seed, od) {
   const d = clamp(dist == null ? rngS : dist, T, rngS), tx = e.x + Math.cos(ang) * d, ty = e.y + Math.sin(ang) * d;
   const base = { owner: e, team: e.team, col, c1, ch: 0 };
   AU.play('super'); ring(e.x, e.y - 20, col, 90, 0.4, 5);
-  if (e.local) { G.shake = Math.max(G.shake, 6); e.supN = (e.supN || 0) + 1; G.supCine = { t: 0, n: supName(e.def), p: e.def.name, c: col, c1 }; G.zoomP = 0.14; G.hitstop = Math.max(G.hitstop || 0, 0.06); for (let i = 0; i < 2; i++) ring(e.x, e.y - 20, i ? c1 : '#ffffff', 160 + i * 60, 0.45, 8); }
+  if (e.local) { G.shake = Math.max(G.shake, 6); e.supN = (e.supN || 0) + 1; G.supCine = { t: 0, n: supName(e.def), p: e.def.name, c: col, c1, d: e.def, sk: e.skin }; G.zoomP = 0.14; G.hitstop = Math.max(G.hitstop || 0, 0.06); for (let i = 0; i < 2; i++) ring(e.x, e.y - 20, i ? c1 : '#ffffff', 160 + i * 60, 0.45, 8); }
   e.supT = G.t; R3.flash(e.x, e.y, col, 130, 0.9);
   const X = sigOf(e.def).x || {}, Q = (dt2, fn) => e.q.push({ at: G.t + dt2, fn });
   switch (k) {
@@ -7402,12 +7402,23 @@ function drawSupCine(g, dt) {
   const inn = Math.min(1, c.t / 0.16), out = c.t > L - 0.22 ? (c.t - (L - 0.22)) / 0.22 : 0, e = 1 - Math.pow(1 - inn, 3), h = Math.min(70, VH * 0.1);
   g.save();
   if (c.t < 0.12) { g.fillStyle = hexA(c.c, 0.22 * (1 - c.t / 0.12)); g.fillRect(0, 0, VW, VH); }
+  // anime speed lines rushing in on the caster
+  if (c.t < 0.6) { const me = G.me, pp = R3.ok && me ? R3.proj(me.x, 1, me.y) : { x: VW / 2, y: VH / 2 }, a = Math.min(1, (0.6 - c.t) / 0.25) * Math.min(1, c.t / 0.05), R0 = Math.min(VW, VH) * (0.22 + c.t * 0.25), R1 = Math.hypot(VW, VH);
+    g.save(); g.translate(pp.x, pp.y); g.globalAlpha = a * 0.75;
+    for (let i = 0; i < 44; i++) { const h = Math.sin(i * 91.7) * 43758.5, f = h - Math.floor(h), an = i / 44 * TAU + f * 0.12 + Math.floor(c.t * 30) * 0.013, w = 0.004 + f * 0.012, r0 = R0 * (0.85 + f * 0.6);
+      g.fillStyle = i % 3 ? '#ffffff' : mixHex(c.c, '#ffffff', 0.4); g.beginPath(); g.moveTo(Math.cos(an) * r0, Math.sin(an) * r0); g.lineTo(Math.cos(an - w) * R1, Math.sin(an - w) * R1); g.lineTo(Math.cos(an + w) * R1, Math.sin(an + w) * R1); g.closePath(); g.fill(); }
+    g.restore(); }
   g.translate(VW / 2 + (1 - e) * -VW * 1.2 + out * VW * 1.2, VH * 0.3); g.rotate(-0.07);
   g.fillStyle = '#0b0420'; g.fillRect(-VW, -h / 2 - 6, VW * 2, h + 12);
   const gr = g.createLinearGradient(-VW / 2, 0, VW / 2, 0); gr.addColorStop(0, hexA(c.c1, 0)); gr.addColorStop(0.25, c.c1); gr.addColorStop(0.75, c.c); gr.addColorStop(1, hexA(c.c, 0)); g.fillStyle = gr; g.fillRect(-VW, -h / 2, VW * 2, h);
   g.fillStyle = 'rgba(255,255,255,0.35)'; for (let i = 0; i < 9; i++) { const x = ((i * 173 + c.t * 1600) % (VW * 1.6)) - VW * 0.8, y = -h / 2 + 6 + (i * 37) % (h - 12); g.fillRect(x, y, 60 + (i % 3) * 40, 3); }
   g.font = `${Math.round(h * 0.22)}px "Russo One"`; g.textAlign = 'center'; g.fillStyle = '#0b0420'; g.fillText(`${c.p.toUpperCase()} · SUPER`, 0, -h * 0.27);
   otext(g, c.n.toUpperCase() + '!', 0, h * 0.1, Math.round(h * 0.52), '#ffffff', 8);
+  // the pilot bursts out of the banner
+  if (c.d) { const pin = Math.min(1, Math.max(0, (c.t - 0.05) / 0.18)), pe = pin < 1 ? 1 - Math.pow(1 - pin, 3) * (1 + 1.7 * (1 - pin)) : 1, ps = h * 0.034 * (0.6 + pe * 0.55), px = -Math.min(VW * 0.36, 380) - (1 - pin) * 200;
+    g.save(); g.translate(px, h * 0.62); g.rotate(0.07); g.scale(ps, ps);
+    g.globalCompositeOperation = 'lighter'; drawGlow(g, c.c, 0, -55, 90, 0.7); g.globalCompositeOperation = 'source-over';
+    g.drawImage(figSnap(c.d, c.sk || 0, 2), -66, -122, 132, 132); g.restore(); }
   g.restore();
 }
 function drawPops(g, dt) {
@@ -7421,9 +7432,9 @@ function drawPops(g, dt) {
 }
 // a pilot rendered once into a small bitmap (3D renders cost a GPU readback, so never do them per frame)
 const FIGS = new Map();
-function figSnap(d, skin) {
-  const k = d.id + '|' + skin; let c = FIGS.get(k); if (c) return c;
-  c = mkCanvas(132, 132); const q = c.getContext('2d'); q.translate(66, 122); try { drawFigure(q, d, palOf(d, skin), -0.3, 0.4, 0, {}); } catch (e) { }
+function figSnap(d, skin, sc) {
+  sc = sc || 1; const k = d.id + '|' + skin + '|' + sc; let c = FIGS.get(k); if (c) return c;
+  c = mkCanvas(132 * sc, 132 * sc); const q = c.getContext('2d'); q.scale(sc, sc); q.translate(66, 122); try { drawFigure(q, d, palOf(d, skin), -0.3, 0.4, 0, {}); } catch (e) { }
   FIGS.set(k, c); if (FIGS.size > 40) FIGS.delete(FIGS.keys().next().value); return c;
 }
 function drawVS(g) {
@@ -8322,9 +8333,9 @@ R3.init = function () {
 // gentle contrast and saturation, vignette, a red edge pulse on damage, desaturation while KO'd,
 // a white punch on Supers, and a touch of dither to stop gradient banding in the sky.
 function gradePass(P) {
-  const U = P.uniforms; Object.assign(U, { uSat: { value: 1.1 }, uCon: { value: 1.06 }, uVig: { value: 0.32 }, uAb: { value: 0.0012 }, uDmg: { value: 0 }, uDead: { value: 0 }, uPunch: { value: 0 }, uRes: { value: new TH3.Vector2(1, 1) }, uT: { value: 0 }, uTilt: { value: 0 } });
+  const U = P.uniforms; Object.assign(U, { uSat: { value: 1.1 }, uCon: { value: 1.06 }, uVig: { value: 0.32 }, uAb: { value: 0.0012 }, uDmg: { value: 0 }, uDead: { value: 0 }, uPunch: { value: 0 }, uRes: { value: new TH3.Vector2(1, 1) }, uT: { value: 0 }, uTilt: { value: 0 }, uImp: { value: 0 } });
   let fs = P.material.fragmentShader;
-  fs = fs.replace('void main() {', `uniform float uSat, uCon, uVig, uAb, uDmg, uDead, uPunch, uT, uTilt; uniform vec2 uRes;
+  fs = fs.replace('void main() {', `uniform float uSat, uCon, uVig, uAb, uDmg, uDead, uPunch, uT, uTilt, uImp; uniform vec2 uRes;
 float h12(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 void main() {`);
   fs = fs.replace('gl_FragColor = texture2D( tDiffuse, vUv );', `vec2 dc = vUv - 0.5; float r2 = dot(dc, dc); vec2 off = dc * (uAb + uDmg * 0.006) * (0.4 + r2 * 4.0);
@@ -8341,6 +8352,7 @@ void main() {`);
         c = mix(vec3(l), c, uSat * (1.0 - uDead * 0.75)); c = (c - 0.5) * uCon + 0.5;
         float v = smoothstep(0.85, 0.18, r2 * (1.0 + uDmg * 0.6)); c *= mix(1.0 - uVig, 1.0, v);
         c = mix(c, vec3(0.75, 0.04, 0.12), uDmg * 0.45 * (1.0 - v)); c = mix(c, vec3(1.0), uPunch * 0.35);
+        if (uImp > 0.01) { float l2 = dot(c, vec3(0.299, 0.587, 0.114)); c = mix(c, l2 > 0.13 ? vec3(1.0, 0.96, 0.88) : vec3(0.06, 0.0, 0.14), uImp); } // impact frame
         c += (h12(vUv * uRes + uT) - 0.5) / 255.0; gl_FragColor.rgb = clamp(c, 0.0, 1.0); }
       // color space`);
   P.material.fragmentShader = fs; P.material.needsUpdate = true;
@@ -8352,6 +8364,7 @@ R3.grade = function (dt) {
   const low = me && me.alive ? clamp(1 - me.hp / me.maxHp / 0.3, 0, 1) * (0.25 + Math.sin(G.t * 6) * 0.08) : 0;
   U.uDmg.value = me ? Math.min(1, Math.max(G.dmgFlash || 0, low)) : 0;
   U.uPunch.value = G.supCine && G.supCine.t < 0.25 ? (1 - G.supCine.t / 0.25) * 0.8 : Math.max(0, U.uPunch.value - dt * 4);
+  G.impact = Math.max(0, (G.impact || 0) - dt * 7); U.uImp.value = G.on && shakeK() > 0 ? clamp(G.impact * 1.7 - 0.25, 0, 1) : 0;
   U.uAb.value = R3.q > 0 ? 0.0012 : 0; U.uTilt.value = R3.q > 1 ? 1 : 0;
 };
 // borrow the dimmest pooled light for a flash at (x, y) world px
@@ -8386,7 +8399,7 @@ R3.quality = function (q) {
   r.shadowMap.enabled = q > 0; R3.key.castShadow = q > 0; R3.key.shadow.mapSize.set(q > 1 ? 2048 : 1024, q > 1 ? 2048 : 1024); R3.key.shadow.radius = q > 1 ? 2.6 : 1.6; if (R3.key.shadow.map) { R3.key.shadow.map.dispose(); R3.key.shadow.map = null; }
   const ms = R3.gl2 ? (q > 1 ? 4 : q > 0 ? 2 : 0) : 0;
   for (const t of [R3.comp.renderTarget1, R3.comp.renderTarget2]) if (t.samples !== ms) { t.samples = ms; t.dispose(); }
-  R3.bloom.enabled = q > 0; if (R3.pl) for (const l of R3.pl) l.visible = q > 1; R3.resize();
+  if (R3.grass) R3.grass.visible = q > 0; R3.bloom.enabled = q > 0; if (R3.pl) for (const l of R3.pl) l.visible = q > 1; R3.resize();
 };
 // pixel ratio: capped by quality, then scaled down/up on the fly to hold the frame rate
 R3.pr0 = function () { return Math.min(window.devicePixelRatio || 1, R3.q > 1 ? 1.5 : R3.q > 0 ? 1.25 : 1); };
@@ -8428,7 +8441,18 @@ function buildSpace3() {
   const n = 1400, pos = new Float32Array(n * 3), col = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) { const u = R() * 2 - 1, a = R() * TAU, s = Math.sqrt(1 - u * u), rr2 = 500; pos[i * 3] = Math.cos(a) * s * rr2; pos[i * 3 + 1] = u * rr2; pos[i * 3 + 2] = Math.sin(a) * s * rr2; const cc = lin(['#ffffff', '#bfe6ff', '#ffd6f4', '#fff3c4'][i % 4]); const k = 0.6 + R() * 1.6; col[i * 3] = cc[0] * k; col[i * 3 + 1] = cc[1] * k; col[i * 3 + 2] = cc[2] * k; }
   const sg = new TH3.BufferGeometry(); sg.setAttribute('position', new TH3.BufferAttribute(pos, 3)); sg.setAttribute('color', new TH3.BufferAttribute(col, 3));
-  grp.add(new TH3.Points(sg, new TH3.PointsMaterial({ size: 2.2, sizeAttenuation: false, vertexColors: true, fog: false, depthWrite: false, toneMapped: false })));
+  { const ph = new Float32Array(n); for (let i = 0; i < n; i++) ph[i] = R(); sg.setAttribute('ph', new TH3.BufferAttribute(ph, 1)); }
+  // twinkling soft stars: each one pulses on its own beat
+  const stU = { uT: { value: 0 }, uPR: { value: Math.min(2, window.devicePixelRatio || 1) } };
+  grp.add(new TH3.Points(sg, new TH3.ShaderMaterial({ uniforms: stU, transparent: true, depthWrite: false, blending: TH3.AdditiveBlending, fog: false,
+    vertexShader: `attribute vec3 color; attribute float ph; varying vec3 vC; varying float vA; uniform float uT, uPR;
+      void main() { vC = color; float tw = 0.55 + 0.45 * sin(uT * (1.2 + ph * 2.8) + ph * 40.0); vA = tw; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_PointSize = (1.5 + ph * ph * 4.0) * (0.75 + tw * 0.45) * uPR; }`,
+    fragmentShader: `varying vec3 vC; varying float vA; void main() { float r = length(gl_PointCoord - 0.5); float a = smoothstep(0.5, 0.0, r); a *= a; gl_FragColor = vec4(vC * (0.6 + vA), a * vA); }` })));
+  // drifting nebula veil in front of the painted sky
+  const nc = mkCanvas(1024, 512), ng = nc.getContext('2d'); ng.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 34; i++) { const x = R() * 1024, y = 150 + R() * 230, r = 40 + R() * 150, col = ['#b04dff', '#ff4fc8', '#30d8ff', '#6a7bff'][i % 4]; for (const dx of [-1024, 0, 1024]) { const gr = ng.createRadialGradient(x + dx, y, 0, x + dx, y, r); gr.addColorStop(0, hexA(col, 0.16)); gr.addColorStop(0.6, hexA(col, 0.05)); gr.addColorStop(1, hexA(col, 0)); ng.fillStyle = gr; ng.fillRect(x + dx - r, y - r, r * 2, r * 2); } }
+  const ntx = new TH3.CanvasTexture(nc); ntx.colorSpace = TH3.SRGBColorSpace;
+  const neb = new TH3.Mesh(new TH3.SphereGeometry(560, 48, 24), new TH3.MeshBasicMaterial({ map: ntx, side: TH3.BackSide, transparent: true, blending: TH3.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false })); neb.renderOrder = -9; neb.rotation.z = 0.12; grp.add(neb);
   // ringed planet
   const pc = mkCanvas(512, 256), pg = pc.getContext('2d'); for (let y = 0; y < 256; y++) { const v = Math.sin(y * 0.09) * 0.5 + Math.sin(y * 0.031 + 1) * 0.5; pg.fillStyle = mixHex('#3a1a8a', '#ff7ad8', clamp(0.5 + v * 0.45, 0, 1)); pg.fillRect(0, y, 512, 1); }
   const pt = new TH3.CanvasTexture(pc); pt.colorSpace = TH3.SRGBColorSpace;
@@ -8437,6 +8461,9 @@ function buildSpace3() {
   const pr = new TH3.Mesh(new TH3.RingGeometry(92, 140, 96), new TH3.MeshBasicMaterial({ color: new TH3.Color('#ffb8f0'), transparent: true, opacity: 0.35, side: TH3.DoubleSide, fog: false, depthWrite: false })); pr.rotation.x = -1.2; pr.rotation.y = 0.3; planet.add(pr);
   const atm = new TH3.Sprite(new TH3.SpriteMaterial({ map: glowTex(), color: new TH3.Color('#b06bff'), blending: TH3.AdditiveBlending, transparent: true, depthWrite: false, fog: false, opacity: 0.8 })); atm.scale.set(200, 200, 1); planet.add(atm);
   const sun = new TH3.Sprite(new TH3.SpriteMaterial({ map: glowTex(), color: new TH3.Color('#ffd6a0'), blending: TH3.AdditiveBlending, transparent: true, depthWrite: false, fog: false })); sun.position.set(260, 260, -420); sun.scale.set(180, 180, 1); grp.add(sun);
+  // a little moon circling the ringed planet
+  const moon = new TH3.Mesh(new TH3.IcosahedronGeometry(13, 2), new TH3.MeshStandardMaterial({ color: new TH3.Color('#bfc8ff'), roughness: 1, flatShading: true, fog: false, emissive: new TH3.Color('#2a2060'), emissiveIntensity: 0.7 })); grp.add(moon);
+  grp.userData.tick = t => { stU.uT.value = t; neb.rotation.y = t * 0.006; planet.rotation.y = t * 0.03; const a = t * 0.09; moon.position.set(planet.position.x + Math.cos(a) * 150, planet.position.y + Math.sin(a) * 40, planet.position.z + Math.sin(a) * 150); moon.rotation.y = t * 0.2; };
   return grp;
 }
 let GLOWTX = null;
@@ -8504,6 +8531,17 @@ function islandGeo(th, r, depth, seed) {
   return mergeP([top, un]);
 }
 // bushes: alien puffball flora with glowing bulbs
+// one grass tuft: a few tapered blades fanned around the centre, tinted dark at the root and bright at the tip
+function tuftGeo(th) {
+  const P = [], C = [], N = [], I = [], lo = lin(mixHex(th.line, th.a, 0.15)), mid = lin(mixHex(th.line, th.a, 0.55)), hi = lin(mixHex(th.a, '#ffffff', 0.5)), R = mulberry(5);
+  for (let b = 0; b < 4; b++) {
+    const a = b / 4 * TAU + R() * 0.8, h = 0.2 + R() * 0.14, w = 0.035 + R() * 0.015, lean = 0.05 + R() * 0.07, ca = Math.cos(a), sa = Math.sin(a), ox = ca * 0.04, oz = sa * 0.04, v0 = P.length / 3;
+    const pt = (u, y, t) => { const ww = w * (1 - t); P.push(ox + ca * lean * t * t - sa * ww * u, y, oz + sa * lean * t * t + ca * ww * u); N.push(0, 1, 0); const c = t < 0.5 ? lo.map((x, i) => x + (mid[i] - x) * t * 2) : mid.map((x, i) => x + (hi[i] - x) * (t - 0.5) * 2); C.push(...c); };
+    pt(-1, 0, 0); pt(1, 0, 0); pt(-1, h * 0.55, 0.55); pt(1, h * 0.55, 0.55); pt(0, h, 1);
+    I.push(v0, v0 + 1, v0 + 2, v0 + 1, v0 + 3, v0 + 2, v0 + 2, v0 + 3, v0 + 4);
+  }
+  const g = new TH3.BufferGeometry(); g.setAttribute('position', new TH3.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new TH3.Float32BufferAttribute(N, 3)); g.setAttribute('color', new TH3.Float32BufferAttribute(C, 3)); g.setIndex(I); return g;
+}
 function fernGeo(th) {
   const parts = [], R = mulberry(9), lo = lin(th.bush[1]), mid = lin(th.bush[0]), hi = lin(th.bush[2]);
   const puffs = [[0, 0.32, 0, 0.36], [0.25, 0.25, 0.15, 0.27], [-0.23, 0.25, 0.16, 0.26], [0.1, 0.23, -0.26, 0.27], [-0.18, 0.21, -0.2, 0.24], [0.02, 0.55, 0.02, 0.22]];
@@ -8611,6 +8649,34 @@ R3.buildWorld = function () {
     sh.fragmentShader = 'varying float vIA;\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.a *= vIA;'); };
   R3.fernMat.customProgramCacheKey = () => 'fern2';
   R3.tiles = new TH3.Group(); W.add(R3.tiles); R3.buildTiles();
+  // living turf: thousands of instanced tufts that sway in the wind and part around pilots (all bending on the GPU)
+  R3.grass = null;
+  if (R3.q > 0 && !th.glow) {
+    const spots = [], cx = m.W / 2, cy = m.H / 2, pads = m.pads || [], dens = R3.q > 1 ? 4 : 2;
+    for (let y = 0; y < m.H; y++) for (let x = 0; x < m.W; x++) { if (m.t[y * m.W + x] !== 0 || Math.hypot(x + 0.5 - cx, y + 0.5 - cy) < 2.5) continue;
+      if (pads.some(p => Math.abs(p.x / T - x - 0.5) < 1 && Math.abs(p.y / T - y - 0.5) < 1)) continue;
+      for (let k = 0; k < dens; k++) { const u = hash3(x, y, 20 + k), v = hash3(x, y, 40 + k); spots.push([x + 0.08 + u * 0.84, y + 0.08 + v * 0.84, 0.7 + hash3(x, y, 60 + k) * 0.75, hash3(x, y, 80 + k) * TAU]); } }
+    if (spots.length) {
+      const gm = mToon('#ffffff', { vertexColors: true, side: TH3.DoubleSide });
+      const uP = R3.grassP = Array.from({ length: 8 }, () => new TH3.Vector4(0, 0, -99, 0));
+      gm.onBeforeCompile = sh => { sh.uniforms.uTime = R3.uTime; sh.uniforms.uP = { value: uP };
+        sh.vertexShader = 'uniform float uTime; uniform vec4 uP[8];\n' + sh.vertexShader.replace('#include <project_vertex>', `vec4 mvPosition = vec4( transformed, 1.0 );
+#ifdef USE_INSTANCING
+  mvPosition = instanceMatrix * mvPosition;
+#endif
+  { float hh = clamp(position.y / 0.3, 0.0, 1.2); hh *= hh;
+    float gust = 0.6 + 0.4 * sin(uTime * 0.35 + mvPosition.x * 0.08);
+    vec2 bend = vec2(sin(uTime * 1.9 + mvPosition.x * 0.7 + mvPosition.z * 0.45) * 0.6 + sin(uTime * 3.4 + mvPosition.z * 1.3) * 0.22, cos(uTime * 1.4 + mvPosition.x * 0.5) * 0.3) * 0.075 * gust;
+    for (int i = 0; i < 8; i++) { vec2 d = mvPosition.xz - uP[i].xy; float l = length(d); bend += d / max(l, 0.05) * uP[i].w * smoothstep(0.8, 0.12, l) * 0.26; }
+    mvPosition.xz += bend * hh; mvPosition.y -= dot(bend, bend) * hh * 1.6; }
+  mvPosition = modelViewMatrix * mvPosition;
+  gl_Position = projectionMatrix * mvPosition;`); };
+      gm.customProgramCacheKey = () => 'grass1';
+      const im = new TH3.InstancedMesh(tuftGeo(th), gm, spots.length); im.receiveShadow = true; im.castShadow = false;
+      spots.forEach(([x, z, s, r], k) => { R3._q.setFromAxisAngle(R3._up, r); mx.compose(R3._p.set(x, 0, z), R3._q, R3._s.set(s, s * (0.85 + hash3(k, 3, 3) * 0.4), s)); im.setMatrixAt(k, mx); });
+      W.add(im); R3.grass = im;
+    }
+  }
   // mode props
   R3.props = {};
   if (G.mode === 'uplink') { const p = new TH3.Group(); p.position.set(m.W / 2, 0, m.H / 2); part(p, G3.cyl, mToon('#3a3270'), 0.32, 1.2, 0.32, 0, 0.6, 0); const ring = part(p, G3.tor, mNeon('#30f0ff', 2.4), 0.5, 0.5, 0.5, 0, 1.5, 0, false); ring.rotation.x = Math.PI / 2; const core = part(p, G3.oct, mNeon('#30f0ff', 3), 0.22, 0.3, 0.22, 0, 1.55, 0, false); const beam = part(p, G3.beam, mAdd('#30f0ff', { opacity: 0.22, side: TH3.DoubleSide }), 0.16, 40, 0.16, 0, 20, 0, false); W.add(p); R3.props.up = { ring, core, beam }; }
@@ -9007,7 +9073,7 @@ R3.frame = function (g, dt) {
   cam.position.set(tx + n1 * sh * 0.5, 0.4 + Math.sin(pitch) * R3.cd + n2 * sh * 0.5, tz + sgn * Math.cos(pitch) * R3.cd);
   cam.lookAt(tx, 0.4, tz);
   R3.key.position.set(tx - 7, 16, tz + 6 * sgn); R3.key.target.position.set(tx, 0, tz); R3.rim.position.set(tx + 6, 7, tz - 12 * sgn); R3.rim.target.position.set(tx, 0.5, tz); R3.fill.position.set(tx - 8, 4, tz + 8 * sgn); R3.fill.target.position.set(tx, 0.5, tz);
-  R3.space.position.copy(cam.position);
+  R3.space.position.copy(cam.position); if (R3.space.userData.tick) R3.space.userData.tick(G.t);
   R3.uTime.value = G.t;
   // asteroids drift
   if (R3.floaters) for (const F of R3.floaters) { const mx = R3._m, q = R3._q, sv = R3._s; F.list.forEach((a, i) => { a.r += a.v * dt; q.setFromEuler(R3._e.set(F.spin ? a.r : 0, F.spin ? a.r * 0.7 : a.r, 0)); sv.setScalar(a.s); R3._p.set(a.x, a.y + Math.sin(G.t * 0.3 + i) * a.bob, a.z); mx.compose(R3._p, q, sv); F.meshes[0].setMatrixAt(i, mx); }); F.meshes[0].instanceMatrix.needsUpdate = true; }
@@ -9027,6 +9093,7 @@ R3.frame = function (g, dt) {
   R3.bi = 0;
   R3.syncEnts(dt); R3.syncPicks(); R3.syncProjs(); R3.syncParts(); R3.lasers();
   for (let i = R3.bi; i < R3.beams.length; i++) R3.beams[i].visible = false;
+  if (R3.grass && R3.grassP) { let n = 0; for (const e of G.ents) { if (n >= 8) break; if (e.type !== 'b' || !e.alive || (e.z || 0) > 30 || Math.abs(e.x / T - tx) > 14 || Math.abs(e.y / T - tz) > 11) continue; if (me && e.team !== me.team && !visibleTo(e, me.team)) continue; R3.grassP[n++].set(e.x / T, e.y / T, 0, 1); } for (; n < 8; n++) R3.grassP[n].set(0, 0, 0, 0); }
   R3.updChunks(dt); R3.weather(tx, tz);
   if (R3.crysMat) { R3.crysMat.emissiveIntensity = 0.32 + 0.16 * (0.5 + 0.5 * Math.sin(G.t * 2.1)); // crystals breathe and glint
     if (R3.crysL) for (const i of R3.crysL) { if (m.t[i] !== 4) continue; const x = i % m.W + 0.5, z = ((i / m.W) | 0) + 0.5; if (Math.abs(x - tx) > 13 || Math.abs(z - tz) > 10) continue;
@@ -9183,7 +9250,7 @@ R3.menu = function (o) {
   const fx = 0, fy = 0.95;
   cam.position.set(fx + Math.sin(t * 0.13) * 0.4, fy + Math.sin(pitch) * D, Math.cos(pitch) * D); cam.lookAt(fx, fy, 0);
   cam.clearViewOffset(); cam.setViewOffset(w, hgt, w / 2 - o.cx, hgt / 2 - (o.cy - o.h * 0.5), w, hgt); cam.updateProjectionMatrix();
-  M.space.position.copy(cam.position);
+  M.space.position.copy(cam.position); if (M.space.userData.tick) M.space.userData.tick(t);
   { const dt = clamp(t - (R3._mt == null ? t : R3._mt), 0, 0.1); R3._mt = t; R3.adapt(dt); }
   R3.grade(0.05); const rp = R3.rp, s0 = rp.scene, c0 = rp.camera; rp.scene = M.sc; rp.camera = cam; R3.comp.render(); rp.scene = s0; rp.camera = c0;
   // screen spots above each party slot, for the name tags

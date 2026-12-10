@@ -70,6 +70,10 @@ A neon sci-fi arena brawler, 3v3 and battle royale, playable in the browser. It'
 - **Arena finish:** softer shadows on High, bevelled floor slabs with painted colour variation, and crystals that pulse and glint.
 - **Arena previews:** every mode card shows a small floating diorama of the arena it will load, and the loading screen reveals it with the arena name.
 - **Tilt-shift:** on High quality the far and near edges of the view soften slightly, like a photo of a tabletop model.
+- **Living grass:** thousands of 3D grass tufts sway in the wind and part around pilots as they walk through (Medium and High quality).
+- **Super cinematics:** anime speed lines rush in on the caster and the pilot bursts out of the super banner.
+- **Impact frames:** landing a takedown flashes a split-second two-tone manga panel (off when screen shake is off).
+- **Living sky:** twinkling stars, a drifting nebula, a turning ringed planet and a little moon in orbit.
 - **Settings:** graphics quality (Auto, Low, Medium or High), screen shake, damage numbers, weather and an FPS counter.
 - **Presentation:** VS intros, KO-streak popups, hit-stop and slow-mo finishers, Super cast banners with camera punch, spawn beams, KO ghosts, level-up celebrations, a synthwave music sequencer and WebAudio SFX. Plays on desktop and touch.
 

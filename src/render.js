@@ -429,12 +429,23 @@ function drawSupCine(g, dt) {
   const inn = Math.min(1, c.t / 0.16), out = c.t > L - 0.22 ? (c.t - (L - 0.22)) / 0.22 : 0, e = 1 - Math.pow(1 - inn, 3), h = Math.min(70, VH * 0.1);
   g.save();
   if (c.t < 0.12) { g.fillStyle = hexA(c.c, 0.22 * (1 - c.t / 0.12)); g.fillRect(0, 0, VW, VH); }
+  // anime speed lines rushing in on the caster
+  if (c.t < 0.6) { const me = G.me, pp = R3.ok && me ? R3.proj(me.x, 1, me.y) : { x: VW / 2, y: VH / 2 }, a = Math.min(1, (0.6 - c.t) / 0.25) * Math.min(1, c.t / 0.05), R0 = Math.min(VW, VH) * (0.22 + c.t * 0.25), R1 = Math.hypot(VW, VH);
+    g.save(); g.translate(pp.x, pp.y); g.globalAlpha = a * 0.75;
+    for (let i = 0; i < 44; i++) { const h = Math.sin(i * 91.7) * 43758.5, f = h - Math.floor(h), an = i / 44 * TAU + f * 0.12 + Math.floor(c.t * 30) * 0.013, w = 0.004 + f * 0.012, r0 = R0 * (0.85 + f * 0.6);
+      g.fillStyle = i % 3 ? '#ffffff' : mixHex(c.c, '#ffffff', 0.4); g.beginPath(); g.moveTo(Math.cos(an) * r0, Math.sin(an) * r0); g.lineTo(Math.cos(an - w) * R1, Math.sin(an - w) * R1); g.lineTo(Math.cos(an + w) * R1, Math.sin(an + w) * R1); g.closePath(); g.fill(); }
+    g.restore(); }
   g.translate(VW / 2 + (1 - e) * -VW * 1.2 + out * VW * 1.2, VH * 0.3); g.rotate(-0.07);
   g.fillStyle = '#0b0420'; g.fillRect(-VW, -h / 2 - 6, VW * 2, h + 12);
   const gr = g.createLinearGradient(-VW / 2, 0, VW / 2, 0); gr.addColorStop(0, hexA(c.c1, 0)); gr.addColorStop(0.25, c.c1); gr.addColorStop(0.75, c.c); gr.addColorStop(1, hexA(c.c, 0)); g.fillStyle = gr; g.fillRect(-VW, -h / 2, VW * 2, h);
   g.fillStyle = 'rgba(255,255,255,0.35)'; for (let i = 0; i < 9; i++) { const x = ((i * 173 + c.t * 1600) % (VW * 1.6)) - VW * 0.8, y = -h / 2 + 6 + (i * 37) % (h - 12); g.fillRect(x, y, 60 + (i % 3) * 40, 3); }
   g.font = `${Math.round(h * 0.22)}px "Russo One"`; g.textAlign = 'center'; g.fillStyle = '#0b0420'; g.fillText(`${c.p.toUpperCase()} · SUPER`, 0, -h * 0.27);
   otext(g, c.n.toUpperCase() + '!', 0, h * 0.1, Math.round(h * 0.52), '#ffffff', 8);
+  // the pilot bursts out of the banner
+  if (c.d) { const pin = Math.min(1, Math.max(0, (c.t - 0.05) / 0.18)), pe = pin < 1 ? 1 - Math.pow(1 - pin, 3) * (1 + 1.7 * (1 - pin)) : 1, ps = h * 0.034 * (0.6 + pe * 0.55), px = -Math.min(VW * 0.36, 380) - (1 - pin) * 200;
+    g.save(); g.translate(px, h * 0.62); g.rotate(0.07); g.scale(ps, ps);
+    g.globalCompositeOperation = 'lighter'; drawGlow(g, c.c, 0, -55, 90, 0.7); g.globalCompositeOperation = 'source-over';
+    g.drawImage(figSnap(c.d, c.sk || 0, 2), -66, -122, 132, 132); g.restore(); }
   g.restore();
 }
 function drawPops(g, dt) {
@@ -448,9 +459,9 @@ function drawPops(g, dt) {
 }
 // a pilot rendered once into a small bitmap (3D renders cost a GPU readback, so never do them per frame)
 const FIGS = new Map();
-function figSnap(d, skin) {
-  const k = d.id + '|' + skin; let c = FIGS.get(k); if (c) return c;
-  c = mkCanvas(132, 132); const q = c.getContext('2d'); q.translate(66, 122); try { drawFigure(q, d, palOf(d, skin), -0.3, 0.4, 0, {}); } catch (e) { }
+function figSnap(d, skin, sc) {
+  sc = sc || 1; const k = d.id + '|' + skin + '|' + sc; let c = FIGS.get(k); if (c) return c;
+  c = mkCanvas(132 * sc, 132 * sc); const q = c.getContext('2d'); q.scale(sc, sc); q.translate(66, 122); try { drawFigure(q, d, palOf(d, skin), -0.3, 0.4, 0, {}); } catch (e) { }
   FIGS.set(k, c); if (FIGS.size > 40) FIGS.delete(FIGS.keys().next().value); return c;
 }
 function drawVS(g) {
