@@ -286,6 +286,7 @@ function fireAtk(e, ang, dist, seed, echo) {
   if (!echo && vol > 0.15) { if (!e.local) soundFalloff(e); else AU._px = sx; AU.play('voice', e.def.idx, vol * (emp ? 1.4 : 1)); }
   if (emp && e.local) AU.play('emp');
   flash(mx, my, col, 34 * (emp ? 1.8 : 1), 0.1); addP({ k: 'mflash', x: mx, y: my, a: ang, life: 0.08, c: col, s: (18 + (A.r || 8)) * (emp ? 1.6 : 1) });
+  muzzleFx(A.k, mx, my, ang, col, emp);
   if (emp) { ring(e.x, e.y - 24, col, 70, 0.3, 5); if (e.local) G.shake = Math.max(G.shake, 4); }
   if (M.echo && !echo) e.q.push({ at: G.t + 0.24, fn: () => fireAtk(e, ang, dist, seed + 7, M.echo) });
   const v = A.v * (emp ? 1.25 : 1), r0 = A.r * (emp ? 1.5 : 1);
@@ -428,7 +429,7 @@ function updProjs(dt) {
           const g = p.sg; if (g && p.life0) { const f = Math.min(1, p.t / p.life0); if (g.far) dmg *= 1 + g.far * f; if (g.close) dmg *= 1 + g.close * Math.max(0, 1 - f * 2); }
           hurt(t, dmg, p.owner, { ch: p.ch, fx: p.fx, kb: p.kb ? { x: p.vx / Math.hypot(p.vx, p.vy) * p.kb, y: p.vy / Math.hypot(p.vx, p.vy) * p.kb } : null, stun: p.stun, slow: p.slow });
           if (g && (g.pop || (g.patch && (p.kind !== 'flame' || !(p.hit.size > 1))))) sigLand(p, p.x, p.y + 24);
-          burst(p.x, p.y, p.col, 7, 260, 0.3, 3); flash(p.x, p.y, p.col, 30, 0.1); puff(p.x, p.y, p.col, 1);
+          impactFx(p, t);
           if (p.kind === 'chain' && p.jumps > 0) chainZap(p, t);
           if (p.split) splitProj(p, t);
           if (p.boomAoe) { explosion(p.x, p.y + 24, p.col, p.boomAoe); aoe(p.x, p.y + 24, p.boomAoe, p.dmg * 0.6, p.owner, p.team, p.col, { ch: 0, crystal: p.crystal }); AU.play('explode', 1, 0.6); }

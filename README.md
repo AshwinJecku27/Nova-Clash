@@ -110,6 +110,7 @@ A neon sci-fi arena brawler, 3v3 and battle royale, playable in the browser. It'
 - **Smoother matches:** pilot models are baked once and shared, portraits are pre-baked behind the loading card, and particle/colour code no longer churns garbage, so mid-match hitches dropped from up to 250 ms to under 35 ms.
 - **Smarter bots:** fixed a bug that made fighting bots wander to random points instead of holding their fighting range.
 - **Game feel:** red arcs point at whoever is shooting you, struck pilots get shoved by hits, your view kicks back with each shot, consecutive hits rise in pitch, takedowns land with a tiny freeze-frame, and firing on empty gives a buzz and shakes the ammo bar.
+- **Weapon VFX:** every weapon family now leaves the barrel and lands its own way: shotgun sprays, sniper streaks with shock rings, ember licks, forked arc crackles, spinning seeker shards, rolling ripples and crescent slashes.
 - **Settings:** graphics quality (Auto, Low, Medium or High), screen shake, damage numbers, weather and an FPS counter.
 - **Presentation:** VS intros, KO-streak popups, hit-stop and slow-mo finishers, Super cast banners with camera punch, spawn beams, KO ghosts, level-up celebrations, a synthwave music sequencer and WebAudio SFX. Plays on desktop and touch.
 

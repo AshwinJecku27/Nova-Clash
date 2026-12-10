@@ -314,6 +314,48 @@ function addP(o) {
 function burst(x, y, col, n = 12, spd = 300, life = 0.5, size = 3) {
   for (let i = 0; i < n; i++) { const a = Math.random() * TAU, s = spd * (0.3 + Math.random() * 0.9); addP({ k: 'spark', x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: life * (0.5 + Math.random() * 0.8), c: col, s: size * (0.6 + Math.random() * 0.8), drag: 3 }); }
 }
+// ...and leaves the barrel differently, so a glance at the muzzle says what's coming
+function muzzleFx(k, x, y, a, c, emp) {
+  const m = emp ? 1.5 : 1, sp = (n, cone, v0, v1, life, size, col, kind) => { for (let i = 0; i < n; i++) { const q = a + rnd(-cone, cone), v = rnd(v0, v1) * m; addP({ k: kind || 'spark', x, y, vx: Math.cos(q) * v, vy: Math.sin(q) * v, life, c: col, s: size, drag: kind === 'shard' ? 6 : 0 }); } };
+  switch (k) {
+    case 'spread': sp(4, 0.4, 380, 560, 0.1, 2.2, '#fff2c8'); addP({ k: 'smoke', x: x + Math.cos(a) * 10, y: y + Math.sin(a) * 10, vx: Math.cos(a) * 60, vy: Math.sin(a) * 60 - 30, life: 0.45, c: '#5a4a70', s: 12 }); break;
+    case 'bolt': case 'pierce': case 'ricochet': sp(2, 0.05, 900, 1200, 0.09, 3, '#ffffff'); ring(x, y, c, 26 * m, 0.14, 2); break;
+    case 'lob': case 'mine': for (let i = 0; i < 2; i++) addP({ k: 'smoke', x, y, vx: rnd(-30, 30), vy: rnd(-90, -40), life: rnd(0.4, 0.6), c: '#4a3a62', s: rnd(10, 15) }); break;
+    case 'flame': case 'cone': for (let i = 0; i < 2; i++) addP({ k: 'dot', x, y, vx: Math.cos(a) * 200 + rnd(-40, 40), vy: Math.sin(a) * 200 - 60, life: 0.25, c: '#ffd07a', s: 9 }); break;
+    case 'chain': addP({ k: 'zap', x, y, x2: x + Math.cos(a) * 34 + rnd(-8, 8), y2: y + Math.sin(a) * 34 + rnd(-8, 8), life: 0.08, c: '#fffbe0' }); break;
+    case 'homing': sp(1, 0.2, 120, 160, 0.25, 7, c, 'shard'); { const s = a + Math.PI / 2; for (const d of [-1, 1]) addP({ k: 'shard', x, y, vx: Math.cos(s) * 160 * d, vy: Math.sin(s) * 160 * d, life: 0.22, c, s: 6, drag: 6 }); } break;
+    case 'wave': ring(x, y, c, 30 * m, 0.2, 2); break;
+    case 'burst': sp(2, 0.2, 420, 600, 0.08, 2, '#fff2c8'); break;
+  }
+}
+// every weapon family lands differently: direction-aware sprays instead of one generic pop
+function impactFx(p, t) {
+  const x = p.x, y = p.y, c = p.col || '#ffffff', a = Math.atan2(p.vy || 0, p.vx || 1), big = t && t.type === 'boss';
+  const spray = (n, ang, cone, v0, v1, life, size, col, k) => { for (let i = 0; i < n; i++) { const q = ang + rnd(-cone, cone), v = rnd(v0, v1); addP({ k: k || 'spark', x, y, vx: Math.cos(q) * v, vy: Math.sin(q) * v, life: life * rnd(0.7, 1.2), c: col, s: size * rnd(0.7, 1.2), drag: k === 'shard' ? 5 : 0 }); } };
+  switch (p.kind) {
+    case 'shot': // pellets: a tight spray punching through, a little kick-back, a pin-prick flash
+      spray(3, a, 0.45, 320, 520, 0.17, 2.4, c); spray(2, a + Math.PI, 0.6, 120, 220, 0.14, 2, '#ffffff'); flash(x, y, '#ffffff', 18, 0.07); break;
+    case 'bolt': case 'lance': // heavy round: long streaks exiting the far side, a shock ring, shards kicked back
+      spray(2, a, 0.16, 700, 950, 0.2, 3.4, '#ffffff'); spray(3, a, 0.3, 450, 750, 0.24, 3, c); spray(3, a + Math.PI, 0.8, 160, 280, 0.32, 9, c, 'shard');
+      ring(x, y, c, 46, 0.22, 3); flash(x, y, '#ffffff', 44, 0.09); break;
+    case 'flame': // licks of fire: embers float up, a wisp of smoke, no hard flash
+      for (let i = 0; i < 3; i++) addP({ k: 'dot', x: x + rnd(-10, 10), y: y + rnd(-6, 6), vx: rnd(-60, 60), vy: rnd(-160, -70), life: rnd(0.3, 0.5), c: i ? '#ffb43a' : c, s: rnd(6, 10) });
+      if (Math.random() < 0.5) smoke(x, y, 1, '#3a2030'); break;
+    case 'chain': // arc welder: forked crackles jumping off the target
+      for (let i = 0; i < 3; i++) { const q = rnd(0, TAU), l = rnd(30, 55); addP({ k: 'zap', x, y: y - 10, x2: x + Math.cos(q) * l, y2: y - 10 + Math.sin(q) * l, life: 0.12, c: i ? c : '#fffbe0' }); }
+      flash(x, y, '#e8f6ff', 34, 0.08); break;
+    case 'homing': case 'missile': case 'drone': // seeker pop: spinning crystal shards and a crisp ring
+      spray(6, a + Math.PI, Math.PI, 180, 300, 0.32, 8, c, 'shard'); ring(x, y, c, 34, 0.25, 3); flash(x, y, c, 30, 0.1); break;
+    case 'wave': // a soft ripple that rolls through rather than bursting
+      ring(x, y, c, 62, 0.36, 2); ring(x, y, '#ffffff', 34, 0.24, 1.5); puff(x, y, c, 0.8); break;
+    case 'boom': // boomerang: a crescent slash fanning out to both sides
+      spray(3, a + Math.PI / 2, 0.3, 300, 440, 0.2, 2.8, c); spray(3, a - Math.PI / 2, 0.3, 300, 440, 0.2, 2.8, c); flash(x, y, '#ffffff', 26, 0.08); break;
+    case 'split': // cluster: splinters everywhere
+      spray(5, a, Math.PI, 200, 360, 0.26, 7, c, 'shard'); flash(x, y, c, 30, 0.1); break;
+    default: burst(x, y, c, 7, 260, 0.3, 3); flash(x, y, c, 30, 0.1); puff(x, y, c, 1);
+  }
+  if (big) ring(x, y, '#ffffff', 60, 0.2, 2);
+}
 function ring(x, y, col, r = 100, life = 0.4, w = 6) { addP({ k: 'ring', x, y, r, life, c: col, w }); }
 function flash(x, y, col, r = 60, life = 0.18) { addP({ k: 'flash', x, y, r, life, c: col }); }
 function smoke(x, y, n = 6, col = '#2a1a44') { for (let i = 0; i < n; i++) addP({ k: 'smoke', x: x + rnd(-15, 15), y: y + rnd(-15, 15), vx: rnd(-40, 40), vy: rnd(-60, -10), life: rnd(0.6, 1.2), c: col, s: rnd(14, 28) }); }

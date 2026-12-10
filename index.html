@@ -5550,6 +5550,48 @@ function addP(o) {
 function burst(x, y, col, n = 12, spd = 300, life = 0.5, size = 3) {
   for (let i = 0; i < n; i++) { const a = Math.random() * TAU, s = spd * (0.3 + Math.random() * 0.9); addP({ k: 'spark', x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: life * (0.5 + Math.random() * 0.8), c: col, s: size * (0.6 + Math.random() * 0.8), drag: 3 }); }
 }
+// ...and leaves the barrel differently, so a glance at the muzzle says what's coming
+function muzzleFx(k, x, y, a, c, emp) {
+  const m = emp ? 1.5 : 1, sp = (n, cone, v0, v1, life, size, col, kind) => { for (let i = 0; i < n; i++) { const q = a + rnd(-cone, cone), v = rnd(v0, v1) * m; addP({ k: kind || 'spark', x, y, vx: Math.cos(q) * v, vy: Math.sin(q) * v, life, c: col, s: size, drag: kind === 'shard' ? 6 : 0 }); } };
+  switch (k) {
+    case 'spread': sp(4, 0.4, 380, 560, 0.1, 2.2, '#fff2c8'); addP({ k: 'smoke', x: x + Math.cos(a) * 10, y: y + Math.sin(a) * 10, vx: Math.cos(a) * 60, vy: Math.sin(a) * 60 - 30, life: 0.45, c: '#5a4a70', s: 12 }); break;
+    case 'bolt': case 'pierce': case 'ricochet': sp(2, 0.05, 900, 1200, 0.09, 3, '#ffffff'); ring(x, y, c, 26 * m, 0.14, 2); break;
+    case 'lob': case 'mine': for (let i = 0; i < 2; i++) addP({ k: 'smoke', x, y, vx: rnd(-30, 30), vy: rnd(-90, -40), life: rnd(0.4, 0.6), c: '#4a3a62', s: rnd(10, 15) }); break;
+    case 'flame': case 'cone': for (let i = 0; i < 2; i++) addP({ k: 'dot', x, y, vx: Math.cos(a) * 200 + rnd(-40, 40), vy: Math.sin(a) * 200 - 60, life: 0.25, c: '#ffd07a', s: 9 }); break;
+    case 'chain': addP({ k: 'zap', x, y, x2: x + Math.cos(a) * 34 + rnd(-8, 8), y2: y + Math.sin(a) * 34 + rnd(-8, 8), life: 0.08, c: '#fffbe0' }); break;
+    case 'homing': sp(1, 0.2, 120, 160, 0.25, 7, c, 'shard'); { const s = a + Math.PI / 2; for (const d of [-1, 1]) addP({ k: 'shard', x, y, vx: Math.cos(s) * 160 * d, vy: Math.sin(s) * 160 * d, life: 0.22, c, s: 6, drag: 6 }); } break;
+    case 'wave': ring(x, y, c, 30 * m, 0.2, 2); break;
+    case 'burst': sp(2, 0.2, 420, 600, 0.08, 2, '#fff2c8'); break;
+  }
+}
+// every weapon family lands differently: direction-aware sprays instead of one generic pop
+function impactFx(p, t) {
+  const x = p.x, y = p.y, c = p.col || '#ffffff', a = Math.atan2(p.vy || 0, p.vx || 1), big = t && t.type === 'boss';
+  const spray = (n, ang, cone, v0, v1, life, size, col, k) => { for (let i = 0; i < n; i++) { const q = ang + rnd(-cone, cone), v = rnd(v0, v1); addP({ k: k || 'spark', x, y, vx: Math.cos(q) * v, vy: Math.sin(q) * v, life: life * rnd(0.7, 1.2), c: col, s: size * rnd(0.7, 1.2), drag: k === 'shard' ? 5 : 0 }); } };
+  switch (p.kind) {
+    case 'shot': // pellets: a tight spray punching through, a little kick-back, a pin-prick flash
+      spray(3, a, 0.45, 320, 520, 0.17, 2.4, c); spray(2, a + Math.PI, 0.6, 120, 220, 0.14, 2, '#ffffff'); flash(x, y, '#ffffff', 18, 0.07); break;
+    case 'bolt': case 'lance': // heavy round: long streaks exiting the far side, a shock ring, shards kicked back
+      spray(2, a, 0.16, 700, 950, 0.2, 3.4, '#ffffff'); spray(3, a, 0.3, 450, 750, 0.24, 3, c); spray(3, a + Math.PI, 0.8, 160, 280, 0.32, 9, c, 'shard');
+      ring(x, y, c, 46, 0.22, 3); flash(x, y, '#ffffff', 44, 0.09); break;
+    case 'flame': // licks of fire: embers float up, a wisp of smoke, no hard flash
+      for (let i = 0; i < 3; i++) addP({ k: 'dot', x: x + rnd(-10, 10), y: y + rnd(-6, 6), vx: rnd(-60, 60), vy: rnd(-160, -70), life: rnd(0.3, 0.5), c: i ? '#ffb43a' : c, s: rnd(6, 10) });
+      if (Math.random() < 0.5) smoke(x, y, 1, '#3a2030'); break;
+    case 'chain': // arc welder: forked crackles jumping off the target
+      for (let i = 0; i < 3; i++) { const q = rnd(0, TAU), l = rnd(30, 55); addP({ k: 'zap', x, y: y - 10, x2: x + Math.cos(q) * l, y2: y - 10 + Math.sin(q) * l, life: 0.12, c: i ? c : '#fffbe0' }); }
+      flash(x, y, '#e8f6ff', 34, 0.08); break;
+    case 'homing': case 'missile': case 'drone': // seeker pop: spinning crystal shards and a crisp ring
+      spray(6, a + Math.PI, Math.PI, 180, 300, 0.32, 8, c, 'shard'); ring(x, y, c, 34, 0.25, 3); flash(x, y, c, 30, 0.1); break;
+    case 'wave': // a soft ripple that rolls through rather than bursting
+      ring(x, y, c, 62, 0.36, 2); ring(x, y, '#ffffff', 34, 0.24, 1.5); puff(x, y, c, 0.8); break;
+    case 'boom': // boomerang: a crescent slash fanning out to both sides
+      spray(3, a + Math.PI / 2, 0.3, 300, 440, 0.2, 2.8, c); spray(3, a - Math.PI / 2, 0.3, 300, 440, 0.2, 2.8, c); flash(x, y, '#ffffff', 26, 0.08); break;
+    case 'split': // cluster: splinters everywhere
+      spray(5, a, Math.PI, 200, 360, 0.26, 7, c, 'shard'); flash(x, y, c, 30, 0.1); break;
+    default: burst(x, y, c, 7, 260, 0.3, 3); flash(x, y, c, 30, 0.1); puff(x, y, c, 1);
+  }
+  if (big) ring(x, y, '#ffffff', 60, 0.2, 2);
+}
 function ring(x, y, col, r = 100, life = 0.4, w = 6) { addP({ k: 'ring', x, y, r, life, c: col, w }); }
 function flash(x, y, col, r = 60, life = 0.18) { addP({ k: 'flash', x, y, r, life, c: col }); }
 function smoke(x, y, n = 6, col = '#2a1a44') { for (let i = 0; i < n; i++) addP({ k: 'smoke', x: x + rnd(-15, 15), y: y + rnd(-15, 15), vx: rnd(-40, 40), vy: rnd(-60, -10), life: rnd(0.6, 1.2), c: col, s: rnd(14, 28) }); }
@@ -5908,6 +5950,7 @@ function fireAtk(e, ang, dist, seed, echo) {
   if (!echo && vol > 0.15) { if (!e.local) soundFalloff(e); else AU._px = sx; AU.play('voice', e.def.idx, vol * (emp ? 1.4 : 1)); }
   if (emp && e.local) AU.play('emp');
   flash(mx, my, col, 34 * (emp ? 1.8 : 1), 0.1); addP({ k: 'mflash', x: mx, y: my, a: ang, life: 0.08, c: col, s: (18 + (A.r || 8)) * (emp ? 1.6 : 1) });
+  muzzleFx(A.k, mx, my, ang, col, emp);
   if (emp) { ring(e.x, e.y - 24, col, 70, 0.3, 5); if (e.local) G.shake = Math.max(G.shake, 4); }
   if (M.echo && !echo) e.q.push({ at: G.t + 0.24, fn: () => fireAtk(e, ang, dist, seed + 7, M.echo) });
   const v = A.v * (emp ? 1.25 : 1), r0 = A.r * (emp ? 1.5 : 1);
@@ -6050,7 +6093,7 @@ function updProjs(dt) {
           const g = p.sg; if (g && p.life0) { const f = Math.min(1, p.t / p.life0); if (g.far) dmg *= 1 + g.far * f; if (g.close) dmg *= 1 + g.close * Math.max(0, 1 - f * 2); }
           hurt(t, dmg, p.owner, { ch: p.ch, fx: p.fx, kb: p.kb ? { x: p.vx / Math.hypot(p.vx, p.vy) * p.kb, y: p.vy / Math.hypot(p.vx, p.vy) * p.kb } : null, stun: p.stun, slow: p.slow });
           if (g && (g.pop || (g.patch && (p.kind !== 'flame' || !(p.hit.size > 1))))) sigLand(p, p.x, p.y + 24);
-          burst(p.x, p.y, p.col, 7, 260, 0.3, 3); flash(p.x, p.y, p.col, 30, 0.1); puff(p.x, p.y, p.col, 1);
+          impactFx(p, t);
           if (p.kind === 'chain' && p.jumps > 0) chainZap(p, t);
           if (p.split) splitProj(p, t);
           if (p.boomAoe) { explosion(p.x, p.y + 24, p.col, p.boomAoe); aoe(p.x, p.y + 24, p.boomAoe, p.dmg * 0.6, p.owner, p.team, p.col, { ch: 0, crystal: p.crystal }); AU.play('explode', 1, 0.6); }
@@ -9284,6 +9327,7 @@ R3.syncParts = function () {
       case 'cloud': { const r = p.s * (0.6 + Math.sqrt(f) * 0.7); if (f < 0.15) N.add(x, PH + f * 0.4, z, r * 2.3 * iT, r * 2.3 * iT, 0, '#fff6c8', 1, Math.min(1, a * 1.8), 4); else N.addMix(x, PH + f * 0.4, z, r * 2.3 * iT, r * 2.3 * iT, 0, p.cw || (p.cw = mixHex(p.c, '#ffffff', 0.45)), '#8a7ab8', clamp((f - 0.15) * 1.6, 0, 1), 1, Math.min(1, a * 1.8), 4); if (f < 0.3) A.add(x, PH, z, r * 2.6 * iT, r * 2.6 * iT, 0, p.c, 0.9, 0.5 * (1 - f / 0.3), 0); break; }
       case 'smoke': N.add(x, 0.15 + rise * 0.8, zr, p.s * (0.6 + f) * 2.2 * iT, p.s * (0.6 + f) * 2.2 * iT, 0, p.c, 1, a * 0.5, 10); break;
       case 'mflash': { const s = p.s * (1 - f * 0.4) * 2.4 * iT; A.add(x, PH, z, s, s * 0.8, vrot(Math.cos(p.a), Math.sin(p.a)), '#ffffff', 1.6, 1, 9); A.add(x, PH, z, s * 0.7, s * 0.7, 0, p.c, 1.8, 0.9, 0); break; }
+      case 'shard': { const s2 = p.s * (1 - f * 0.7) * iT; A.add(x, PH + 0.1, z, s2 * 2.4, s2, vrot(p.vx, p.vy) + p.t * 9, p.c, 2, a, 11); break; }
       case 'hstar': { const r = p.s * (f < 0.2 ? f / 0.2 : 1 - (f - 0.2) * 0.8); N.add(x, PH + 0.2, z, r * 2.4 * iT, r * 2.4 * iT, p.rot + p.t * 8, p.c, 1.2, 1, 7); break; }
       case 'ghost': { const sc2 = f < 0.15 ? f / 0.15 : 1; N.add(x + Math.sin(p.t * 7) * 0.12, 1.1 + rise, zr, 0.75 * sc2, 0.75 * sc2, 0, '#f4f0ff', 1, Math.min(1, a * 1.6), 8); break; }
       case 'pillar': { const w = (46 * (1 - f) + 6) * iT; R3.beam(x, 0, z - PZ * iT, x, 14, z - PZ * iT, w * 0.5, p.c, a * 0.5); R3.beam(x, 0, z - PZ * iT, x, 14, z - PZ * iT, w * 0.16, '#ffffff', a * 0.8); A.add(x, 0.3, z - PZ * iT, (90 * a + 20) * 2 * iT, (90 * a + 20) * 2 * iT, 0, p.c, 1, a, 0); break; }
@@ -11767,7 +11811,7 @@ requestAnimationFrame(frame); performance.mark('b5');
 // the CSS splash covers shader warm-up; it fades once the title has drawn a couple of real frames
 { let n = 0; const bt = document.getElementById('boot'); const f = () => { if (++n < 3) return requestAnimationFrame(f); if (bt) { bt.classList.add('out'); setTimeout(() => bt.remove(), 500); } }; requestAnimationFrame(f); setTimeout(() => { n = 9; f(); }, 4000); }
 document.addEventListener('visibilitychange', () => { if (document.hidden) ACCT.flush(); if (document.hidden && AU.ctx) AU.ctx.suspend(); else if (AU.ctx) AU.ctx.resume(); });
-window.NC = { PROF, ACCT, G, SAVE, UI, NET, SOC, BRAWLERS, startMatch, R3, INP, SIG, AU, dbg: { doAttack, doSuper, mkBrawler, breakCrystal } };
+window.NC = { PROF, PARTS, ACCT, G, SAVE, UI, NET, SOC, BRAWLERS, startMatch, R3, INP, SIG, AU, dbg: { doAttack, doSuper, mkBrawler, breakCrystal } };
 addEventListener('pagehide', () => ACCT.flush());
 
 }
