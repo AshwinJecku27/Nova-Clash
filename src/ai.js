@@ -210,7 +210,7 @@ function botDecide(e, ai) {
       let ax = 0, ay = 0; for (const o of allies) { ax += o.x; ay += o.y; } ax /= allies.length; ay /= allies.length;
       if (Math.hypot(ax - e.x, ay - e.y) > 7 * T && goal) goal = { x: lerp(goal.x, ax, 0.4), y: lerp(goal.y, ay, 0.4) };
     }
-    else { if (!ai.wander || Math.random() < 0.05) ai.wander = { x: rnd(2, G.map.W - 2) * T, y: rnd(2, G.map.H - 2) * T }; goal = ai.wander; }
+    if (!goal) { if (!ai.wander || Math.random() < 0.05) ai.wander = { x: rnd(2, G.map.W - 2) * T, y: rnd(2, G.map.H - 2) * T }; goal = ai.wander; }
   }
   ai.state = state; e.bot.retreat = state === 'retreat';
   const gChanged = !ai.goal || Math.hypot(goal.x - ai.goal.x, goal.y - ai.goal.y) > 48;

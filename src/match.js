@@ -73,6 +73,7 @@ function startMatch(cfg) {
     G.ents.push(mkBot(0, sp[0][0], 0), mkBot(0, sp[0][2], 1));
     for (let i = 0; i < 3; i++) G.ents.push(mkBot(1, sp[1][i], 2 + i));
   }
+  G.auto = !!(window.NC_AUTO && !cfg.net); if (G.auto && G.me) G.me.bot = mkAI(G.me, 0.85);
   if (G.me && !cfg.net) { G.me.trail = SAVE.d.trail || null; G.me.kfx = SAVE.d.kfx || null; }
   if (!cfg.net) { const tk = Object.keys(TRAILS); for (const e of G.ents) if (e.bot && e.type === 'b' && Math.random() < 0.2) e.trail = tk[(Math.random() * tk.length) | 0]; const fk = Object.keys(KOFX); for (const e of G.ents) if (e.bot && e.type === 'b' && Math.random() < 0.15) e.kfx = fk[(Math.random() * fk.length) | 0]; }
   if (G.vs) G.cd = 5.4;

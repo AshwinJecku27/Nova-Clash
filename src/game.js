@@ -660,7 +660,7 @@ function updEnt(e, dt) {
   // control
   let mx = 0, my = 0;
   if (e.local) { mx = INP.mx; my = INP.my; }
-  else if (e.bot) botUpdate(e, dt);
+  if (e.bot && (!e.local || G.auto)) botUpdate(e, dt);
   if (e.bot) { mx = e.bot.mx; my = e.bot.my; }
   if (st.stun > 0) { mx = my = 0; }
   if (e.dash) {

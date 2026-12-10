@@ -460,11 +460,23 @@ function drawPops(g, dt) {
 }
 // a pilot rendered once into a small bitmap (3D renders cost a GPU readback, so never do them per frame)
 const FIGS = new Map();
-function figSnap(d, skin, sc) {
-  sc = sc || 1; const k = d.id + '|' + skin + '|' + sc; let c = FIGS.get(k); if (c) return c;
+const FIGQ = []; let figEmpty = null;
+function figSnap(d, skin, sc, now) {
+  sc = sc || 1; skin = skin || 0; const k = d.id + '|' + skin + '|' + sc; let c = FIGS.get(k); if (c) return c;
+  // mid-match: never stall a frame on a 3D render; hand back a blank and bake it between frames
+  if (G.on && !now) { if (!FIGQ.some(q => q[3] === k)) { FIGQ.push([d, skin, sc, k]); if (FIGQ.length === 1) figPump(); } return figEmpty || (figEmpty = mkCanvas(2, 2)); }
   c = mkCanvas(132 * sc, 132 * sc); const q = c.getContext('2d'); q.scale(sc, sc); q.translate(66, 122); try { drawFigure(q, d, palOf(d, skin), -0.3, 0.4, 0, {}); } catch (e) { }
-  FIGS.set(k, c); if (FIGS.size > 40) FIGS.delete(FIGS.keys().next().value); return c;
+  FIGS.set(k, c); if (FIGS.size > 60) FIGS.delete(FIGS.keys().next().value); return c;
 }
+function figPump() { (window.requestIdleCallback || (f => setTimeout(f, 60)))(() => { const q = FIGQ.shift(); if (q) figSnap(q[0], q[1], q[2], 1); if (FIGQ.length) setTimeout(figPump, 120); }, { timeout: 500 }); }
+// greyed copy for knocked-out faces (canvas filters are slow per frame, so bake them once)
+function figGrey(d, skin) {
+  skin = skin || 0;
+  const k = d.id + '|' + skin + '|g'; let c = FIGS.get(k); if (c) return c;
+  const src = figSnap(d, skin); if (src === figEmpty) return src; c = mkCanvas(src.width, src.height); const q = c.getContext('2d'); q.filter = 'grayscale(1) brightness(.75)'; q.drawImage(src, 0, 0); FIGS.set(k, c); return c;
+}
+// bake every pilot in the match while the loading card is still up, so the first takedown never stalls a frame
+function warmFigs() { for (const e of G.ents) if (e.type === 'b' && e.def && !e.minion) { figSnap(e.def, e.skin || 0, 1, 1); figGrey(e.def, e.skin || 0); if (e === G.me || e.team === (G.me && G.me.team)) figSnap(e.def, e.skin || 0, 2, 1); } }
 function drawVS(g) {
   const me = G.me, el = 5.4 - G.cd, inF = clamp(el / 0.45, 0, 1), ease = 1 - Math.pow(1 - inF, 3), out = clamp((3.5 - G.cd) / 0.3, 0, 1);
   g.save(); g.globalAlpha = 1 - out;
@@ -522,7 +534,7 @@ function drawHUD(g, dt) {
     const y = 28 + i * 34, x = VW - 16 + slide * 60, R = 12; g.globalAlpha = a; g.font = '800 13px "Russo One"'; g.textAlign = 'right';
     const vw = g.measureText(f.v).width, kw = g.measureText(f.k).width, w = vw + kw + 50 + R * 4 + 8;
     glass(g, x - w, y - 15, w, 30, 11, f.me ? '#ffd23a' : f.kc);
-    const face = (d, sk, cx, grey) => { g.save(); g.beginPath(); g.arc(cx, y, R, 0, TAU); g.fillStyle = '#140a30'; g.fill(); g.clip(); if (d) { if (grey) g.filter = 'grayscale(1) brightness(.75)'; g.drawImage(figSnap(d, sk), cx - R * 1.45, y - R * 1.25, R * 2.9, R * 2.9); g.filter = 'none'; } g.restore(); g.lineWidth = 2; g.strokeStyle = 'rgba(255,255,255,0.5)'; g.beginPath(); g.arc(cx, y, R, 0, TAU); g.stroke(); };
+    const face = (d, sk, cx, grey) => { g.save(); g.beginPath(); g.arc(cx, y, R, 0, TAU); g.fillStyle = '#140a30'; g.fill(); g.clip(); if (d) { g.drawImage(grey ? figGrey(d, sk) : figSnap(d, sk), cx - R * 1.45, y - R * 1.25, R * 2.9, R * 2.9); } g.restore(); g.lineWidth = 2; g.strokeStyle = 'rgba(255,255,255,0.5)'; g.beginPath(); g.arc(cx, y, R, 0, TAU); g.stroke(); };
     face(f.vd, f.vs, x - 8 - R, true); g.fillStyle = f.vc; g.fillText(f.v, x - 16 - R * 2, y + 1);
     g.fillStyle = '#ffffff'; g.font = '900 12px "Russo One"'; g.fillText('✦', x - vw - 24 - R * 2, y + 1); g.font = '800 13px "Russo One"'; g.fillStyle = f.kc; g.fillText(f.k, x - vw - 38 - R * 2, y + 1);
     face(f.kd, f.ks, x - vw - kw - 46 - R * 3, false); g.globalAlpha = 1;
@@ -909,11 +921,14 @@ function matchAudio(dt) {
 }
 function shakeK() { const o = SAVE.d && SAVE.d.gfx; return o && o.shake != null ? o.shake : 1; }
 const FPSC = { t: 0, n: 0 };
+// lightweight profiler (enable with NC.PROF.on = true): splits each frame into sim / scene build / GPU submit / HUD
+const PROF = { on: false, n: 0, upd: 0, scene: 0, gpu: 0, hud: 0, max: 0, slow: 0 };
 function frame(now) {
   requestAnimationFrame(frame);
   let dt = Math.min(0.05, (now - lastT) / 1000 || 0.016); lastT = now;
   if (document.body.classList.contains('showfps')) { FPSC.t += (now - (FPSC.l || now)) / 1000; FPSC.l = now; FPSC.n++; if (FPSC.t > 0.5) { const el = document.getElementById('fps'); if (el) el.textContent = Math.round(FPSC.n / FPSC.t) + ' FPS' + (R3.ok ? ` · ${['low', 'med', 'high'][R3.q]} ${Math.round(R3.r.getPixelRatio() * 100)}%` : ''); FPSC.t = 0; FPSC.n = 0; } }
   if (G.on && G.hitstop > 0) { G.hitstop -= dt; dt *= 0.08; } else if (G.on && G.slowT > 0) { G.slowT -= dt; dt *= 0.3; }
+  const pf0 = PROF.on ? performance.now() : 0;
   if (G.on) {
     if (!G.paused) {
       G.t += dt;
@@ -928,6 +943,8 @@ function frame(now) {
       if (G.net) NET.tick(dt);
     }
     updParts(dt);
+    if (PROF.on) PROF.t1 = performance.now();
     renderGame(CX, dt);
+    if (PROF.on) { const t2 = performance.now(), f = t2 - pf0; PROF.n++; PROF.upd += PROF.t1 - pf0; if (f > PROF.max) { PROF.max = f; PROF.worst = [PROF.t1 - pf0, (PROF.tg || t2) - PROF.t1, t2 - (PROF.tg || t2), G.t].map(v => +v.toFixed(1)); } if (f > 16.7) PROF.slow++; if (PROF.tg) PROF.hud += t2 - PROF.tg; PROF.tg = 0; }
   } else { if (document.body.classList.contains('xhair')) document.body.classList.remove('xhair'); if (UI.menuFrame) UI.menuFrame(dt, now / 1000); }
 }

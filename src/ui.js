@@ -68,13 +68,14 @@ function queuePortraits(list) {
 }
 function pumpPortraits() {
   const t0 = performance.now(); let n = 0;
+  if (G.on && UI.scr === 'game') { PQ.length = 0; PQ.on = 0; return; }
   while (PQ.length && (n < 1 || performance.now() - t0 < 7)) { const [c, d, sk, o] = PQ.shift(); n++; if (!c.isConnected) continue; drawPortrait(c, d, sk, o); c.classList.add('pin'); }
   if (PQ.length) requestAnimationFrame(pumpPortraits); else PQ.on = 0;
 }
 // while the player idles on the home screen, render every pilot's master ahead of time
 function warmPortraits() {
   if (warmPortraits.on || !R3.ok) return; warmPortraits.on = 1; const list = UNLOCK_ORDER.slice(); let i = 0;
-  const step = dl => { const t0 = performance.now(); while (i < list.length && (performance.now() - t0 < 6) && (!dl || dl.timeRemaining() > 3)) { const b = list[i++]; if (UI.scr === 'game') { i--; break; } const own = SAVE.own(b.id); figMaster(b, own ? SAVE.pilot(b.id).skin : 0, !own); }
+  const step = dl => { const t0 = performance.now(); while (i < list.length && (performance.now() - t0 < 6) && (!dl || dl.timeRemaining() > 3)) { const b = list[i++]; if (UI.scr === 'game' || G.on) { i--; break; } const own = SAVE.own(b.id); figMaster(b, own ? SAVE.pilot(b.id).skin : 0, !own); }
     if (i < list.length) (window.requestIdleCallback || (f => setTimeout(f, 50)))(step, { timeout: 400 }); };
   (window.requestIdleCallback || (f => setTimeout(f, 300)))(step, { timeout: 1500 });
 }
@@ -437,7 +438,7 @@ const UI = {
     // the card lifts once both the minimum show time has passed and the shaders are ready (capped, so it never hangs)
     const t0 = performance.now(), minShow = pv ? 650 : 380;
     setTimeout(() => {
-      this.scr = 'game'; R3.warming = null; startMatch(cfg); NET.lobbyPresence();
+      this.scr = 'game'; R3.warming = null; startMatch(cfg); try { warmFigs(); } catch (e) { } NET.lobbyPresence();
       const w = R3.warming || Promise.resolve(); R3.warming = null;
       let done = 0; const reveal = () => { if (done++) return; this.el.innerHTML = ''; this.el.className = 'scr-game'; SOC.ui(); };
       // the first arena frames (where any remaining shader work lands) are drawn underneath the card; dt is clamped so the countdown barely moves
@@ -575,7 +576,7 @@ const UI = {
     const ok = await NET.join(mode, name);
     if (!ok) { this.toast('Could not join the arena', 1); this.online(); return; }
     const cfg = Object.assign(this.cfgFor(), { mode, mapIdx: 0, seed: 101 + ONLINE_MODES.indexOf(mode), net: { name } });
-    this.el.innerHTML = ''; this.el.className = 'scr-game'; this.scr = 'game'; SOC.ui(); startMatch(cfg); NET.lobbyPresence();
+    this.el.innerHTML = ''; this.el.className = 'scr-game'; this.scr = 'game'; SOC.ui(); startMatch(cfg); try { warmFigs(); } catch (e) { } NET.lobbyPresence();
   },
   // ---------- SHOP ----------
   shopItems() {

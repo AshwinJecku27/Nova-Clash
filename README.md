@@ -107,6 +107,8 @@ A neon sci-fi arena brawler, 3v3 and battle royale, playable in the browser. It'
 - **Trails:** six cosmetic trails in the Shop (Comet, Ember, Stardust, Sakura, Void Rift, Prismatic) stream behind your pilot as you move. Some bots show off trails too.
 - **Takedown effects:** five cosmetic eliminations in the Shop (Party Popper, Thunderclap, Gem Burst, Black Hole, Supernova). Some bots use them too.
 - **Titan Orb:** a rare golden power orb (1 in 10) turns you into a giant for 8 seconds: bigger, +35% damage, a 40% heal and a golden aura.
+- **Smoother matches:** pilot models are baked once and shared, portraits are pre-baked behind the loading card, and particle/colour code no longer churns garbage, so mid-match hitches dropped from up to 250 ms to under 35 ms.
+- **Smarter bots:** fixed a bug that made fighting bots wander to random points instead of holding their fighting range.
 - **Settings:** graphics quality (Auto, Low, Medium or High), screen shake, damage numbers, weather and an FPS counter.
 - **Presentation:** VS intros, KO-streak popups, hit-stop and slow-mo finishers, Super cast banners with camera punch, spawn beams, KO ghosts, level-up celebrations, a synthwave music sequencer and WebAudio SFX. Plays on desktop and touch.
 

@@ -6,6 +6,7 @@
 const R3 = { ok: false, q: 2, ents: new Map(), world: null, fpsT: 0, fpsN: 0, slow: 0 };
 const TH3 = window.THREE;
 const LIN = {}; // hex -> linear rgb
+const MIXC = [0, 0, 0];
 function lin(hex) { let c = LIN[hex]; if (!c) { const k = new TH3.Color(hex || '#ffffff'); c = LIN[hex] = [k.r, k.g, k.b]; } return c; }
 
 // ---------- shared geometry / materials ----------
@@ -66,10 +67,21 @@ function inkMat() {
 // a material the baker understands: real (for animated parts) and tagged with colour + glow
 function vm(c, e, o) { const m = e ? mNeon(c, e / 0.72) : mToon(c); m.userData.vc = 1; m.userData.ve = e || 0; return m; }
 // merge every static mesh directly under `grp` into one coloured mesh + outline
+// merged pilot geometry is identical for every copy of the same pilot + palette, so it's built once and shared
+// (respawns, decoys, swarm/raid minions used to re-merge ~2k vertices per part mid-match: 70-200 ms hitches)
+const BAKE = new Map();
 function bake(P, grp) {
   const list = [];
   for (const o of grp.children) if (o.isMesh && !o.children.length && o.material.userData.vc && !P.skip.has(o)) list.push(o);
   if (list.length < 1) return;
+  const ck = P.bk ? P.bk + '#' + (P.bi++) : null, hit = ck && BAKE.get(ck);
+  if (hit) {
+    BAKE.delete(ck); BAKE.set(ck, hit);
+    for (const o of list) grp.remove(o);
+    const mesh = new TH3.Mesh(hit, P.mat); mesh.castShadow = true; grp.add(mesh);
+    const ink = new TH3.Mesh(hit, P.ink); ink.userData.ink = 1; grp.add(ink);
+    P.baked.push(mesh); return;
+  }
   const geos = []; let ws = 1; for (let q = grp; q && q !== P.root; q = q.parent) ws *= q.scale.x; const kk = 1 / ws; // even ink width on scaled limbs
   for (const o of list) {
     o.updateMatrix(); let g = o.geometry.index ? o.geometry.clone() : BGU.mergeVertices(o.geometry.clone());
@@ -81,7 +93,8 @@ function bake(P, grp) {
     geos.push(g); grp.remove(o);
   }
   const mg = BGU.mergeGeometries(geos); for (const g of geos) g.dispose();
-  const mesh = new TH3.Mesh(mg, P.mat); mesh.castShadow = true; mesh.userData.own = 1; grp.add(mesh);
+  if (ck) { BAKE.set(ck, mg); if (BAKE.size > 900) { const k0 = BAKE.keys().next().value; BAKE.get(k0).dispose(); BAKE.delete(k0); } }
+  const mesh = new TH3.Mesh(mg, P.mat); mesh.castShadow = true; mesh.userData.own = ck ? 0 : 1; grp.add(mesh);
   const ink = new TH3.Mesh(mg, P.ink); ink.userData.ink = 1; grp.add(ink);
   P.baked.push(mesh);
 }
@@ -93,7 +106,7 @@ function buildPilot(d, pal) {
     gl: new TH3.MeshStandardMaterial({ color: new TH3.Color(c2), emissive: new TH3.Color(c2), emissiveIntensity: 0.3, transparent: true, opacity: 0.34, roughness: 0.05, metalness: 0.2, depthWrite: false }) };
   if (pal.holo) for (const k of ['a', 'b', 'w', 'k']) { M[k].transparent = true; M[k].opacity = 0.72; M[k].emissive = new TH3.Color(c1); M[k].emissiveIntensity = 0.45; }
   const root = new TH3.Group(), rig = new TH3.Group(); root.add(rig);
-  const B = BODY[d.body] || BODY.mech, P = { root, rig, M, legs: [], spin: [], wave: [], orbit: [], jets: [], hover: !!B.hover, B, skip: new Set(), baked: [], mat: pilotMat(mixHex(c2, '#ffffff', 0.25), pal), ink: inkMat() };
+  const B = BODY[d.body] || BODY.mech, P = { bk: d.id + '|' + c1 + c2 + c3 + (pal.holo ? 'h' : ''), bi: 0, root, rig, M, legs: [], spin: [], wave: [], orbit: [], jets: [], hover: !!B.hover, B, skip: new Set(), baked: [], mat: pilotMat(mixHex(c2, '#ffffff', 0.25), pal), ink: inkMat() };
   M.o = P.ink; M.p = P.mat;
   const [tw, th, td] = B.tw, half = (td || tw) / 2;
   // legs: stubby with big boots / hover base
@@ -366,8 +379,11 @@ class SBatch {
     this.mesh = new TH3.Mesh(g, mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = add ? 20 : 10;
   }
   // x,y,z tiles; w,h tiles; rot radians; hex colour; k brightness; a alpha; tex atlas cell
-  add(x, y, z, w, h, rot, hex, k, a, tex) {
-    if (this.n >= this.max || a <= 0.003) return; const i = this.n++, c = lin(hex);
+  // same, blending two colours (in linear space) without building a new hex string every frame
+  addMix(x, y, z, w, h, rot, h1, h2, u, k, a, tex) { const c1 = lin(h1), c2 = lin(h2), q = MIXC; q[0] = c1[0] + (c2[0] - c1[0]) * u; q[1] = c1[1] + (c2[1] - c1[1]) * u; q[2] = c1[2] + (c2[2] - c1[2]) * u; this.addC(x, y, z, w, h, rot, q, k, a, tex); }
+  add(x, y, z, w, h, rot, hex, k, a, tex) { this.addC(x, y, z, w, h, rot, lin(hex), k, a, tex); }
+  addC(x, y, z, w, h, rot, c, k, a, tex) {
+    if (this.n >= this.max || a <= 0.003) return; const i = this.n++;
     this.p[i * 3] = x; this.p[i * 3 + 1] = y; this.p[i * 3 + 2] = z;
     const r = ((rot % TAU) + TAU + Math.PI) % TAU; this.s[i * 3] = w; this.s[i * 3 + 1] = h; this.s[i * 3 + 2] = tex * 8 + Math.min(7.999, r / TAU * 8);
     this.c[i * 4] = c[0] * k; this.c[i * 4 + 1] = c[1] * k; this.c[i * 4 + 2] = c[2] * k; this.c[i * 4 + 3] = a;
@@ -429,7 +445,7 @@ R3.init = function () {
   try {
     if (!TH3 || !TH3.WebGLRenderer || /[?&]gfx=2d\b/.test(location.search)) return false;
     const cv = document.createElement('canvas'); cv.id = 'gl'; document.body.insertBefore(cv, document.body.firstChild);
-    const r = new TH3.WebGLRenderer({ canvas: cv, antialias: false, powerPreference: 'high-performance', stencil: false });
+    const r = new TH3.WebGLRenderer({ canvas: cv, antialias: false, powerPreference: 'high-performance', stencil: false }); r.debug.checkShaderErrors = /[?&]debug\b/.test(location.search);
     if (!r.getContext()) throw new Error('no gl');
     R3.r = r; R3.cv = cv;
     r.info.autoReset = false; r.toneMapping = TH3.ACESFilmicToneMapping; r.toneMappingExposure = 1.0; r.shadowMap.enabled = true; r.shadowMap.type = TH3.PCFShadowMap;
@@ -532,7 +548,7 @@ R3.updChunks = function (dt) {
       const tx = Math.floor(c.x), tz = Math.floor(c.z), ground = tx >= 0 && tz >= 0 && tx < m.W && tz < m.H && m.t[tz * m.W + tx] !== 3, fl = c.s * 0.45;
       if (ground && c.y < fl && c.y > -0.4) { c.y = fl; if (c.vy < -2) { c.vy *= -0.36; c.vx *= 0.62; c.vz *= 0.62; c.wx *= 0.55; c.wz *= 0.55; } else { c.vy = 0; const f = Math.exp(-dt * 9); c.vx *= f; c.vz *= f; c.wx *= f; c.wz *= f; c.rx = lerp(c.rx, Math.round(c.rx / 1.5708) * 1.5708, 1 - f); c.rz = lerp(c.rz, Math.round(c.rz / 1.5708) * 1.5708, 1 - f); } }
       const sc = c.s * Math.min(1, (c.life - c.t) / 0.35, c.t / 0.05 + 0.4);
-      q.setFromEuler(R3._e.set(c.rx, c.t * 0.5, c.rz)); mx.compose(R3._p.set(c.x, c.y, c.z), q, R3._s.setScalar(sc)); im.setMatrixAt(k, mx); col.set(c.c); im.setColorAt(k, col); L[k++] = c; }
+      q.setFromEuler(R3._e.set(c.rx, c.t * 0.5, c.rz)); mx.compose(R3._p.set(c.x, c.y, c.z), q, R3._s.setScalar(sc)); im.setMatrixAt(k, mx); const lc = lin(c.c); col.setRGB(lc[0], lc[1], lc[2]); im.setColorAt(k, col); L[k++] = c; }
     L.length = k; if (im.count || k) { im.count = k; im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true; } }
 };
 R3.quality = function (q) {
@@ -889,12 +905,12 @@ function mkView(e) {
 }
 R3._bp = buildPilot; R3._ap = animPilot;
 R3.syncEnts = function (dt) {
-  const t = G.t, seen = new Set();
+  const t = G.t, fno = R3.fno = (R3.fno || 0) + 1;
   for (const e of G.ents) {
     if (e.type !== 'b' && e.type !== 'boss' && e.type !== 'crate' && e.type !== 'd') continue;
     let v = R3.ents.get(e);
     if (!v) { if (!e.alive) continue; v = mkView(e); R3.ents.set(e, v); v.was = true; }
-    seen.add(e);
+    v.fno = fno;
     // pilots pop out of existence when they fall and spring back in on respawn
     if (v.st) { if (v.was && !e.alive && !e.pending) { v.st.die = 0.001; if (e.type === 'b' && v.pal) { const pc = [v.pal.c1, v.pal.c2, mixHex(v.pal.c1, '#ffffff', 0.5), mixHex(v.pal.c2, '#2a2050', 0.45)]; R3.chunks(e.x, e.y, 0.9 + (e.z || 0) / T, pc, 14, 3.4, 0.2, 0); R3.chunks(e.x, e.y, 1.1, ['#ffd23a', '#ffffff'], 4, 2.6, 0.16, 1); } } else if (!v.was && e.alive) { v.st.spawn = 1; v.st.die = 0; if (e.type === 'b' && v.pal && G.on && G.cd <= 0) { R3.chunks(e.x, e.y, 0.15, [v.pal.c1, v.pal.c2, '#ffffff'], 12, 3, 0.11, 1); R3.flash(e.x, e.y, v.pal.c2, 150, 1.1); ring(e.x, e.y, v.pal.c2, 130, 0.5, 8); ring(e.x, e.y, '#ffffff', 80, 0.35, 5); } } v.was = e.alive; if (v.st.die > 0) v.st.die += dt / 0.55; if (v.st.die >= 1) v.st.die = 0; v.st.spawn = Math.max(0, v.st.spawn - dt / 0.45); }
     const vis = (e.alive || (v.st && v.st.die > 0)) && (e.type !== 'b' || visibleTo(e, G.me.team) || !e.alive) && !(e.type === 'b' && e.pending);
@@ -955,7 +971,9 @@ R3.syncEnts = function (dt) {
     } else if (e.type === 'crate') { const wob = e.flashT > 0 ? Math.sin(G.t * 70) * 0.05 : 0; v.root.position.x += wob; flashPilot({ flash: v.flash }, e.flashT > 0 ? 0.7 : 0); if (e.flashT > 0) e.flashT -= dt; v.gem.rotation.y = t * 2; }
     else if (e.type === 'd') { v.head.rotation.y = -(e.aim || 0); }
   }
-  for (const [e, v] of R3.ents) if (!seen.has(e)) { if (e.type === 'crate' && !e.alive && G.on) R3.chunks(e.x, e.y, 0.5, ['#4dff9a', '#2a2050', '#ffd23a', '#c8fff0'], 12, 3, 0.22, 0); v.root.parent && v.root.parent.remove(v.root); disposeView(v.root); R3.ents.delete(e); }
+  if (R3.ents.size > 0) R3.ents.forEach(syncGone);
+}
+function syncGone(v, e) { if (v.fno !== R3.fno) { if (e.type === 'crate' && !e.alive && G.on) R3.chunks(e.x, e.y, 0.5, ['#4dff9a', '#2a2050', '#ffd23a', '#c8fff0'], 12, 3, 0.22, 0); v.root.parent && v.root.parent.remove(v.root); disposeView(v.root); R3.ents.delete(e); }
 };
 
 // ---------- pickups / projectiles / particles / beams ----------
@@ -1024,7 +1042,7 @@ R3.syncParts = function () {
   const A = R3.sa, N = R3.sn, iT = 1 / T;
   for (const p of PARTS) {
     const f = p.t / p.life, a = 1 - f;
-    if (p.y0 == null) p.y0 = p.y;
+    if (p.y0 !== p.y0) p.y0 = p.y;
     const x = p.x * iT, z = (p.y + PZ) * iT, rise = Math.max(0, p.y0 - p.y) * iT, zr = (p.y0 + PZ) * iT;
     switch (p.k) {
       case 'spark': { const sp = Math.hypot(p.vx, p.vy); A.add(x, PH, z, Math.max(p.s * 3, sp * 0.05) * iT, (p.s * a + 0.6) * 1.4 * iT, vrot(p.vx, p.vy), p.c, 2.2, a, 6); break; }
@@ -1033,8 +1051,8 @@ R3.syncParts = function () {
       case 'trail': A.add(x, PH, z, p.s * a * 2 * iT, p.s * a * 2 * iT, 0, p.c, 1.2, a * 0.7, 0); break;
       case 'debris': A.add(x, 0.08 + (p.z || 0) * iT, z, p.s * 1.8 * iT, p.s * 1.8 * iT, p.rot, p.c, 1.8, a, 5); break;
       case 'conf': N.add(x, 0.9 + rise * 0.6, zr, p.s * iT, p.s * 0.5 * Math.abs(Math.cos(p.t * 6 + p.s)) * iT + 0.01, p.rot, p.c, 1, Math.min(1, a * 3), 5); break;
-      case 'puff': { const r = p.s * (0.5 + f * 0.9); N.add(x, 0.25 + rise, z, r * 2.4 * iT, r * 2.4 * iT, 0, f < 0.3 ? '#ffffff' : mixHex('#ffffff', p.c, 0.5), 1, Math.min(1, a * 2), 4); break; }
-      case 'cloud': { const r = p.s * (0.6 + Math.sqrt(f) * 0.7); N.add(x, PH + f * 0.4, z, r * 2.3 * iT, r * 2.3 * iT, 0, f < 0.15 ? '#fff6c8' : mixHex(mixHex(p.c, '#ffffff', 0.45), '#8a7ab8', clamp((f - 0.15) * 1.6, 0, 1)), 1, Math.min(1, a * 1.8), 4); if (f < 0.3) A.add(x, PH, z, r * 2.6 * iT, r * 2.6 * iT, 0, p.c, 0.9, 0.5 * (1 - f / 0.3), 0); break; }
+      case 'puff': { const r = p.s * (0.5 + f * 0.9); N.addMix(x, 0.25 + rise, z, r * 2.4 * iT, r * 2.4 * iT, 0, '#ffffff', p.c, f < 0.3 ? 0 : 0.5, 1, Math.min(1, a * 2), 4); break; }
+      case 'cloud': { const r = p.s * (0.6 + Math.sqrt(f) * 0.7); if (f < 0.15) N.add(x, PH + f * 0.4, z, r * 2.3 * iT, r * 2.3 * iT, 0, '#fff6c8', 1, Math.min(1, a * 1.8), 4); else N.addMix(x, PH + f * 0.4, z, r * 2.3 * iT, r * 2.3 * iT, 0, p.cw || (p.cw = mixHex(p.c, '#ffffff', 0.45)), '#8a7ab8', clamp((f - 0.15) * 1.6, 0, 1), 1, Math.min(1, a * 1.8), 4); if (f < 0.3) A.add(x, PH, z, r * 2.6 * iT, r * 2.6 * iT, 0, p.c, 0.9, 0.5 * (1 - f / 0.3), 0); break; }
       case 'smoke': N.add(x, 0.15 + rise * 0.8, zr, p.s * (0.6 + f) * 2.2 * iT, p.s * (0.6 + f) * 2.2 * iT, 0, p.c, 1, a * 0.5, 10); break;
       case 'mflash': { const s = p.s * (1 - f * 0.4) * 2.4 * iT; A.add(x, PH, z, s, s * 0.8, vrot(Math.cos(p.a), Math.sin(p.a)), '#ffffff', 1.6, 1, 9); A.add(x, PH, z, s * 0.7, s * 0.7, 0, p.c, 1.8, 0.9, 0); break; }
       case 'hstar': { const r = p.s * (f < 0.2 ? f / 0.2 : 1 - (f - 0.2) * 0.8); N.add(x, PH + 0.2, z, r * 2.4 * iT, r * 2.4 * iT, p.rot + p.t * 8, p.c, 1.2, 1, 7); break; }
@@ -1244,7 +1262,7 @@ R3.frame = function (g, dt) {
   G.flip = !!(me && me.team === 1 && G.mode !== 'orbit');
   // critically damped follow: eases in and out with no overshoot, same feel at any frame rate
   { const st = 0.16, om = 2 / st, xx = om * dt, ex = 1 / (1 + xx + 0.48 * xx * xx + 0.235 * xx * xx * xx);
-    for (const [k, v] of [['x', 'cvx'], ['y', 'cvy']]) { const tgt = k === 'x' ? fx : fy, ch = CAM[k] - tgt, tmp = ((R3[v] || 0) + om * ch) * dt; R3[v] = ((R3[v] || 0) - om * tmp) * ex; CAM[k] = tgt + (ch + tmp) * ex; }
+    for (let ci = 0; ci < 2; ci++) { const k = ci ? 'y' : 'x', v = ci ? 'cvy' : 'cvx', tgt = ci ? fy : fx, ch = CAM[k] - tgt, tmp = ((R3[v] || 0) + om * ch) * dt; R3[v] = ((R3[v] || 0) - om * tmp) * ex; CAM[k] = tgt + (ch + tmp) * ex; }
     if (Math.abs(CAM.x - fx) > 30 * T || Math.abs(CAM.y - fy) > 30 * T) { CAM.x = fx; CAM.y = fy; R3.cvx = R3.cvy = 0; } }
   G.shake = Math.max(0, G.shake - dt * 30);
   const cam = R3.cam, D = R3.camDist(), pitch = R3.PITCH, sgn = G.flip ? -1 : 1;
@@ -1260,7 +1278,7 @@ R3.frame = function (g, dt) {
   // asteroids drift
   if (R3.floaters) for (const F of R3.floaters) { const mx = R3._m, q = R3._q, sv = R3._s; F.list.forEach((a, i) => { a.r += a.v * dt; q.setFromEuler(R3._e.set(F.spin ? a.r : 0, F.spin ? a.r * 0.7 : a.r, 0)); sv.setScalar(a.s); R3._p.set(a.x, a.y + Math.sin(G.t * 0.3 + i) * a.bob, a.z); mx.compose(R3._p, q, sv); F.meshes[0].setMatrixAt(i, mx); }); F.meshes[0].instanceMatrix.needsUpdate = true; }
   // bushes fade when one of yours is inside
-  if (R3.fern && me) { const ia = R3.fernA; let dirty = false; for (const [idx, k] of R3.fernIdx) { const bx = (idx % m.W + 0.5) * T, by = ((idx / m.W) | 0) * T + T / 2; let near = false; for (const e of G.ents) if (e.type === 'b' && e.alive && e.team === me.team && Math.abs(e.x - bx) < T * 1.6 && Math.abs(e.y - by) < T * 1.6) { near = true; break; } const tgt = near ? 0.4 : 1, nv = ia[k] + (tgt - ia[k]) * Math.min(1, dt * 8); if (Math.abs(nv - ia[k]) > 0.002) { ia[k] = nv; dirty = true; } } if (dirty) R3.fern.geometry.attributes.iA.needsUpdate = true;
+  if (R3.fern && me) { const ia = R3.fernA; let dirty = false; if (!R3.fernL || R3.fernL.src !== R3.fernIdx) { R3.fernL = [...R3.fernIdx]; R3.fernL.src = R3.fernIdx; } for (let fi = 0; fi < R3.fernL.length; fi++) { const idx = R3.fernL[fi][0], k = R3.fernL[fi][1]; const bx = (idx % m.W + 0.5) * T, by = ((idx / m.W) | 0) * T + T / 2; let near = false; for (const e of G.ents) if (e.type === 'b' && e.alive && e.team === me.team && Math.abs(e.x - bx) < T * 1.6 && Math.abs(e.y - by) < T * 1.6) { near = true; break; } const tgt = near ? 0.4 : 1, nv = ia[k] + (tgt - ia[k]) * Math.min(1, dt * 8); if (Math.abs(nv - ia[k]) > 0.002) { ia[k] = nv; dirty = true; } } if (dirty) R3.fern.geometry.attributes.iA.needsUpdate = true;
     // bushes jiggle as a pilot pushes through (only for pilots you can see, so it never gives away a hidden foe)
     const iw = R3.fernW; let wd = false; const kw = Math.exp(-dt * 3.5);
     for (const e of G.ents) if (e.type === 'b' && e.alive && (e.mv || 0) > 0.25 && (e.team === me.team || visibleTo(e, me.team))) { const k = R3.fernIdx.get(Math.floor(e.y / T) * m.W + Math.floor(e.x / T)); if (k != null) { iw[k] = 1; wd = true; if (Math.random() < dt * 5) { const th = MG.th || THEMES.hunt; R3.chunks(e.x, e.y, 0.7, [th.bush[0], th.bush[2], th.bush[1]], 2, 1.3, 0.08, 1); } } }
@@ -1290,7 +1308,7 @@ R3.frame = function (g, dt) {
   R3.sa.flush(); R3.sn.flush();
   R3.decals(); R3.aim3(dt); R3.ga.flush(); R3.gn.flush();
   R3.grade(dt); for (const l of R3.pl) if (l.intensity > 0.01) l.intensity *= Math.exp(-dt * 9); else l.intensity = 0;
-  R3.r.info.reset(); R3.comp.render(dt);
+  const pg0 = PROF.on ? performance.now() : 0; R3.r.info.reset(); R3.comp.render(dt); if (PROF.on) { const pg1 = performance.now(); PROF.gpu += pg1 - pg0; PROF.scene += pg0 - PROF.t1; PROF.tg = pg1; PROF.calls = R3.r.info.render.calls; PROF.tris = R3.r.info.render.triangles; }
   // adaptive quality: step down if the device can't keep up
   R3.adapt(dt);
   // 2D overlay: names, bars, chat, damage numbers, then the HUD
@@ -1312,7 +1330,7 @@ R3.overlay = function (g) {
     g.fillStyle = '#ffffff'; rr(g, -w / 2, -19, w, 38, 15); g.fill(); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = mixHex(q[1], '#000000', 0.25); g.fillText(q[0], 0, 1); g.textBaseline = 'alphabetic'; g.restore();
   }
   for (const p of PARTS) {
-    if (p.k !== 'text') continue; const f = p.t / p.life, a = 1 - f; if (p.y0 == null) p.y0 = p.y;
+    if (p.k !== 'text') continue; const f = p.t / p.life, a = 1 - f; if (p.y0 !== p.y0) p.y0 = p.y;
     const q = R3.proj(p.x, 1.4 + Math.max(0, p.y0 - p.y) / T, p.y0 + PZ); const sc = (f < 0.15 ? 0.6 + f / 0.15 * 0.7 : 1.3 - Math.min(0.3, (f - 0.15) * 2)) * clamp(q.s, 0.7, 1.4);
     g.save(); g.translate(q.x, q.y); g.rotate(-0.08); g.font = `${Math.round(p.s * sc * 1.05)}px Bungee, "Russo One", sans-serif`; g.textAlign = 'center'; g.lineJoin = 'round'; g.globalAlpha = Math.min(1, a * 2);
     g.lineWidth = 7; g.strokeStyle = '#0b0420'; g.strokeText(p.txt, 0, 3); g.strokeText(p.txt, 0, 0); g.fillStyle = p.c; g.fillText(p.txt, 0, 0); g.restore();

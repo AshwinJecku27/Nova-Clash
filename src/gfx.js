@@ -303,7 +303,14 @@ function weapon(g, d, p, t, fire) {
 
 // ---------- particles ----------
 const PARTS = [];
-function addP(o) { if (PARTS.length > 1400) PARTS.splice(0, 200); o.t = 0; PARTS.push(o); return o; }
+// every particle gets the same hidden class with numeric fields pre-filled: the per-frame x/y/t writes then stay
+// unboxed doubles instead of allocating a fresh HeapNumber each (this was ~15 MB/10 s of garbage in busy fights)
+function addP(o) {
+  if (PARTS.length > 1400) PARTS.splice(0, 200);
+  const p = { k: o.k, c: o.c, x: +o.x || 0, y: +o.y || 0, vx: o.vx !== undefined ? +o.vx : 0, vy: +o.vy || 0, mv: o.vx !== undefined, t: 0, life: +o.life || 1, s: +o.s || 0, r: +o.r || 0, rot: +o.rot || 0, vr: +o.vr || 0, z: +o.z || 0, vz: +o.vz || 0, drag: +o.drag || 0, a: +o.a || 0, x2: +o.x2 || 0, y2: +o.y2 || 0, w: +o.w || 0, y0: NaN };
+  for (const key in o) if (!(key in p)) p[key] = o[key];
+  PARTS.push(p); return p;
+}
 function burst(x, y, col, n = 12, spd = 300, life = 0.5, size = 3) {
   for (let i = 0; i < n; i++) { const a = Math.random() * TAU, s = spd * (0.3 + Math.random() * 0.9); addP({ k: 'spark', x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: life * (0.5 + Math.random() * 0.8), c: col, s: size * (0.6 + Math.random() * 0.8), drag: 3 }); }
 }
@@ -329,7 +336,7 @@ function updParts(dt) {
   let w = 0;
   for (let i = 0; i < PARTS.length; i++) {
     const p = PARTS[i]; p.t += dt; if (p.t >= p.life) continue; PARTS[w++] = p;
-    if (p.vx !== undefined) { const dr = p.drag ? Math.exp(-p.drag * dt) : 1; p.vx *= dr; p.vy *= dr; p.x += p.vx * dt; p.y += p.vy * dt; }
+    if (p.mv) { const dr = p.drag ? Math.exp(-p.drag * dt) : 1; p.vx *= dr; p.vy *= dr; p.x += p.vx * dt; p.y += p.vy * dt; }
     if (p.k === 'conf') { p.vy += 120 * dt; p.rot += p.vr * dt; p.x += Math.sin(p.t * 3 + p.s) * 30 * dt; }
     if (p.k === 'debris') { p.vz -= 1200 * dt; p.z += p.vz * dt; if (p.z < 0) { p.z = 0; p.vz *= -0.4; p.vx *= 0.6; p.vy *= 0.6; } p.rot += dt * 10; }
   }
