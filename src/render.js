@@ -518,10 +518,20 @@ const BTN = {}; // screen-space button rects for touch/click
 function drawHUD(g, dt) {
   const me = G.me; g.setTransform(DPR, 0, 0, DPR, 0, 0);
   // low hp vignette & damage flash
-  G.dmgFlash = Math.max(0, (G.dmgFlash || 0) - dt * 1.5);
+  G.dmgFlash = Math.max(0, (G.dmgFlash || 0) - dt * 1.5); G.ammoShk = Math.max(0, (G.ammoShk || 0) - dt * 2);
+  // damage direction arcs around your pilot, pointing at whoever is hitting you
+  if (G.dmgDirs && G.dmgDirs.length && me.alive) { const c = R3.ok ? R3.proj(me.x, 0.9, me.y) : { x: VW / 2, y: VH / 2 }, R = Math.min(VW, VH) * 0.17;
+    g.save(); g.lineCap = 'round';
+    for (const q of G.dmgDirs) { q.t += dt; if (q.src.alive && (q.src.type !== 'b' || visibleTo(q.src, me.team))) { q.x = q.src.x; q.y = q.src.y; }
+      const s = R3.ok ? R3.proj(q.x, 0.9, q.y) : { x: VW / 2 + (q.x - me.x) * (G.flip ? -1 : 1), y: VH / 2 + (q.y - me.y) * (G.flip ? -1 : 1) }, a = Math.atan2(s.y - c.y, s.x - c.x), al = clamp(1 - q.t / 1.1, 0, 1) * Math.min(1, q.k), w = 0.34 + 0.12 * q.k;
+      if (al <= 0) continue; const pr = R + (1 - Math.min(1, q.t * 6)) * 14;
+      g.globalAlpha = al * 0.55; g.strokeStyle = '#ff1f4f'; g.lineWidth = 16; g.beginPath(); g.arc(c.x, c.y, pr, a - w, a + w); g.stroke();
+      g.globalAlpha = al; g.strokeStyle = '#ffd0da'; g.lineWidth = 4; g.beginPath(); g.arc(c.x, c.y, pr, a - w * 0.8, a + w * 0.8); g.stroke();
+      g.fillStyle = '#ff3d6e'; g.beginPath(); g.moveTo(c.x + Math.cos(a) * (pr + 16), c.y + Math.sin(a) * (pr + 16)); g.lineTo(c.x + Math.cos(a + 0.09) * (pr + 4), c.y + Math.sin(a + 0.09) * (pr + 4)); g.lineTo(c.x + Math.cos(a - 0.09) * (pr + 4), c.y + Math.sin(a - 0.09) * (pr + 4)); g.fill(); }
+    g.restore(); G.dmgDirs = G.dmgDirs.filter(q => q.t < 1.1); }
   const low = me.alive ? clamp(1 - me.hp / me.maxHp / 0.35, 0, 1) : 0;
   if (low > 0 || G.dmgFlash > 0) { const a = Math.max(low * (0.35 + Math.sin(G.t * 6) * 0.12), G.dmgFlash); const gr = g.createRadialGradient(VW / 2, VH / 2, Math.min(VW, VH) * 0.3, VW / 2, VH / 2, Math.max(VW, VH) * 0.75); gr.addColorStop(0, 'rgba(255,0,60,0)'); gr.addColorStop(1, `rgba(255,0,60,${a})`); g.fillStyle = gr; g.fillRect(0, 0, VW, VH); }
-  const vg = g.createRadialGradient(VW / 2, VH / 2, Math.min(VW, VH) * 0.45, VW / 2, VH / 2, Math.max(VW, VH) * 0.8); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(3,0,12,0.28)'); g.fillStyle = vg; g.fillRect(0, 0, VW, VH);
+  if (!drawHUD.vg || drawHUD.vk !== VW * 9999 + VH) { drawHUD.vk = VW * 9999 + VH; const vg = drawHUD.vg = g.createRadialGradient(VW / 2, VH / 2, Math.min(VW, VH) * 0.45, VW / 2, VH / 2, Math.max(VW, VH) * 0.8); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(3,0,12,0.28)'); } g.fillStyle = drawHUD.vg; g.fillRect(0, 0, VW, VH);
   const sc = Math.min(1, VW / 900) * 0.25 + 0.75;
   drawTopBar(g, sc);
   if (G.mode === 'raid') drawBossBar(g, sc);

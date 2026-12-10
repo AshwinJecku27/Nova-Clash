@@ -187,9 +187,13 @@ function hurt(t, amt, src, o = {}) {
   const mine = (src && src.local) || t.local;
   if (d > 0 && (mine || !G.net)) dmgText(t.x, t.y - 70, Math.round(d), t.local ? '#ff3d6e' : o.crit ? '#ffd23a' : '#ffffff', o.crit || d > 1500, o.crit ? null : t.id);
   if (src && src.local && G.mode === 'practice') { (G.dps = G.dps || []).push([G.t, d]); G.dpsTot = (G.dpsTot || 0) + d; }
-  if (src && src.local) { AU.play('hit', 1, 0.8); if (o.crit) AU.play('crit'); G.hitMk = { t: 0, crit: !!o.crit, big: d > 900 }; }
+  if (src && src.local) { G.hitN = G.t - (G.hitLT || -9) < 0.7 ? Math.min(8, (G.hitN || 0) + 1) : 0; G.hitLT = G.t; AU.play('hit', 1 + G.hitN * 0.035, 0.8); if (o.crit) AU.play('crit'); G.hitMk = { t: 0, crit: !!o.crit, big: d > 900 }; }
   if (d > 0 && (mine || Math.random() < 0.4)) for (let i = 0; i < (o.crit ? 4 : 2); i++) { const a = rnd(0, TAU), v = rnd(120, 260); addP({ k: 'hstar', x: t.x + rnd(-10, 10), y: t.y - 40 + rnd(-14, 14), vx: Math.cos(a) * v, vy: Math.sin(a) * v - 60, life: rnd(0.3, 0.5), c: o.crit ? '#ffd23a' : '#ffffff', s: rnd(6, 10) * (o.crit ? 1.4 : 1), drag: 5, rot: rnd(0, 3) }); }
-  if (t.local && d > 0) { AU.play('hurt'); G.shake = Math.max(G.shake, Math.min(12, 3 + d / 300)); G.dmgFlash = 0.35; }
+  if (t.local && d > 0) { AU.play('hurt'); G.shake = Math.max(G.shake, Math.min(12, 3 + d / 300)); G.dmgFlash = 0.35;
+    // where did that come from? an arc on the HUD points at the shooter
+    if (src && src !== t && src.x != null) { const dd = G.dmgDirs || (G.dmgDirs = []); const old = dd.find(q => q.src === src); if (old) { old.t = 0; old.x = src.x; old.y = src.y; old.k = Math.min(1.6, old.k + 0.3); } else { if (dd.length > 5) dd.shift(); dd.push({ src, x: src.x, y: src.y, t: 0, k: 1 }); } } }
+  // hit stagger: the struck model gets shoved away from the source for a few frames (visual only)
+  if (d > 0 && t.type === 'b' && src && src !== t && src.x != null) { const hx = t.x - src.x, hy = t.y - src.y, hl = Math.hypot(hx, hy) || 1, k = Math.min(1, 0.35 + d / 1400) * (o.crit ? 1.4 : 1); t.hkx = (t.hkx || 0) * 0.5 + hx / hl * k; t.hky = (t.hky || 0) * 0.5 + hy / hl * k; }
   // super / overdrive charge for attacker that this machine controls
   if (src && src.type === 'b' && src.auth && src !== t) {
     if (o.ch) { let c = o.ch * (src.trait === 'quick' ? 1.25 : 1) * (src.mods.includes('capacitor') ? 1.12 : 1) * (G.mut === 'super' ? 2.5 : G.mut === 'tank' ? 1.5 : 1); const was = src.sup; src.sup = Math.min(1, src.sup + c); if (was < 1 && src.sup >= 1 && src.local) { AU.play('superReady'); (G.pops = G.pops || []).push({ txt: 'SUPER READY!', c: '#ffd23a', t: 0, life: 1.2, size: 30, small: 1 }); } }
@@ -240,7 +244,7 @@ function kill(t, src) {
     if (killer.local && t.type === 'b') { const tag = wasSpree >= 3 ? 'SHUTDOWN!' : G.killedBy && t.id === G.killedBy ? 'REVENGE!' : null;
       if (tag) { (G.pops = G.pops || []).push({ txt: tag + (wasSpree >= 3 ? ` · ${wasSpree} STREAK ENDED` : ''), c: wasSpree >= 3 ? '#ff8a2a' : '#ff3df2', t: 0, life: 1.6, size: 38, y: 0.36 }); if (tag === 'REVENGE!') G.killedBy = null; } }
     if (killer.kfx && t.type === 'b') koFx(killer.kfx, t.x, t.y);
-    if (killer.local) { AU.play('kill'); G.myKillFlash = 1; G.myKoT = G.t; G.hitMk = { t: 0, big: true }; G.impact = 1; ring(t.x, t.y, '#ffd23a', 220, 0.55, 12); ring(t.x, t.y, '#ffffff', 140, 0.4, 6); R3.flash && R3.flash(t.x, t.y, '#ffd23a', 220, 1.4); koPopup(); G.hitstop = 0.09; G.zoomP = Math.max(G.zoomP || 0, 0.07); }
+    if (killer.local) { if (!G.net) G.hitstop = Math.max(G.hitstop || 0, 0.06); AU.play('kill'); G.myKillFlash = 1; G.myKoT = G.t; G.hitMk = { t: 0, big: true }; G.impact = 1; ring(t.x, t.y, '#ffd23a', 220, 0.55, 12); ring(t.x, t.y, '#ffffff', 140, 0.4, 6); R3.flash && R3.flash(t.x, t.y, '#ffd23a', 220, 1.4); koPopup(); G.hitstop = 0.09; G.zoomP = Math.max(G.zoomP || 0, 0.07); }
     else if (killer.bot && Math.random() < 0.3) quickChat(killer, [0, 3, 5][Math.random() * 3 | 0]);
     pushFeed(killer, t);
   } else pushFeed(null, t);
@@ -258,7 +262,8 @@ function canAttack(e) { return e.alive && e.ammo >= 1 && e.cd <= 0 && !(e.st.stu
 function shotRng(seed) { return mulberry(seed); }
 
 function doAttack(e, ang, dist, seed) {
-  if (!canAttack(e)) return false;
+  if (!canAttack(e)) { if (e.local && e.alive && e.ammo < 1 && G.cd <= 0 && G.t - (G.denyT || -9) > 0.4) { G.denyT = G.t; AU.play('deny', 1.5, 0.3); G.ammoShk = 0.35; } return false; }
+  if (e.local) { const kk = clamp((e.def.atk.dmg || 400) * (e.def.atk.n || 1) / 1100, 0.35, 1.2); G.kick = { x: -Math.cos(ang) * kk, y: -Math.sin(ang) * kk }; }
   e.ammo -= 1; e.cd = 0.3; e.lastAtk = G.t; e.regenT = 0; e.revealT = 1; e.fire = 1;
   if (e.st.cloak > 0) { e.st.cloak = 0; e.cloakBonus = 1.5; }
   if (!seed) { e.atkN = (e.atkN || 0) + 1; seed = (Math.random() * 6e8 | 0) * 3 + (e.atkN % 3 === 0 ? 3 : 1); }
