@@ -750,7 +750,7 @@ R3.buildWorld = function () {
   const [fc, ec] = paintFloor(m, th, 48);
   const ftx = new TH3.CanvasTexture(fc); ftx.colorSpace = TH3.SRGBColorSpace; ftx.anisotropy = 8; const etx = new TH3.CanvasTexture(ec); etx.colorSpace = TH3.SRGBColorSpace;
   const floor = new TH3.Mesh(new TH3.PlaneGeometry(m.W, m.H).rotateX(-Math.PI / 2), mToon('#ffffff', { map: ftx, emissiveMap: etx, emissive: new TH3.Color('#ffffff'), emissiveIntensity: 1.2, alphaTest: 0.5 }));
-  floor.position.set(m.W / 2, 0, m.H / 2); floor.receiveShadow = true; W.add(floor);
+  floor.position.set(m.W / 2, 0, m.H / 2); floor.receiveShadow = true; R3.floorMat = floor.material; W.add(floor);
   // the island underneath: earthy columns per tile, a grassy lip on the rim, rocks dangling below
   const cells = []; for (let i = 0; i < m.W * m.H; i++) if (m.t[i] !== 3) cells.push(i);
   const solid = (x, y) => x >= 0 && y >= 0 && x < m.W && y < m.H && m.t[y * m.W + x] !== 3;
@@ -856,7 +856,7 @@ function teamHex(e) { return e === G.me ? '#7dffef' : e.team === G.me.team ? '#3
 function mkView(e) {
   const G3 = geo(), v = { root: new TH3.Group(), e };
   if (e.type === 'b') {
-    const pal = palOf(e.def, e.skin); v.P = buildPilot(e.def, pal); v.P.rigS = 1.5; v.P.seed = Math.random(); v.st = { die: 0, spawn: 0.001 }; v.root.add(v.P.root); v.pal = pal;
+    const pal = palOf(e.def, e.skin); v.P = buildPilot(e.def, pal); v.P.rigS = 1.5; if (e.type === 'b' && v.P.mat.userData.uRim) v.P.mat.userData.uRim.value.set(mixHex(mixHex(pal.c2, '#ffffff', 0.25), teamCol(e), e === G.me ? 0.35 : 0.65)).multiplyScalar(0.8); v.P.seed = Math.random(); v.st = { die: 0, spawn: 0.001 }; v.root.add(v.P.root); v.pal = pal;
     v.ring = new TH3.Mesh(G3.ring, new TH3.MeshBasicMaterial({ color: new TH3.Color(teamHex(e)), transparent: true, opacity: 0.9, depthWrite: false, toneMapped: false })); v.ring.position.y = 0.03; v.ring.scale.setScalar(1.25); v.ring.renderOrder = 6; v.root.add(v.ring);
     if (e === G.me) { const r2 = new TH3.Mesh(G3.ring, mAdd('#7dffef', { opacity: 0.35 })); r2.scale.setScalar(1.6); r2.position.y = 0.025; v.root.add(r2); }
     v.sup = new TH3.Group(); for (let i = 0; i < 3; i++) { const a = new TH3.Mesh(G3.arc, mAdd('#ffd23a', { opacity: 0.95 })); a.rotation.y = i * TAU / 3; a.scale.setScalar(1.5); v.sup.add(a); } v.sup.position.y = 0.04; v.root.add(v.sup);
@@ -911,6 +911,13 @@ R3.syncEnts = function (dt) {
       if (e.st.mark > 0 && e.alive) { const hy = 2.45 + (e.z || 0) / T, pu = 1 + Math.sin(t * 9) * 0.08; R3.sa.add(e.x / T, hy, e.y / T, 0.55 * pu, 0.55 * pu, t * 2, '#ff3d6e', 2, 0.95, 3); R3.sa.add(e.x / T, hy, e.y / T, 0.32, 0.32, t * 2, '#ff3d6e', 2, 0.9, 15); }
       if (e.st.slow > 0 && e.alive) { R3.sa.add(e.x / T, 0.1, e.y / T, 1.4, 1.4, t, '#7ad8ff', 1.4, 0.5, 3); if (Math.random() < 0.15) addP({ k: 'dot', x: e.x + rnd(-16, 16), y: e.y - rnd(0, 40), vx: 0, vy: 40, life: 0.5, c: '#bff4ff', s: 6 }); }
       if (e.odT > 0) R3.sa.add(e.x / T, 0.7, e.y / T, 2.2, 2.2, 0, v.pal.c2, 1, 0.45, 0);
+      // on a spree: a crown of flame that grows with every takedown (pink-hot from 4)
+      if ((e.spree || 0) >= 2 && e.alive) { const lv = Math.min(3, e.spree - 1), n = 5 + lv * 3, hz = (e.z || 0) / T, fc = lv >= 3 ? '#ff3df2' : '#ff7a2a';
+        for (let i = 0; i < n; i++) { const ph = (t * 1.5 + i / n) % 1, an = i * 2.4 + t * 0.8, k = 0.8 + lv * 0.15;
+          const rr = 0.55 - ph * 0.3, fx = e.x / T + Math.cos(an) * rr, fy = 0.15 + ph * (1.9 + lv * 0.35) + hz, fz = e.y / T + Math.sin(an) * rr * 0.8;
+          R3.sn.add(fx, fy, fz, (0.6 - ph * 0.35) * k, (0.95 - ph * 0.5) * k, 0, ph < 0.25 ? '#fff0b0' : ph < 0.55 ? (lv >= 3 ? '#ff7ae8' : '#ffb03a') : fc, 1, Math.min(1, (1 - ph) * 1.6), 4);
+          R3.sa.add(fx, fy, fz, (0.3 - ph * 0.2) * k, (0.4 - ph * 0.25) * k, 0, '#fff6d0', 1.2, (1 - ph) * 0.6, 0); }
+        R3.sa.add(e.x / T, 0.9 + hz, e.y / T, 2.2 + lv * 0.4, 2.2 + lv * 0.4, 0, fc, 1, 0.22 + Math.sin(t * 8) * 0.05, 0); }
     } else if (e.type === 'boss') {
       const P = v.P, yaw = -(e.aim || 0); P.root.rotation.y += Math.atan2(Math.sin(yaw - P.root.rotation.y), Math.cos(yaw - P.root.rotation.y)) * Math.min(1, dt * 6);
       P.rig.position.y = 0.25 + Math.sin(t * 2.2) * 0.12; const sq = e.roar > 0 ? 1 + Math.sin(e.roar * 30) * 0.05 : 1; P.rig.scale.set(sq, 1 / sq, sq);
@@ -1231,7 +1238,12 @@ R3.frame = function (g, dt) {
   for (let i = R3.bi; i < R3.beams.length; i++) R3.beams[i].visible = false;
   if (R3.grass && R3.grassP) { let n = 0; for (const e of G.ents) { if (n >= 8) break; if (e.type !== 'b' || !e.alive || (e.z || 0) > 30 || Math.abs(e.x / T - tx) > 14 || Math.abs(e.y / T - tz) > 11) continue; if (me && e.team !== me.team && !visibleTo(e, me.team)) continue; R3.grassP[n++].set(e.x / T, e.y / T, 0, 1); } for (; n < 8; n++) R3.grassP[n].set(0, 0, 0, 0); }
   R3.updChunks(dt); R3.weather(tx, tz);
-  if (R3.crysMat) { R3.crysMat.emissiveIntensity = 0.32 + 0.16 * (0.5 + 0.5 * Math.sin(G.t * 2.1)); // crystals breathe and glint
+  // the arena's neon breathes with the kick drum
+  const bt = AU.beat ? AU.beat() : 0; R3.beatV = bt;
+  if (R3.floorMat) R3.floorMat.emissiveIntensity = 1.2 + bt * 0.7;
+  if (R3.bloom) R3.bloom.strength = 0.42 + bt * 0.07;
+  if (P3.pads) for (const q of P3.pads) { const mt = q.ring.material; if (mt.userData.e0 == null) mt.userData.e0 = mt.emissiveIntensity; mt.emissiveIntensity = mt.userData.e0 * (1 + bt * 0.6); }
+  if (R3.crysMat) { R3.crysMat.emissiveIntensity = 0.32 + 0.16 * (0.5 + 0.5 * Math.sin(G.t * 2.1)) + bt * 0.18; // crystals breathe and glint
     if (R3.crysL) for (const i of R3.crysL) { if (m.t[i] !== 4) continue; const x = i % m.W + 0.5, z = ((i / m.W) | 0) + 0.5; if (Math.abs(x - tx) > 13 || Math.abs(z - tz) > 10) continue;
       const ph = fract(G.t * 0.32 + hash3(i, 7, 3)); if (ph > 0.09) continue; const u = ph / 0.09, k = Math.sin(u * Math.PI), ox = (hash3(i, 1, 2) - 0.5) * 0.5, oy = 0.55 + hash3(i, 2, 5) * 0.45;
       R3.sa.add(x + ox, oy, z, 0.9 * k, 0.9 * k, u * 1.5, '#ffffff', 2.2, k, 11); R3.sa.add(x + ox, oy, z, 1.2 * k, 1.2 * k, 0, MG.th ? MG.th.crys : '#9ff', 1.2, k * 0.6, 0); } }

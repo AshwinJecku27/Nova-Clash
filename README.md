@@ -74,6 +74,9 @@ A neon sci-fi arena brawler, 3v3 and battle royale, playable in the browser. It'
 - **Super cinematics:** anime speed lines rush in on the caster and the pilot bursts out of the super banner.
 - **Impact frames:** landing a takedown flashes a split-second two-tone manga panel (off when screen shake is off).
 - **Living sky:** twinkling stars, a drifting nebula, a turning ringed planet and a little moon in orbit.
+- **Beat-synced neon:** the floor's neon, jump pads, crystals and bloom pulse on the music's kick drum.
+- **Spree flames:** a pilot on a takedown streak wears a crown of cartoon flame that grows with each takedown and turns pink-hot from four.
+- **Team rim light:** each pilot's edge glow leans toward their team colour, so friend and foe read at a glance.
 - **Settings:** graphics quality (Auto, Low, Medium or High), screen shake, damage numbers, weather and an FPS counter.
 - **Presentation:** VS intros, KO-streak popups, hit-stop and slow-mo finishers, Super cast banners with camera punch, spawn beams, KO ghosts, level-up celebrations, a synthwave music sequencer and WebAudio SFX. Plays on desktop and touch.
 

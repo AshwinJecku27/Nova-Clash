@@ -166,6 +166,8 @@ const AU = {
   // ---------- music: lookahead step sequencer ----------
   // key: semitone shift so each mode's battle theme sits in its own key; int (0..1): intensity, raised by the match
   music(mode, key) { if (this.musicMode === mode && (key || 0) === this.key) return; this.musicMode = mode; this.key = key || 0; this.int = 0; if (this.musF) this.muffle(false); if (this.ctx) { this.seqT = this.ctx.currentTime + 0.1; this.step = 0; } },
+  // 0..1 envelope that spikes on each kick drum, so visuals can pulse with the music
+  beat() { if (!this.ctx || !this.on || !this.kicks || this.ctx.state !== 'running') return 0; const now = this.ctx.currentTime - (this.ctx.outputLatency || this.ctx.baseLatency || 0); let k = -1; for (const t of this.kicks) if (t <= now) k = t; return k < 0 ? 0 : Math.exp(-(now - k) * 7); },
   musTick() {
     if (!this.on || !this.musicMode || this.ctx.state !== 'running') return;
     const c = this.ctx; const battle = this.musicMode === 'battle';
@@ -218,7 +220,7 @@ const AU = {
     }
     // drums
     if (battle || s >= 64) {
-      if (st % 4 === 0) { const o = c.createOscillator(); o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(40, t + 0.15); env(o, 0.002, 0.22, battle ? 0.5 : 0.3).connect(d); o.start(t); o.stop(t + 0.25); }
+      if (st % 4 === 0) { (this.kicks || (this.kicks = [])).push(t); if (this.kicks.length > 8) this.kicks.shift(); const o = c.createOscillator(); o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(40, t + 0.15); env(o, 0.002, 0.22, battle ? 0.5 : 0.3).connect(d); o.start(t); o.stop(t + 0.25); }
       if (st % 8 === 4) { const s2 = c.createBufferSource(); s2.buffer = this.noiseBuf; const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1800; s2.connect(f); const g = env(f, 0.002, 0.18, battle ? 0.2 : 0.1); g.connect(d); g.connect(this.rev); s2.start(t, Math.random()); s2.stop(t + 0.2); }
       if (hot && st % 4 === 2) { const s4 = c.createBufferSource(); s4.buffer = this.noiseBuf; const f = c.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 5500; s4.connect(f); env(f, 0.002, 0.16, 0.05).connect(d); s4.start(t, Math.random()); s4.stop(t + 0.18); }
       if (hot && st === 15 && bar === 3) { const s5 = c.createBufferSource(); s5.buffer = this.noiseBuf; const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.setValueAtTime(600, t - sd * 6); f.frequency.exponentialRampToValueAtTime(7000, t); s5.connect(f); const g = c.createGain(); g.gain.setValueAtTime(0.0001, t - sd * 6); g.gain.exponentialRampToValueAtTime(0.08, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05); f.connect(g); g.connect(d); s5.start(Math.max(c.currentTime, t - sd * 6), Math.random()); s5.stop(t + 0.1); }

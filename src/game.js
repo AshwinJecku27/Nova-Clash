@@ -215,8 +215,9 @@ function kill(t, src) {
   t.deaths++; t.rsp = G.mode === 'orbit' || t.minion ? 0 : G.mode === 'raid' ? 5 : 3.5;
   const killer = src && (src.type === 'b' || src.type === 'boss') ? (src.owner || src) : null; t.lastKiller = killer ? killer.id : '';
   if (t.local) { G.killedBy = killer ? killer.id : null; G.netDeath = (G.netDeath || 0) + 1; }
+  t.spree = 0;
   if (killer && killer !== t) {
-    killer.kills++;
+    killer.kills++; killer.spree = (killer.spree || 0) + 1;
     if (killer.local) { AU.play('kill'); G.myKillFlash = 1; G.impact = 1; koPopup(); G.hitstop = 0.09; G.zoomP = Math.max(G.zoomP || 0, 0.07); }
     else if (killer.bot && Math.random() < 0.3) quickChat(killer, [0, 3, 5][Math.random() * 3 | 0]);
     pushFeed(killer, t);
