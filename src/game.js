@@ -6,7 +6,7 @@ const BLOCK = [0, 1, 0, 0, 1, 1];   // blocks projectiles & sight
 
 function genMap(mode, seed) {
   const solo = mode === 'orbit', prac = mode === 'practice';
-  const W = solo ? 35 : 21, H = solo ? 35 : mode === 'raid' ? 25 : 31;
+  const W = solo ? 35 : 21, H = solo ? 35 : mode === 'raid' ? 25 : mode === 'duel' ? 21 : 31;
   for (let tries = 0; tries < 60; tries++) {
     const R = mulberry(seed * 7919 + tries * 131 + 17);
     const tl = new Uint8Array(W * H);

@@ -94,6 +94,7 @@ A neon sci-fi arena brawler, 3v3 and battle royale, playable in the browser. It'
 - **Eliminated-by card:** while respawning you see who got you, their pilot and how much health they had left.
 - **Hit markers:** an X pops on your crosshair when damage lands; gold on crits, red on takedowns.
 - **Final seconds + overtime:** the last five seconds count down in huge numbers, and a tied Star Hunt or Starfall Skirmish bot match goes to 30 s of overtime where the next takedown wins.
+- **Duel mode:** 1v1 against a slightly sharper rival bot on a compact Rose Quartz Moon arena. First to 3 takedowns wins, with overtime if it's tied at the buzzer.
 - **Settings:** graphics quality (Auto, Low, Medium or High), screen shake, damage numbers, weather and an FPS counter.
 - **Presentation:** VS intros, KO-streak popups, hit-stop and slow-mo finishers, Super cast banners with camera punch, spawn beams, KO ghosts, level-up celebrations, a synthwave music sequencer and WebAudio SFX. Plays on desktop and touch.
 

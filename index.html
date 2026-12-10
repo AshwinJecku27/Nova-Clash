@@ -4778,6 +4778,7 @@ const MODES = {
   orbit:  { n: 'Last Orbit', d: 'Solo survival among 10 pilots as the void closes in.', c: '#ff3d6e', team: 0, t: 999, ico: 'ring' },
   raid:   { n: 'Titan Raid', d: 'Co-op: team up with 2 allies to topple a colossal Titan.', c: '#ff8a2a', team: 3, t: 180, ico: 'titan' },
   skirmish:{ n: 'Starfall Skirmish', d: 'First team to 12 takedowns wins. Dodge the falling stars!', c: '#8a7aff', team: 3, t: 150, ico: 'meteor' },
+  duel:    { n: 'Duel', d: '1v1 against a rival pilot. First to 3 takedowns wins.', c: '#ff5ab4', team: 1, t: 120, ico: 'duel' },
   practice:{ n: 'Practice Bay', d: 'Try any pilot against target drones.', c: '#4dff9a', team: 3, t: 9999, ico: 'target' },
 };
 // Power orbs: mid-match pickups in offline team modes
@@ -4802,6 +4803,7 @@ const MAP_NAMES = {
   uplink: ['Relay Spire', 'Dark Array', 'Signal Peak', 'Antenna Farm', 'Beacon Bay', 'Uplink Prime'],
   orbit: ['Event Horizon', 'Shattered Moon', 'Ring World', 'Ice Giant', 'Solar Wreck', 'Lost Colony'],
   raid: ['Titan Foundry', 'Collapsed Star', 'Warden Gate', 'Forge Moon', 'Leviathan Deep', 'Quasar Crown'],
+  duel: ['Rose Ring', 'Quartz Court', 'Twin Spires', 'Petal Pit', 'Glass Garden', 'Crown Crater'],
   skirmish: ['Meteor Meadow', 'Crater Commons', 'Shooting Star Pass', 'Impact Plaza', 'Comet Tail', 'Stardust Basin'],
   practice: ['Practice Bay'],
 };
@@ -5093,7 +5095,7 @@ const AU = {
     const nodes = [g], src = () => { const s = c.createBufferSource(); s.buffer = this.noiseBuf; s.loop = true; s.start(c.currentTime, Math.random()); nodes.push(s); return s; };
     const lfo = (f, amt, target) => { const o = c.createOscillator(), k = c.createGain(); o.frequency.value = f; k.gain.value = amt; o.connect(k); k.connect(target); o.start(); nodes.push(o, k); };
     const bed = (type, f, q, v, lf, la) => { const s = src(), fl = c.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q; const vg = c.createGain(); vg.gain.value = v; s.connect(fl); fl.connect(vg); vg.connect(g); nodes.push(fl, vg); if (lf) lfo(lf, la, fl.frequency); return vg; };
-    const k = { uplink: 'wind', orbit: 'ember', raid: 'forge', hunt: 'night', practice: 'night', skirmish: 'cosmic', rush: 'cosmic' }[mode] || 'night';
+    const k = { uplink: 'wind', orbit: 'ember', raid: 'forge', hunt: 'night', practice: 'night', skirmish: 'cosmic', duel: 'night', rush: 'cosmic' }[mode] || 'night';
     if (k === 'wind') { const v = bed('bandpass', 500, 0.7, 0.05, 0.11, 260); lfo(0.07, 0.03, v.gain); bed('highpass', 5000, 0.5, 0.008); }
     if (k === 'ember') { bed('lowpass', 300, 0.5, 0.03, 0.05, 80); }
     if (k === 'forge') { bed('lowpass', 140, 1, 0.06, 0.08, 30); const o = c.createOscillator(); o.type = 'sine'; o.frequency.value = 55; const og = c.createGain(); og.gain.value = 0.02; o.connect(og); og.connect(g); o.start(); nodes.push(o, og); }
@@ -5563,7 +5565,7 @@ const BLOCK = [0, 1, 0, 0, 1, 1];   // blocks projectiles & sight
 
 function genMap(mode, seed) {
   const solo = mode === 'orbit', prac = mode === 'practice';
-  const W = solo ? 35 : 21, H = solo ? 35 : mode === 'raid' ? 25 : 31;
+  const W = solo ? 35 : 21, H = solo ? 35 : mode === 'raid' ? 25 : mode === 'duel' ? 21 : 31;
   for (let tries = 0; tries < 60; tries++) {
     const R = mulberry(seed * 7919 + tries * 131 + 17);
     const tl = new Uint8Array(W * H);
@@ -6614,6 +6616,9 @@ function startMatch(cfg) {
     for (let i = 0; i < 2; i++) { const d = allies[(Math.random() * allies.length) | 0]; const lv = clamp(cfg.lvl + ((Math.random() * 2) | 0), 1, 11); const b = mkBrawler(d, { team: 0, lvl: lv, lo: { tech: d.tech[0], trait: d.tr[0], mods: ['plating', 'coolant'], od: 1 }, x: sp[0][i * 2].x, y: sp[0][i * 2].y, name: names[i] }); b.bot = mkAI(b, 0.8); G.ents.push(b); }
     G.boss = mkTitan(m.W * T / 2, (m.H / 2 - 3) * T + 32, tier); G.ents.push(G.boss);
     G.mapName = TITANS[tier % TITANS.length].n + ' · ' + G.mapName;
+  } else if (mode === 'duel') {
+    G.me = mkBrawler(cfg.def, { team: 0, lvl: cfg.lvl, lo: cfg.lo, skin: cfg.skin, x: sp[0][1].x, y: sp[0][1].y, name: cfg.name, local: true }); G.ents.push(G.me);
+    const rv = mkBot(1, sp[1][1], 0); rv.bot.sk = Math.min(1, rv.bot.sk + 0.08); G.ents.push(rv);
   } else if (mode === 'practice') {
     G.me = mkBrawler(cfg.def, { team: 0, lvl: cfg.lvl, lo: cfg.lo, skin: cfg.skin, x: sp[0][1].x, y: sp[0][1].y, name: cfg.name, local: true }); G.ents.push(G.me);
     const m = G.map;
@@ -6631,14 +6636,14 @@ function startMatch(cfg) {
   for (const e of G.ents) if (e.type === 'b') e.st.spawnProt = G.cd;
   CAM.x = G.me ? G.me.x : G.map.W * T / 2; CAM.y = G.me ? G.me.y : G.map.H * T / 2;
   MODE_HOOK.onKill = onKillMode;
-  AU.music('battle', { hunt: 0, rush: 2, uplink: -3, orbit: -5, raid: -7, skirmish: 3, practice: 5 }[mode] || 0); AU.play('beep'); AU.ambient(mode); G.aud = { step: 0, heart: 0, sec: 99, bush: 0 };
+  AU.music('battle', { hunt: 0, rush: 2, uplink: -3, orbit: -5, raid: -7, skirmish: 3, duel: 4, practice: 5 }[mode] || 0); AU.play('beep'); AU.ambient(mode); G.aud = { step: 0, heart: 0, sec: 99, bush: 0 };
 }
 function onKillMode(t, killer) {
   if (G.mode === 'hunt' && t.type === 'b') {
     if (killer && killer.team !== t.team && G.host) { G.score[killer.team] += t.bounty; if (!killer.remote) killer.bounty = Math.min(7, killer.bounty + 1); }
     if (t.auth) t.bounty = 2;
   }
-  if (G.mode === 'skirmish' && t.type === 'b' && !t.decoy && killer && killer.team !== t.team && G.host) G.score[killer.team]++;
+  if ((G.mode === 'skirmish' || G.mode === 'duel') && t.type === 'b' && !t.decoy && killer && killer.team !== t.team && G.host) G.score[killer.team]++;
   if (G.mode === 'rush' && t.cores > 0 && (!G.net || G.host)) {
     for (let i = 0; i < t.cores; i++) { const a = Math.random() * TAU; G.picks.push({ k: 'core', x: t.x, y: t.y, vx: Math.cos(a) * rnd(100, 260), vy: Math.sin(a) * rnd(100, 260), t: 0, id: G.uid++ }); }
     t.cores = 0;
@@ -6655,7 +6660,7 @@ function updMode(dt) {
   if (G.mode === 'skirmish') starfall(dt);
   if (G.net && !G.host) return; // host-authoritative objective
   // power orbs: offline team modes drop one every ~13s on open ground near the middle (two at most)
-  if (!G.net && (G.mode === 'hunt' || G.mode === 'rush' || G.mode === 'uplink' || G.mode === 'skirmish') && G.cd <= 0) {
+  if (!G.net && (G.mode === 'hunt' || G.mode === 'rush' || G.mode === 'uplink' || G.mode === 'skirmish' || G.mode === 'duel') && G.cd <= 0) {
     G.orbT = (G.orbT == null ? 9 : G.orbT) - dt;
     if (G.orbT <= 0) { G.orbT = rnd(11, 15);
       if (G.picks.filter(p => p.k === 'orb').length < 2) for (let k = 0; k < 30; k++) {
@@ -6682,6 +6687,11 @@ function updMode(dt) {
     if (G.ot && G.score[0] !== G.score[1]) return endMatch(G.score[0] > G.score[1] ? 0 : 1);
     if (G.time <= 0 && !G.net && !G.ot && G.score[0] === G.score[1]) { G.ot = 1; G.time = 30; (G.pops = G.pops || []).push({ txt: 'OVERTIME · NEXT TAKEDOWN WINS', c: '#ff8a2a', t: 0, life: 2.4, size: 40 }); AU.play('go'); G.shake = Math.max(G.shake || 0, 8); }
     if (G.score[0] >= SKIRM_GOAL || G.score[1] >= SKIRM_GOAL) return endMatch(G.score[0] > G.score[1] ? 0 : 1);
+    if (G.time <= 0) return endMatch(G.score[0] > G.score[1] ? 0 : G.score[1] > G.score[0] ? 1 : -1);
+  } else if (G.mode === 'duel') {
+    if (G.score[0] >= 3 || G.score[1] >= 3) return endMatch(G.score[0] > G.score[1] ? 0 : 1);
+    if (G.ot && G.score[0] !== G.score[1]) return endMatch(G.score[0] > G.score[1] ? 0 : 1);
+    if (G.time <= 0 && !G.ot && G.score[0] === G.score[1]) { G.ot = 1; G.time = 30; (G.pops = G.pops || []).push({ txt: 'OVERTIME · NEXT TAKEDOWN WINS', c: '#ff8a2a', t: 0, life: 2.4, size: 40 }); AU.play('go'); G.shake = Math.max(G.shake || 0, 8); }
     if (G.time <= 0) return endMatch(G.score[0] > G.score[1] ? 0 : G.score[1] > G.score[0] ? 1 : -1);
   } else if (G.mode === 'hunt') {
     // overtime: a tied bot match gets 30 more seconds and the next takedown wins it
@@ -6760,6 +6770,7 @@ const THEMES = {
   orbit:   { n: 'Ember Dunes', a: '#ffd28c', b: '#f8c77d', line: '#e0a65e', top: '#ffeab8', front: '#e7794e', side: '#a64a33', neon: '#ff3d6e', edge: '#d99a52', bush: ['#a9e84a', '#6caf28', '#e6ffb6'], spore: '#ff4f9a', crys: '#ff5fd0', dirt: ['#c47c50', '#6a3a3c'] },
   raid:    { n: 'Forge Moon', a: '#6c5c92', b: '#63558a', line: '#4c4072', top: '#9a8ac6', front: '#54467e', side: '#2e2450', neon: '#ff8a2a', edge: '#4a3c70', bush: ['#ff7a4a', '#c8442a', '#ffc89a'], spore: '#ffd23a', crys: '#ff9a3c', dirt: ['#4c3c6a', '#1e1638'], glow: '#ff6a2a' },
   skirmish:{ n: 'Twilight Moon', a: '#8a92e6', b: '#818adf', line: '#646cc6', top: '#d2c4ff', front: '#6a58b0', side: '#3e2e7a', neon: '#8a7aff', edge: '#5a62b8', bush: ['#ffb36b', '#e0782a', '#ffe2b8'], spore: '#9dffef', crys: '#ffe14d', dirt: ['#6e5ea8', '#2a2056'] },
+  duel:    { n: 'Rose Quartz Moon', a: '#f0a3c8', b: '#e898bf', line: '#c9709e', top: '#ffe0f0', front: '#b24f8a', side: '#6a2456', neon: '#ff5ab4', edge: '#c0558f', bush: ['#7ee0c0', '#3aa88a', '#d8fff0'], spore: '#fff3a0', crys: '#7dffef', dirt: ['#a8507e', '#4a1838'] },
   practice:{ n: 'Training Moon', a: '#79d6a2', b: '#6ecb97', line: '#4ead7a', top: '#b8f08a', front: '#8ea4dc', side: '#5a6aaa', neon: '#4dff9a', edge: '#4a9a72', bush: ['#ffb44a', '#d9822a', '#ffe0a8'], spore: '#ffffff', crys: '#7af0ff', dirt: ['#9a7a62', '#4a3a52'] },
 };
 const WH = 44; // wall height (2.5D)
@@ -7794,7 +7805,7 @@ function drawTopBar(g, sc) {
       if (wide || G.mode === 'raid') { const list = roster(t), x0 = G.mode === 'raid' ? cx - pw / 2 - 10 - R : s < 0 ? bx - 10 - R : bx + bw + 10 + R; list.forEach((e, i) => rosterDot(g, e, x0 + s * i * (R * 2 + 7), y + ph / 2, R)); }
     }
     if (G.mode === 'uplink') { const bw = pw - 24, sA = G.score[myT] | 0, sB = G.score[1 - myT] | 0, by = y + ph + 6; g.fillStyle = 'rgba(8,3,24,0.75)'; rr(g, cx - bw / 2 - 2, by - 2, bw + 4, 9, 4); g.fill(); g.fillStyle = '#3aa0ff'; rr(g, cx - bw / 2, by, bw / 2 * sA / 100, 5, 2.5); g.fill(); g.fillStyle = '#ff3d6e'; rr(g, cx + bw / 2 - bw / 2 * sB / 100, by, bw / 2 * sB / 100, 5, 2.5); g.fill(); }
-    if (G.mode === 'skirmish') { g.font = `800 ${10 * sc}px "Russo One"`; g.fillStyle = 'rgba(214,206,255,0.9)'; g.fillText(`FIRST TO ${SKIRM_GOAL}`, cx, y + ph + 12 * sc); }
+    if (G.mode === 'skirmish' || G.mode === 'duel') { g.font = `800 ${10 * sc}px "Russo One"`; g.fillStyle = 'rgba(214,206,255,0.9)'; g.fillText(`FIRST TO ${G.mode === 'duel' ? 3 : SKIRM_GOAL}`, cx, y + ph + 12 * sc); }
     if (G.mode === 'rush' && G.hold) { const mine = G.hold.team === myT; otext(g, `${mine ? 'HOLD ON' : 'STOP THEM'}  ${Math.ceil(G.hold.t)}`, cx, y + ph + 22 * sc, 19 * sc, mine ? '#3aa0ff' : '#ff3d6e', 5); }
   }
   g.textBaseline = 'alphabetic';
@@ -8017,6 +8028,7 @@ function matchAudio(dt) {
   if (G.mode !== 'practice' && G.mode !== 'orbit' && G.time < 30) hot = 1;
   if (G.mode === 'skirmish' && Math.max(G.score[0], G.score[1]) >= SKIRM_GOAL - 3) hot = 1;
   if (G.mode === 'hunt' && Math.abs(G.score[0] - G.score[1]) <= 2 && G.time < 60) hot = 1;
+  if (G.mode === 'duel' && Math.max(G.score[0], G.score[1]) >= 2) hot = 1;
   if (G.mode === 'uplink' && Math.max(G.prog[0], G.prog[1]) > 75) hot = 1;
   if (G.mode === 'rush' && G.hold) hot = 1;
   if (G.mode === 'orbit' && G.ents.filter(e => e.type === 'b' && e.alive && !e.decoy).length <= 4) hot = 1;
@@ -10739,7 +10751,7 @@ const UI = {
   modes() {
     const s = SAVE.d;
     this.set(`${this.bar()}<div class="page"><div class="phead"><button class="btn ghost sm" data-a="home">← Back</button><h1>Choose a mode</h1></div>
-      <div class="modes">${Object.entries(MODES).map(([k, m], mi) => `<button class="mode pan pop tilt ${s.mode === k ? 'on' : ''}" data-a="mode" data-v="${k}" style="--c:${m.c};--i:${mi}"><span class="mico big">${modeIco(k)}</span><span class="mprev"><img src="${mapPreview(k, s.mapI[k] || 0)}" alt=""></span><b>${m.n}</b><p>${m.d}</p><small>${k === 'orbit' ? 'Solo · 10 pilots' : k === 'practice' ? 'Training' : k === 'raid' ? `Co-op · Titan Mk.${(s.raidTier || 0) + 1}` : '3 vs 3'} · ${MAP_NAMES[k][(s.mapI[k] || 0) % MAP_NAMES[k].length]}</small></button>`).join('')}</div>
+      <div class="modes">${Object.entries(MODES).map(([k, m], mi) => `<button class="mode pan pop tilt ${s.mode === k ? 'on' : ''}" data-a="mode" data-v="${k}" style="--c:${m.c};--i:${mi}"><span class="mico big">${modeIco(k)}</span><span class="mprev"><img src="${mapPreview(k, s.mapI[k] || 0)}" alt=""></span><b>${m.n}</b><p>${m.d}</p><small>${k === 'orbit' ? 'Solo · 10 pilots' : k === 'practice' ? 'Training' : k === 'raid' ? `Co-op · Titan Mk.${(s.raidTier || 0) + 1}` : k === 'duel' ? '1 vs 1 · bots only' : '3 vs 3'} · ${MAP_NAMES[k][(s.mapI[k] || 0) % MAP_NAMES[k].length]}</small></button>`).join('')}</div>
       <p class="mut center">Want real players? Open <a href="#" data-a="online">Online arenas</a> for live 3v3 with friends (bots fill empty seats).</p></div>`, 'modes');
   },
   // ---------- PLAY ----------
@@ -11196,7 +11208,7 @@ function mapPreview(k, mi) {
   MPV.set(key, url); return url;
 }
 function modeIco(k) {
-  const c = { core: '<path d="M12 2l6 10-6 10-6-10z"/>', star: '<path d="M12 2l3 7 7 .6-5.4 4.6 1.7 7-6.3-3.9-6.3 3.9 1.7-7L2 9.6 9 9z"/>', beacon: '<path d="M12 3v4M5 8l3 2M19 8l-3 2"/><circle cx="12" cy="14" r="4"/><path d="M8 21h8"/>', titan: '<path d="M5 10a7 7 0 0114 0v6H5z"/><path d="M9 12h6M8 16v4M16 16v4M12 3V1"/>', ring: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>', meteor: '<circle cx="15" cy="15" r="5"/><path d="M11 11L3 3M14 9L8 2M9 14L2 8"/>', target: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1"/>' }[MODES[k].ico];
+  const c = { core: '<path d="M12 2l6 10-6 10-6-10z"/>', star: '<path d="M12 2l3 7 7 .6-5.4 4.6 1.7 7-6.3-3.9-6.3 3.9 1.7-7L2 9.6 9 9z"/>', beacon: '<path d="M12 3v4M5 8l3 2M19 8l-3 2"/><circle cx="12" cy="14" r="4"/><path d="M8 21h8"/>', titan: '<path d="M5 10a7 7 0 0114 0v6H5z"/><path d="M9 12h6M8 16v4M16 16v4M12 3V1"/>', ring: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>', meteor: '<circle cx="15" cy="15" r="5"/><path d="M11 11L3 3M14 9L8 2M9 14L2 8"/>', duel: '<path d="M4 4l11 11M15 11l-4 4M13 17l4 4M20 4L9 15M9 11l4 4M11 17l-4 4"/>', target: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1"/>' }[MODES[k].ico];
   return `<svg viewBox="0 0 24 24" class="svg">${c}</svg>`;
 }
 function ico(k) {
