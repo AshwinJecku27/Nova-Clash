@@ -239,6 +239,11 @@ function botObjective(e, ai) {
     if (ai.crate) { const a = Math.atan2(e.y - cr.y, e.x - cr.x); return { x: cr.x + Math.cos(a) * atkRange(e) * 0.6, y: cr.y + Math.sin(a) * atkRange(e) * 0.6 }; }
     if (G.ring) return { x: lerp(e.x, G.ring.x, 0.5), y: lerp(e.y, G.ring.y, 0.5) };
   }
+  if (G.mode === 'swarm') {
+    if (e.team === 1) { let tg = null, td = 1e9; for (const o of G.ents) if (o.alive && o.type === 'b' && o.team === 0) { const d = Math.hypot(o.x - e.x, o.y - e.y); if (d < td) { td = d; tg = o; } }
+      return tg ? { x: tg.x, y: tg.y } : { x: cx, y: m.H * T * 0.85 }; }
+    return { x: cx + (e.spawn.x - cx) * 0.6, y: m.H * T * 0.6, hold: 1 };
+  }
   if (G.mode === 'hunt') return null;
   return null;
 }

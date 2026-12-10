@@ -20,7 +20,7 @@ function botSkill(glory, diff) { return clamp(0.35 + glory / 900 + (diff || 0) *
 
 function startMatch(cfg) {
   // cfg: {mode, mapIdx, def, lvl, skin, lo, name, glory, net:{...} }
-  Object.assign(G, { ot: 0, hitMk: null, orbT: null, mut: !cfg.net && cfg.mut && cfg.mode !== 'practice' && cfg.mode !== 'raid' ? cfg.mut : null, tip: cfg.tip != null ? cfg.tip : -1, tipT: 0, tele: [], metW: null, mid: Math.random(), boss: null, on: true, mode: cfg.mode, ents: [], projs: [], areas: [], picks: [], twalls: [], feed: [], t: 0, score: [0, 0], prog: [0, 0], over: false, result: null, shake: 0, cd: 3.2, coreT: 3, hold: null, ring: null, uid: 1, myKillFlash: 0, dmgFlash: 0, hitstop: 0, slowT: 0, pops: [], streak: 0, lastKo: -99, vs: !cfg.net && cfg.mode !== 'orbit' && cfg.mode !== 'practice', killedBy: null, netDeath: 0, net: !!cfg.net, host: !cfg.net || cfg.host, stats: null, mapDirty: true, cfg });
+  Object.assign(G, { ot: 0, hitMk: null, orbT: null, mut: !cfg.net && cfg.mut && cfg.mode !== 'practice' && cfg.mode !== 'raid' ? cfg.mut : null, tip: cfg.tip != null ? cfg.tip : -1, tipT: 0, tele: [], metW: null, mid: Math.random(), boss: null, on: true, mode: cfg.mode, ents: [], projs: [], areas: [], picks: [], twalls: [], feed: [], t: 0, score: [0, 0], prog: [0, 0], over: false, result: null, shake: 0, cd: 3.2, coreT: 3, hold: null, ring: null, uid: 1, myKillFlash: 0, dmgFlash: 0, hitstop: 0, slowT: 0, pops: [], streak: 0, lastKo: -99, vs: !cfg.net && cfg.mode !== 'orbit' && cfg.mode !== 'practice' && cfg.mode !== 'swarm', killedBy: null, netDeath: 0, net: !!cfg.net, host: !cfg.net || cfg.host, stats: null, mapDirty: true, cfg });
   PARTS.length = 0;
   const mode = cfg.mode; const md = MODES[mode];
   const seed = cfg.seed != null ? cfg.seed : (cfg.mapIdx || 0) + 1 + Object.keys(MODES).indexOf(mode) * 10;
@@ -56,6 +56,10 @@ function startMatch(cfg) {
     for (let i = 0; i < 2; i++) { const d = allies[(Math.random() * allies.length) | 0]; const lv = clamp(cfg.lvl + ((Math.random() * 2) | 0), 1, 11); const b = mkBrawler(d, { team: 0, lvl: lv, lo: { tech: d.tech[0], trait: d.tr[0], mods: ['plating', 'coolant'], od: 1 }, x: sp[0][i * 2].x, y: sp[0][i * 2].y, name: names[i] }); b.bot = mkAI(b, 0.8); G.ents.push(b); }
     G.boss = mkTitan(m.W * T / 2, (m.H / 2 - 3) * T + 32, tier); G.ents.push(G.boss);
     G.mapName = TITANS[tier % TITANS.length].n + ' · ' + G.mapName;
+  } else if (mode === 'swarm') {
+    G.me = mkBrawler(cfg.def, { team: 0, lvl: cfg.lvl, lo: cfg.lo, skin: cfg.skin, x: sp[0][1].x, y: sp[0][1].y, name: cfg.name, local: true }); G.ents.push(G.me);
+    G.ents.push(mkBot(0, sp[0][0], 0), mkBot(0, sp[0][2], 1));
+    G.wave = 0; G.lives = 8; G.waveT = 2; G.swarmGlory = glory;
   } else if (mode === 'duel') {
     G.me = mkBrawler(cfg.def, { team: 0, lvl: cfg.lvl, lo: cfg.lo, skin: cfg.skin, x: sp[0][1].x, y: sp[0][1].y, name: cfg.name, local: true }); G.ents.push(G.me);
     const rv = mkBot(1, sp[1][1], 0); rv.bot.sk = Math.min(1, rv.bot.sk + 0.08); G.ents.push(rv);
@@ -76,13 +80,30 @@ function startMatch(cfg) {
   for (const e of G.ents) if (e.type === 'b') e.st.spawnProt = G.cd;
   CAM.x = G.me ? G.me.x : G.map.W * T / 2; CAM.y = G.me ? G.me.y : G.map.H * T / 2;
   MODE_HOOK.onKill = onKillMode;
-  AU.music('battle', { hunt: 0, rush: 2, uplink: -3, orbit: -5, raid: -7, skirmish: 3, duel: 4, practice: 5 }[mode] || 0); AU.play('beep'); AU.ambient(mode); G.aud = { step: 0, heart: 0, sec: 99, bush: 0 };
+  AU.music('battle', { hunt: 0, rush: 2, uplink: -3, orbit: -5, raid: -7, skirmish: 3, duel: 4, swarm: 1, practice: 5 }[mode] || 0); AU.play('beep'); AU.ambient(mode); G.aud = { step: 0, heart: 0, sec: 99, bush: 0 };
+}
+// Swarm Siege: waves pour in from the far edge; every 4th wave brings a Champion
+const SWARM_WAVES = 8;
+function swarmWave(n) {
+  G.wave = n; G.waveT = 3.5; G.waveClr = 0; const m = G.map, boss = n % 4 === 0;
+  const cnt = Math.min(3 + n * 2, 16), sk = clamp(botSkill(G.swarmGlory || 0, (G.cfg && G.cfg.botDiff) || 0) - 0.15 + n * 0.04, 0.25, 1);
+  const pool = BRAWLERS.filter(d => d.role !== 'Support'), names = ['Drone', 'Raider', 'Spore', 'Husk', 'Stinger', 'Grub'];
+  for (let i = 0; i < cnt + (boss ? 1 : 0); i++) {
+    const champ = boss && i === cnt; let x = 0, y = 0;
+    for (let k = 0; k < 40; k++) { x = (2 + Math.random() * (m.W - 4)) * T; y = (1 + Math.random() * 5) * T; if (!solidAt(x, y)) break; }
+    const d = pool[(Math.random() * pool.length) | 0], lv = clamp(1 + Math.floor(n * 1.2), 1, 11);
+    const e = mkBrawler(d, { team: 1, lvl: lv, x, y, name: champ ? 'CHAMPION ' + d.name.toUpperCase() : names[i % names.length] + ' ' + (i + 1), skin: champ ? 3 : 0 });
+    e.maxHp = e.hp = Math.round(e.maxHp * (champ ? 2.6 + n * 0.2 : 0.32 + n * 0.05)); e.dmgMul *= champ ? 0.9 : 0.45 + n * 0.04; e.minion = true; e.bot = mkAI(e, champ ? Math.min(1, sk + 0.15) : sk); e.st.spawnProt = 0.8; e.sup = champ ? 0.6 : 0;
+    G.ents.push(e); if (typeof spawnBeam === 'function') spawnBeam(e);
+  }
+  (G.pops = G.pops || []).push({ txt: boss ? `WAVE ${n} · CHAMPION INCOMING` : `WAVE ${n}`, c: boss ? '#ff3d6e' : '#9dff3d', t: 0, life: 1.8, size: boss ? 38 : 46 }); AU.play(boss ? 'go' : 'beep', boss ? 1 : 1.3); G.shake = Math.max(G.shake || 0, boss ? 10 : 4);
 }
 function onKillMode(t, killer) {
   if (G.mode === 'hunt' && t.type === 'b') {
     if (killer && killer.team !== t.team && G.host) { G.score[killer.team] += t.bounty; if (!killer.remote) killer.bounty = Math.min(7, killer.bounty + 1); }
     if (t.auth) t.bounty = 2;
   }
+  if (G.mode === 'swarm' && t.type === 'b' && t.team === 0 && !t.decoy) { G.lives = Math.max(0, (G.lives || 0) - 1); if (G.lives <= 2 && G.lives > 0) (G.pops = G.pops || []).push({ txt: G.lives === 1 ? 'LAST LIFE!' : '2 LIVES LEFT', c: '#ff3d6e', t: 0, life: 1.4, size: 30, small: 1 }); }
   if ((G.mode === 'skirmish' || G.mode === 'duel') && t.type === 'b' && !t.decoy && killer && killer.team !== t.team && G.host) G.score[killer.team]++;
   if (G.mode === 'rush' && t.cores > 0 && (!G.net || G.host)) {
     for (let i = 0; i < t.cores; i++) { const a = Math.random() * TAU; G.picks.push({ k: 'core', x: t.x, y: t.y, vx: Math.cos(a) * rnd(100, 260), vy: Math.sin(a) * rnd(100, 260), t: 0, id: G.uid++ }); }
@@ -100,7 +121,7 @@ function updMode(dt) {
   if (G.mode === 'skirmish') starfall(dt);
   if (G.net && !G.host) return; // host-authoritative objective
   // power orbs: offline team modes drop one every ~13s on open ground near the middle (two at most)
-  if (!G.net && (G.mode === 'hunt' || G.mode === 'rush' || G.mode === 'uplink' || G.mode === 'skirmish' || G.mode === 'duel') && G.cd <= 0) {
+  if (!G.net && (G.mode === 'hunt' || G.mode === 'rush' || G.mode === 'uplink' || G.mode === 'skirmish' || G.mode === 'duel' || G.mode === 'swarm') && G.cd <= 0) {
     G.orbT = (G.orbT == null ? 9 : G.orbT) - dt;
     if (G.orbT <= 0) { G.orbT = rnd(11, 15);
       if (G.picks.filter(p => p.k === 'orb').length < 2) for (let k = 0; k < 30; k++) {
@@ -128,6 +149,17 @@ function updMode(dt) {
     if (G.time <= 0 && !G.net && !G.ot && G.score[0] === G.score[1]) { G.ot = 1; G.time = 30; (G.pops = G.pops || []).push({ txt: 'OVERTIME · NEXT TAKEDOWN WINS', c: '#ff8a2a', t: 0, life: 2.4, size: 40 }); AU.play('go'); G.shake = Math.max(G.shake || 0, 8); }
     if (G.score[0] >= SKIRM_GOAL || G.score[1] >= SKIRM_GOAL) return endMatch(G.score[0] > G.score[1] ? 0 : 1);
     if (G.time <= 0) return endMatch(G.score[0] > G.score[1] ? 0 : G.score[1] > G.score[0] ? 1 : -1);
+  } else if (G.mode === 'swarm') {
+    if (G.lives <= 0) return endMatch(1);
+    const foes = G.ents.filter(e => e.alive && e.minion && e.team === 1).length;
+    if (!foes) {
+      if (G.wave >= SWARM_WAVES) return endMatch(0);
+      if ((G.waveT -= dt) <= 0) swarmWave(G.wave + 1);
+      else if (G.wave > 0 && !G.waveClr) { G.waveClr = 1; (G.pops = G.pops || []).push({ txt: `WAVE ${G.wave} CLEARED`, c: '#9dff3d', t: 0, life: 1.6, size: 34 }); AU.play('reveal', 2);
+        for (const e of G.ents) if (e.type === 'b' && e.team === 0 && e.alive) heal(e, e.maxHp * 0.35); }
+    }
+    G.score = [G.wave, G.lives];
+    if (G.time <= 0) return endMatch(1);
   } else if (G.mode === 'duel') {
     if (G.score[0] >= 3 || G.score[1] >= 3) return endMatch(G.score[0] > G.score[1] ? 0 : 1);
     if (G.ot && G.score[0] !== G.score[1]) return endMatch(G.score[0] > G.score[1] ? 0 : 1);
@@ -211,6 +243,7 @@ const THEMES = {
   raid:    { n: 'Forge Moon', a: '#6c5c92', b: '#63558a', line: '#4c4072', top: '#9a8ac6', front: '#54467e', side: '#2e2450', neon: '#ff8a2a', edge: '#4a3c70', bush: ['#ff7a4a', '#c8442a', '#ffc89a'], spore: '#ffd23a', crys: '#ff9a3c', dirt: ['#4c3c6a', '#1e1638'], glow: '#ff6a2a' },
   skirmish:{ n: 'Twilight Moon', a: '#8a92e6', b: '#818adf', line: '#646cc6', top: '#d2c4ff', front: '#6a58b0', side: '#3e2e7a', neon: '#8a7aff', edge: '#5a62b8', bush: ['#ffb36b', '#e0782a', '#ffe2b8'], spore: '#9dffef', crys: '#ffe14d', dirt: ['#6e5ea8', '#2a2056'] },
   duel:    { n: 'Rose Quartz Moon', a: '#f0a3c8', b: '#e898bf', line: '#c9709e', top: '#ffe0f0', front: '#b24f8a', side: '#6a2456', neon: '#ff5ab4', edge: '#c0558f', bush: ['#7ee0c0', '#3aa88a', '#d8fff0'], spore: '#fff3a0', crys: '#7dffef', dirt: ['#a8507e', '#4a1838'] },
+  swarm:   { n: 'Spore Moon', a: '#9cc86a', b: '#92bf60', line: '#74a046', top: '#e0ffb0', front: '#5a8a3a', side: '#2e5220', neon: '#9dff3d', edge: '#6a9a40', bush: ['#c86ad8', '#8a3aa0', '#f0c0ff'], spore: '#d8ff6a', crys: '#ff8ad8', dirt: ['#6a5a3a', '#2a2014'] },
   practice:{ n: 'Training Moon', a: '#79d6a2', b: '#6ecb97', line: '#4ead7a', top: '#b8f08a', front: '#8ea4dc', side: '#5a6aaa', neon: '#4dff9a', edge: '#4a9a72', bush: ['#ffb44a', '#d9822a', '#ffe0a8'], spore: '#ffffff', crys: '#7af0ff', dirt: ['#9a7a62', '#4a3a52'] },
 };
 const WH = 44; // wall height (2.5D)

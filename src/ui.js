@@ -407,7 +407,7 @@ const UI = {
   modes() {
     const s = SAVE.d;
     this.set(`${this.bar()}<div class="page"><div class="phead"><button class="btn ghost sm" data-a="home">← Back</button><h1>Choose a mode</h1></div>
-      <div class="modes">${Object.entries(MODES).map(([k, m], mi) => `<button class="mode pan pop tilt ${s.mode === k ? 'on' : ''}" data-a="mode" data-v="${k}" style="--c:${m.c};--i:${mi}"><span class="mico big">${modeIco(k)}</span><span class="mprev"><img src="${mapPreview(k, s.mapI[k] || 0)}" alt=""></span><b>${m.n}</b><p>${m.d}</p><small>${k === 'orbit' ? 'Solo · 10 pilots' : k === 'practice' ? 'Training' : k === 'raid' ? `Co-op · Titan Mk.${(s.raidTier || 0) + 1}` : k === 'duel' ? '1 vs 1 · bots only' : '3 vs 3'} · ${MAP_NAMES[k][(s.mapI[k] || 0) % MAP_NAMES[k].length]}</small></button>`).join('')}</div>
+      <div class="modes">${Object.entries(MODES).map(([k, m], mi) => `<button class="mode pan pop tilt ${s.mode === k ? 'on' : ''}" data-a="mode" data-v="${k}" style="--c:${m.c};--i:${mi}"><span class="mico big">${modeIco(k)}</span><span class="mprev"><img src="${mapPreview(k, s.mapI[k] || 0)}" alt=""></span><b>${m.n}</b><p>${m.d}</p><small>${k === 'orbit' ? 'Solo · 10 pilots' : k === 'practice' ? 'Training' : k === 'raid' ? `Co-op · Titan Mk.${(s.raidTier || 0) + 1}` : k === 'duel' ? '1 vs 1 · bots only' : k === 'swarm' ? `Co-op · ${SWARM_WAVES} waves` : '3 vs 3'} · ${MAP_NAMES[k][(s.mapI[k] || 0) % MAP_NAMES[k].length]}</small></button>`).join('')}</div>
       <p class="mut center">Want real players? Open <a href="#" data-a="online">Online arenas</a> for live 3v3 with friends (bots fill empty seats).</p></div>`, 'modes');
   },
   // ---------- PLAY ----------
@@ -460,6 +460,7 @@ const UI = {
       s.winStreak = won ? (s.winStreak || 0) + 1 : 0; const stB = Math.min(5, Math.max(0, s.winStreak - 1)) * 2; if (won) dg += stB;
       flux = (won ? 80 : r.res === 'draw' ? 50 : 35) + me.kills * 8 + Math.round(me.dmgDone / 1500);
       xp = (won ? 160 : 90) + me.kills * 12;
+      if (mode === 'swarm') { flux += (G.wave || 0) * 12; xp += (G.wave || 0) * 15; }
       if (G.mut) { flux = Math.round(flux * 1.3); xp = Math.round(xp * 1.15); }
       if (!G.net && G.cfg && G.cfg.botDiff) flux = Math.round(flux * (BOT_DIFF.find(d => d.v === G.cfg.botDiff) || { f: 1 }).f);
       if (mode === 'raid') { const tier = s.raidTier || 0, pct = G.boss ? 1 - G.boss.hp / G.boss.maxHp : 0; flux += won ? 120 + tier * 25 : Math.round(pct * 80); if (won) { s.raidTier = tier + 1; s.raidWins = (s.raidWins || 0) + 1; } s.raidBest = Math.max(s.raidBest || 0, Math.round(pct * 100)); }
@@ -486,7 +487,7 @@ const UI = {
     const col = r.res === 'win' ? '#ffd23a' : r.res === 'lose' ? '#ff3d6e' : '#7dffef';
     const title = mode === 'orbit' ? `Rank #${r.place || 10}` : mode === 'practice' ? 'Session over' : mode === 'raid' ? (r.res === 'win' ? 'Titan Down!' : 'Titan Escaped') : r.res === 'win' ? 'Victory' : r.res === 'lose' ? 'Defeat' : 'Draw';
     const topD = Math.max(1, ...all.map(e => e.dmgDone));
-    const teams = mode === 'orbit' || mode === 'practice' ? '' : (mode === 'raid' ? [me.team] : [me.team, 1 - me.team]).map(t => `<div class="tcol pan pop ${t === me.team ? 'mine' : 'foe'}">${all.filter(e => e.team === t).map(e => `<div class="trow ${e === me ? 'me' : ''}"><canvas data-p="${e.def.id}" data-s="${e.skin}" width="44" height="44"></canvas><b>${esc(e.name)}</b>${e === mvp ? '<span class="mvp">★ MVP</span>' : ''}<span>${e.kills} KO</span><em class="dbar" style="--w:${Math.round(100 * e.dmgDone / topD)}%;--d:${0.5 + all.indexOf(e) * 0.08}s"><i></i><small>${fmt(e.dmgDone)}</small></em></div>`).join('')}</div>`).join('');
+    const teams = mode === 'orbit' || mode === 'practice' ? '' : (mode === 'raid' || mode === 'swarm' ? [me.team] : [me.team, 1 - me.team]).map(t => `<div class="tcol pan pop ${t === me.team ? 'mine' : 'foe'}">${all.filter(e => e.team === t).map(e => `<div class="trow ${e === me ? 'me' : ''}"><canvas data-p="${e.def.id}" data-s="${e.skin}" width="44" height="44"></canvas><b>${esc(e.name)}</b>${e === mvp ? '<span class="mvp">★ MVP</span>' : ''}<span>${e.kills} KO</span><em class="dbar" style="--w:${Math.round(100 * e.dmgDone / topD)}%;--d:${0.5 + all.indexOf(e) * 0.08}s"><i></i><small>${fmt(e.dmgDone)}</small></em></div>`).join('')}</div>`).join('');
     // highlights strip: who did the most of what this match
     const by = f => all.slice().sort((a, b) => f(b) - f(a))[0], hD = by(e => e.dmgDone), hK = by(e => e.kills), hS = by(e => e.supN || 0);
     const hl = mode === 'practice' ? '' : `<div class="hls">${[['💥', 'Most damage', hD, fmt(hD.dmgDone)], ['🎯', 'Most takedowns', hK, hK.kills + ' KO'], ['⚡', 'Most supers', hS, (hS.supN || 0) + '']].filter(x => x[2] && (x[3] !== '0' && x[3] !== '0 KO')).map((x, i) => `<span class="hl pop${x[2] === me ? ' me' : ''}" style="--i:${i}">${x[0]} <small>${x[1]}</small><b>${esc(x[2].name)}</b><em>${x[3]}</em></span>`).join('')}</div>`;
@@ -872,7 +873,7 @@ function mapPreview(k, mi) {
   MPV.set(key, url); return url;
 }
 function modeIco(k) {
-  const c = { core: '<path d="M12 2l6 10-6 10-6-10z"/>', star: '<path d="M12 2l3 7 7 .6-5.4 4.6 1.7 7-6.3-3.9-6.3 3.9 1.7-7L2 9.6 9 9z"/>', beacon: '<path d="M12 3v4M5 8l3 2M19 8l-3 2"/><circle cx="12" cy="14" r="4"/><path d="M8 21h8"/>', titan: '<path d="M5 10a7 7 0 0114 0v6H5z"/><path d="M9 12h6M8 16v4M16 16v4M12 3V1"/>', ring: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>', meteor: '<circle cx="15" cy="15" r="5"/><path d="M11 11L3 3M14 9L8 2M9 14L2 8"/>', duel: '<path d="M4 4l11 11M15 11l-4 4M13 17l4 4M20 4L9 15M9 11l4 4M11 17l-4 4"/>', target: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1"/>' }[MODES[k].ico];
+  const c = { core: '<path d="M12 2l6 10-6 10-6-10z"/>', star: '<path d="M12 2l3 7 7 .6-5.4 4.6 1.7 7-6.3-3.9-6.3 3.9 1.7-7L2 9.6 9 9z"/>', beacon: '<path d="M12 3v4M5 8l3 2M19 8l-3 2"/><circle cx="12" cy="14" r="4"/><path d="M8 21h8"/>', titan: '<path d="M5 10a7 7 0 0114 0v6H5z"/><path d="M9 12h6M8 16v4M16 16v4M12 3V1"/>', ring: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>', meteor: '<circle cx="15" cy="15" r="5"/><path d="M11 11L3 3M14 9L8 2M9 14L2 8"/>', duel: '<path d="M4 4l11 11M15 11l-4 4M13 17l4 4M20 4L9 15M9 11l4 4M11 17l-4 4"/>', swarm: '<circle cx="7" cy="8" r="2.5"/><circle cx="17" cy="8" r="2.5"/><circle cx="12" cy="15" r="3"/><path d="M4 20l4-3M20 20l-4-3"/>', target: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1"/>' }[MODES[k].ico];
   return `<svg viewBox="0 0 24 24" class="svg">${c}</svg>`;
 }
 function ico(k) {

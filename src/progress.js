@@ -17,6 +17,7 @@ const MISSIONS = [
   { id: 'rush', t: 'Win 2 Core Rush matches', n: 2, f: c => +(c.mode === 'rush' && c.win), r: { k: 'signal', v: 90 } },
   { id: 'uplink', t: 'Win 2 Uplink matches', n: 2, f: c => +(c.mode === 'uplink' && c.win), r: { k: 'cores', v: 100 } },
   { id: 'skirm', t: 'Win 2 Starfall Skirmish matches', n: 2, f: c => +(c.mode === 'skirmish' && c.win), r: { k: 'prisms', v: 10 } },
+  { id: 'swarm', t: 'Survive all waves of Swarm Siege', n: 1, f: c => +(c.mode === 'swarm' && c.win), r: { k: 'prisms', v: 15 } },
   { id: 'duel', t: 'Win 2 Duels', n: 2, f: c => +(c.mode === 'duel' && c.win), r: { k: 'prisms', v: 12 } },
   { id: 'orbs', t: 'Grab 4 power orbs', n: 4, f: c => c.orbs || 0, r: { k: 'cores', v: 80 } },
   { id: 'mut', t: 'Win 2 matches with the Daily Mutator on', n: 2, f: c => +(!!c.mut && c.win), r: { k: 'flux', v: 200 } },

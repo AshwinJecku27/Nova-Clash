@@ -4800,6 +4800,7 @@ const MODES = {
   raid:   { n: 'Titan Raid', d: 'Co-op: team up with 2 allies to topple a colossal Titan.', c: '#ff8a2a', team: 3, t: 180, ico: 'titan' },
   skirmish:{ n: 'Starfall Skirmish', d: 'First team to 12 takedowns wins. Dodge the falling stars!', c: '#8a7aff', team: 3, t: 150, ico: 'meteor' },
   duel:    { n: 'Duel', d: '1v1 against a rival pilot. First to 3 takedowns wins.', c: '#ff5ab4', team: 1, t: 120, ico: 'duel' },
+  swarm:   { n: 'Swarm Siege', d: 'Co-op vs bots: hold the line against 8 waves of invaders. Your team shares 8 lives.', c: '#9dff3d', team: 3, t: 600, ico: 'swarm' },
   practice:{ n: 'Practice Bay', d: 'Try any pilot against target drones.', c: '#4dff9a', team: 3, t: 9999, ico: 'target' },
 };
 // bot difficulty for offline matches: shifts bot skill around the Glory-based default; tougher bots pay more Flux
@@ -4831,6 +4832,7 @@ const MAP_NAMES = {
   uplink: ['Relay Spire', 'Dark Array', 'Signal Peak', 'Antenna Farm', 'Beacon Bay', 'Uplink Prime'],
   orbit: ['Event Horizon', 'Shattered Moon', 'Ring World', 'Ice Giant', 'Solar Wreck', 'Lost Colony'],
   raid: ['Titan Foundry', 'Collapsed Star', 'Warden Gate', 'Forge Moon', 'Leviathan Deep', 'Quasar Crown'],
+  swarm: ['Spore Front', 'Hive Gate', 'Toxic Terrace', 'Bramble Line', 'Mire Bastion', 'Last Hedge'],
   duel: ['Rose Ring', 'Quartz Court', 'Twin Spires', 'Petal Pit', 'Glass Garden', 'Crown Crater'],
   skirmish: ['Meteor Meadow', 'Crater Commons', 'Shooting Star Pass', 'Impact Plaza', 'Comet Tail', 'Stardust Basin'],
   practice: ['Practice Bay'],
@@ -5123,7 +5125,7 @@ const AU = {
     const nodes = [g], src = () => { const s = c.createBufferSource(); s.buffer = this.noiseBuf; s.loop = true; s.start(c.currentTime, Math.random()); nodes.push(s); return s; };
     const lfo = (f, amt, target) => { const o = c.createOscillator(), k = c.createGain(); o.frequency.value = f; k.gain.value = amt; o.connect(k); k.connect(target); o.start(); nodes.push(o, k); };
     const bed = (type, f, q, v, lf, la) => { const s = src(), fl = c.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q; const vg = c.createGain(); vg.gain.value = v; s.connect(fl); fl.connect(vg); vg.connect(g); nodes.push(fl, vg); if (lf) lfo(lf, la, fl.frequency); return vg; };
-    const k = { uplink: 'wind', orbit: 'ember', raid: 'forge', hunt: 'night', practice: 'night', skirmish: 'cosmic', duel: 'night', rush: 'cosmic' }[mode] || 'night';
+    const k = { uplink: 'wind', orbit: 'ember', raid: 'forge', hunt: 'night', practice: 'night', skirmish: 'cosmic', duel: 'night', swarm: 'wind', rush: 'cosmic' }[mode] || 'night';
     if (k === 'wind') { const v = bed('bandpass', 500, 0.7, 0.05, 0.11, 260); lfo(0.07, 0.03, v.gain); bed('highpass', 5000, 0.5, 0.008); }
     if (k === 'ember') { bed('lowpass', 300, 0.5, 0.03, 0.05, 80); }
     if (k === 'forge') { bed('lowpass', 140, 1, 0.06, 0.08, 30); const o = c.createOscillator(); o.type = 'sine'; o.frequency.value = 55; const og = c.createGain(); og.gain.value = 0.02; o.connect(og); og.connect(g); o.start(); nodes.push(o, og); }
@@ -6543,6 +6545,11 @@ function botObjective(e, ai) {
     if (ai.crate) { const a = Math.atan2(e.y - cr.y, e.x - cr.x); return { x: cr.x + Math.cos(a) * atkRange(e) * 0.6, y: cr.y + Math.sin(a) * atkRange(e) * 0.6 }; }
     if (G.ring) return { x: lerp(e.x, G.ring.x, 0.5), y: lerp(e.y, G.ring.y, 0.5) };
   }
+  if (G.mode === 'swarm') {
+    if (e.team === 1) { let tg = null, td = 1e9; for (const o of G.ents) if (o.alive && o.type === 'b' && o.team === 0) { const d = Math.hypot(o.x - e.x, o.y - e.y); if (d < td) { td = d; tg = o; } }
+      return tg ? { x: tg.x, y: tg.y } : { x: cx, y: m.H * T * 0.85 }; }
+    return { x: cx + (e.spawn.x - cx) * 0.6, y: m.H * T * 0.6, hold: 1 };
+  }
   if (G.mode === 'hunt') return null;
   return null;
 }
@@ -6612,7 +6619,7 @@ function botSkill(glory, diff) { return clamp(0.35 + glory / 900 + (diff || 0) *
 
 function startMatch(cfg) {
   // cfg: {mode, mapIdx, def, lvl, skin, lo, name, glory, net:{...} }
-  Object.assign(G, { ot: 0, hitMk: null, orbT: null, mut: !cfg.net && cfg.mut && cfg.mode !== 'practice' && cfg.mode !== 'raid' ? cfg.mut : null, tip: cfg.tip != null ? cfg.tip : -1, tipT: 0, tele: [], metW: null, mid: Math.random(), boss: null, on: true, mode: cfg.mode, ents: [], projs: [], areas: [], picks: [], twalls: [], feed: [], t: 0, score: [0, 0], prog: [0, 0], over: false, result: null, shake: 0, cd: 3.2, coreT: 3, hold: null, ring: null, uid: 1, myKillFlash: 0, dmgFlash: 0, hitstop: 0, slowT: 0, pops: [], streak: 0, lastKo: -99, vs: !cfg.net && cfg.mode !== 'orbit' && cfg.mode !== 'practice', killedBy: null, netDeath: 0, net: !!cfg.net, host: !cfg.net || cfg.host, stats: null, mapDirty: true, cfg });
+  Object.assign(G, { ot: 0, hitMk: null, orbT: null, mut: !cfg.net && cfg.mut && cfg.mode !== 'practice' && cfg.mode !== 'raid' ? cfg.mut : null, tip: cfg.tip != null ? cfg.tip : -1, tipT: 0, tele: [], metW: null, mid: Math.random(), boss: null, on: true, mode: cfg.mode, ents: [], projs: [], areas: [], picks: [], twalls: [], feed: [], t: 0, score: [0, 0], prog: [0, 0], over: false, result: null, shake: 0, cd: 3.2, coreT: 3, hold: null, ring: null, uid: 1, myKillFlash: 0, dmgFlash: 0, hitstop: 0, slowT: 0, pops: [], streak: 0, lastKo: -99, vs: !cfg.net && cfg.mode !== 'orbit' && cfg.mode !== 'practice' && cfg.mode !== 'swarm', killedBy: null, netDeath: 0, net: !!cfg.net, host: !cfg.net || cfg.host, stats: null, mapDirty: true, cfg });
   PARTS.length = 0;
   const mode = cfg.mode; const md = MODES[mode];
   const seed = cfg.seed != null ? cfg.seed : (cfg.mapIdx || 0) + 1 + Object.keys(MODES).indexOf(mode) * 10;
@@ -6648,6 +6655,10 @@ function startMatch(cfg) {
     for (let i = 0; i < 2; i++) { const d = allies[(Math.random() * allies.length) | 0]; const lv = clamp(cfg.lvl + ((Math.random() * 2) | 0), 1, 11); const b = mkBrawler(d, { team: 0, lvl: lv, lo: { tech: d.tech[0], trait: d.tr[0], mods: ['plating', 'coolant'], od: 1 }, x: sp[0][i * 2].x, y: sp[0][i * 2].y, name: names[i] }); b.bot = mkAI(b, 0.8); G.ents.push(b); }
     G.boss = mkTitan(m.W * T / 2, (m.H / 2 - 3) * T + 32, tier); G.ents.push(G.boss);
     G.mapName = TITANS[tier % TITANS.length].n + ' · ' + G.mapName;
+  } else if (mode === 'swarm') {
+    G.me = mkBrawler(cfg.def, { team: 0, lvl: cfg.lvl, lo: cfg.lo, skin: cfg.skin, x: sp[0][1].x, y: sp[0][1].y, name: cfg.name, local: true }); G.ents.push(G.me);
+    G.ents.push(mkBot(0, sp[0][0], 0), mkBot(0, sp[0][2], 1));
+    G.wave = 0; G.lives = 8; G.waveT = 2; G.swarmGlory = glory;
   } else if (mode === 'duel') {
     G.me = mkBrawler(cfg.def, { team: 0, lvl: cfg.lvl, lo: cfg.lo, skin: cfg.skin, x: sp[0][1].x, y: sp[0][1].y, name: cfg.name, local: true }); G.ents.push(G.me);
     const rv = mkBot(1, sp[1][1], 0); rv.bot.sk = Math.min(1, rv.bot.sk + 0.08); G.ents.push(rv);
@@ -6668,13 +6679,30 @@ function startMatch(cfg) {
   for (const e of G.ents) if (e.type === 'b') e.st.spawnProt = G.cd;
   CAM.x = G.me ? G.me.x : G.map.W * T / 2; CAM.y = G.me ? G.me.y : G.map.H * T / 2;
   MODE_HOOK.onKill = onKillMode;
-  AU.music('battle', { hunt: 0, rush: 2, uplink: -3, orbit: -5, raid: -7, skirmish: 3, duel: 4, practice: 5 }[mode] || 0); AU.play('beep'); AU.ambient(mode); G.aud = { step: 0, heart: 0, sec: 99, bush: 0 };
+  AU.music('battle', { hunt: 0, rush: 2, uplink: -3, orbit: -5, raid: -7, skirmish: 3, duel: 4, swarm: 1, practice: 5 }[mode] || 0); AU.play('beep'); AU.ambient(mode); G.aud = { step: 0, heart: 0, sec: 99, bush: 0 };
+}
+// Swarm Siege: waves pour in from the far edge; every 4th wave brings a Champion
+const SWARM_WAVES = 8;
+function swarmWave(n) {
+  G.wave = n; G.waveT = 3.5; G.waveClr = 0; const m = G.map, boss = n % 4 === 0;
+  const cnt = Math.min(3 + n * 2, 16), sk = clamp(botSkill(G.swarmGlory || 0, (G.cfg && G.cfg.botDiff) || 0) - 0.15 + n * 0.04, 0.25, 1);
+  const pool = BRAWLERS.filter(d => d.role !== 'Support'), names = ['Drone', 'Raider', 'Spore', 'Husk', 'Stinger', 'Grub'];
+  for (let i = 0; i < cnt + (boss ? 1 : 0); i++) {
+    const champ = boss && i === cnt; let x = 0, y = 0;
+    for (let k = 0; k < 40; k++) { x = (2 + Math.random() * (m.W - 4)) * T; y = (1 + Math.random() * 5) * T; if (!solidAt(x, y)) break; }
+    const d = pool[(Math.random() * pool.length) | 0], lv = clamp(1 + Math.floor(n * 1.2), 1, 11);
+    const e = mkBrawler(d, { team: 1, lvl: lv, x, y, name: champ ? 'CHAMPION ' + d.name.toUpperCase() : names[i % names.length] + ' ' + (i + 1), skin: champ ? 3 : 0 });
+    e.maxHp = e.hp = Math.round(e.maxHp * (champ ? 2.6 + n * 0.2 : 0.32 + n * 0.05)); e.dmgMul *= champ ? 0.9 : 0.45 + n * 0.04; e.minion = true; e.bot = mkAI(e, champ ? Math.min(1, sk + 0.15) : sk); e.st.spawnProt = 0.8; e.sup = champ ? 0.6 : 0;
+    G.ents.push(e); if (typeof spawnBeam === 'function') spawnBeam(e);
+  }
+  (G.pops = G.pops || []).push({ txt: boss ? `WAVE ${n} · CHAMPION INCOMING` : `WAVE ${n}`, c: boss ? '#ff3d6e' : '#9dff3d', t: 0, life: 1.8, size: boss ? 38 : 46 }); AU.play(boss ? 'go' : 'beep', boss ? 1 : 1.3); G.shake = Math.max(G.shake || 0, boss ? 10 : 4);
 }
 function onKillMode(t, killer) {
   if (G.mode === 'hunt' && t.type === 'b') {
     if (killer && killer.team !== t.team && G.host) { G.score[killer.team] += t.bounty; if (!killer.remote) killer.bounty = Math.min(7, killer.bounty + 1); }
     if (t.auth) t.bounty = 2;
   }
+  if (G.mode === 'swarm' && t.type === 'b' && t.team === 0 && !t.decoy) { G.lives = Math.max(0, (G.lives || 0) - 1); if (G.lives <= 2 && G.lives > 0) (G.pops = G.pops || []).push({ txt: G.lives === 1 ? 'LAST LIFE!' : '2 LIVES LEFT', c: '#ff3d6e', t: 0, life: 1.4, size: 30, small: 1 }); }
   if ((G.mode === 'skirmish' || G.mode === 'duel') && t.type === 'b' && !t.decoy && killer && killer.team !== t.team && G.host) G.score[killer.team]++;
   if (G.mode === 'rush' && t.cores > 0 && (!G.net || G.host)) {
     for (let i = 0; i < t.cores; i++) { const a = Math.random() * TAU; G.picks.push({ k: 'core', x: t.x, y: t.y, vx: Math.cos(a) * rnd(100, 260), vy: Math.sin(a) * rnd(100, 260), t: 0, id: G.uid++ }); }
@@ -6692,7 +6720,7 @@ function updMode(dt) {
   if (G.mode === 'skirmish') starfall(dt);
   if (G.net && !G.host) return; // host-authoritative objective
   // power orbs: offline team modes drop one every ~13s on open ground near the middle (two at most)
-  if (!G.net && (G.mode === 'hunt' || G.mode === 'rush' || G.mode === 'uplink' || G.mode === 'skirmish' || G.mode === 'duel') && G.cd <= 0) {
+  if (!G.net && (G.mode === 'hunt' || G.mode === 'rush' || G.mode === 'uplink' || G.mode === 'skirmish' || G.mode === 'duel' || G.mode === 'swarm') && G.cd <= 0) {
     G.orbT = (G.orbT == null ? 9 : G.orbT) - dt;
     if (G.orbT <= 0) { G.orbT = rnd(11, 15);
       if (G.picks.filter(p => p.k === 'orb').length < 2) for (let k = 0; k < 30; k++) {
@@ -6720,6 +6748,17 @@ function updMode(dt) {
     if (G.time <= 0 && !G.net && !G.ot && G.score[0] === G.score[1]) { G.ot = 1; G.time = 30; (G.pops = G.pops || []).push({ txt: 'OVERTIME · NEXT TAKEDOWN WINS', c: '#ff8a2a', t: 0, life: 2.4, size: 40 }); AU.play('go'); G.shake = Math.max(G.shake || 0, 8); }
     if (G.score[0] >= SKIRM_GOAL || G.score[1] >= SKIRM_GOAL) return endMatch(G.score[0] > G.score[1] ? 0 : 1);
     if (G.time <= 0) return endMatch(G.score[0] > G.score[1] ? 0 : G.score[1] > G.score[0] ? 1 : -1);
+  } else if (G.mode === 'swarm') {
+    if (G.lives <= 0) return endMatch(1);
+    const foes = G.ents.filter(e => e.alive && e.minion && e.team === 1).length;
+    if (!foes) {
+      if (G.wave >= SWARM_WAVES) return endMatch(0);
+      if ((G.waveT -= dt) <= 0) swarmWave(G.wave + 1);
+      else if (G.wave > 0 && !G.waveClr) { G.waveClr = 1; (G.pops = G.pops || []).push({ txt: `WAVE ${G.wave} CLEARED`, c: '#9dff3d', t: 0, life: 1.6, size: 34 }); AU.play('reveal', 2);
+        for (const e of G.ents) if (e.type === 'b' && e.team === 0 && e.alive) heal(e, e.maxHp * 0.35); }
+    }
+    G.score = [G.wave, G.lives];
+    if (G.time <= 0) return endMatch(1);
   } else if (G.mode === 'duel') {
     if (G.score[0] >= 3 || G.score[1] >= 3) return endMatch(G.score[0] > G.score[1] ? 0 : 1);
     if (G.ot && G.score[0] !== G.score[1]) return endMatch(G.score[0] > G.score[1] ? 0 : 1);
@@ -6803,6 +6842,7 @@ const THEMES = {
   raid:    { n: 'Forge Moon', a: '#6c5c92', b: '#63558a', line: '#4c4072', top: '#9a8ac6', front: '#54467e', side: '#2e2450', neon: '#ff8a2a', edge: '#4a3c70', bush: ['#ff7a4a', '#c8442a', '#ffc89a'], spore: '#ffd23a', crys: '#ff9a3c', dirt: ['#4c3c6a', '#1e1638'], glow: '#ff6a2a' },
   skirmish:{ n: 'Twilight Moon', a: '#8a92e6', b: '#818adf', line: '#646cc6', top: '#d2c4ff', front: '#6a58b0', side: '#3e2e7a', neon: '#8a7aff', edge: '#5a62b8', bush: ['#ffb36b', '#e0782a', '#ffe2b8'], spore: '#9dffef', crys: '#ffe14d', dirt: ['#6e5ea8', '#2a2056'] },
   duel:    { n: 'Rose Quartz Moon', a: '#f0a3c8', b: '#e898bf', line: '#c9709e', top: '#ffe0f0', front: '#b24f8a', side: '#6a2456', neon: '#ff5ab4', edge: '#c0558f', bush: ['#7ee0c0', '#3aa88a', '#d8fff0'], spore: '#fff3a0', crys: '#7dffef', dirt: ['#a8507e', '#4a1838'] },
+  swarm:   { n: 'Spore Moon', a: '#9cc86a', b: '#92bf60', line: '#74a046', top: '#e0ffb0', front: '#5a8a3a', side: '#2e5220', neon: '#9dff3d', edge: '#6a9a40', bush: ['#c86ad8', '#8a3aa0', '#f0c0ff'], spore: '#d8ff6a', crys: '#ff8ad8', dirt: ['#6a5a3a', '#2a2014'] },
   practice:{ n: 'Training Moon', a: '#79d6a2', b: '#6ecb97', line: '#4ead7a', top: '#b8f08a', front: '#8ea4dc', side: '#5a6aaa', neon: '#4dff9a', edge: '#4a9a72', bush: ['#ffb44a', '#d9822a', '#ffe0a8'], spore: '#ffffff', crys: '#7af0ff', dirt: ['#9a7a62', '#4a3a52'] },
 };
 const WH = 44; // wall height (2.5D)
@@ -7843,6 +7883,7 @@ function drawTopBar(g, sc) {
       if (wide || G.mode === 'raid') { const list = roster(t), x0 = G.mode === 'raid' ? cx - pw / 2 - 10 - R : s < 0 ? bx - 10 - R : bx + bw + 10 + R; list.forEach((e, i) => rosterDot(g, e, x0 + s * i * (R * 2 + 7), y + ph / 2, R)); }
     }
     if (G.mode === 'uplink') { const bw = pw - 24, sA = G.score[myT] | 0, sB = G.score[1 - myT] | 0, by = y + ph + 6; g.fillStyle = 'rgba(8,3,24,0.75)'; rr(g, cx - bw / 2 - 2, by - 2, bw + 4, 9, 4); g.fill(); g.fillStyle = '#3aa0ff'; rr(g, cx - bw / 2, by, bw / 2 * sA / 100, 5, 2.5); g.fill(); g.fillStyle = '#ff3d6e'; rr(g, cx + bw / 2 - bw / 2 * sB / 100, by, bw / 2 * sB / 100, 5, 2.5); g.fill(); }
+    if (G.mode === 'swarm') { g.font = `800 ${10 * sc}px "Russo One"`; g.fillStyle = 'rgba(214,255,200,0.9)'; g.fillText(`WAVE ${G.wave || 0}/${SWARM_WAVES}  ·  ${G.lives} LIVES`, cx, y + ph + 12 * sc); }
     if (G.mode === 'skirmish' || G.mode === 'duel') { g.font = `800 ${10 * sc}px "Russo One"`; g.fillStyle = 'rgba(214,206,255,0.9)'; g.fillText(`FIRST TO ${G.mode === 'duel' ? 3 : SKIRM_GOAL}`, cx, y + ph + 12 * sc); }
     if (G.mode === 'rush' && G.hold) { const mine = G.hold.team === myT; otext(g, `${mine ? 'HOLD ON' : 'STOP THEM'}  ${Math.ceil(G.hold.t)}`, cx, y + ph + 22 * sc, 19 * sc, mine ? '#3aa0ff' : '#ff3d6e', 5); }
   }
@@ -10808,7 +10849,7 @@ const UI = {
   modes() {
     const s = SAVE.d;
     this.set(`${this.bar()}<div class="page"><div class="phead"><button class="btn ghost sm" data-a="home">← Back</button><h1>Choose a mode</h1></div>
-      <div class="modes">${Object.entries(MODES).map(([k, m], mi) => `<button class="mode pan pop tilt ${s.mode === k ? 'on' : ''}" data-a="mode" data-v="${k}" style="--c:${m.c};--i:${mi}"><span class="mico big">${modeIco(k)}</span><span class="mprev"><img src="${mapPreview(k, s.mapI[k] || 0)}" alt=""></span><b>${m.n}</b><p>${m.d}</p><small>${k === 'orbit' ? 'Solo · 10 pilots' : k === 'practice' ? 'Training' : k === 'raid' ? `Co-op · Titan Mk.${(s.raidTier || 0) + 1}` : k === 'duel' ? '1 vs 1 · bots only' : '3 vs 3'} · ${MAP_NAMES[k][(s.mapI[k] || 0) % MAP_NAMES[k].length]}</small></button>`).join('')}</div>
+      <div class="modes">${Object.entries(MODES).map(([k, m], mi) => `<button class="mode pan pop tilt ${s.mode === k ? 'on' : ''}" data-a="mode" data-v="${k}" style="--c:${m.c};--i:${mi}"><span class="mico big">${modeIco(k)}</span><span class="mprev"><img src="${mapPreview(k, s.mapI[k] || 0)}" alt=""></span><b>${m.n}</b><p>${m.d}</p><small>${k === 'orbit' ? 'Solo · 10 pilots' : k === 'practice' ? 'Training' : k === 'raid' ? `Co-op · Titan Mk.${(s.raidTier || 0) + 1}` : k === 'duel' ? '1 vs 1 · bots only' : k === 'swarm' ? `Co-op · ${SWARM_WAVES} waves` : '3 vs 3'} · ${MAP_NAMES[k][(s.mapI[k] || 0) % MAP_NAMES[k].length]}</small></button>`).join('')}</div>
       <p class="mut center">Want real players? Open <a href="#" data-a="online">Online arenas</a> for live 3v3 with friends (bots fill empty seats).</p></div>`, 'modes');
   },
   // ---------- PLAY ----------
@@ -10861,6 +10902,7 @@ const UI = {
       s.winStreak = won ? (s.winStreak || 0) + 1 : 0; const stB = Math.min(5, Math.max(0, s.winStreak - 1)) * 2; if (won) dg += stB;
       flux = (won ? 80 : r.res === 'draw' ? 50 : 35) + me.kills * 8 + Math.round(me.dmgDone / 1500);
       xp = (won ? 160 : 90) + me.kills * 12;
+      if (mode === 'swarm') { flux += (G.wave || 0) * 12; xp += (G.wave || 0) * 15; }
       if (G.mut) { flux = Math.round(flux * 1.3); xp = Math.round(xp * 1.15); }
       if (!G.net && G.cfg && G.cfg.botDiff) flux = Math.round(flux * (BOT_DIFF.find(d => d.v === G.cfg.botDiff) || { f: 1 }).f);
       if (mode === 'raid') { const tier = s.raidTier || 0, pct = G.boss ? 1 - G.boss.hp / G.boss.maxHp : 0; flux += won ? 120 + tier * 25 : Math.round(pct * 80); if (won) { s.raidTier = tier + 1; s.raidWins = (s.raidWins || 0) + 1; } s.raidBest = Math.max(s.raidBest || 0, Math.round(pct * 100)); }
@@ -10887,7 +10929,7 @@ const UI = {
     const col = r.res === 'win' ? '#ffd23a' : r.res === 'lose' ? '#ff3d6e' : '#7dffef';
     const title = mode === 'orbit' ? `Rank #${r.place || 10}` : mode === 'practice' ? 'Session over' : mode === 'raid' ? (r.res === 'win' ? 'Titan Down!' : 'Titan Escaped') : r.res === 'win' ? 'Victory' : r.res === 'lose' ? 'Defeat' : 'Draw';
     const topD = Math.max(1, ...all.map(e => e.dmgDone));
-    const teams = mode === 'orbit' || mode === 'practice' ? '' : (mode === 'raid' ? [me.team] : [me.team, 1 - me.team]).map(t => `<div class="tcol pan pop ${t === me.team ? 'mine' : 'foe'}">${all.filter(e => e.team === t).map(e => `<div class="trow ${e === me ? 'me' : ''}"><canvas data-p="${e.def.id}" data-s="${e.skin}" width="44" height="44"></canvas><b>${esc(e.name)}</b>${e === mvp ? '<span class="mvp">★ MVP</span>' : ''}<span>${e.kills} KO</span><em class="dbar" style="--w:${Math.round(100 * e.dmgDone / topD)}%;--d:${0.5 + all.indexOf(e) * 0.08}s"><i></i><small>${fmt(e.dmgDone)}</small></em></div>`).join('')}</div>`).join('');
+    const teams = mode === 'orbit' || mode === 'practice' ? '' : (mode === 'raid' || mode === 'swarm' ? [me.team] : [me.team, 1 - me.team]).map(t => `<div class="tcol pan pop ${t === me.team ? 'mine' : 'foe'}">${all.filter(e => e.team === t).map(e => `<div class="trow ${e === me ? 'me' : ''}"><canvas data-p="${e.def.id}" data-s="${e.skin}" width="44" height="44"></canvas><b>${esc(e.name)}</b>${e === mvp ? '<span class="mvp">★ MVP</span>' : ''}<span>${e.kills} KO</span><em class="dbar" style="--w:${Math.round(100 * e.dmgDone / topD)}%;--d:${0.5 + all.indexOf(e) * 0.08}s"><i></i><small>${fmt(e.dmgDone)}</small></em></div>`).join('')}</div>`).join('');
     // highlights strip: who did the most of what this match
     const by = f => all.slice().sort((a, b) => f(b) - f(a))[0], hD = by(e => e.dmgDone), hK = by(e => e.kills), hS = by(e => e.supN || 0);
     const hl = mode === 'practice' ? '' : `<div class="hls">${[['💥', 'Most damage', hD, fmt(hD.dmgDone)], ['🎯', 'Most takedowns', hK, hK.kills + ' KO'], ['⚡', 'Most supers', hS, (hS.supN || 0) + '']].filter(x => x[2] && (x[3] !== '0' && x[3] !== '0 KO')).map((x, i) => `<span class="hl pop${x[2] === me ? ' me' : ''}" style="--i:${i}">${x[0]} <small>${x[1]}</small><b>${esc(x[2].name)}</b><em>${x[3]}</em></span>`).join('')}</div>`;
@@ -11273,7 +11315,7 @@ function mapPreview(k, mi) {
   MPV.set(key, url); return url;
 }
 function modeIco(k) {
-  const c = { core: '<path d="M12 2l6 10-6 10-6-10z"/>', star: '<path d="M12 2l3 7 7 .6-5.4 4.6 1.7 7-6.3-3.9-6.3 3.9 1.7-7L2 9.6 9 9z"/>', beacon: '<path d="M12 3v4M5 8l3 2M19 8l-3 2"/><circle cx="12" cy="14" r="4"/><path d="M8 21h8"/>', titan: '<path d="M5 10a7 7 0 0114 0v6H5z"/><path d="M9 12h6M8 16v4M16 16v4M12 3V1"/>', ring: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>', meteor: '<circle cx="15" cy="15" r="5"/><path d="M11 11L3 3M14 9L8 2M9 14L2 8"/>', duel: '<path d="M4 4l11 11M15 11l-4 4M13 17l4 4M20 4L9 15M9 11l4 4M11 17l-4 4"/>', target: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1"/>' }[MODES[k].ico];
+  const c = { core: '<path d="M12 2l6 10-6 10-6-10z"/>', star: '<path d="M12 2l3 7 7 .6-5.4 4.6 1.7 7-6.3-3.9-6.3 3.9 1.7-7L2 9.6 9 9z"/>', beacon: '<path d="M12 3v4M5 8l3 2M19 8l-3 2"/><circle cx="12" cy="14" r="4"/><path d="M8 21h8"/>', titan: '<path d="M5 10a7 7 0 0114 0v6H5z"/><path d="M9 12h6M8 16v4M16 16v4M12 3V1"/>', ring: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>', meteor: '<circle cx="15" cy="15" r="5"/><path d="M11 11L3 3M14 9L8 2M9 14L2 8"/>', duel: '<path d="M4 4l11 11M15 11l-4 4M13 17l4 4M20 4L9 15M9 11l4 4M11 17l-4 4"/>', swarm: '<circle cx="7" cy="8" r="2.5"/><circle cx="17" cy="8" r="2.5"/><circle cx="12" cy="15" r="3"/><path d="M4 20l4-3M20 20l-4-3"/>', target: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1"/>' }[MODES[k].ico];
   return `<svg viewBox="0 0 24 24" class="svg">${c}</svg>`;
 }
 function ico(k) {
@@ -11359,6 +11401,7 @@ const MISSIONS = [
   { id: 'rush', t: 'Win 2 Core Rush matches', n: 2, f: c => +(c.mode === 'rush' && c.win), r: { k: 'signal', v: 90 } },
   { id: 'uplink', t: 'Win 2 Uplink matches', n: 2, f: c => +(c.mode === 'uplink' && c.win), r: { k: 'cores', v: 100 } },
   { id: 'skirm', t: 'Win 2 Starfall Skirmish matches', n: 2, f: c => +(c.mode === 'skirmish' && c.win), r: { k: 'prisms', v: 10 } },
+  { id: 'swarm', t: 'Survive all waves of Swarm Siege', n: 1, f: c => +(c.mode === 'swarm' && c.win), r: { k: 'prisms', v: 15 } },
   { id: 'duel', t: 'Win 2 Duels', n: 2, f: c => +(c.mode === 'duel' && c.win), r: { k: 'prisms', v: 12 } },
   { id: 'orbs', t: 'Grab 4 power orbs', n: 4, f: c => c.orbs || 0, r: { k: 'cores', v: 80 } },
   { id: 'mut', t: 'Win 2 matches with the Daily Mutator on', n: 2, f: c => +(!!c.mut && c.win), r: { k: 'flux', v: 200 } },

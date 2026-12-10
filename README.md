@@ -103,6 +103,7 @@ A neon sci-fi arena brawler, 3v3 and battle royale, playable in the browser. It'
 - **Bot difficulty:** Settings → Bot matches lets you pick Auto (scales with Glory), Chill (-25% Flux), Tough (+15%) or Brutal (+30%).
 - **New trophies:** Duelist and Undefeated (Duel wins), Orb Hoarder (power orbs), Brutal Truth (beat Brutal bots), Mad Scientist (Mutator wins).
 - **Orbs on the minimap:** power orbs pulse on the minimap so you can race for them.
+- **Swarm Siege:** co-op PvE with 2 bot allies. Hold the line against 8 escalating waves (a Champion arrives on waves 4 and 8), heal up between waves, and don't run out of the team's 8 shared lives.
 - **Settings:** graphics quality (Auto, Low, Medium or High), screen shake, damage numbers, weather and an FPS counter.
 - **Presentation:** VS intros, KO-streak popups, hit-stop and slow-mo finishers, Super cast banners with camera punch, spawn beams, KO ghosts, level-up celebrations, a synthwave music sequencer and WebAudio SFX. Plays on desktop and touch.
 
