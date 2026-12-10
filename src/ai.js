@@ -46,7 +46,11 @@ function nearestFog(e, awayX, awayY) {
 function botUpdate(e, dt) {
   const ai = e.bot; ai.th -= dt; ai.fireT -= dt; ai.strafeT -= dt; ai.pathT -= dt;
   if (e.dummy) { ai.mx = Math.sin(G.t * 0.7 + e.x) * 0.4; ai.my = 0; return; }
-  if (ai.strafeT <= 0) { ai.strafe *= -1; ai.strafeT = rnd(0.5, 1.4); }
+  // jukes: skilled bots change strafe direction more often and less predictably
+  if (ai.strafeT <= 0) { if (Math.random() < 0.8) ai.strafe *= -1; ai.strafeT = rnd(0.25, 1.3) * lerp(1.3, 0.7, ai.sk); }
+  // stuck check: if we wanted to move but barely did, repath and sidestep for a moment
+  ai.stT = (ai.stT || 0) - dt;
+  if (ai.stT <= 0) { ai.stT = 0.6; const mv = Math.hypot(e.x - (ai.lx ?? e.x), e.y - (ai.ly ?? e.y)); if (mv < 10 && Math.abs(ai.mx) + Math.abs(ai.my) > 0.5 && !e.st.stun) { ai.pathT = 0; ai.path = []; ai.unst = 0.45; ai.ua = Math.random() * TAU; } ai.lx = e.x; ai.ly = e.y; }
   if (ai.th <= 0) { ai.th = lerp(0.38, 0.1, ai.sk) * rnd(0.8, 1.2); botDecide(e, ai); }
   // movement toward path / goal
   let mx = 0, my = 0;
@@ -63,7 +67,10 @@ function botUpdate(e, dt) {
     const dx = t.x - e.x, dy = t.y - e.y, d = Math.hypot(dx, dy) || 1;
     const px = -dy / d * ai.strafe, py = dx / d * ai.strafe;
     mx += px * 0.75; my += py * 0.75;
+    // hold the preferred fighting distance every frame, not just at decision time
+    if (ai.want) { const err = (d - ai.want) / T; if (Math.abs(err) > 0.4) { const k = clamp(err, -1.2, 1.2) * 0.6; mx += dx / d * k; my += dy / d * k; } }
   }
+  if (ai.unst > 0) { ai.unst -= dt; mx += Math.cos(ai.ua) * 1.5; my += Math.sin(ai.ua) * 1.5; }
   // dodge projectiles
   if (Math.random() < 0.2 + ai.sk * 0.8) {
     let ddx = 0, ddy = 0;
@@ -76,6 +83,12 @@ function botUpdate(e, dt) {
       const tc = (rx * p.vx + ry * p.vy) / sp2; if (tc < 0 || tc > 0.6) continue;
       const cx = p.x + p.vx * tc - e.x, cy = p.y + p.vy * tc - (e.y - 24); const md = Math.hypot(cx, cy);
       if (md < p.r + e.r + 14) { const s = (md < 1 ? 1 : 1); const sgn = (cx * -p.vy + cy * p.vx) > 0 ? 1 : -1; const sl = Math.sqrt(sp2); ddx += (p.vy / sl) * sgn * s * 1.6; ddy += (-p.vx / sl) * sgn * s * 1.6; }
+    }
+    if (ai.sk > 0.55) for (const o of G.ents) {
+      if (o.type !== 'b' || !o.alive || o.team === e.team || o.ammo < 1) continue;
+      const ox = e.x - o.x, oy = e.y - o.y, od = Math.hypot(ox, oy); if (od > atkRange(o) || od < 1) continue;
+      let da = Math.atan2(oy, ox) - (o.aim || 0); da = Math.atan2(Math.sin(da), Math.cos(da));
+      if (Math.abs(da) < 0.12) { const sg = da >= 0 ? 1 : -1; ddx += -oy / od * sg * 0.9 * ai.sk; ddy += ox / od * sg * 0.9 * ai.sk; }
     }
     ai.dodge.x = lerp(ai.dodge.x, ddx, 0.5); ai.dodge.y = lerp(ai.dodge.y, ddy, 0.5);
   }
@@ -98,6 +111,11 @@ function botUpdate(e, dt) {
       if (e.ammo >= 2 || hpLow || aim.d < atkRange(e) * 0.6 || e.ammo >= e.maxAmmo - 0.01 || ai.sk < 0.4) { doAttack(e, aim.a, aim.d); ai.fireT = rnd(0.12, 0.45) * lerp(1.6, 0.8, ai.sk); }
     }
     botSuper(e, ai, t, aim);
+    // lost sight of them in a bush? skilled bots fire a probing shot where they were last seen
+    if (!vis && ai.sk > 0.55 && ai.fireT <= 0 && canAttack(e) && e.ammo >= e.maxAmmo - 1.01) {
+      const mem = ai.mem.get(t.id); if (mem && G.t - mem.t < 2.2) { const a = Math.atan2(mem.y - e.y, mem.x - e.x) + rnd(-0.12, 0.12), dd = Math.hypot(mem.x - e.x, mem.y - e.y);
+        if (dd < atkRange(e) && (lobby || los(e.x, e.y, mem.x, mem.y))) { e.aim = a; doAttack(e, a, dd); ai.fireT = rnd(0.6, 1.1); } }
+    }
   } else if (e.bot && G.mode === 'orbit' && ai.crate && ai.crate.alive) {
     const c = ai.crate, d = Math.hypot(c.x - e.x, c.y - e.y), a = Math.atan2(c.y - e.y, c.x - e.x); e.aim = a;
     if (d < atkRange(e) * 0.9 && ai.fireT <= 0 && canAttack(e) && (e.def.atk.k === 'lob' || los(e.x, e.y, c.x, c.y))) { doAttack(e, a, d); ai.fireT = 0.3; }
@@ -108,11 +126,21 @@ function botAim(e, ai, t) {
   const A = e.def.atk; const v = A.v || 1400;
   let dx = t.x - e.x, dy = t.y - e.y, d = Math.hypot(dx, dy);
   const lead = lerp(0.1, 1, ai.sk);
-  const tt = A.k === 'lob' || A.k === 'mine' ? 0.6 + d / 1800 : A.k === 'beam' || A.k === 'cone' ? 0.05 : d / v;
-  const tvx = t.vx || 0, tvy = t.vy || 0;
+  // smoothed target velocity (a bot "reads" movement over a short window instead of reacting to every twitch)
+  ai.tv = ai.tv && ai.tvId === t.id ? ai.tv : { x: 0, y: 0 }; ai.tvId = t.id;
+  ai.tv.x = lerp(ai.tv.x, t.vx || 0, 0.25); ai.tv.y = lerp(ai.tv.y, t.vy || 0, 0.25);
+  const tvx = ai.tv.x, tvy = ai.tv.y;
+  let tt;
+  if (A.k === 'lob' || A.k === 'mine') tt = 0.6 + d / 1800;
+  else if (A.k === 'beam' || A.k === 'cone') tt = 0.05;
+  else { // solve the intercept: |t + v*tt - e| = speed*tt
+    const a2 = tvx * tvx + tvy * tvy - v * v, b2 = 2 * (dx * tvx + dy * tvy), c2 = dx * dx + dy * dy, disc = b2 * b2 - 4 * a2 * c2;
+    tt = d / v; if (Math.abs(a2) > 1e-3 && disc >= 0) { const r1 = (-b2 - Math.sqrt(disc)) / (2 * a2), r2 = (-b2 + Math.sqrt(disc)) / (2 * a2); const r = Math.min(r1 > 0 ? r1 : 1e9, r2 > 0 ? r2 : 1e9); if (r < 3) tt = r; }
+  }
   const px = t.x + tvx * tt * lead, py = t.y + tvy * tt * lead;
   dx = px - e.x; dy = py - e.y; d = Math.hypot(dx, dy);
-  ai.aimErr = lerp(ai.aimErr, (Math.random() - 0.5) * lerp(0.45, 0.04, ai.sk), 0.1);
+  const moving = Math.min(1, Math.hypot(tvx, tvy) / 250), far = clamp(d / (8 * T), 0.3, 1.2);
+  ai.aimErr = lerp(ai.aimErr, (Math.random() - 0.5) * lerp(0.45, 0.04, ai.sk) * (0.5 + moving * 0.7) * far, 0.1);
   return { a: Math.atan2(dy, dx) + ai.aimErr, d };
 }
 function botDecide(e, ai) {
@@ -132,6 +160,14 @@ function botDecide(e, ai) {
     else if (o.type === 'boss') s += 1.5; else s -= 2;
     if (o === ai.tgt) s += 1.5;
     if (!vis) s -= 2;
+    if (o.type === 'b') {
+      // self-defence: whoever is shooting me right now
+      if (ai.hitBy === o && G.t - ai.hitT < 2.5) s += 2.5 * sk + 0.5;
+      // focus fire: pile on the target teammates are already fighting
+      for (const al of G.ents) if (al !== e && al.alive && al.team === e.team && al.bot && al.bot.tgt === o) s += 1.4 * sk;
+      // protect hurt teammates being pressured
+      for (const al of G.ents) if (al !== e && al.alive && al.type === 'b' && al.team === e.team && al.hp < al.maxHp * 0.45 && Math.hypot(al.x - o.x, al.y - o.y) < 4 * T) { s += 1.2 * sk; break; }
+    }
     if (s > bs) { bs = s; best = o; }
   }
   ai.tgt = best;
@@ -140,8 +176,11 @@ function botDecide(e, ai) {
   const center = { x: G.map.W * T / 2, y: G.map.H * T / 2 };
   const threats = G.ents.filter(o => o.alive && o.type === 'b' && o.team !== e.team && Math.hypot(o.x - e.x, o.y - e.y) < 6 * T);
   // retreat when hurt
+  const allies = G.ents.filter(o => o !== e && o.alive && o.type === 'b' && o.team === e.team && !o.decoy);
+  const nearAllies = allies.filter(o => Math.hypot(o.x - e.x, o.y - e.y) < 6 * T).length;
   const mustHold = G.mode === 'uplink' && Math.hypot(e.x - center.x, e.y - center.y) < 3 * T && (G.prog || [0, 0])[e.team] > 80;
-  if (hpF < lerp(0.2, 0.38, sk) && threats.length && !mustHold && !e.decoy) {
+  const outnumbered = threats.length >= nearAllies + 2 && hpF < 0.6 && sk > 0.5;
+  if ((hpF < lerp(0.2, 0.38, sk) || outnumbered) && threats.length && !mustHold && !e.decoy) {
     state = 'retreat';
     const th = threats[0]; const fog = nearestFog(e, th.x, th.y);
     const sp = e.spawn; goal = fog && Math.hypot(fog.x - th.x, fog.y - th.y) > 3 * T ? fog : { x: lerp(e.x, sp.x, 0.6) + (e.x - th.x) * 0.5, y: lerp(e.y, sp.y, 0.6) + (e.y - th.y) * 0.5 };
@@ -152,10 +191,21 @@ function botDecide(e, ai) {
       state = 'fight';
       const dx = e.x - best.x, dy = e.y - best.y, d = Math.hypot(dx, dy) || 1;
       let want = pref; if (G.mode === 'hunt' && e.bounty >= 5) want *= 1.2; if (best.hp < best.maxHp * 0.3) want *= 0.7;
+      // kite: out-range enemies with a shorter reach instead of trading shots inside their range
+      if (best.type === 'b' && sk > 0.45) { const er = atkRange(best); if (er < atkRange(e) * 0.85 && role !== 'Tank' && role !== 'Assassin') want = Math.max(want, Math.min(er + T * 0.8, atkRange(e) * 0.9)); }
+      // out of ammo: give ground until the next shot is ready (tanks and assassins keep pushing)
+      if (e.ammo < 1 && role !== 'Tank' && role !== 'Assassin') want = Math.min(atkRange(e) * 1.1, want * 1.4 + T);
+      ai.want = want;
       goal = { x: best.x + dx / d * want, y: best.y + dy / d * want };
       if (objective && objective.hold) goal = { x: lerp(goal.x, objective.x, 0.5), y: lerp(goal.y, objective.y, 0.5) };
     } else if (objective) { goal = objective; state = objective.prio ? 'obj' : 'roam'; }
     else if (best) { state = 'hunt'; goal = { x: best.x, y: best.y }; }
+    if (state !== 'fight') ai.want = 0;
+    // don't wander off alone: drift toward the team when far from everyone and not on an urgent job
+    if (sk > 0.45 && allies.length && state !== 'obj' && state !== 'fight' && G.mode !== 'orbit') {
+      let ax = 0, ay = 0; for (const o of allies) { ax += o.x; ay += o.y; } ax /= allies.length; ay /= allies.length;
+      if (Math.hypot(ax - e.x, ay - e.y) > 7 * T && goal) goal = { x: lerp(goal.x, ax, 0.4), y: lerp(goal.y, ay, 0.4) };
+    }
     else { if (!ai.wander || Math.random() < 0.05) ai.wander = { x: rnd(2, G.map.W - 2) * T, y: rnd(2, G.map.H - 2) * T }; goal = ai.wander; }
   }
   ai.state = state; e.bot.retreat = state === 'retreat';
@@ -204,6 +254,10 @@ function botSuper(e, ai, t, aim) {
     case 'shield': case 'cloak': go = (hpF < 0.65 && d < 5 * T) || (d < 3 * T); break;
     case 'nova': go = d < 2.6 * T; break;
     case 'rewind': go = hpF < 0.35; break;
+  }
+  // escape: movement supers double as a getaway when badly hurt
+  if (!go && ai.state === 'retreat' && hpF < 0.3 && ai.sk > 0.5 && (k === 'dash' || k === 'leap' || k === 'blink')) {
+    const sp = e.spawn; a = Math.atan2(sp.y - e.y, sp.x - e.x); dist = Math.min(rng || 4 * T, Math.hypot(sp.x - e.x, sp.y - e.y)); go = dist > T;
   }
   if (go) { doSuper(e, a, dist); ai.fireT = 0.3; }
   if (e.hasOD && e.od >= 1 && d < atkRange(e)) doOD(e);

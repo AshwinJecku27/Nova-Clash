@@ -158,6 +158,7 @@ function visibleTo(e, team) {
 function hurt(t, amt, src, o = {}) {
   if (!t.alive || G.over) return;
   if (t.type === 'b' && t.st.spawnProt > 0) return;
+  if (t.bot && src && src.type === 'b' && src.team !== t.team) { t.bot.hitBy = src; t.bot.hitT = G.t; }
   let d = amt;
   if (src && src.type === 'b') {
     if (src.trait === 'crit' && !o.noCrit && Math.random() < 0.15) { d *= 2; o.crit = true; }

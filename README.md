@@ -86,6 +86,7 @@ A neon sci-fi arena brawler, 3v3 and battle royale, playable in the browser. It'
 - **Instant load:** a pure-CSS splash paints in well under 100 ms while the game boots behind it; fonts load without blocking.
 - **Fast menus:** each pilot portrait is rendered once and reused at every size; grids paint progressively and all pilots pre-render while you idle on the home screen, so Pilots opens in ~25 ms instead of ~2 s.
 - **Lighter menu backdrops:** the dimmed 3D world behind sub-screens renders at half rate, and the match launch hold is shorter.
+- **Smarter bots:** they lead their shots with a proper intercept, focus fire with teammates, fight back against whoever is hitting them, protect hurt allies, kite shorter-range pilots, back off while reloading, check bushes where they last saw you, sidestep when you line up a shot, retreat when outnumbered, use dash/leap/blink supers to escape, stick with their team and unstick themselves from walls.
 - **Settings:** graphics quality (Auto, Low, Medium or High), screen shake, damage numbers, weather and an FPS counter.
 - **Presentation:** VS intros, KO-streak popups, hit-stop and slow-mo finishers, Super cast banners with camera punch, spawn beams, KO ghosts, level-up celebrations, a synthwave music sequencer and WebAudio SFX. Plays on desktop and touch.
 
