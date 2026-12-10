@@ -214,7 +214,7 @@ const NET = {
         let s = 0; for (const c of [0, 2, 1]) if (!usedSlots.includes(c)) { s = c; break; } usedSlots.push(s);
         const pool = raid ? BRAWLERS.filter(b => ['Support', 'Tank', 'Sniper', 'Striker'].includes(b.role)) : BRAWLERS; const d = pool[(Math.random() * pool.length) | 0];
         const lvl = raid ? clamp((G.cfg.lvl || 5) + 1, 1, 11) : clamp(botLevelFor(SAVE.d.glory) + 1, 1, 11);
-        const pt = this.sp[t][s % 3]; const nm = BOT_NAMES[(Math.random() * BOT_NAMES.length) | 0] + ' [BOT]';
+        const pt = this.sp[t][s % 3]; const used = new Set(G.ents.map(e => e.name)); let nm = ''; for (let k = 0; k < 12 && (!nm || used.has(nm)); k++) nm = BOT_NAMES[(Math.random() * BOT_NAMES.length) | 0] + ' [BOT]';
         const b = mkBrawler(d, { id: 'b:' + this.hn + ':' + (G.uid++), team: t, lvl, x: pt.x, y: pt.y, name: nm, lo: { tech: d.tech[0], trait: d.tr[0], mods: ['plating'], od: 1 } });
         b.bot = mkAI(b, raid ? 0.8 : botSkill(SAVE.d.glory, 0.5)); b.slotN = s; b.hostBot = true; b.st.spawnProt = 2;
         G.ents.push(b); this.bots.push(b); mine.push(b);

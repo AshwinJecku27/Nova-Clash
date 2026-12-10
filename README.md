@@ -66,6 +66,8 @@ A neon sci-fi arena brawler, 3v3 and battle royale, playable in the browser. It'
 - **Visual polish:** a colour grade folded into the final render pass adds edge chromatic aberration, contrast and saturation, a vignette, a red pulse when you take damage, desaturation while knocked out and a white punch on Supers. Explosions and Supers light up the arena on High quality. Explosions leave scorch marks, projectiles leave light trails, and quick hits on one target stack into a single growing damage number. Each pilot's weapon has its own pitch and tone. Shaders compile while the arena loads, so the first explosion doesn't stutter.
 - **Ambience:** each biome has a quiet background sound: wind on Frost Moon, crackling embers, a forge hum, night insects or cosmic twinkles. Bushes jiggle when a pilot you can see pushes through them.
 - **Match moments:** the kill feed shows both pilots' faces, with a gold rim on your own takedowns. Badly hurt pilots trail smoke. At the final whistle the camera pushes in while the winners cheer and the losers facepalm.
+- **Toy debris:** knocked-out pilots burst into tumbling 3D blocks in their colours; crystals shatter into gem shards and crates into bits that bounce and settle (or fall off the edge).
+- **Arena finish:** softer shadows on High, bevelled floor slabs with painted colour variation, and crystals that pulse and glint.
 - **Settings:** graphics quality (Auto, Low, Medium or High), screen shake, damage numbers, weather and an FPS counter.
 - **Presentation:** VS intros, KO-streak popups, hit-stop and slow-mo finishers, Super cast banners with camera punch, spawn beams, KO ghosts, level-up celebrations, a synthwave music sequencer and WebAudio SFX. Plays on desktop and touch.
 

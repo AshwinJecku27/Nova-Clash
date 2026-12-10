@@ -76,7 +76,10 @@ function findPads(W, H, tl, seed, mode) {
 function padAt(e) { const ps = G.map && G.map.pads; if (!ps) return null; for (const p of ps) if (Math.abs(e.x - p.x) < 24 && Math.abs(e.y - p.y) < 24) return p; return null; }
 const M = () => G.map;
 function tileAt(px, py) { const m = G.map, x = Math.floor(px / T), y = Math.floor(py / T); if (x < 0 || y < 0 || x >= m.W || y >= m.H) return 1; return m.t[y * m.W + x]; }
-function setTile(x, y, v) { const m = G.map; if (x < 0 || y < 0 || x >= m.W || y >= m.H) return; m.t[y * m.W + x] = v; G.mapDirty = true; }
+function setTile(x, y, v) { const m = G.map; if (x < 0 || y < 0 || x >= m.W || y >= m.H) return; const was = m.t[y * m.W + x]; m.t[y * m.W + x] = v; G.mapDirty = true;
+  if (R3.chunks && was !== v) { const px = x * T + T / 2, py = y * T + T / 2, th = MG.th || {}; // shatter into real 3D bits
+    if (was === 4) R3.chunks(px, py, 0.5, [th.crys || '#9ff6ff', mixHex(th.crys || '#9ff6ff', '#ffffff', 0.5), mixHex(th.crys || '#9ff6ff', '#1b1035', 0.3)], 9, 3, 0.3, 1);
+    else if (was === 5) R3.chunks(px, py, 0.6, ['#7dffef', '#3a8a9a', '#ffffff'], 7, 2.2, 0.2, 0); } }
 function solidAt(px, py) { return SOLID[tileAt(px, py)]; }
 function blockAt(px, py) { return BLOCK[tileAt(px, py)]; }
 function los(ax, ay, bx, by) {
