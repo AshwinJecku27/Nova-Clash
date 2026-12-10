@@ -629,15 +629,16 @@ function updEnt(e, dt) {
     e.mv = 1; return;
   }
   const len = Math.hypot(mx, my); if (len > 1) { mx /= len; my /= len; }
-  const sp = spdOf(e);
-  e.vx = lerp(e.vx, mx * sp, Math.min(1, dt * 14)); e.vy = lerp(e.vy, my * sp, Math.min(1, dt * 14));
+  const sp = spdOf(e), ka = 1 - Math.exp(-dt * (mx || my ? 16 : 24)); // quick to start, quicker to stop
+  e.vx += (mx * sp - e.vx) * ka; e.vy += (my * sp - e.vy) * ka;
   if (e.kbx || e.kby) { e.x += e.kbx * dt * 4; e.y += e.kby * dt * 4; e.kbx *= Math.exp(-8 * dt); e.kby *= Math.exp(-8 * dt); if (Math.abs(e.kbx) + Math.abs(e.kby) < 5) e.kbx = e.kby = 0; }
-  e.x += e.vx * dt; e.y += e.vy * dt;
+  const ox = e.x, oy = e.y; e.x += e.vx * dt; e.y += e.vy * dt;
   // soft push between brawlers
   for (const o of G.ents) if (o !== e && o.alive && o.type === 'b' && !o.leap) { const d = Math.hypot(o.x - e.x, o.y - e.y); if (d < 36 && d > 0.01) { const p = (36 - d) / 2; e.x -= (o.x - e.x) / d * p * 0.5; e.y -= (o.y - e.y) / d * p * 0.5; } }
   collideEnt(e);
+  // slide along walls: drop the part of the velocity a wall ate, so pilots don't run on the spot
+  if (dt > 0.0005) { const ax = (e.x - ox) / dt, ay = (e.y - oy) / dt; if (Math.abs(ax) < Math.abs(e.vx) * 0.9) e.vx = ax; if (Math.abs(ay) < Math.abs(e.vy) * 0.9) e.vy = ay; }
   e.mv = Math.min(1, Math.hypot(e.vx, e.vy) / 120);
-  if (e.mv > 0.5 && Math.random() < dt * 8) addP({ k: 'smoke', x: e.x + rnd(-8, 8), y: e.y - 2, vx: -e.vx * 0.1, vy: -20, life: 0.4, c: '#3a2a66', s: 6 });
 }
 function respawn(e) {
   e.alive = true; e.hp = e.maxHp; e.ammo = e.maxAmmo; e.x = e.spawn.x; e.y = e.spawn.y; e.st = { spawnProt: 2 }; e.dash = e.leap = null; e.z = 0; e.q = []; e.hist = [];

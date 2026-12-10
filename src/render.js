@@ -542,6 +542,23 @@ function drawHUD(g, dt) {
     g.rotate(-0.05); otext(g, txt, 0, 0, 100, col, 16); g.restore();
   }
   g.textBaseline = 'alphabetic';
+  drawCross(g, dt);
+}
+// mouse crosshair: ammo pips around a ring that kicks out when you fire and tints when over a foe
+function drawCross(g, dt) {
+  const me = G.me, on = INP.hasMouse && !INP.touchOn && me && !G.over && UI.scr === 'game' && !G.paused;
+  document.body.classList.toggle('xhair', !!on); if (!on) return;
+  const x = INP.mouse.x, y = INP.mouse.y, kick = (me.fire || 0) * 5, r = 12 + kick;
+  let foe = false; if (INP.mouse.wx != null) for (const e of G.ents) if (e.alive && e.team !== me.team && e.type !== 'crate' && !e.ghost && (e.type !== 'b' || visibleTo(e, me.team)) && Math.hypot(e.x - INP.mouse.wx, e.y - 24 - INP.mouse.wy) < (e.r || 24) + 14) { foe = true; break; }
+  const col = foe ? '#ff5a7e' : '#ffffff', n = me.maxAmmo, gap = 0.34, seg = (TAU - gap * n) / n;
+  g.save(); g.lineCap = 'round';
+  for (let pass = 0; pass < 2; pass++) {
+    g.strokeStyle = pass ? col : 'rgba(10,4,30,0.75)'; g.lineWidth = pass ? 2.6 : 5.2;
+    for (let i = 0; i < n; i++) { const a0 = -Math.PI / 2 + gap / 2 + i * (seg + gap), full = i < Math.floor(me.ammo), part = i === Math.floor(me.ammo) ? (me.rl || 0) : 0; if (!full && !part && pass) { g.globalAlpha = 0.28; } g.beginPath(); g.arc(x, y, r, a0, a0 + seg * (full || !pass ? 1 : part || 1)); g.stroke(); g.globalAlpha = 1; }
+    g.beginPath(); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { g.moveTo(x + dx * (r + 4), y + dy * (r + 4)); g.lineTo(x + dx * (r + 9), y + dy * (r + 9)); } g.stroke();
+    g.fillStyle = g.strokeStyle; g.beginPath(); g.arc(x, y, pass ? 2 : 3.4, 0, TAU); g.fill();
+  }
+  g.restore();
 }
 // ---------- HUD widgets ----------
 // frosted glass panel with a thin light edge and an optional accent glow along the bottom
@@ -824,5 +841,5 @@ function frame(now) {
     }
     updParts(dt);
     renderGame(CX, dt);
-  } else if (UI.menuFrame) { UI.menuFrame(dt, now / 1000); }
+  } else { if (document.body.classList.contains('xhair')) document.body.classList.remove('xhair'); if (UI.menuFrame) UI.menuFrame(dt, now / 1000); }
 }

@@ -15,6 +15,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:17px/1
 #ui>*{pointer-events:auto}
 #ui>.title,#ui>.podscr{pointer-events:auto}
 #ui.scr-game{pointer-events:none}
+body.xhair,body.xhair canvas{cursor:none}
 #ui.scr-home>.stage{pointer-events:none}
 button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;-webkit-tap-highlight-color:transparent}
 button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--cy);outline-offset:3px}

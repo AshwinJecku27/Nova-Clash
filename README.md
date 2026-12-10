@@ -53,6 +53,10 @@ A neon sci-fi arena brawler, 3v3 and battle royale, playable in the browser. It'
   - **Maps:** grassy turf with blades, flowers and pebbles, mossy boulders, crates and mushrooms as walls, glowing crystal clusters, and swaying puffball flora you can see through when you hide in it. Arenas float over dirt cliffs with mini islands drifting below.
   - **3D lobby:** your selected pilot stands on a floating island in the current mode's biome. Tap it to make it hop, spin and fire. The title screen and the other menus use the same living scene.
   - **HUD:** glass panels, team rosters with health rings beside the score, a player card (HP, ammo, Super), a minimap with a view frame, redesigned action buttons and styled touch sticks.
+  - **Floor effects:** aim indicators, zones, telegraphs, mines and storm rings are drawn as anti-aliased shapes on the GPU (signed distance fields), so their edges stay crisp at any zoom and they cost two draw calls in total.
+  - **Aiming:** the aim cone, line and lob target fade in, follow the stick smoothly and have an animated dashed centre line. On desktop a crosshair shows your ammo pips and reload, kicks when you fire and turns red over a foe.
+  - **Camera and movement:** the camera follows with critical damping, looks ahead toward your aim, and shakes smoothly. Pilots accelerate and turn smoothly, and slide along walls instead of sticking.
+  - **Health bars:** they ease to their new value, and lost health lingers as a pale chip that drains away after a moment.
   - Quality steps down by itself on slower devices. Add `?gfx=2d` to the URL for the classic 2D renderer.
 - **Presentation:** VS intros, KO-streak popups, hit-stop and slow-mo finishers, Super cast banners with camera punch, spawn beams, KO ghosts, level-up celebrations, a synthwave music sequencer and WebAudio SFX. Plays on desktop and touch.
 

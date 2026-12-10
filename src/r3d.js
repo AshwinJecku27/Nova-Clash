@@ -362,6 +362,54 @@ class SBatch {
   }
   flush() { this.g.instanceCount = this.n; if (this.n) for (const k of ['iPos', 'iSz', 'iCol']) { const at = this.g.attributes[k]; at.clearUpdateRanges(); at.addUpdateRange(0, this.n * at.itemSize); at.needsUpdate = true; } this.n = 0; }
 }
+// Ground shapes: discs, rings, arcs, dashed rings and lines drawn flat on the floor with a signed-distance
+// shader, so every edge stays razor-sharp at any zoom and nothing is uploaded as a texture.
+// Units are tiles. kind 0 circle/ring/sector, 1 rect/line, 2 everything outside a circle.
+class GBatch {
+  constructor(max, add) {
+    const base = new TH3.PlaneGeometry(1, 1), g = new TH3.InstancedBufferGeometry(); g.index = base.index; g.setAttribute('position', base.attributes.position);
+    this.max = max; this.n = 0;
+    const A = (k) => { const arr = new Float32Array(max * 4), at = new TH3.InstancedBufferAttribute(arr, 4); at.setUsage(TH3.DynamicDrawUsage); g.setAttribute(k, at); return arr; };
+    this.P = A('gP'); this.S = A('gS'); this.Q = A('gA'); this.C = A('gC'); this.g = g;
+    const mat = new TH3.ShaderMaterial({
+      transparent: true, depthWrite: false, side: TH3.DoubleSide, blending: add ? TH3.AdditiveBlending : TH3.NormalBlending,
+      vertexShader: `attribute vec4 gP; attribute vec4 gS; attribute vec4 gA; attribute vec4 gC; varying vec2 vL; varying vec4 vS; varying vec4 vA; varying vec4 vC; varying float vK;
+        void main(){ float k = gP.w; vec2 ext = k > 0.5 && k < 1.5 ? gS.xy + vec2(gA.z * 4.0 + 0.05) : vec2(gS.x + gS.y * 0.5 + gA.z * 4.0 + 0.05); if (k > 1.5) ext = vec2(gS.x + 60.0);
+          vec2 l = position.xy * 2.0 * ext; float c = cos(gP.z), s = sin(gP.z); vec2 r = vec2(c * l.x - s * l.y, s * l.x + c * l.y);
+          vL = l; vS = gS; vA = gA; vC = gC; vK = k; gl_Position = projectionMatrix * modelViewMatrix * vec4(gP.x + r.x, 0.0, gP.y + r.y, 1.0); }`,
+      fragmentShader: `varying vec2 vL; varying vec4 vS; varying vec4 vA; varying vec4 vC; varying float vK;
+        void main(){ vec2 p = vL; float sd, d = length(p);
+          if (vK < 0.5) {
+            sd = vS.y > 0.0 ? abs(d - vS.x) - vS.y * 0.5 : d - vS.x;
+            float ang = atan(p.y, p.x);
+            if (vA.y < 3.14) { float da = abs(mod(ang - vA.x + 3.14159265, 6.2831853) - 3.14159265); sd = max(sd, (da - vA.y) * max(d, 0.05)); }
+            if (vS.z > 0.0) { float u = fract(ang / 6.2831853 * vS.z + vS.w); sd = max(sd, (abs(u - 0.5) - 0.25) * 6.2831853 * d / vS.z); }
+          } else if (vK < 1.5) {
+            float rr = min(vA.x, min(vS.x, vS.y)); vec2 q = abs(p) - vS.xy + rr; sd = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - rr;
+            if (vS.z > 0.0) { float per = 2.0 * vS.x / vS.z, u = fract((p.x + vS.x) / per + vS.w); sd = max(sd, (abs(u - 0.5) - 0.25) * per); }
+            if (vA.y < 3.0) sd = abs(sd) - vA.y * 0.5;
+          } else sd = vS.x - d;
+          float aa = max(fwidth(sd), 0.002), a = 1.0 - smoothstep(-aa, aa, sd);
+          if (vA.w > 0.0 && vK < 0.5) a *= mix(1.0 - vA.w, 1.0, smoothstep(0.0, vS.x, d));
+          if (vA.z > 0.0) a = max(a, exp(-max(sd, 0.0) / vA.z) * 0.55);
+          a *= vC.a; if (a < 0.003) discard; gl_FragColor = vec4(vC.rgb, a); }`,
+    });
+    this.mesh = new TH3.Mesh(g, mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = add ? 6 : 5; this.mesh.position.y = 0.025;
+  }
+  put(k, x, z, rot, s0, s1, s2, s3, a0, a1, a2, a3, hex, kk, al) {
+    if (this.n >= this.max || al <= 0.003) return; const i = this.n++ * 4, c = lin(hex);
+    this.P[i] = x; this.P[i + 1] = z; this.P[i + 2] = rot; this.P[i + 3] = k;
+    this.S[i] = s0; this.S[i + 1] = s1; this.S[i + 2] = s2; this.S[i + 3] = s3;
+    this.Q[i] = a0; this.Q[i + 1] = a1; this.Q[i + 2] = a2; this.Q[i + 3] = a3;
+    this.C[i] = c[0] * kk; this.C[i + 1] = c[1] * kk; this.C[i + 2] = c[2] * kk; this.C[i + 3] = al;
+  }
+  // world pixels in, tiles out. o: { w ring width px, arc [centre, half], dash n, off, glow px, grad 0..1, k brightness }
+  circle(x, y, r, hex, al, o) { o = o || NOO; const iT = 1 / T; this.put(0, x * iT, y * iT, 0, r * iT, (o.w || 0) * iT, o.dash || 0, o.off || 0, o.arc ? o.arc[0] : 0, o.arc ? o.arc[1] : 4, (o.glow || 0) * iT, o.grad || 0, hex, o.k || 1, al); }
+  line(x1, y1, x2, y2, w, hex, al, o) { o = o || NOO; const iT = 1 / T, dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy) || 1; this.put(1, (x1 + x2) / 2 * iT, (y1 + y2) / 2 * iT, Math.atan2(dy, dx), L / 2 * iT, w / 2 * iT, o.dash || 0, o.off || 0, (o.round || 0) * iT, o.w ? o.w * iT : 4, (o.glow || 0) * iT, 0, hex, o.k || 1, al); }
+  outside(x, y, r, hex, al) { const iT = 1 / T; this.put(2, x * iT, y * iT, 0, r * iT, 0, 0, 0, 0, 4, 0, 0, hex, 1, al); }
+  flush() { this.g.instanceCount = this.n; if (this.n) for (const k of ['gP', 'gS', 'gA', 'gC']) { const at = this.g.attributes[k]; at.clearUpdateRanges(); at.addUpdateRange(0, this.n * 4); at.needsUpdate = true; } this.n = 0; }
+}
+const NOO = {};
 // The rotation is packed in 8 steps above; for streaks we need it smooth, so encode tex*8 + fraction.
 
 // ---------- init ----------
@@ -395,11 +443,8 @@ R3.init = function () {
     R3.space = buildSpace3(); sc.add(R3.space);
     R3.beams = []; R3.uTime = { value: 0 };
     R3._v = new TH3.Vector3(); R3._up = new TH3.Vector3(0, 1, 0); R3._m = new TH3.Matrix4(); R3._q = new TH3.Quaternion(); R3._s = new TH3.Vector3(); R3._p = new TH3.Vector3(); R3._e = new TH3.Euler();
-    // ground decal layer
-    R3.gs = R3.q > 1 ? 768 : 512; R3.gw = 30 * T; R3.gcv = mkCanvas(R3.gs, R3.gs); R3.gctx = R3.gcv.getContext('2d');
-    R3.gtex = new TH3.CanvasTexture(R3.gcv); R3.gtex.colorSpace = TH3.SRGBColorSpace;
-    R3.gmesh = new TH3.Mesh(new TH3.PlaneGeometry(R3.gw / T, R3.gw / T).rotateX(-Math.PI / 2), new TH3.MeshBasicMaterial({ map: R3.gtex, transparent: true, depthWrite: false, toneMapped: false }));
-    R3.gmesh.renderOrder = 5; R3.gmesh.position.y = 0.02; sc.add(R3.gmesh);
+    // ground shapes (sharp SDF discs, rings, arcs and lines)
+    R3.ga = new GBatch(700, true); R3.gn = new GBatch(300, false); sc.add(R3.ga.mesh); sc.add(R3.gn.mesh);
     R3.ok = true; R3.resize(); R3.quality(R3.q);
     // portrait renderer for menus (separate context, keeps its pixels so 2D canvases can copy them)
     try { R3.pr = mkPortrait(); } catch (e) { R3.pr = null; }
@@ -694,7 +739,7 @@ R3.syncEnts = function (dt) {
     v.root.visible = vis; if (!vis) continue;
     v.root.position.set(e.x / T, (e.z || 0) / T, e.y / T);
     if (e.type === 'b') {
-      const P = v.P, yaw = -e.aim; let dy = Math.atan2(Math.sin(yaw - P.root.rotation.y), Math.cos(yaw - P.root.rotation.y)); P.root.rotation.y += dy * Math.min(1, dt * 18);
+      const P = v.P, yaw = -e.aim; let dy = Math.atan2(Math.sin(yaw - P.root.rotation.y), Math.cos(yaw - P.root.rotation.y)); P.root.rotation.y += dy * (1 - Math.exp(-dt * (e.local ? 24 : 16)));
       const ca = Math.cos(e.aim), sa = Math.sin(e.aim), vf = (e.vx || 0) * ca + (e.vy || 0) * sa, vs = -(e.vx || 0) * sa + (e.vy || 0) * ca;
       const an = v.an || (v.an = { a: 9, s: 9 }); an.a = G.t - (e.atkT != null ? e.atkT : -9); an.s = G.t - (e.supT != null ? e.supT : -9);
       const stepped = animPilot(P, t + (e.idn || (e.idn = Math.random() * 10)), e.alive ? e.mv : 0, e.fire || 0, Math.max(0, e.flashT || 0) * 6, vf, vs, v.st, an);
@@ -825,72 +870,92 @@ R3.lasers = function () {
 // ---------- ground decal layer (aim, zones, warnings, shockwave rings) ----------
 // Ground decals (zones, telegraphs, shock rings, mortar targets) are drawn into a canvas texture.
 // Uploading it is the costly part, so it refreshes at ~30 Hz and not at all while there's nothing to show.
-R3.decals = function (fx, fy, dt) {
-  const busy = G.mode === 'uplink' || G.mode === 'rush' || G.areas.length || (G.tele && G.tele.length) || G.projs.some(p => p.kind === 'lob') || (G.boss && G.boss.alive && G.boss.lasers.some(L => L.t < L.warm)) || PARTS.some(p => p.k === 'ring' || p.k === 'arc');
-  R3.decT = (R3.decT || 0) + dt;
-  if (!busy) { if (R3.decEmpty) return; } else if (R3.decT < 0.031) return;
-  R3.decT = 0; R3.decEmpty = !busy;
-  const g = R3.gctx, S = R3.gs, Wd = R3.gw, k = S / Wd, cx = fx, cy = fy + (G.flip ? 3.5 : -3.5) * T;
-  g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, S, S);
-  if (!busy) { R3.gtex.needsUpdate = true; return; }
-  g.setTransform(k, 0, 0, k, -(cx - Wd / 2) * k, -(cy - Wd / 2) * k);
-  const flip = G.flip; G.flip = false;
-  try {
-    drawGround(g, cx - Wd / 2, cy - Wd / 2, cx + Wd / 2, cy + Wd / 2);
-    drawTele(g);
-    g.globalCompositeOperation = 'lighter';
-    for (const p of PARTS) { const f = p.t / p.life, a = 1 - f;
-      if (p.k === 'ring') { g.strokeStyle = hexA(p.c, a * 0.9); g.lineWidth = p.w * a + 1.5; g.beginPath(); g.arc(p.x, p.y + PZ, p.r * (0.2 + Math.pow(f, 0.5) * 0.8), 0, TAU); g.stroke(); }
-      else if (p.k === 'arc') { g.fillStyle = hexA(p.c, a * 0.35); g.beginPath(); g.moveTo(p.x, p.y + PZ); g.arc(p.x, p.y + PZ, p.r * (0.6 + f * 0.4), p.a - p.arc / 2, p.a + p.arc / 2); g.closePath(); g.fill(); g.strokeStyle = hexA('#ffffff', a); g.lineWidth = 4 * a; g.beginPath(); g.arc(p.x, p.y + PZ, p.r * (0.6 + f * 0.4), p.a - p.arc / 2, p.a + p.arc / 2); g.stroke(); } }
-    g.globalCompositeOperation = 'source-over';
-    // shot shadows & mortar targets
-    for (const p of G.projs) { if (p.kind === 'mineArmed') continue;
-      if (p.kind === 'lob') { g.fillStyle = 'rgba(0,0,20,0.35)'; g.beginPath(); g.ellipse(p.x, p.y, 12, 8, 0, 0, TAU); g.fill(); if (p.team !== G.me.team && (p.dmg || p.onLand) && p.aoe) { g.strokeStyle = hexA('#ff3d6e', 0.7); g.lineWidth = 3; g.beginPath(); g.arc(p.tx, p.ty, p.aoe, 0, TAU); g.stroke(); } }
+// Everything flat on the floor: mode zones, areas, mines, storm ring, Titan telegraphs, swings, shock
+// rings and mortar targets. Rebuilt every frame from crisp SDF shapes; no canvas, no texture upload.
+R3.decals = function () {
+  const A = R3.ga, N = R3.gn, t = G.t, m = G.map, me = G.me, cx = m.W * T / 2, cy = m.H * T / 2;
+  if (G.mode === 'uplink' && me) {
+    const st = G.zoneState, col = st === 0 ? (me.team === 0 ? '#3aa0ff' : '#ff3d6e') : st === 1 ? (me.team === 1 ? '#3aa0ff' : '#ff3d6e') : st === 2 ? '#ffd23a' : '#30f0ff', R = 2.4 * T;
+    A.circle(cx, cy, R, col, 0.2 + Math.sin(t * 4) * 0.05, { grad: 0.75 }); A.circle(cx, cy, R, col, 1, { w: 5, dash: 20, off: -t * 0.5 }); A.circle(cx, cy, R + 8, col, 0.35, { w: 1.5, glow: 10 });
+  }
+  if (G.mode === 'rush') {
+    A.circle(cx, cy, 46, '#c04dff', 0.28, { grad: 0.6 });
+    for (let i = 0; i < 3; i++) { const u = ((t * 30 + i * 20) % 60) / 60; A.circle(cx, cy, 40 + u * 60, '#d06bff', 0.65 * (1 - u), { w: 3 }); }
+    const f = 1 - clamp(G.coreT / 7, 0, 1); if (f > 0.01) A.circle(cx, cy, 54, '#ffffff', 0.95, { w: 5, arc: [-Math.PI / 2 + f * Math.PI, f * Math.PI] });
+  }
+  for (const a of G.areas) {
+    const f = a.t / a.life, al = Math.min(1, (1 - f) * 3) * Math.min(1, a.t * 5);
+    if (a.k === 'orbital') {
+      A.circle(a.x, a.y, a.r, '#ff3d6e', 0.95, { w: 4, glow: 8 }); A.circle(a.x, a.y, a.r * f, a.col, 0.18 + f * 0.3, { grad: 0.5 });
+      A.circle(a.x, a.y, a.r * 0.62, '#ff3d6e', 0.6, { w: 2, dash: 10, off: t * 0.4 });
+      A.line(a.x - 22, a.y, a.x + 22, a.y, 4, '#ff3d6e', 0.95); A.line(a.x, a.y - 22, a.x, a.y + 22, 4, '#ff3d6e', 0.95);
+      continue;
     }
-    // Titan laser wind-up
-    const b = G.boss; if (b && b.alive) for (const L of b.lasers) if (L.t < L.warm) { const f = L.t / L.warm, sx = b.x, sy = b.y + PZ; g.globalCompositeOperation = 'lighter'; g.strokeStyle = hexA(b.c1, 0.3 + 0.5 * f * (0.5 + Math.sin(G.t * 30) * 0.5)); g.lineWidth = 4 + f * 12; g.setLineDash([22, 14]); g.beginPath(); g.moveTo(sx, sy); g.lineTo(sx + Math.cos(L.a) * L.len, sy + Math.sin(L.a) * L.len); g.stroke(); g.setLineDash([]); g.globalCompositeOperation = 'source-over'; }
-  } finally { G.flip = flip; }
-  R3.gmesh.position.set(cx / T, 0.02, cy / T); R3.gtex.needsUpdate = true;
+    const col = a.k === 'heal' ? '#4dff9a' : a.col;
+    A.circle(a.x, a.y, a.r, col, 0.2 * al, { grad: 0.65 }); A.circle(a.x, a.y, a.r, col, 0.85 * al, { w: 3, glow: 5 });
+    if (a.k === 'hole') { for (let i = 0; i < 4; i++) { const u = (t * 0.8 + i / 4) % 1; A.circle(a.x, a.y, a.r * (1 - u), col, 0.55 * al * u, { w: 3 }); } N.circle(a.x, a.y, 26 + Math.sin(t * 10) * 3, '#05010f', 0.95 * al); A.circle(a.x, a.y, 28 + Math.sin(t * 10) * 3, col, al, { w: 3, glow: 6 }); }
+    else if (a.k === 'heal') for (let i = 0; i < 3; i++) { const an = t * 2 + i * 2.1, px = a.x + Math.cos(an) * a.r * 0.6, py = a.y + Math.sin(an) * a.r * 0.6; A.line(px - 8, py, px + 8, py, 4, col, 0.85 * al); A.line(px, py - 8, px, py + 8, 4, col, 0.85 * al); }
+    else if (a.k === 'freeze') for (let i = 0; i < 6; i++) { const an = i / 6 * TAU + t * 0.5; A.line(a.x, a.y, a.x + Math.cos(an) * a.r * 0.9, a.y + Math.sin(an) * a.r * 0.9, 2, '#ffffff', 0.45 * al); }
+    else if (a.k === 'storm' || a.k === 'patch') A.circle(a.x, a.y, a.r * 0.7, col, 0.4 * al, { w: 2, dash: 9, off: t * (a.k === 'storm' ? 0.5 : -0.3) });
+  }
+  // mines: dark plate, team-coloured rim, blinking light
+  for (const p of G.projs) if (p.kind === 'mineArmed' && me) {
+    if (!(p.team === me.team || p.t < 0.6 || Math.hypot(me.x - p.x, me.y - p.y) < 2.5 * T)) continue;
+    N.circle(p.x, p.y, 14, '#140a2a', 0.95); A.circle(p.x, p.y, 14, p.team === me.team ? '#3aa0ff' : '#ff3d6e', 0.95, { w: 2.5 });
+    if (Math.sin(t * 10 + p.x) > 0) A.circle(p.x, p.y, 5, p.col, 1, { glow: 8 });
+  }
+  // Last Orbit storm: dim everything outside, bright rim, dashed inner ring
+  if (G.ring) { const R2 = G.ring; N.outside(R2.x, R2.y, R2.r, '#4a0026', 0.34); A.circle(R2.x, R2.y, R2.r, '#ff3d6e', 0.95, { w: 6, glow: 14 }); A.circle(R2.x, R2.y, R2.r - 14, '#ff9de0', 0.5, { w: 2, dash: Math.max(12, Math.round(R2.r / 50)), off: t * 0.2 }); }
+  // Titan telegraphs
+  if (G.tele) for (const q of G.tele) {
+    const f = clamp(q.t / q.dur, 0, 1), pulse = 0.5 + Math.sin(t * 18) * 0.5;
+    A.circle(q.x, q.y, q.r, q.c, 0.14 + f * 0.12, { grad: 0.5 }); A.circle(q.x, q.y, q.r * f, q.c, 0.3 + 0.2 * pulse * f);
+    A.circle(q.x, q.y, q.r, '#ffffff', 0.8, { w: 3, dash: 16, off: -t * 0.5 });
+    for (let i = 0; i < 4; i++) { const an = i * Math.PI / 2 + t; A.line(q.x + Math.cos(an) * q.r * 0.3, q.y + Math.sin(an) * q.r * 0.3, q.x + Math.cos(an) * q.r * 0.55, q.y + Math.sin(an) * q.r * 0.55, 3, q.c, 0.9); }
+  }
+  // shock rings and melee swings
+  for (const p of PARTS) {
+    if (p.k !== 'ring' && p.k !== 'arc') continue; const f = p.t / p.life, a = 1 - f;
+    if (p.k === 'ring') A.circle(p.x, p.y + PZ, p.r * (0.2 + Math.sqrt(f) * 0.8), p.c, a * 0.9, { w: p.w * a + 1.5 });
+    else { const r = p.r * (0.6 + f * 0.4), arc = [p.a, Math.min(Math.PI, p.arc / 2)]; A.circle(p.x, p.y + PZ, r, p.c, a * 0.4, { arc, grad: 0.7 }); A.circle(p.x, p.y + PZ, r, '#ffffff', a, { w: 4 * a + 1, arc }); }
+  }
+  // mortar shadows and enemy impact markers
+  for (const p of G.projs) if (p.kind === 'lob') {
+    N.circle(p.x, p.y, 11, '#000014', 0.32);
+    if (me && p.team !== me.team && (p.dmg || p.onLand) && p.aoe) { const f = clamp(p.t / p.dur, 0, 1); A.circle(p.tx, p.ty, p.aoe, '#ff3d6e', 0.12 + f * 0.12, { grad: 0.6 }); A.circle(p.tx, p.ty, p.aoe, '#ff3d6e', 0.8, { w: 3 }); A.circle(p.tx, p.ty, p.aoe * f, '#ff3d6e', 0.5, { w: 2 }); }
+  }
+  // Titan laser wind-up
+  const b = G.boss; if (b && b.alive) for (const L of b.lasers) if (L.t < L.warm) { const f = L.t / L.warm, sx = b.x, sy = b.y + PZ; A.line(sx, sy, sx + Math.cos(L.a) * L.len, sy + Math.sin(L.a) * L.len, 4 + f * 12, b.c1, 0.3 + 0.5 * f * (0.5 + Math.sin(t * 30) * 0.5), { dash: Math.round(L.len / 36), off: -t * 2 }); }
 };
 
 // ---------- aim indicator: flat 3D shapes on the floor (no texture uploads) ----------
-R3.aimGeo = function (key, mk) { const C = R3.aimC || (R3.aimC = new Map()); let g = C.get(key); if (!g) { const pts = mk(); const sh = new TH3.Shape(pts); const fill = new TH3.ShapeGeometry(sh).rotateX(-Math.PI / 2); const edge = new TH3.BufferGeometry().setFromPoints(pts.map(p => new TH3.Vector3(p.x, 0, -p.y))); g = { fill, edge }; C.set(key, g); } return g; };
-R3.aim3 = function () {
-  if (!R3.aim) {
-    const mat = new TH3.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.2, depthWrite: false, blending: TH3.AdditiveBlending, toneMapped: false, side: TH3.DoubleSide, fog: false });
-    const em = new TH3.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.5, depthWrite: false, blending: TH3.AdditiveBlending, toneMapped: false, fog: false });
-    const grp = new TH3.Group(), a = new TH3.Group(), t = new TH3.Group(); grp.add(a); grp.add(t); R3.scene.add(grp);
-    const mk = par => { const m = new TH3.Mesh(undefined, mat), l = new TH3.LineLoop(undefined, em); m.renderOrder = l.renderOrder = 6; par.add(m); par.add(l); return [m, l]; };
-    R3.aim = { grp, a, t, mat, em, A: mk(a), B: mk(t) };
-  }
-  const A = R3.aim, me = G.me; A.grp.visible = false;
-  if (!me || !me.alive || G.over || G.cd > 0) return;
-  const sup = INP.aimMode === 'super', show = sup || INP.aimMode === 'atk' || (INP.hasMouse && !INP.touchOn); if (!show) return;
-  const ang = INP.aimAng, alpha = INP.aimMode ? 0.32 : 0.12, k = sup ? me.def.sup.k : me.def.atk.k, rng = sup ? supRange(me) : atkRange(me);
-  const dist = INP.aimDist != null ? clamp(INP.aimDist, T, rng) : rng;
-  A.mat.color.set(sup ? '#ffd23a' : '#ffffff'); A.em.color.copy(A.mat.color); A.mat.opacity = alpha * 0.9; A.em.opacity = Math.min(1, alpha * 2.4);
-  A.grp.visible = true; A.grp.position.set(me.x / T, 0.04, me.y / T); A.a.rotation.y = -ang; A.a.position.set(0, 0, 0); A.a.scale.setScalar(1); A.t.visible = false;
-  const put = (P, g) => { P[0].geometry = g.fill; P[1].geometry = g.edge; };
-  const circle = () => R3.aimGeo('circ', () => { const o = []; for (let i = 0; i < 48; i++) { const q = i / 48 * TAU; o.push(new TH3.Vector2(Math.cos(q), Math.sin(q))); } return o; });
+R3.aim3 = function (dt) {
+  const me = G.me, A = R3.ga;
+  const live = me && me.alive && !G.over && G.cd <= 0, sup = INP.aimMode === 'super', show = live && (sup || INP.aimMode === 'atk' || (INP.hasMouse && !INP.touchOn));
+  R3.aimF = clamp((R3.aimF || 0) + (show ? dt * 10 : -dt * 8), 0, 1); if (!live || R3.aimF <= 0.01) return;
+  // touch sticks are noisy: ease the drawn angle a little (the shot itself uses the raw angle)
+  let ang = INP.aimAng; if (INP.touchOn) { const c = R3.aimS != null ? R3.aimS : ang; R3.aimS = c + Math.atan2(Math.sin(ang - c), Math.cos(ang - c)) * (1 - Math.exp(-dt * 28)); ang = R3.aimS; } else R3.aimS = ang;
+  const al = (INP.aimMode ? 0.34 : 0.16) * R3.aimF, col = sup ? '#ffd23a' : '#ffffff', k = sup ? me.def.sup.k : me.def.atk.k, rng = sup ? supRange(me) : atkRange(me);
+  const dist = INP.aimDist != null ? clamp(INP.aimDist, T, rng) : rng, x = me.x, y = me.y, ca = Math.cos(ang), sa = Math.sin(ang), t = G.t;
   const lobLike = ['lob', 'mine', 'leap', 'heal', 'blackhole', 'freeze', 'orbital', 'storm', 'blink'].includes(k);
-  const area = { lob: me.def.atk.aoe, mine: 80, leap: 120, heal: 150, blackhole: 160, freeze: 150, orbital: 150, storm: 160, blink: 100 }[k];
   if (lobLike) {
-    A.a.visible = false; A.t.visible = true; put(A.B, circle()); A.t.scale.setScalar((area || 80) / T); A.t.position.set(Math.cos(ang) * dist / T, 0, Math.sin(ang) * dist / T);
-    // arcing dotted path, in real 3D height
-    const n = 12, L = dist / T; for (let i = 1; i < n; i++) { const f = i / n, x = me.x / T + Math.cos(ang) * L * f, z = me.y / T + Math.sin(ang) * L * f, y = 0.3 + Math.sin(f * Math.PI) * Math.min(2.6, 0.6 + L * 0.22); R3.sa.add(x, y, z, 0.22, 0.22, 0, sup ? '#ffd23a' : '#ffffff', 1.2, alpha * 2.2, 0); }
+    const area = { lob: me.def.atk.aoe, mine: 80, leap: 120, heal: 150, blackhole: 160, freeze: 150, orbital: 150, storm: 160, blink: 100 }[k] || 80, tx = x + ca * dist, ty = y + sa * dist;
+    A.circle(tx, ty, area, col, al * 0.9, { grad: 0.65 }); A.circle(tx, ty, area, col, Math.min(1, al * 2.8), { w: 3 }); A.circle(tx, ty, area * 0.55, col, al * 1.4, { w: 2, dash: 8, off: t * 0.4 }); A.circle(tx, ty, 5, col, Math.min(1, al * 3));
+    const n = 12, L = dist / T; for (let i = 1; i < n; i++) { const f = i / n, px = x / T + ca * L * f, pz = y / T + sa * L * f, py = 0.3 + Math.sin(f * Math.PI) * Math.min(2.6, 0.6 + L * 0.22); R3.sa.add(px, py, pz, 0.2, 0.2, 0, col, 1.2, al * 2.2, 0); }
     return;
   }
-  A.a.visible = true;
   const SX = sup && SIG[me.def.id] ? SIG[me.def.id].x : {};
-  if (k === 'stun' && SX.ring) { put(A.A, circle()); A.a.scale.setScalar(4); }
+  const disc = (r) => { A.circle(x, y, r, col, al * 0.85, { grad: 0.65 }); A.circle(x, y, r, col, Math.min(1, al * 2.6), { w: 3 }); };
+  if (k === 'stun' && SX.ring) disc(4 * T);
   else if (k === 'cone' || (k === 'stun' && !SX.line) || k === 'flame' || (k === 'spread' && me.def.atk.sp > 0.5) || k === 'barrage') {
-    const arc = k === 'cone' ? me.def.atk.arc : k === 'stun' ? 0.9 : k === 'barrage' ? 1.1 : k === 'flame' ? 0.35 : me.def.atk.sp, r = (k === 'stun' ? 6 * T : k === 'barrage' ? 7.5 * T : rng) / T;
-    put(A.A, R3.aimGeo('sec' + arc.toFixed(3), () => { const o = [new TH3.Vector2(0, 0)]; for (let i = 0; i <= 24; i++) { const q = -arc / 2 + arc * i / 24; o.push(new TH3.Vector2(Math.cos(q), Math.sin(q))); } return o; })); A.a.scale.setScalar(r);
-  } else if (['nova', 'shield', 'buff', 'bubble', 'rewind', 'cloak'].includes(k)) {
-    put(A.A, circle()); A.a.scale.setScalar({ nova: 180, shield: 140, buff: 220, bubble: 240, rewind: 130, cloak: 40 }[k] / T);
-  } else {
-    const w = (k === 'laser' ? 36 : k === 'wave' ? 30 : k === 'wall' ? 20 : k === 'stun' ? 22 : 12) / T, r = (k === 'dash' ? 4.4 * T : k === 'laser' ? 11.5 * T : k === 'stun' ? 10 * T : rng) / T;
-    put(A.A, R3.aimGeo('rect' + w.toFixed(3) + ':' + r.toFixed(2), () => { const o = []; for (let i = 0; i <= 8; i++) { const q = Math.PI / 2 - Math.PI * i / 8; o.push(new TH3.Vector2(r - w + Math.cos(q) * w, Math.sin(q) * w)); } for (let i = 0; i <= 8; i++) { const q = -Math.PI / 2 - Math.PI * i / 8; o.push(new TH3.Vector2(w + Math.cos(q) * w, Math.sin(q) * w)); } return o; }));
+    const arc = k === 'cone' ? me.def.atk.arc : k === 'stun' ? 0.9 : k === 'barrage' ? 1.1 : k === 'flame' ? 0.35 : me.def.atk.sp, r = k === 'stun' ? 6 * T : k === 'barrage' ? 7.5 * T : rng, h = Math.min(Math.PI, arc / 2);
+    A.circle(x, y, r, col, al * 0.9, { arc: [ang, h], grad: 0.7 }); A.circle(x, y, r, col, Math.min(1, al * 2.6), { w: 3, arc: [ang, h] });
+    for (const s2 of [-h, h]) A.line(x, y, x + Math.cos(ang + s2) * r, y + Math.sin(ang + s2) * r, 2, col, al * 1.8);
+  } else if (['nova', 'shield', 'buff', 'bubble', 'rewind', 'cloak'].includes(k)) disc({ nova: 180, shield: 140, buff: 220, bubble: 240, rewind: 130, cloak: 40 }[k]);
+  else {
+    const w = k === 'laser' ? 36 : k === 'wave' ? 30 : k === 'wall' ? 20 : k === 'stun' ? 22 : 12, r = k === 'dash' ? 4.4 * T : k === 'laser' ? 11.5 * T : k === 'stun' ? 10 * T : rng, ex = x + ca * r, ey = y + sa * r;
+    A.line(x, y, ex, ey, w * 2, col, al * 0.85, { round: w }); A.line(x, y, ex, ey, w * 2, col, Math.min(1, al * 2.6), { round: w, w: 3 });
+    A.line(x + ca * w, y + sa * w, ex - ca * w, ey - sa * w, 2.5, col, al * 1.6, { dash: Math.max(3, Math.round(r / 44)), off: -t * 1.6 });
   }
 };
 
@@ -915,23 +980,32 @@ R3.proj = function (xpx, h, ypx) {
   return { x: (v.x + 1) / 2 * VW, y: (1 - v.y) / 2 * VH, ok: v.z < 1 && v.z > -1, s: VH / (2 * d * Math.tan(R3.cam.fov * Math.PI / 360)) / T };
 };
 R3.frame = function (g, dt) {
+  R3.dt = dt;
   const me = G.me, m = G.map;
   if (G.mapDirty && R3.tiles) { R3.buildTiles(); G.mapDirty = false; }
   G.zoomP = Math.max(0, (G.zoomP || 0) - dt * 0.4);
   let fx = me ? me.x : m.W * T / 2, fy = me ? me.y : m.H * T / 2;
   if (me && !me.alive && G.mode === 'orbit' && G.spec && G.spec.alive) { fx = G.spec.x; fy = G.spec.y; }
-  if (me && me.alive && INP.hasMouse && !INP.touchOn) { fx += clamp(INP.mouse.wx - me.x, -400, 400) * 0.1; fy += clamp(INP.mouse.wy - me.y, -400, 400) * 0.1; }
+  // look-ahead toward the cursor, measured on screen so the camera never chases its own aim point
+  { const fl = me && me.team === 1 && G.mode !== 'orbit' ? -1 : 1; let lx = 0, ly = 0;
+    if (me && me.alive && INP.hasMouse && !INP.touchOn) { lx = clamp(INP.mouse.x / VW * 2 - 1, -1, 1) * 1.4 * T * fl; ly = clamp(INP.mouse.y / VH * 2 - 1, -1, 1) * 1.1 * T * fl; }
+    else if (me && me.alive) { lx = clamp(me.vx || 0, -400, 400) * 0.0028 * T; ly = clamp(me.vy || 0, -400, 400) * 0.0022 * T; }
+    const kl = 1 - Math.exp(-dt * 4); R3.lx = (R3.lx || 0) + (lx - (R3.lx || 0)) * kl; R3.ly = (R3.ly || 0) + (ly - (R3.ly || 0)) * kl; fx += R3.lx; fy += R3.ly; }
   if (G.boss && G.boss.alive && me) { const d = Math.hypot(G.boss.x - fx, G.boss.y - fy); if (d < 17 * T) { const k = G.mode === 'raid' ? 0.5 : 0.4 * clamp(1.3 - d / (14 * T), 0, 1); fx = lerp(fx, G.boss.x, k); fy = lerp(fy, G.boss.y, k); } }
   { // keep the arena framed: centre it when it fits, otherwise stop ~1.5 tiles past the rim
     const tanH = Math.tan(R3.cam.fov * Math.PI / 360), cd = R3.cd || R3.camDist(), hw = cd * tanH * (VW / Math.max(1, VH)), hh = cd * tanH / Math.sin(R3.PITCH);
     fx = clamp(fx, Math.min(m.W / 2, hw - 1.5) * T, Math.max(m.W / 2, m.W - hw + 1.5) * T); fy = clamp(fy, Math.min(m.H / 2, hh - 3.2) * T, Math.max(m.H / 2, m.H - hh + 3.2) * T); }
   G.flip = !!(me && me.team === 1 && G.mode !== 'orbit');
-  CAM.x = lerp(CAM.x, fx, Math.min(1, dt * 6)); CAM.y = lerp(CAM.y, fy, Math.min(1, dt * 6));
+  // critically damped follow: eases in and out with no overshoot, same feel at any frame rate
+  { const st = 0.16, om = 2 / st, xx = om * dt, ex = 1 / (1 + xx + 0.48 * xx * xx + 0.235 * xx * xx * xx);
+    for (const [k, v] of [['x', 'cvx'], ['y', 'cvy']]) { const tgt = k === 'x' ? fx : fy, ch = CAM[k] - tgt, tmp = ((R3[v] || 0) + om * ch) * dt; R3[v] = ((R3[v] || 0) - om * tmp) * ex; CAM[k] = tgt + (ch + tmp) * ex; }
+    if (Math.abs(CAM.x - fx) > 30 * T || Math.abs(CAM.y - fy) > 30 * T) { CAM.x = fx; CAM.y = fy; R3.cvx = R3.cvy = 0; } }
   G.shake = Math.max(0, G.shake - dt * 30);
   const cam = R3.cam, D = R3.camDist(), pitch = R3.PITCH, sgn = G.flip ? -1 : 1;
   const tx = CAM.x / T, tz = CAM.y / T, sh = G.shake * 0.01;
-  R3.cd = lerp(R3.cd || D, D, Math.min(1, dt * 4));
-  cam.position.set(tx + (Math.random() - 0.5) * sh, 0.4 + Math.sin(pitch) * R3.cd + (Math.random() - 0.5) * sh, tz + sgn * Math.cos(pitch) * R3.cd);
+  R3.cd = lerp(R3.cd || D, D, 1 - Math.exp(-dt * 4));
+  const nt = performance.now() / 1000, n1 = Math.sin(nt * 53) * 0.6 + Math.sin(nt * 97 + 1.7) * 0.4, n2 = Math.sin(nt * 61 + 0.6) * 0.6 + Math.sin(nt * 89 + 2.9) * 0.4; // smooth shake, no white-noise jitter
+  cam.position.set(tx + n1 * sh * 0.5, 0.4 + Math.sin(pitch) * R3.cd + n2 * sh * 0.5, tz + sgn * Math.cos(pitch) * R3.cd);
   cam.lookAt(tx, 0.4, tz);
   R3.key.position.set(tx - 7, 16, tz + 6 * sgn); R3.key.target.position.set(tx, 0, tz); R3.rim.position.set(tx + 6, 7, tz - 12 * sgn); R3.rim.target.position.set(tx, 0.5, tz); R3.fill.position.set(tx - 8, 4, tz + 8 * sgn); R3.fill.target.position.set(tx, 0.5, tz);
   R3.space.position.copy(cam.position);
@@ -949,7 +1023,7 @@ R3.frame = function (g, dt) {
   R3.syncEnts(dt); R3.syncPicks(); R3.syncProjs(); R3.syncParts(); R3.lasers();
   for (let i = R3.bi; i < R3.beams.length; i++) R3.beams[i].visible = false;
   R3.sa.flush(); R3.sn.flush();
-  R3.decals(CAM.x, CAM.y, dt); R3.aim3();
+  R3.decals(); R3.aim3(dt); R3.ga.flush(); R3.gn.flush();
   R3.r.info.reset(); R3.comp.render(dt);
   // adaptive quality: step down if the device can't keep up
   R3.adapt(dt);
@@ -979,12 +1053,20 @@ R3.overlay = function (g) {
   }
   if (!G.me.alive && G.me.rsp > 0 && G.me.spawn) { const p = R3.proj(G.me.spawn.x, 0.6, G.me.spawn.y); g.font = '900 30px "Russo One"'; g.textAlign = 'center'; g.fillStyle = hexA('#7dffef', 0.85); g.fillText(Math.ceil(G.me.rsp), p.x, p.y); }
 };
+const HPG = new Map();
 function overheadAt(g, e) {
   const w = e.type === 'b' ? 78 : 56, x0 = -w / 2, y0 = 0, col = e.type === 'crate' ? '#4dff9a' : teamCol(e);
   if (e.type === 'b') { g.font = '15px "Russo One", sans-serif'; g.textAlign = 'center'; g.lineWidth = 5; g.lineJoin = 'round'; g.strokeStyle = '#0b0420'; const nm = e.mate ? '♦ ' + e.name : e.name; g.strokeText(nm, 0, y0 - 8); g.fillStyle = e.mate ? '#ffd23a' : col; g.fillText(nm, 0, y0 - 8); }
   g.fillStyle = '#0b0420'; rr(g, x0 - 3, y0 - 3, w + 6, 16, 6); g.fill();
-  const f = clamp(e.hp / e.maxHp, 0, 1), gr = g.createLinearGradient(x0, 0, x0 + w, 0); gr.addColorStop(0, mixHex(col, '#ffffff', 0.2)); gr.addColorStop(1, col);
-  g.fillStyle = gr; rr(g, x0, y0, Math.max(4, w * f), 10, 4); g.fill();
+  // the bar eases to its value; lost health lingers as a pale chip that drains after a beat
+  const f = clamp(e.hp / e.maxHp, 0, 1), dt = R3.dt || 0.016;
+  if (e.hpF == null || e.hpF > 1.0001) { e.hpF = e.hpC = f; e.hpT = 0; }
+  e.hpF += (f - e.hpF) * (1 - Math.exp(-dt * (f > e.hpF ? 8 : 30)));
+  if (f < e.hpC - 0.002) { e.hpT += dt; if (e.hpT > 0.35) e.hpC += (f - e.hpC) * (1 - Math.exp(-dt * 5)); } else { e.hpC = Math.max(f, e.hpF); e.hpT = 0; }
+  if (f < (e.hpL == null ? f : e.hpL) - 0.002) e.hpT = 0; e.hpL = f;
+  const gk = col + w; let gr = HPG.get(gk); if (!gr) { gr = g.createLinearGradient(x0, 0, x0 + w, 0); gr.addColorStop(0, mixHex(col, '#ffffff', 0.2)); gr.addColorStop(1, col); HPG.set(gk, gr); }
+  if (e.hpC > e.hpF + 0.004) { g.fillStyle = '#fff3d6'; g.globalAlpha *= 0.85; rr(g, x0, y0, Math.max(4, w * e.hpC), 10, 4); g.fill(); g.globalAlpha /= 0.85; }
+  g.fillStyle = gr; rr(g, x0, y0, Math.max(4, w * e.hpF), 10, 4); g.fill();
   if (e.type !== 'b') return;
   g.textAlign = 'center'; g.font = '800 10px "Russo One", sans-serif'; g.fillStyle = '#fff'; g.fillText(Math.ceil(e.hp), 0, y0 + 9);
   if (e === G.me) { const n = e.maxAmmo, sw = (w - (n - 1) * 3) / n; for (let i = 0; i < n; i++) { const fx = x0 + i * (sw + 3), fy = y0 + 15; g.fillStyle = 'rgba(5,1,12,0.85)'; g.fillRect(fx, fy, sw, 6); const fill = i < Math.floor(e.ammo) ? 1 : i === Math.floor(e.ammo) ? e.rl : 0; g.fillStyle = fill >= 1 ? '#ffb020' : '#7a5a20'; g.fillRect(fx, fy, sw * fill, 6); } }
