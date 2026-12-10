@@ -611,6 +611,8 @@ body.showfps #fps{display:block}
 .tsw::after{content:'';position:absolute;right:10px;top:50%;width:18px;height:18px;margin-top:-9px;border-radius:50%;background:#fff;box-shadow:0 0 12px #fff}
 @keyframes tswRun{0%{transform:translateX(-30%);opacity:.6}50%{transform:translateX(0);opacity:1}100%{transform:translateX(-30%);opacity:.6}}
 .offer.trailo.on{box-shadow:0 0 0 3px #4dff9a,0 0 22px #4dff9a66}
+.kfxsw{display:block;width:70px;height:70px;border-radius:50%;background:var(--g);box-shadow:0 0 0 3px #ffffff22,0 0 22px #ffffff33;animation:kfxPulse 1.8s ease-in-out infinite}
+@keyframes kfxPulse{50%{transform:scale(1.1) rotate(20deg);box-shadow:0 0 0 3px #ffffff44,0 0 34px #ffffff66}}
 </style></head><body>
 <div id="boot"><div class="bplan"><i></i><b></b></div><div class="blogo">NOVA<span>CLASH</span></div><div class="bbar"><i></i></div><div class="btip">Warming up the arena…</div></div>
 <canvas id="cv"></canvas><div id="ui"></div>
@@ -4826,6 +4828,14 @@ const TRAILS = {
   void: { n: 'Void Rift', c: ['#8a3aff', '#ff3df2'], tex: 0, cur: 'prisms', cost: 70, css: 'linear-gradient(90deg,#2a005000,#8a3aff,#ff3df2)' },
   rainbow: { n: 'Prismatic', c: ['#ff3d6e', '#ff8a2a', '#ffd23a', '#4dff9a', '#30f0ff', '#8a7aff', '#ff3df2'], tex: 0, cur: 'prisms', cost: 120, css: 'linear-gradient(90deg,#ff3d6e,#ffd23a,#4dff9a,#30f0ff,#8a7aff,#ff3df2)' },
 };
+// cosmetic takedown effects: what happens when you eliminate someone
+const KOFX = {
+  party: { n: 'Party Popper', cur: 'flux', cost: 1200, css: 'radial-gradient(circle,#ffd23a 0 4px,transparent 5px) 0 0/14px 14px,radial-gradient(circle,#ff3df2 0 3px,transparent 4px) 7px 7px/14px 14px,#2a1260' },
+  bolt: { n: 'Thunderclap', cur: 'prisms', cost: 45, css: 'linear-gradient(115deg,transparent 42%,#fff 44%,#7ad8ff 48%,transparent 52%),radial-gradient(circle,#7ad8ff88,#170838 70%)' },
+  gems: { n: 'Gem Burst', cur: 'prisms', cost: 55, css: 'conic-gradient(from 45deg,#7dffef,#4dff9a,#30f0ff,#ff3df2,#7dffef)' },
+  hole: { n: 'Black Hole', cur: 'prisms', cost: 80, css: 'radial-gradient(circle,#000 0 30%,#8a3aff 45%,#ff3df2 55%,#170838 72%)' },
+  nova: { n: 'Supernova', cur: 'prisms', cost: 110, css: 'radial-gradient(circle,#fff 0 18%,#ffd23a 30%,#ff7a2a 48%,#ff3d6e 60%,#170838 75%)' },
+};
 // Power orbs: mid-match pickups in offline team modes
 const ORBS = {
   heal: { n: 'REPAIR', c: '#4dff9a' }, sup: { n: 'SUPER CHARGE', c: '#ffd23a' },
@@ -5811,6 +5821,15 @@ function hurt(t, amt, src, o = {}) {
   if (t.type === 'b' && t.trait === 'thorns' && src && src.alive && src !== t && !o.reflect) hurt(src, d * 0.15, t, { reflect: true, noCrit: true });
   if (t.hp <= 0) kill(t, src);
 }
+function koFx(k, x, y) {
+  if (k === 'party') { R3.confetti && R3.confetti(x, y); for (const c of ['#ffd23a', '#ff3df2', '#30f0ff']) ring(x, y, c, 120 + Math.random() * 80, 0.5, 5); burst(x, y - 30, '#ffffff', 20, 420, 0.6, 4); AU.play('emote', 1.2, 0.7); }
+  else if (k === 'bolt') { for (let i = 0; i < 3; i++) addP({ k: 'pillar', x: x + rnd(-20, 20), y, life: 0.35 + i * 0.1, c: i ? '#7ad8ff' : '#ffffff', r: 26 - i * 6 }); flash(x, y - 40, '#ffffff', 160, 0.2); ring(x, y, '#7ad8ff', 200, 0.4, 8); burst(x, y, '#bff8ff', 26, 520, 0.4, 3); R3.flash && R3.flash(x, y, '#9fe8ff', 200, 1.6); G.shake = Math.max(G.shake || 0, 10); AU.play('tech', 1.6, 0.8); }
+  else if (k === 'gems') { R3.chunks && R3.chunks(x, y, 0.8, ['#7dffef', '#4dff9a', '#30f0ff', '#ff3df2', '#ffd23a'], 26, 2.4, 0.26, 1); ring(x, y, '#7dffef', 150, 0.45, 6); burst(x, y - 20, '#7dffef', 16, 300, 0.5, 4); AU.play('pickup', 0.8); }
+  else if (k === 'hole') { for (let i = 0; i < 28; i++) { const a = Math.random() * TAU, r = 120 + Math.random() * 90; addP({ k: 'spark', x: x + Math.cos(a) * r, y: y + Math.sin(a) * r, vx: -Math.cos(a) * r * 2.4, vy: -Math.sin(a) * r * 2.4, life: 0.42, c: i % 2 ? '#8a3aff' : '#ff3df2', s: 4 }); }
+    for (let i = 0; i < 3; i++) ring(x, y, i ? '#8a3aff' : '#000000', 60 + i * 50, 0.5 + i * 0.1, 10 - i * 3); R3.flash && R3.flash(x, y, '#8a3aff', 180, 1.4); AU.play('explode', 0.6, 0.6); }
+  else if (k === 'nova') { for (const [c, r, l] of [['#ffffff', 90, 0.3], ['#ffd23a', 170, 0.45], ['#ff7a2a', 250, 0.6], ['#ff3d6e', 320, 0.75]]) ring(x, y, c, r, l, 12); flash(x, y - 30, '#ffffff', 220, 0.25); burst(x, y - 20, '#ffd23a', 36, 640, 0.7, 5);
+    R3.chunks && R3.chunks(x, y, 0.6, ['#ffd23a', '#ff7a2a', '#ffffff'], 18, 3, 0.18, 0); R3.flash && R3.flash(x, y, '#ffb43a', 260, 2.2); G.shake = Math.max(G.shake || 0, 14); G.impact = 1; AU.play('explode', 1.3, 0.9); }
+}
 function heal(e, v) { if (!e.alive || e.type !== 'b') return; const was = e.hp; e.hp = Math.min(e.maxHp, e.hp + v); if (e.hp - was > 30 && (e.local || !G.net) && Math.random() < 0.5) dmgText(e.x, e.y - 74, '+' + Math.round(e.hp - was), '#4dff9a'); }
 
 function kill(t, src) {
@@ -5833,6 +5852,7 @@ function kill(t, src) {
     // callouts: ending a streak, or paying back whoever last took you down
     if (killer.local && t.type === 'b') { const tag = wasSpree >= 3 ? 'SHUTDOWN!' : G.killedBy && t.id === G.killedBy ? 'REVENGE!' : null;
       if (tag) { (G.pops = G.pops || []).push({ txt: tag + (wasSpree >= 3 ? ` · ${wasSpree} STREAK ENDED` : ''), c: wasSpree >= 3 ? '#ff8a2a' : '#ff3df2', t: 0, life: 1.6, size: 38, y: 0.36 }); if (tag === 'REVENGE!') G.killedBy = null; } }
+    if (killer.kfx && t.type === 'b') koFx(killer.kfx, t.x, t.y);
     if (killer.local) { AU.play('kill'); G.myKillFlash = 1; G.myKoT = G.t; G.hitMk = { t: 0, big: true }; G.impact = 1; ring(t.x, t.y, '#ffd23a', 220, 0.55, 12); ring(t.x, t.y, '#ffffff', 140, 0.4, 6); R3.flash && R3.flash(t.x, t.y, '#ffd23a', 220, 1.4); koPopup(); G.hitstop = 0.09; G.zoomP = Math.max(G.zoomP || 0, 0.07); }
     else if (killer.bot && Math.random() < 0.3) quickChat(killer, [0, 3, 5][Math.random() * 3 | 0]);
     pushFeed(killer, t);
@@ -6688,8 +6708,8 @@ function startMatch(cfg) {
     G.ents.push(mkBot(0, sp[0][0], 0), mkBot(0, sp[0][2], 1));
     for (let i = 0; i < 3; i++) G.ents.push(mkBot(1, sp[1][i], 2 + i));
   }
-  if (G.me && !cfg.net) G.me.trail = SAVE.d.trail || null;
-  if (!cfg.net) { const tk = Object.keys(TRAILS); for (const e of G.ents) if (e.bot && e.type === 'b' && Math.random() < 0.2) e.trail = tk[(Math.random() * tk.length) | 0]; }
+  if (G.me && !cfg.net) { G.me.trail = SAVE.d.trail || null; G.me.kfx = SAVE.d.kfx || null; }
+  if (!cfg.net) { const tk = Object.keys(TRAILS); for (const e of G.ents) if (e.bot && e.type === 'b' && Math.random() < 0.2) e.trail = tk[(Math.random() * tk.length) | 0]; const fk = Object.keys(KOFX); for (const e of G.ents) if (e.bot && e.type === 'b' && Math.random() < 0.15) e.kfx = fk[(Math.random() * fk.length) | 0]; }
   if (G.vs) G.cd = 5.4;
   { const R = mulberry(seed * 5 + 3), W = G.map.W * T, H = G.map.H * T; G.rocks = [];
     for (let i = 0; i < 34; i++) { const side = i % 4, r = 18 + R() * 50, o = 110 + R() * 380; const x = side === 0 ? -o : side === 1 ? W + o : R() * W, y = side === 2 ? -o : side === 3 ? H + o + 60 : R() * H;
@@ -10619,6 +10639,10 @@ const UI = {
       case 'rejoin': if (NET.lastArena && NET.status === 'online') this.joinOnline(NET.lastArena); else this.online(); break;
       case 'shop': this.shop(); break;
       case 'buy': this.buyShop(+v); break;
+      case 'kfx': { const fx = KOFX[v]; if (!fx) break; s.kfxs = s.kfxs || [];
+        if (!s.kfxs.includes(v)) { if ((s[fx.cur] || 0) < fx.cost) { this.deny('Not enough ' + (fx.cur === 'prisms' ? 'Prisms' : 'Flux')); break; } s[fx.cur] -= fx.cost; s.kfxs.push(v); s.kfx = v; AU.play('coin'); AU.play('reveal', 3); this.toast(`${fx.n} unlocked and equipped`); }
+        else { s.kfx = s.kfx === v ? null : v; AU.play('click'); }
+        SAVE.save(); this.shop(); break; }
       case 'trail': { const tr = TRAILS[v]; if (!tr) break; s.trails = s.trails || [];
         if (!s.trails.includes(v)) { if ((s[tr.cur] || 0) < tr.cost) { this.deny('Not enough ' + (tr.cur === 'prisms' ? 'Prisms' : 'Flux')); break; } s[tr.cur] -= tr.cost; s.trails.push(v); s.trail = v; AU.play('coin'); AU.play('reveal', 3); this.toast(`${tr.n} trail unlocked and equipped`); }
         else { s.trail = s.trail === v ? null : v; AU.play('click'); }
@@ -11061,6 +11085,9 @@ const UI = {
         return `<button class="offer pan pop tilt ${bought || ownSkin ? 'sold' : ''} ${it.cur === 'free' ? 'free' : ''}" style="--i:${i}" data-a="buy" data-v="${i}" ${bought || ownSkin ? 'disabled' : ''}>
         <div class="oi">${it.k === 'skin' ? `<canvas data-p="${it.b}" data-s="${it.sk}" width="110" height="110"></canvas>` : `<span class="bigico">${ico(it.k === 'gift' ? 'gift' : it.k === 'pod' ? 'pod' : it.k)}</span>`}</div>
         <b>${esc(it.n)}</b><p>${it.d}</p><span class="price">${bought || ownSkin ? 'Claimed' : it.cur === 'free' ? 'Free' : ico(it.cur) + it.cost}</span></button>`; }).join('')}</div>
+      <h2 class="shead">Takedown effects <span class="mut">play when you eliminate an enemy</span></h2>
+      <div class="shop trails">${Object.entries(KOFX).map(([k, fx], i) => { const own = (s.kfxs || []).includes(k), on = s.kfx === k;
+        return `<button class="offer pan pop tilt trailo ${on ? 'on' : ''}" style="--i:${i}" data-a="kfx" data-v="${k}"><div class="oi"><span class="kfxsw" style="--g:${fx.css}"></span></div><b>${fx.n}</b><p>${own ? (on ? 'Equipped. Tap to take it off.' : 'Owned. Tap to equip.') : 'Cosmetic takedown effect'}</p><span class="price">${on ? 'Equipped' : own ? 'Equip' : ico(fx.cur) + fx.cost}</span></button>`; }).join('')}</div>
       <h2 class="shead">Trails <span class="mut">streak behind your pilot while you move</span></h2>
       <div class="shop trails">${Object.entries(TRAILS).map(([k, tr], i) => { const own = (s.trails || []).includes(k), on = s.trail === k;
         return `<button class="offer pan pop tilt trailo ${on ? 'on' : ''}" style="--i:${i}" data-a="trail" data-v="${k}"><div class="oi"><span class="tsw" style="--g:${tr.css}"><i></i></span></div><b>${tr.n}</b><p>${own ? (on ? 'Equipped. Tap to take it off.' : 'Owned. Tap to equip.') : 'Cosmetic trail'}</p><span class="price">${on ? 'Equipped' : own ? 'Equip' : ico(tr.cur) + tr.cost}</span></button>`; }).join('')}</div></div>`, 'shop');

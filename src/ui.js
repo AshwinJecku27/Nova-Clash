@@ -151,6 +151,10 @@ const UI = {
       case 'rejoin': if (NET.lastArena && NET.status === 'online') this.joinOnline(NET.lastArena); else this.online(); break;
       case 'shop': this.shop(); break;
       case 'buy': this.buyShop(+v); break;
+      case 'kfx': { const fx = KOFX[v]; if (!fx) break; s.kfxs = s.kfxs || [];
+        if (!s.kfxs.includes(v)) { if ((s[fx.cur] || 0) < fx.cost) { this.deny('Not enough ' + (fx.cur === 'prisms' ? 'Prisms' : 'Flux')); break; } s[fx.cur] -= fx.cost; s.kfxs.push(v); s.kfx = v; AU.play('coin'); AU.play('reveal', 3); this.toast(`${fx.n} unlocked and equipped`); }
+        else { s.kfx = s.kfx === v ? null : v; AU.play('click'); }
+        SAVE.save(); this.shop(); break; }
       case 'trail': { const tr = TRAILS[v]; if (!tr) break; s.trails = s.trails || [];
         if (!s.trails.includes(v)) { if ((s[tr.cur] || 0) < tr.cost) { this.deny('Not enough ' + (tr.cur === 'prisms' ? 'Prisms' : 'Flux')); break; } s[tr.cur] -= tr.cost; s.trails.push(v); s.trail = v; AU.play('coin'); AU.play('reveal', 3); this.toast(`${tr.n} trail unlocked and equipped`); }
         else { s.trail = s.trail === v ? null : v; AU.play('click'); }
@@ -593,6 +597,9 @@ const UI = {
         return `<button class="offer pan pop tilt ${bought || ownSkin ? 'sold' : ''} ${it.cur === 'free' ? 'free' : ''}" style="--i:${i}" data-a="buy" data-v="${i}" ${bought || ownSkin ? 'disabled' : ''}>
         <div class="oi">${it.k === 'skin' ? `<canvas data-p="${it.b}" data-s="${it.sk}" width="110" height="110"></canvas>` : `<span class="bigico">${ico(it.k === 'gift' ? 'gift' : it.k === 'pod' ? 'pod' : it.k)}</span>`}</div>
         <b>${esc(it.n)}</b><p>${it.d}</p><span class="price">${bought || ownSkin ? 'Claimed' : it.cur === 'free' ? 'Free' : ico(it.cur) + it.cost}</span></button>`; }).join('')}</div>
+      <h2 class="shead">Takedown effects <span class="mut">play when you eliminate an enemy</span></h2>
+      <div class="shop trails">${Object.entries(KOFX).map(([k, fx], i) => { const own = (s.kfxs || []).includes(k), on = s.kfx === k;
+        return `<button class="offer pan pop tilt trailo ${on ? 'on' : ''}" style="--i:${i}" data-a="kfx" data-v="${k}"><div class="oi"><span class="kfxsw" style="--g:${fx.css}"></span></div><b>${fx.n}</b><p>${own ? (on ? 'Equipped. Tap to take it off.' : 'Owned. Tap to equip.') : 'Cosmetic takedown effect'}</p><span class="price">${on ? 'Equipped' : own ? 'Equip' : ico(fx.cur) + fx.cost}</span></button>`; }).join('')}</div>
       <h2 class="shead">Trails <span class="mut">streak behind your pilot while you move</span></h2>
       <div class="shop trails">${Object.entries(TRAILS).map(([k, tr], i) => { const own = (s.trails || []).includes(k), on = s.trail === k;
         return `<button class="offer pan pop tilt trailo ${on ? 'on' : ''}" style="--i:${i}" data-a="trail" data-v="${k}"><div class="oi"><span class="tsw" style="--g:${tr.css}"><i></i></span></div><b>${tr.n}</b><p>${own ? (on ? 'Equipped. Tap to take it off.' : 'Owned. Tap to equip.') : 'Cosmetic trail'}</p><span class="price">${on ? 'Equipped' : own ? 'Equip' : ico(tr.cur) + tr.cost}</span></button>`; }).join('')}</div></div>`, 'shop');

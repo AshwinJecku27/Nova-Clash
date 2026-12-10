@@ -206,6 +206,15 @@ function hurt(t, amt, src, o = {}) {
   if (t.type === 'b' && t.trait === 'thorns' && src && src.alive && src !== t && !o.reflect) hurt(src, d * 0.15, t, { reflect: true, noCrit: true });
   if (t.hp <= 0) kill(t, src);
 }
+function koFx(k, x, y) {
+  if (k === 'party') { R3.confetti && R3.confetti(x, y); for (const c of ['#ffd23a', '#ff3df2', '#30f0ff']) ring(x, y, c, 120 + Math.random() * 80, 0.5, 5); burst(x, y - 30, '#ffffff', 20, 420, 0.6, 4); AU.play('emote', 1.2, 0.7); }
+  else if (k === 'bolt') { for (let i = 0; i < 3; i++) addP({ k: 'pillar', x: x + rnd(-20, 20), y, life: 0.35 + i * 0.1, c: i ? '#7ad8ff' : '#ffffff', r: 26 - i * 6 }); flash(x, y - 40, '#ffffff', 160, 0.2); ring(x, y, '#7ad8ff', 200, 0.4, 8); burst(x, y, '#bff8ff', 26, 520, 0.4, 3); R3.flash && R3.flash(x, y, '#9fe8ff', 200, 1.6); G.shake = Math.max(G.shake || 0, 10); AU.play('tech', 1.6, 0.8); }
+  else if (k === 'gems') { R3.chunks && R3.chunks(x, y, 0.8, ['#7dffef', '#4dff9a', '#30f0ff', '#ff3df2', '#ffd23a'], 26, 2.4, 0.26, 1); ring(x, y, '#7dffef', 150, 0.45, 6); burst(x, y - 20, '#7dffef', 16, 300, 0.5, 4); AU.play('pickup', 0.8); }
+  else if (k === 'hole') { for (let i = 0; i < 28; i++) { const a = Math.random() * TAU, r = 120 + Math.random() * 90; addP({ k: 'spark', x: x + Math.cos(a) * r, y: y + Math.sin(a) * r, vx: -Math.cos(a) * r * 2.4, vy: -Math.sin(a) * r * 2.4, life: 0.42, c: i % 2 ? '#8a3aff' : '#ff3df2', s: 4 }); }
+    for (let i = 0; i < 3; i++) ring(x, y, i ? '#8a3aff' : '#000000', 60 + i * 50, 0.5 + i * 0.1, 10 - i * 3); R3.flash && R3.flash(x, y, '#8a3aff', 180, 1.4); AU.play('explode', 0.6, 0.6); }
+  else if (k === 'nova') { for (const [c, r, l] of [['#ffffff', 90, 0.3], ['#ffd23a', 170, 0.45], ['#ff7a2a', 250, 0.6], ['#ff3d6e', 320, 0.75]]) ring(x, y, c, r, l, 12); flash(x, y - 30, '#ffffff', 220, 0.25); burst(x, y - 20, '#ffd23a', 36, 640, 0.7, 5);
+    R3.chunks && R3.chunks(x, y, 0.6, ['#ffd23a', '#ff7a2a', '#ffffff'], 18, 3, 0.18, 0); R3.flash && R3.flash(x, y, '#ffb43a', 260, 2.2); G.shake = Math.max(G.shake || 0, 14); G.impact = 1; AU.play('explode', 1.3, 0.9); }
+}
 function heal(e, v) { if (!e.alive || e.type !== 'b') return; const was = e.hp; e.hp = Math.min(e.maxHp, e.hp + v); if (e.hp - was > 30 && (e.local || !G.net) && Math.random() < 0.5) dmgText(e.x, e.y - 74, '+' + Math.round(e.hp - was), '#4dff9a'); }
 
 function kill(t, src) {
@@ -228,6 +237,7 @@ function kill(t, src) {
     // callouts: ending a streak, or paying back whoever last took you down
     if (killer.local && t.type === 'b') { const tag = wasSpree >= 3 ? 'SHUTDOWN!' : G.killedBy && t.id === G.killedBy ? 'REVENGE!' : null;
       if (tag) { (G.pops = G.pops || []).push({ txt: tag + (wasSpree >= 3 ? ` · ${wasSpree} STREAK ENDED` : ''), c: wasSpree >= 3 ? '#ff8a2a' : '#ff3df2', t: 0, life: 1.6, size: 38, y: 0.36 }); if (tag === 'REVENGE!') G.killedBy = null; } }
+    if (killer.kfx && t.type === 'b') koFx(killer.kfx, t.x, t.y);
     if (killer.local) { AU.play('kill'); G.myKillFlash = 1; G.myKoT = G.t; G.hitMk = { t: 0, big: true }; G.impact = 1; ring(t.x, t.y, '#ffd23a', 220, 0.55, 12); ring(t.x, t.y, '#ffffff', 140, 0.4, 6); R3.flash && R3.flash(t.x, t.y, '#ffd23a', 220, 1.4); koPopup(); G.hitstop = 0.09; G.zoomP = Math.max(G.zoomP || 0, 0.07); }
     else if (killer.bot && Math.random() < 0.3) quickChat(killer, [0, 3, 5][Math.random() * 3 | 0]);
     pushFeed(killer, t);

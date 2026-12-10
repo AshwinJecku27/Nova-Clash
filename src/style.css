@@ -577,3 +577,5 @@ body.showfps #fps{display:block}
 .tsw::after{content:'';position:absolute;right:10px;top:50%;width:18px;height:18px;margin-top:-9px;border-radius:50%;background:#fff;box-shadow:0 0 12px #fff}
 @keyframes tswRun{0%{transform:translateX(-30%);opacity:.6}50%{transform:translateX(0);opacity:1}100%{transform:translateX(-30%);opacity:.6}}
 .offer.trailo.on{box-shadow:0 0 0 3px #4dff9a,0 0 22px #4dff9a66}
+.kfxsw{display:block;width:70px;height:70px;border-radius:50%;background:var(--g);box-shadow:0 0 0 3px #ffffff22,0 0 22px #ffffff33;animation:kfxPulse 1.8s ease-in-out infinite}
+@keyframes kfxPulse{50%{transform:scale(1.1) rotate(20deg);box-shadow:0 0 0 3px #ffffff44,0 0 34px #ffffff66}}

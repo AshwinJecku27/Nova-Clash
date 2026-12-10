@@ -211,6 +211,14 @@ const TRAILS = {
   void: { n: 'Void Rift', c: ['#8a3aff', '#ff3df2'], tex: 0, cur: 'prisms', cost: 70, css: 'linear-gradient(90deg,#2a005000,#8a3aff,#ff3df2)' },
   rainbow: { n: 'Prismatic', c: ['#ff3d6e', '#ff8a2a', '#ffd23a', '#4dff9a', '#30f0ff', '#8a7aff', '#ff3df2'], tex: 0, cur: 'prisms', cost: 120, css: 'linear-gradient(90deg,#ff3d6e,#ffd23a,#4dff9a,#30f0ff,#8a7aff,#ff3df2)' },
 };
+// cosmetic takedown effects: what happens when you eliminate someone
+const KOFX = {
+  party: { n: 'Party Popper', cur: 'flux', cost: 1200, css: 'radial-gradient(circle,#ffd23a 0 4px,transparent 5px) 0 0/14px 14px,radial-gradient(circle,#ff3df2 0 3px,transparent 4px) 7px 7px/14px 14px,#2a1260' },
+  bolt: { n: 'Thunderclap', cur: 'prisms', cost: 45, css: 'linear-gradient(115deg,transparent 42%,#fff 44%,#7ad8ff 48%,transparent 52%),radial-gradient(circle,#7ad8ff88,#170838 70%)' },
+  gems: { n: 'Gem Burst', cur: 'prisms', cost: 55, css: 'conic-gradient(from 45deg,#7dffef,#4dff9a,#30f0ff,#ff3df2,#7dffef)' },
+  hole: { n: 'Black Hole', cur: 'prisms', cost: 80, css: 'radial-gradient(circle,#000 0 30%,#8a3aff 45%,#ff3df2 55%,#170838 72%)' },
+  nova: { n: 'Supernova', cur: 'prisms', cost: 110, css: 'radial-gradient(circle,#fff 0 18%,#ffd23a 30%,#ff7a2a 48%,#ff3d6e 60%,#170838 75%)' },
+};
 // Power orbs: mid-match pickups in offline team modes
 const ORBS = {
   heal: { n: 'REPAIR', c: '#4dff9a' }, sup: { n: 'SUPER CHARGE', c: '#ffd23a' },
