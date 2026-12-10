@@ -571,6 +571,18 @@ body.showfps #fps{display:block}
 .mutchip.on small{color:var(--c)}
 @keyframes mutSpin{to{transform:rotate(360deg)}}
 @keyframes mutGlow{50%{box-shadow:inset 0 2px 0 rgba(255,255,255,.2),0 4px 0 var(--ol),0 0 0 3px var(--c),0 0 34px color-mix(in srgb,var(--c) 85%,transparent)}}
+/* results: per-pilot damage bars + highlight strip */
+.trow{position:relative;padding-bottom:9px}
+.dbar{position:absolute;left:52px;right:4px;bottom:0;height:6px;border-radius:4px;background:#ffffff12;font-style:normal}
+.dbar i{display:block;height:100%;width:0;border-radius:4px;background:linear-gradient(90deg,var(--c,#ffd23a),#fff6);animation:dbarIn .9s cubic-bezier(.2,.9,.3,1) var(--d) forwards}
+.tcol.mine .dbar i{background:linear-gradient(90deg,#3aa0ff,#9ff6ff)}.tcol.foe .dbar i{background:linear-gradient(90deg,#ff3d6e,#ffb0c4)}
+.dbar small{position:absolute;right:0;top:-13px;font:700 10px "Baloo 2";color:var(--mut);opacity:0;animation:fadeIn .3s ease calc(var(--d) + .6s) forwards}
+@keyframes dbarIn{to{width:var(--w)}}
+@keyframes fadeIn{to{opacity:1}}
+.hls{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:6px 0 2px}
+.hl{display:flex;align-items:center;gap:7px;padding:5px 12px;border-radius:12px;background:#170838cc;box-shadow:0 0 0 2px #ffffff1a,0 3px 0 var(--ol);font-size:16px;animation-delay:calc(.9s + var(--i) * .12s)!important}
+.hl small{font:700 11px "Baloo 2";color:var(--mut)}.hl b{font:13px var(--lab)}.hl em{font:700 12px "Baloo 2";font-style:normal;color:#ffd23a}
+.hl.me{box-shadow:0 0 0 2px var(--cy),0 3px 0 var(--ol),0 0 16px #30f0ff55}.hl.me b{color:var(--cy)}
 </style></head><body>
 <div id="boot"><div class="bplan"><i></i><b></b></div><div class="blogo">NOVA<span>CLASH</span></div><div class="bbar"><i></i></div><div class="btip">Warming up the arena…</div></div>
 <canvas id="cv"></canvas><div id="ui"></div>
@@ -7674,6 +7686,22 @@ function drawHUD(g, dt) {
     g.textAlign = 'center'; g.fillStyle = 'rgba(8,3,24,0.7)'; rr(g, VW / 2 - 170, VH * 0.25 - 34, 340, 60, 14); g.fill();
     g.font = '900 22px "Russo One"'; g.fillStyle = '#ff3d6e';
     g.fillText(G.mode === 'orbit' ? 'ELIMINATED' : `RESPAWNING IN ${Math.ceil(me.rsp)}`, VW / 2, VH * 0.25);
+    // who got you: their pilot, name and how much health they had left
+    const kb = G.killedBy && G.ents.find(e => e.id === G.killedBy && e.type === 'b');
+    if (kb) {
+      G.kbT = (G.kbId === G.netDeath ? G.kbT : 0) + dt; G.kbId = G.netDeath; const f = Math.min(1, G.kbT * 4), ez = 1 - Math.pow(1 - f, 3);
+      const w = 340, h = 96, x = VW / 2 - w / 2, y = VH * 0.25 + 40 + (1 - ez) * 30, tc = kb.team === me.team ? '#3aa0ff' : '#ff3d6e';
+      g.save(); g.globalAlpha = ez; g.fillStyle = 'rgba(8,3,24,0.82)'; rr(g, x, y, w, h, 16); g.fill(); g.strokeStyle = tc; g.lineWidth = 3; g.stroke();
+      g.save(); rr(g, x + 8, y + 8, 80, 80, 12); g.clip(); const gr = g.createLinearGradient(0, y, 0, y + h); gr.addColorStop(0, hexA(tc, 0.5)); gr.addColorStop(1, '#0a0420'); g.fillStyle = gr; g.fillRect(x + 8, y + 8, 80, 80);
+      g.drawImage(figSnap(kb.def, kb.skin, 1), x + 8 - 10, y + 8 - 4, 100, 100); g.restore();
+      g.textAlign = 'left'; g.font = '800 12px "Russo One"'; g.fillStyle = '#b9a8ff'; g.fillText('ELIMINATED BY', x + 100, y + 26);
+      g.font = '400 20px Bungee'; g.fillStyle = '#fff'; g.fillText(String(kb.name).slice(0, 14), x + 100, y + 50);
+      g.font = '700 12px "Baloo 2"'; g.fillStyle = palOf(kb.def, kb.skin).c2; g.fillText(kb.def.name.toUpperCase() + (kb.alive ? '' : ' · DOWN'), x + 100, y + 66);
+      const hf = kb.alive ? clamp(kb.hp / kb.maxHp, 0, 1) : 0, bw = w - 112; g.fillStyle = '#ffffff18'; rr(g, x + 100, y + 74, bw, 10, 5); g.fill();
+      g.fillStyle = hf > 0.5 ? '#4dff9a' : hf > 0.25 ? '#ffd23a' : '#ff3d6e'; if (hf > 0) { rr(g, x + 100, y + 74, Math.max(10, bw * hf), 10, 5); g.fill(); }
+      g.textAlign = 'right'; g.font = '700 11px "Baloo 2"'; g.fillStyle = '#e8e0ff'; g.fillText(kb.alive ? Math.round(kb.hp) + ' HP left' : '', x + w - 12, y + 66);
+      g.restore();
+    }
   }
   // game over banner
   if (G.over) {
@@ -10769,10 +10797,15 @@ const UI = {
     const mvp = all.slice().sort((a, b) => (b.kills * 2 + b.dmgDone / 1500) - (a.kills * 2 + a.dmgDone / 1500))[0];
     const col = r.res === 'win' ? '#ffd23a' : r.res === 'lose' ? '#ff3d6e' : '#7dffef';
     const title = mode === 'orbit' ? `Rank #${r.place || 10}` : mode === 'practice' ? 'Session over' : mode === 'raid' ? (r.res === 'win' ? 'Titan Down!' : 'Titan Escaped') : r.res === 'win' ? 'Victory' : r.res === 'lose' ? 'Defeat' : 'Draw';
-    const teams = mode === 'orbit' || mode === 'practice' ? '' : (mode === 'raid' ? [me.team] : [me.team, 1 - me.team]).map(t => `<div class="tcol pan pop ${t === me.team ? 'mine' : 'foe'}">${all.filter(e => e.team === t).map(e => `<div class="trow ${e === me ? 'me' : ''}"><canvas data-p="${e.def.id}" data-s="${e.skin}" width="44" height="44"></canvas><b>${esc(e.name)}</b>${e === mvp ? '<span class="mvp">★ MVP</span>' : ''}<span>${e.kills} KO</span></div>`).join('')}</div>`).join('');
+    const topD = Math.max(1, ...all.map(e => e.dmgDone));
+    const teams = mode === 'orbit' || mode === 'practice' ? '' : (mode === 'raid' ? [me.team] : [me.team, 1 - me.team]).map(t => `<div class="tcol pan pop ${t === me.team ? 'mine' : 'foe'}">${all.filter(e => e.team === t).map(e => `<div class="trow ${e === me ? 'me' : ''}"><canvas data-p="${e.def.id}" data-s="${e.skin}" width="44" height="44"></canvas><b>${esc(e.name)}</b>${e === mvp ? '<span class="mvp">★ MVP</span>' : ''}<span>${e.kills} KO</span><em class="dbar" style="--w:${Math.round(100 * e.dmgDone / topD)}%;--d:${0.5 + all.indexOf(e) * 0.08}s"><i></i><small>${fmt(e.dmgDone)}</small></em></div>`).join('')}</div>`).join('');
+    // highlights strip: who did the most of what this match
+    const by = f => all.slice().sort((a, b) => f(b) - f(a))[0], hD = by(e => e.dmgDone), hK = by(e => e.kills), hS = by(e => e.supN || 0);
+    const hl = mode === 'practice' ? '' : `<div class="hls">${[['💥', 'Most damage', hD, fmt(hD.dmgDone)], ['🎯', 'Most takedowns', hK, hK.kills + ' KO'], ['⚡', 'Most supers', hS, (hS.supN || 0) + '']].filter(x => x[2] && (x[3] !== '0' && x[3] !== '0 KO')).map((x, i) => `<span class="hl pop${x[2] === me ? ' me' : ''}" style="--i:${i}">${x[0]} <small>${x[1]}</small><b>${esc(x[2].name)}</b><em>${x[3]}</em></span>`).join('')}</div>`;
     this.set(`<div class="results ${r.res}" style="--c:${col}"><h1 class="rt">${title}</h1>
       <div class="rgrid"><div class="rme"><canvas data-p="${me.def.id}" data-s="${me.skin}" width="220" height="220"></canvas><b>${esc(me.name)}</b><span class="mut">${me.kills} takedowns · ${fmt(me.dmgDone)} damage</span></div>
       <div class="rteams">${teams}</div></div>
+      ${hl}
       ${mode !== 'practice' ? `<div class="rew"><span class="pan ${dg >= 0 ? 'up' : 'down'}" style="--i:0">◆ ${dg >= 0 ? '+' : '−'}<b data-n="${dg}">0</b> Glory</span><span class="pan" style="--i:1">${ico('flux')} +<b data-n="${flux}">0</b></span><span class="pan" style="--i:2">${ico('xp')} +<b data-n="${xp}">0</b> XP</span>${pods ? `<span class="pan podr" style="--i:3">${ico('pod')} +${pods} Nova Pod</span>` : ''}${this.rx && this.rx.bonusPod >= 0 ? `<span class="pan podr" style="--i:4">${ico('pod')} First win of the day!</span>` : ''}</div>
       <div class="rxtra">${this.rx && this.rx.mut ? `<span class="streak pop" style="--c:${(MUTATORS.find(m => m.id === this.rx.mut) || {}).c}">🌀 ${(MUTATORS.find(m => m.id === this.rx.mut) || {}).n} · +30% Flux</span>` : ''}${this.rx && this.rx.streak > 1 ? `<span class="streak pop">🔥 ${this.rx.streak} win streak${this.rx.stB ? ` · +${this.rx.stB} bonus Glory` : ''}</span>` : ''}${this.rx ? `<span class="meter pop" title="Win 2 matches to earn a Nova Pod">Pod meter <i class="${this.rx.meter >= 1 ? 'on' : ''}"></i><i></i></span>` : ''}</div>` : ''}
       ${mode !== 'practice' && this.mx ? mastResult(this.mx) : ''}

@@ -537,3 +537,15 @@ body.showfps #fps{display:block}
 .mutchip.on small{color:var(--c)}
 @keyframes mutSpin{to{transform:rotate(360deg)}}
 @keyframes mutGlow{50%{box-shadow:inset 0 2px 0 rgba(255,255,255,.2),0 4px 0 var(--ol),0 0 0 3px var(--c),0 0 34px color-mix(in srgb,var(--c) 85%,transparent)}}
+/* results: per-pilot damage bars + highlight strip */
+.trow{position:relative;padding-bottom:9px}
+.dbar{position:absolute;left:52px;right:4px;bottom:0;height:6px;border-radius:4px;background:#ffffff12;font-style:normal}
+.dbar i{display:block;height:100%;width:0;border-radius:4px;background:linear-gradient(90deg,var(--c,#ffd23a),#fff6);animation:dbarIn .9s cubic-bezier(.2,.9,.3,1) var(--d) forwards}
+.tcol.mine .dbar i{background:linear-gradient(90deg,#3aa0ff,#9ff6ff)}.tcol.foe .dbar i{background:linear-gradient(90deg,#ff3d6e,#ffb0c4)}
+.dbar small{position:absolute;right:0;top:-13px;font:700 10px "Baloo 2";color:var(--mut);opacity:0;animation:fadeIn .3s ease calc(var(--d) + .6s) forwards}
+@keyframes dbarIn{to{width:var(--w)}}
+@keyframes fadeIn{to{opacity:1}}
+.hls{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:6px 0 2px}
+.hl{display:flex;align-items:center;gap:7px;padding:5px 12px;border-radius:12px;background:#170838cc;box-shadow:0 0 0 2px #ffffff1a,0 3px 0 var(--ol);font-size:16px;animation-delay:calc(.9s + var(--i) * .12s)!important}
+.hl small{font:700 11px "Baloo 2";color:var(--mut)}.hl b{font:13px var(--lab)}.hl em{font:700 12px "Baloo 2";font-style:normal;color:#ffd23a}
+.hl.me{box-shadow:0 0 0 2px var(--cy),0 3px 0 var(--ol),0 0 16px #30f0ff55}.hl.me b{color:var(--cy)}

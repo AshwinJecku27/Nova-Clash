@@ -560,6 +560,22 @@ function drawHUD(g, dt) {
     g.textAlign = 'center'; g.fillStyle = 'rgba(8,3,24,0.7)'; rr(g, VW / 2 - 170, VH * 0.25 - 34, 340, 60, 14); g.fill();
     g.font = '900 22px "Russo One"'; g.fillStyle = '#ff3d6e';
     g.fillText(G.mode === 'orbit' ? 'ELIMINATED' : `RESPAWNING IN ${Math.ceil(me.rsp)}`, VW / 2, VH * 0.25);
+    // who got you: their pilot, name and how much health they had left
+    const kb = G.killedBy && G.ents.find(e => e.id === G.killedBy && e.type === 'b');
+    if (kb) {
+      G.kbT = (G.kbId === G.netDeath ? G.kbT : 0) + dt; G.kbId = G.netDeath; const f = Math.min(1, G.kbT * 4), ez = 1 - Math.pow(1 - f, 3);
+      const w = 340, h = 96, x = VW / 2 - w / 2, y = VH * 0.25 + 40 + (1 - ez) * 30, tc = kb.team === me.team ? '#3aa0ff' : '#ff3d6e';
+      g.save(); g.globalAlpha = ez; g.fillStyle = 'rgba(8,3,24,0.82)'; rr(g, x, y, w, h, 16); g.fill(); g.strokeStyle = tc; g.lineWidth = 3; g.stroke();
+      g.save(); rr(g, x + 8, y + 8, 80, 80, 12); g.clip(); const gr = g.createLinearGradient(0, y, 0, y + h); gr.addColorStop(0, hexA(tc, 0.5)); gr.addColorStop(1, '#0a0420'); g.fillStyle = gr; g.fillRect(x + 8, y + 8, 80, 80);
+      g.drawImage(figSnap(kb.def, kb.skin, 1), x + 8 - 10, y + 8 - 4, 100, 100); g.restore();
+      g.textAlign = 'left'; g.font = '800 12px "Russo One"'; g.fillStyle = '#b9a8ff'; g.fillText('ELIMINATED BY', x + 100, y + 26);
+      g.font = '400 20px Bungee'; g.fillStyle = '#fff'; g.fillText(String(kb.name).slice(0, 14), x + 100, y + 50);
+      g.font = '700 12px "Baloo 2"'; g.fillStyle = palOf(kb.def, kb.skin).c2; g.fillText(kb.def.name.toUpperCase() + (kb.alive ? '' : ' · DOWN'), x + 100, y + 66);
+      const hf = kb.alive ? clamp(kb.hp / kb.maxHp, 0, 1) : 0, bw = w - 112; g.fillStyle = '#ffffff18'; rr(g, x + 100, y + 74, bw, 10, 5); g.fill();
+      g.fillStyle = hf > 0.5 ? '#4dff9a' : hf > 0.25 ? '#ffd23a' : '#ff3d6e'; if (hf > 0) { rr(g, x + 100, y + 74, Math.max(10, bw * hf), 10, 5); g.fill(); }
+      g.textAlign = 'right'; g.font = '700 11px "Baloo 2"'; g.fillStyle = '#e8e0ff'; g.fillText(kb.alive ? Math.round(kb.hp) + ' HP left' : '', x + w - 12, y + 66);
+      g.restore();
+    }
   }
   // game over banner
   if (G.over) {
