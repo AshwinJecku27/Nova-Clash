@@ -310,9 +310,15 @@ function burst(x, y, col, n = 12, spd = 300, life = 0.5, size = 3) {
 function ring(x, y, col, r = 100, life = 0.4, w = 6) { addP({ k: 'ring', x, y, r, life, c: col, w }); }
 function flash(x, y, col, r = 60, life = 0.18) { addP({ k: 'flash', x, y, r, life, c: col }); }
 function smoke(x, y, n = 6, col = '#2a1a44') { for (let i = 0; i < n; i++) addP({ k: 'smoke', x: x + rnd(-15, 15), y: y + rnd(-15, 15), vx: rnd(-40, 40), vy: rnd(-60, -10), life: rnd(0.6, 1.2), c: col, s: rnd(14, 28) }); }
-function dmgText(x, y, v, col, big) { if (SAVE.d && SAVE.d.gfx && SAVE.d.gfx.dmg === 0) return; addP({ k: 'text', x: x + rnd(-10, 10), y, vy: -90, life: 0.9, txt: String(v), c: col, s: big ? 30 : 22 }); }
+// rapid hits on the same target roll up into one growing number instead of a cloud of digits
+function dmgText(x, y, v, col, big, key) {
+  if (SAVE.d && SAVE.d.gfx && SAVE.d.gfx.dmg === 0) return;
+  if (key != null && typeof v === 'number') for (let i = PARTS.length - 1; i >= 0 && i > PARTS.length - 300; i--) { const p = PARTS[i]; if (p.k === 'text' && p.key === key && p.c === col && p.t < 0.55) { p.v += v; p.txt = String(p.v); p.t = 0.02; p.s = Math.min(42, p.s + 1.6); p.x = x + rnd(-4, 4); p.y0 = null; p.y = y; return; } }
+  addP({ k: 'text', key, v, x: x + rnd(-10, 10), y, vx: 0, vy: -110, drag: 2.5, life: 0.9, txt: String(v), c: col, s: big ? 30 : 22 }); }
 function puff(x, y, col, s = 1) { for (let i = 0; i < 3; i++) { const a = rnd(0, TAU); addP({ k: 'puff', x: x + Math.cos(a) * 6 * s, y: y + Math.sin(a) * 6 * s, vx: Math.cos(a) * 60 * s, vy: Math.sin(a) * 60 * s - 20, life: rnd(0.22, 0.32), c: col, s: rnd(9, 14) * s, drag: 6 }); } }
 function explosion(x, y, col, r) {
+  addP({ k: 'scorch', x, y, r: r * 0.75, life: 4, c: col });
+  if (typeof R3 !== 'undefined' && R3.ok && G.on) R3.flash(x, y, col, r);
   flash(x, y, '#ffffff', r * 0.9, 0.12); flash(x, y, col, r * 1.6, 0.35); ring(x, y, col, r * 1.2, 0.4, 8); ring(x, y, '#ffffff', r * 0.8, 0.25, 3);
   burst(x, y, col, 22, r * 4, 0.6, 4); burst(x, y, '#ffffff', 8, r * 3, 0.35, 2.5);
   for (let i = 0; i < 7; i++) { const a = i / 7 * TAU + rnd(-0.3, 0.3), d = r * rnd(0.2, 0.5); addP({ k: 'cloud', x: x + Math.cos(a) * d, y: y + Math.sin(a) * d * 0.7, vx: Math.cos(a) * r * 1.6, vy: Math.sin(a) * r * 1.1 - 40, life: rnd(0.5, 0.8), c: col, s: r * rnd(0.28, 0.4), drag: 4 }); }

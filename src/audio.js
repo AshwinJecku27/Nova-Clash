@@ -132,6 +132,8 @@ const AU = {
       case 'crit': if (!this.can('cr', 60)) return; this.tone({ f: 1760, f2: 2640, t: 0.09, type: 'square', v: 0.06, filt: 'lowpass', ff: 5000 }); this.tone({ f: 3520, t: 0.12, v: 0.05, delay: 0.04, rev: 1 }); break;
       case 'shield': if (!this.can('sh', 60)) return; this.tone({ f: 2200, f2: 1400, t: 0.14, type: 'triangle', v: 0.07 * vol, rev: 1 }); this.noise({ f: 7000, t: 0.08, v: 0.06 * vol, q: 4 }); break;
       case 'streak': [0, 4, 7, 12, 16, 19].forEach((s2, i) => this.tone({ f: 440 * Math.pow(2, (s2 + p * 2) / 12), t: 0.22, type: 'square', v: 0.05, delay: i * 0.04, filt: 'lowpass', ff: 3600, rev: 1 })); break;
+      case 'voice': { const n = p | 0, ty = ['sine', 'triangle', 'square', 'sawtooth'][n % 4], f = 220 * Math.pow(2, ((n * 5) % 24) / 12); this.tone({ f, f2: f * (n % 3 === 0 ? 0.5 : n % 3 === 1 ? 1.5 : 0.8), t: 0.09, type: ty, v: (ty === 'sine' || ty === 'triangle' ? 0.07 : 0.035) * vol, filt: 'lowpass', ff: 2400 + (n % 5) * 600 }); break; }
+      case 'emp': this.tone({ f: 1320, f2: 1980, t: 0.12, type: 'triangle', v: 0.06, rev: 1 }); this.noise({ f: 6000, f2: 2000, t: 0.14, v: 0.06, q: 2 }); break;
       case 'deny': this.tone({ f: 200, t: 0.12, type: 'square', v: 0.08 }); this.tone({ f: 150, t: 0.15, type: 'square', v: 0.08, delay: 0.1 }); break;
     }
   },

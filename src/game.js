@@ -175,7 +175,7 @@ function hurt(t, amt, src, o = {}) {
   // visuals always
   t.flashT = 0.1; t.revealT = Math.max(t.revealT || 0, 0.8);
   const mine = (src && src.local) || t.local;
-  if (d > 0 && (mine || !G.net)) dmgText(t.x, t.y - 70, d, t.local ? '#ff3d6e' : o.crit ? '#ffd23a' : '#ffffff', o.crit || d > 1500);
+  if (d > 0 && (mine || !G.net)) dmgText(t.x, t.y - 70, Math.round(d), t.local ? '#ff3d6e' : o.crit ? '#ffd23a' : '#ffffff', o.crit || d > 1500, o.crit ? null : t.id);
   if (src && src.local) { AU.play('hit', 1, 0.8); if (o.crit) AU.play('crit'); }
   if (d > 0 && (mine || Math.random() < 0.4)) for (let i = 0; i < (o.crit ? 4 : 2); i++) { const a = rnd(0, TAU), v = rnd(120, 260); addP({ k: 'hstar', x: t.x + rnd(-10, 10), y: t.y - 40 + rnd(-14, 14), vx: Math.cos(a) * v, vy: Math.sin(a) * v - 60, life: rnd(0.3, 0.5), c: o.crit ? '#ffd23a' : '#ffffff', s: rnd(6, 10) * (o.crit ? 1.4 : 1), drag: 5, rot: rnd(0, 3) }); }
   if (t.local && d > 0) { AU.play('hurt'); G.shake = Math.max(G.shake, Math.min(12, 3 + d / 300)); G.dmgFlash = 0.35; }
@@ -249,7 +249,11 @@ function fireAtk(e, ang, dist, seed, echo) {
   const base = { owner: e, team: e.team, col, c1, ch: A.ch * (echo ? 0.5 : 1), fx, sg: M, vs: SG.v, emp };
   const mx = e.x + Math.cos(ang) * 30, my = e.y - 24 + Math.sin(ang) * 30;
   const vol = (e.local ? 1 : 0.35 * soundFalloff(e)) * (echo ? 0.5 : 1);
-  AU.play(A.k === 'pierce' ? 'bolt' : A.k === 'ricochet' || A.k === 'split' ? 'bolt' : A.k, (0.9 + R() * 0.2) * (emp ? 0.8 : echo ? 1.25 : 1), vol);
+  // each pilot's gun has its own pitch and a tonal 'voice' layer, so you can tell who's shooting by ear
+  const vox = 0.82 + ((e.def.idx * 37) % 9) * 0.045, sx = e.x;
+  AU.play(A.k === 'pierce' ? 'bolt' : A.k === 'ricochet' || A.k === 'split' ? 'bolt' : A.k, (0.9 + R() * 0.2) * vox * (emp ? 0.8 : echo ? 1.25 : 1), vol);
+  if (!echo && vol > 0.15) { if (!e.local) soundFalloff(e); else AU._px = sx; AU.play('voice', e.def.idx, vol * (emp ? 1.4 : 1)); }
+  if (emp && e.local) AU.play('emp');
   flash(mx, my, col, 34 * (emp ? 1.8 : 1), 0.1); addP({ k: 'mflash', x: mx, y: my, a: ang, life: 0.08, c: col, s: (18 + (A.r || 8)) * (emp ? 1.6 : 1) });
   if (emp) { ring(e.x, e.y - 24, col, 70, 0.3, 5); if (e.local) G.shake = Math.max(G.shake, 4); }
   if (M.echo && !echo) e.q.push({ at: G.t + 0.24, fn: () => fireAtk(e, ang, dist, seed + 7, M.echo) });
@@ -437,7 +441,7 @@ function castSuper(e, ang, dist, seed, od) {
   const base = { owner: e, team: e.team, col, c1, ch: 0 };
   AU.play('super'); ring(e.x, e.y - 20, col, 90, 0.4, 5);
   if (e.local) { G.shake = Math.max(G.shake, 6); e.supN = (e.supN || 0) + 1; G.supCine = { t: 0, n: supName(e.def), p: e.def.name, c: col, c1 }; G.zoomP = 0.14; G.hitstop = Math.max(G.hitstop || 0, 0.06); for (let i = 0; i < 2; i++) ring(e.x, e.y - 20, i ? c1 : '#ffffff', 160 + i * 60, 0.45, 8); }
-  e.supT = G.t;
+  e.supT = G.t; R3.flash(e.x, e.y, col, 130, 0.9);
   const X = sigOf(e.def).x || {}, Q = (dt2, fn) => e.q.push({ at: G.t + dt2, fn });
   switch (k) {
     case 'barrage': {

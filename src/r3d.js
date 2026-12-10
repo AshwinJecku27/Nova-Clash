@@ -448,7 +448,9 @@ R3.init = function () {
     const rt = new TH3.WebGLRenderTarget(16, 16, { type: TH3.HalfFloatType, samples: R3.gl2 ? 4 : 0 });
     R3.comp = new TH3.EffectComposer(r, rt); R3.rp = new TH3.RenderPass(sc, R3.cam); R3.comp.addPass(R3.rp);
     R3.bloom = new TH3.UnrealBloomPass(new TH3.Vector2(512, 512), 0.42, 0.35, 1.12); { const ss = R3.bloom.setSize.bind(R3.bloom); R3.bloom.setSize = (w, h) => ss(Math.max(64, Math.round(w * 0.5)), Math.max(64, Math.round(h * 0.5))); }
-    R3.comp.addPass(R3.bloom); R3.comp.addPass(new TH3.OutputPass());
+    R3.comp.addPass(R3.bloom); R3.out = new TH3.OutputPass(); gradePass(R3.out); R3.comp.addPass(R3.out);
+    // pooled point lights so explosions and supers light up the floor and walls (count never changes: no shader recompiles)
+    R3.pl = []; for (let i = 0; i < 3; i++) { const l = new TH3.PointLight(0xffffff, 0, 7, 1.6); l.position.set(0, -50, 0); sc.add(l); R3.pl.push(l); }
     R3.rs = 1; // dynamic resolution scale
     // sprites
     const atlas = mkAtlas(); R3.sa = new SBatch(2600, true, atlas); R3.sn = new SBatch(1600, false, atlas); sc.add(R3.sa.mesh); sc.add(R3.sn.mesh);
@@ -463,12 +465,45 @@ R3.init = function () {
     return true;
   } catch (e) { console.warn('3D unavailable, using 2D renderer', e); R3.ok = false; if (R3.cv) R3.cv.remove(); return false; }
 };
+// Colour grade folded into the final output pass (no extra full-screen pass): edge chromatic aberration,
+// gentle contrast and saturation, vignette, a red edge pulse on damage, desaturation while KO'd,
+// a white punch on Supers, and a touch of dither to stop gradient banding in the sky.
+function gradePass(P) {
+  const U = P.uniforms; Object.assign(U, { uSat: { value: 1.1 }, uCon: { value: 1.06 }, uVig: { value: 0.32 }, uAb: { value: 0.0012 }, uDmg: { value: 0 }, uDead: { value: 0 }, uPunch: { value: 0 }, uRes: { value: new TH3.Vector2(1, 1) }, uT: { value: 0 } });
+  let fs = P.material.fragmentShader;
+  fs = fs.replace('void main() {', `uniform float uSat, uCon, uVig, uAb, uDmg, uDead, uPunch, uT; uniform vec2 uRes;
+float h12(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+void main() {`);
+  fs = fs.replace('gl_FragColor = texture2D( tDiffuse, vUv );', `vec2 dc = vUv - 0.5; float r2 = dot(dc, dc); vec2 off = dc * (uAb + uDmg * 0.006) * (0.4 + r2 * 4.0);
+      vec4 base = texture2D( tDiffuse, vUv ); gl_FragColor = vec4(texture2D( tDiffuse, vUv + off ).r, base.g, texture2D( tDiffuse, vUv - off ).b, base.a);`);
+  fs = fs.replace('// color space', `{ vec3 c = clamp(gl_FragColor.rgb, 0.0, 1.0); float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+        c = mix(vec3(l), c, uSat * (1.0 - uDead * 0.75)); c = (c - 0.5) * uCon + 0.5;
+        float v = smoothstep(0.85, 0.18, r2 * (1.0 + uDmg * 0.6)); c *= mix(1.0 - uVig, 1.0, v);
+        c = mix(c, vec3(0.75, 0.04, 0.12), uDmg * 0.45 * (1.0 - v)); c = mix(c, vec3(1.0), uPunch * 0.35);
+        c += (h12(vUv * uRes + uT) - 0.5) / 255.0; gl_FragColor.rgb = clamp(c, 0.0, 1.0); }
+      // color space`);
+  P.material.fragmentShader = fs; P.material.needsUpdate = true;
+}
+R3.grade = function (dt) {
+  const U = R3.out && R3.out.uniforms; if (!U) return; const me = G.on && G.me;
+  U.uT.value = (U.uT.value + 1.37) % 97; U.uRes.value.set(VW, VH);
+  const dead = me && !me.alive && !G.over ? 1 : 0; U.uDead.value += (dead - U.uDead.value) * Math.min(1, dt * 3);
+  const low = me && me.alive ? clamp(1 - me.hp / me.maxHp / 0.3, 0, 1) * (0.25 + Math.sin(G.t * 6) * 0.08) : 0;
+  U.uDmg.value = me ? Math.min(1, Math.max(G.dmgFlash || 0, low)) : 0;
+  U.uPunch.value = G.supCine && G.supCine.t < 0.25 ? (1 - G.supCine.t / 0.25) * 0.8 : Math.max(0, U.uPunch.value - dt * 4);
+  U.uAb.value = R3.q > 0 ? 0.0012 : 0;
+};
+// borrow the dimmest pooled light for a flash at (x, y) world px
+R3.flash = function (x, y, hex, r, k) {
+  if (!R3.ok || !R3.pl || R3.q < 2) return; let l = R3.pl[0]; for (const o of R3.pl) if (o.intensity < l.intensity) l = o;
+  l.position.set(x / T, 1.3, y / T); l.color.set(hex); l.intensity = (k || 1) * clamp(r / 60, 0.6, 3) * 7; l.distance = clamp(r / T * 3.2, 3, 9);
+};
 R3.quality = function (q) {
   R3.q = q; const r = R3.r; if (!r) return;
   r.shadowMap.enabled = q > 0; R3.key.castShadow = q > 0; R3.key.shadow.mapSize.set(q > 1 ? 2048 : 1024, q > 1 ? 2048 : 1024); if (R3.key.shadow.map) { R3.key.shadow.map.dispose(); R3.key.shadow.map = null; }
   const ms = R3.gl2 ? (q > 1 ? 4 : q > 0 ? 2 : 0) : 0;
   for (const t of [R3.comp.renderTarget1, R3.comp.renderTarget2]) if (t.samples !== ms) { t.samples = ms; t.dispose(); }
-  R3.bloom.enabled = q > 0; R3.resize();
+  R3.bloom.enabled = q > 0; if (R3.pl) for (const l of R3.pl) l.visible = q > 1; R3.resize();
 };
 // pixel ratio: capped by quality, then scaled down/up on the fly to hold the frame rate
 R3.pr0 = function () { return Math.min(window.devicePixelRatio || 1, R3.q > 1 ? 1.5 : R3.q > 0 ? 1.25 : 1); };
@@ -690,6 +725,8 @@ R3.buildWorld = function () {
   // pickups pool + light tint per biome
   R3.picks = new Map(); R3.hemi.color = new TH3.Color(mixHex('#dfe8ff', th.a, 0.15)); R3.hemi.groundColor = new TH3.Color(mixHex(th.dirt[1], '#2a1a5a', 0.4));
   R3.fill.color = new TH3.Color(th.neon); G.mapDirty = false;
+  // compile every shader the arena needs now, rather than hitching on the first frame something new appears
+  try { R3.cam.position.set(m.W / 2, 14, m.H / 2 + 8); R3.cam.lookAt(m.W / 2, 0, m.H / 2); R3.r.compile(R3.scene, R3.cam); } catch (e) { }
 };
 R3.buildTiles = function () {
   const grp = R3.tiles, m = G.map; while (grp.children.length) { const c = grp.children[0]; grp.remove(c); if (c.isInstancedMesh) c.dispose(); }
@@ -807,6 +844,12 @@ R3.syncProjs = function () {
     const x = p.x * iT;
     if (p.kind === 'lob') { const h = (p.z || 0) * iT + 0.3, z = p.y * iT, V = p.vs; A.add(x, h, z, 0.9, 0.9, 0, p.col, 1.4, 1, 0); if (V && V.sh) { const s = 0.62 * (V.s || 1) * (p.sub ? 0.6 : 1), rr = p.t * (V.sp || 4); N.add(x, h, z, s * 1.28, s * 1.28, rr, '#1a0b33', 1, 0.95, V.sh); N.add(x, h + 0.01, z, s, s, rr, p.col, 1.15, 1, V.sh); A.add(x, h, z, s * 0.4, s * 0.4, 0, '#ffffff', 2, 1, 1); } else A.add(x, h, z, 0.22, 0.22, 0, '#ffffff', 2, 1, 1); if (Math.random() < 0.6) addP({ k: 'trail', x: p.x, y: p.y - (p.z || 0), life: 0.3, c: p.col, s: 14 }); continue; }
     const z = (p.y + PZ) * iT, a = vrot(p.vx, p.vy), sp = Math.hypot(p.vx, p.vy);
+    // light trail: the last few positions, drawn as shrinking additive puffs (no extra meshes or draw calls)
+    if (sp > 150 && p.kind !== 'flame' && p.kind !== 'drone' && !p.boss) {
+      const tr = p.tr || (p.tr = []); if (!tr.length || Math.abs(tr[0] - x) + Math.abs(tr[1] - z) > 0.04) { tr.unshift(x, z); if (tr.length > 18) tr.length = 18; }
+      const w0 = Math.max(0.16, Math.min(0.5, (p.r || 8) * 2.4 * iT)), n = tr.length >> 1;
+      for (let k = 1; k < n; k++) { const u = 1 - k / n; A.add(tr[k * 2], PH, tr[k * 2 + 1], w0 * (0.35 + u * 0.75), w0 * (0.35 + u * 0.75), 0, p.col, 1.3, 0.55 * u * u, 0); }
+    }
     switch (p.kind) {
       case 'flame': A.add(x, PH, z, p.r * (1.2 + p.t * 3) * 2 * iT, p.r * (1.2 + p.t * 3) * 2 * iT, 0, p.c1 || p.col, 1.2, 0.7, 4); A.add(x, PH, z, p.r * 1.6 * iT, p.r * 1.6 * iT, 0, p.col, 1.6, 0.8, 0); break;
       case 'wave': A.add(x, PH, z, (p.r + 6) * 2.6 * iT, (p.r + 6) * 2.6 * iT, a, p.col, 2, 0.95, 13); A.add(x, PH, z, p.r * 2.8 * iT, p.r * 2.8 * iT, 0, p.col, 1, 0.4, 0); break;
@@ -970,8 +1013,9 @@ R3.decals = function () {
     }
     for (let i = 0; i < 4; i++) { const an = i * Math.PI / 2 + t; A.line(q.x + Math.cos(an) * q.r * 0.3, q.y + Math.sin(an) * q.r * 0.3, q.x + Math.cos(an) * q.r * 0.55, q.y + Math.sin(an) * q.r * 0.55, 3, q.c, 0.9); }
   }
-  // shock rings and melee swings
+  // shock rings, melee swings, and scorch marks left by explosions
   for (const p of PARTS) {
+    if (p.k === 'scorch') { const f = p.t / p.life, a = Math.min(1, (1 - f) * 2.5) * Math.min(1, p.t * 8); N.circle(p.x, p.y, p.r, '#120626', 0.42 * a, { grad: 0.55 }); if (f < 0.35) A.circle(p.x, p.y, p.r * 0.55, p.c, (0.35 - f) * 1.4 * a, { grad: 0.4 }); continue; }
     if (p.k !== 'ring' && p.k !== 'arc') continue; const f = p.t / p.life, a = 1 - f;
     if (p.k === 'ring') A.circle(p.x, p.y + PZ, p.r * (0.2 + Math.sqrt(f) * 0.8), p.c, a * 0.9, { w: p.w * a + 1.5 });
     else { const r = p.r * (0.6 + f * 0.4), arc = [p.a, Math.min(Math.PI, p.arc / 2)]; A.circle(p.x, p.y + PZ, r, p.c, a * 0.4, { arc, grad: 0.7 }); A.circle(p.x, p.y + PZ, r, '#ffffff', a, { w: 4 * a + 1, arc }); }
@@ -1083,6 +1127,7 @@ R3.frame = function (g, dt) {
   R3.weather(tx, tz);
   R3.sa.flush(); R3.sn.flush();
   R3.decals(); R3.aim3(dt); R3.ga.flush(); R3.gn.flush();
+  R3.grade(dt); for (const l of R3.pl) if (l.intensity > 0.01) l.intensity *= Math.exp(-dt * 9); else l.intensity = 0;
   R3.r.info.reset(); R3.comp.render(dt);
   // adaptive quality: step down if the device can't keep up
   R3.adapt(dt);
@@ -1230,7 +1275,7 @@ R3.menu = function (o) {
   cam.clearViewOffset(); cam.setViewOffset(w, hgt, w / 2 - o.cx, hgt / 2 - (o.cy - o.h * 0.5), w, hgt); cam.updateProjectionMatrix();
   M.space.position.copy(cam.position);
   { const dt = clamp(t - (R3._mt == null ? t : R3._mt), 0, 0.1); R3._mt = t; R3.adapt(dt); }
-  const rp = R3.rp, s0 = rp.scene, c0 = rp.camera; rp.scene = M.sc; rp.camera = cam; R3.comp.render(); rp.scene = s0; rp.camera = c0;
+  R3.grade(0.05); const rp = R3.rp, s0 = rp.scene, c0 = rp.camera; rp.scene = M.sc; rp.camera = cam; R3.comp.render(); rp.scene = s0; rp.camera = c0;
   // screen spots above each party slot, for the name tags
   if (o.slots) { const v = R3._v || (R3._v = new TH3.Vector3()); o.out = M.mslots.map(S => { S.g.getWorldPosition(v); v.y += S.cur ? 1.4 : 0.75; v.project(cam); return { x: (v.x + 1) / 2 * w, y: (1 - v.y) / 2 * hgt }; }); }
   return true;
