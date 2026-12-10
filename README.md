@@ -117,6 +117,8 @@ A neon sci-fi arena brawler, 3v3 and battle royale, playable in the browser. It'
 - **Audio:** hit confirms now sound like the weapon (pellet ticks, heavy-round thunks, flame sizzles, arc buzzes, wave thumps) and every super kind layers its own motif over the cast sweep: laser rise, singularity drop, healing chord, crystal chime, whoosh, shield hum and more.
 - **Phone layout:** a dedicated compact layout for phones held sideways (2-column icon nav, slimmer header and play bar, repositioned supply drop and mutator chip), plus portrait fixes; an automated overlap audit now shows no colliding buttons on PC or phones.
 - **Steadier online play:** a player who drops and reconnects now hands the match back to the stable host instead of forcing a host switch (tested under 180 ms jitter and 25% packet loss, with reconnects and real host hand-offs).
+- **Fairer progression:** Nova Pods now guarantee a new pilot within 10 pods (each miss raises the odds), two losses in a row arm a comeback shield that stops the next loss from costing Glory and pays +40 Flux, and the Core cache now pays the 300 Cores it promises.
+- **Balance pass:** 13 pilots tuned toward their role's average: Spectra, Echo, Nova, Marlin, Moth, Nimbus, Drift, Rook, Vega, Atlas and Krag up; Pulsar and Quasar down.
 - **Settings:** graphics quality (Auto, Low, Medium or High), screen shake, damage numbers, weather and an FPS counter.
 - **Presentation:** VS intros, KO-streak popups, hit-stop and slow-mo finishers, Super cast banners with camera punch, spawn beams, KO ghosts, level-up celebrations, a synthwave music sequencer and WebAudio SFX. Plays on desktop and touch.
 

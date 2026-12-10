@@ -50,6 +50,8 @@ function newsTicker() {
   const items = [`<button data-a="mode" data-v="duel"><i style="--c:#ff5ab4"></i>NEW MODE <b>Duel</b> · 1v1, first to 3</button>`,
     `<button data-a="mut"><i style="--c:${mt.c}"></i>TODAY'S MUTATOR <b>${mt.n}</b> · ${mt.d}</button>`,
     tp ? `<button data-a="pilots"><i style="--c:#ffd23a"></i>PILOT OF THE DAY <b>${tp.name}</b> · try free</button>` : '',
+    `<button data-a="pilots"><i style="--c:#7dffef"></i>BALANCE UPDATE <b>13 pilots tuned</b> · Spectra, Echo, Nova up · Pulsar, Quasar down</button>`,
+    `<button data-a="pods"><i style="--c:#c04dff"></i>NOVA PODS <b>new pilot guaranteed</b> · within 10 pods</button>`,
     `<button data-a="modes"><i style="--c:#4dff9a"></i>POWER ORBS <b>drop mid-match</b> · in bot games</button>`].filter(Boolean).join('');
   return `<div class="news"><div class="ntrack">${items}${items}</div></div>`;
 }
@@ -312,7 +314,7 @@ const UI = {
         <button class="btn ghost sm" data-a="pilot" data-v="${d.id}">Loadout &amp; upgrades</button>
       </div>
       <div class="bottom">
-        <button class="pods pan slideU ${nPods ? 'has' : ''}" data-a="pods">${ico('pod')}<span><b>${nPods}</b> Nova Pods</span></button>
+        <button class="pods pan slideU ${nPods ? 'has' : ''}" data-a="pods">${ico('pod')}<span><b>${nPods}</b> Nova Pods${pityLeft() && pityLeft() <= 3 ? `<small class="pity">New pilot in ≤${pityLeft()}</small>` : ''}</span></button>
         <div class="playbox slideU" style="--i:2">${playBox()}</div>
       </div>
       <div class="netrow">${netRow()}</div><div id="mates">${matesHtml()}</div>${dropPill()}${questPanel()}<div class="taphint">Tap your pilot!</div>${newsTicker()}<div id="bubwrap"></div>`, 'home');
@@ -466,9 +468,11 @@ const UI = {
       else if (mode === 'raid') dg = r.res === 'win' ? 8 : 0;
       else dg = r.res === 'win' ? 10 + (g < 300 ? 3 : 0) : r.res === 'lose' ? -(g < 100 ? 0 : g < 400 ? 2 : 4) : 1;
       const won = r.res === 'win' || (mode === 'orbit' && (r.place || 10) <= 4);
+      const lost = r.res === 'lose' || (mode === 'orbit' && (r.place || 10) > 4); const cb = lost && (s.lossStreak || 0) >= 2; if (cb && dg < 0) dg = 0; s.lossStreak = lost ? (s.lossStreak || 0) + 1 : 0;
       s.winStreak = won ? (s.winStreak || 0) + 1 : 0; const stB = Math.min(5, Math.max(0, s.winStreak - 1)) * 2; if (won) dg += stB;
       flux = (won ? 80 : r.res === 'draw' ? 50 : 35) + me.kills * 8 + Math.round(me.dmgDone / 1500);
       xp = (won ? 160 : 90) + me.kills * 12;
+      if (cb) flux += 40;
       if (mode === 'swarm') { flux += (G.wave || 0) * 12; xp += (G.wave || 0) * 15; }
       if (G.mut) { flux = Math.round(flux * 1.3); xp = Math.round(xp * 1.15); }
       if (!G.net && G.cfg && G.cfg.botDiff) flux = Math.round(flux * (BOT_DIFF.find(d => d.v === G.cfg.botDiff) || { f: 1 }).f);
@@ -481,7 +485,7 @@ const UI = {
       s.orbsT = (s.orbsT || 0) + (me.orbs || 0);
       if (won) { if (mode === 'duel') s.duelW = (s.duelW || 0) + 1; if (G.mut) s.mutW = (s.mutW || 0) + 1; if (!G.net && G.cfg && G.cfg.botDiff === 4) s.brutalW = (s.brutalW || 0) + 1; }
       p.g = Math.max(0, p.g + dg); s.flux += flux; s.xp += xp; s.pods[0] = (s.pods[0] || 0) + pods;
-      this.rx = { mut: G.mut, stB, bonusPod, streak: s.winStreak, meter: s.podMeter || 0 };
+      this.rx = { mut: G.mut, cb, stB, bonusPod, streak: s.winStreak, meter: s.podMeter || 0 };
       s.mapI[mode] = ((s.mapI[mode] || 0) + 1) % MAP_NAMES[mode].length;
       const ctx = { orbs: me.orbs || 0, mut: G.mut, win: won, ko: me.kills, dmg: me.dmgDone, sup: me.supN || 0, mode, role: me.def.role, top4: mode === 'orbit' && (r.place || 10) <= 4 };
       this.qm = questProgress(ctx);
@@ -505,7 +509,7 @@ const UI = {
       <div class="rteams">${teams}</div></div>
       ${hl}
       ${mode !== 'practice' ? `<div class="rew"><span class="pan ${dg >= 0 ? 'up' : 'down'}" style="--i:0">◆ ${dg >= 0 ? '+' : '−'}<b data-n="${dg}">0</b> Glory</span><span class="pan" style="--i:1">${ico('flux')} +<b data-n="${flux}">0</b></span><span class="pan" style="--i:2">${ico('xp')} +<b data-n="${xp}">0</b> XP</span>${pods ? `<span class="pan podr" style="--i:3">${ico('pod')} +${pods} Nova Pod</span>` : ''}${this.rx && this.rx.bonusPod >= 0 ? `<span class="pan podr" style="--i:4">${ico('pod')} First win of the day!</span>` : ''}</div>
-      <div class="rxtra">${this.rx && this.rx.mut ? `<span class="streak pop" style="--c:${(MUTATORS.find(m => m.id === this.rx.mut) || {}).c}">🌀 ${(MUTATORS.find(m => m.id === this.rx.mut) || {}).n} · +30% Flux</span>` : ''}${this.rx && this.rx.streak > 1 ? `<span class="streak pop">🔥 ${this.rx.streak} win streak${this.rx.stB ? ` · +${this.rx.stB} bonus Glory` : ''}</span>` : ''}${this.rx ? `<span class="meter pop" title="Win 2 matches to earn a Nova Pod">Pod meter <i class="${this.rx.meter >= 1 ? 'on' : ''}"></i><i></i></span>` : ''}</div>` : ''}
+      <div class="rxtra">${this.rx && this.rx.mut ? `<span class="streak pop" style="--c:${(MUTATORS.find(m => m.id === this.rx.mut) || {}).c}">🌀 ${(MUTATORS.find(m => m.id === this.rx.mut) || {}).n} · +30% Flux</span>` : ''}${this.rx && this.rx.cb ? `<span class="streak pop" style="--c:#7dffef">🛡 Comeback shield · no Glory lost · +40 Flux</span>` : ''}${this.rx && this.rx.streak > 1 ? `<span class="streak pop">🔥 ${this.rx.streak} win streak${this.rx.stB ? ` · +${this.rx.stB} bonus Glory` : ''}</span>` : ''}${this.rx ? `<span class="meter pop" title="Win 2 matches to earn a Nova Pod">Pod meter <i class="${this.rx.meter >= 1 ? 'on' : ''}"></i><i></i></span>` : ''}</div>` : ''}
       ${mode !== 'practice' && this.mx ? mastResult(this.mx) : ''}
       ${(mode !== 'practice' && this.qm ? this.qm : []).map(t => `<div class="quest-done pop">Mission complete: ${esc(t)}!</div>`).join('')}
       <div class="row"><button class="btn ghost" data-a="home">Base</button>${G.cfg && G.cfg.net && SOC.members().length > 1 ? (SOC.isLeader() ? `<button class="btn ghost" data-a="online">Party</button><button class="btn play sm2" data-a="play">Play again</button>` : `<button class="btn green sm2" data-a="readyHome">Ready for another</button>`) : G.cfg && G.cfg.net ? `<button class="btn ghost" data-a="online">Arenas</button><button class="btn play sm2" data-a="rejoin">Play again</button>` : `<button class="btn play sm2" data-a="again">Play again</button>`}</div></div>`, 'results');
@@ -583,7 +587,7 @@ const UI = {
     const s = SAVE.d, R = mulberry(s.day.split('-').reduce((a, b) => a * 31 + +b, 7));
     const items = [{ k: 'gift', n: 'Daily supply drop', d: 'Free Flux and Cores', cost: 0, cur: 'free', give: { flux: 150, cores: 60 } }];
     items.push({ k: 'pod', n: 'Epic Nova Pod', d: 'Guaranteed Epic or better', cost: 40, cur: 'prisms', give: { pod: 2 } });
-    items.push({ k: 'cores', n: 'Core cache', d: '+300 Power Cores', cost: 250, cur: 'flux', give: { cores: 250 } });
+    items.push({ k: 'cores', n: 'Core cache', d: '+300 Power Cores', cost: 250, cur: 'flux', give: { cores: 300 } });
     items.push({ k: 'flux', n: 'Flux reserve', d: '+600 Flux', cost: 30, cur: 'prisms', give: { flux: 600 } });
     items.push({ k: 'signal', n: 'Signal booster', d: '+300 Signal', cost: 300, cur: 'flux', give: { signal: 300 } });
     const owned = BRAWLERS.filter(b => SAVE.own(b.id)); const b = owned[(R() * owned.length) | 0]; const sk = 1 + ((R() * (SKINS.length - 1)) | 0);
@@ -680,7 +684,7 @@ const UI = {
   podReveal(r) {
     const rew = podRewards(r); const box = document.getElementById('podrew'); if (!box) return;
     document.getElementById('podr').textContent = POD[r].n + ' Pod'; document.getElementById('podr').style.color = POD[r].c;
-    document.getElementById('podh').textContent = podCount() ? `${podCount()} more waiting` : 'All pods opened';
+    document.getElementById('podh').textContent = (podCount() ? `${podCount()} more waiting` : 'All pods opened') + (pityLeft() ? ` · new pilot guaranteed within ${pityLeft()} pod${pityLeft() > 1 ? 's' : ''}` : '');
     box.innerHTML = rew.map((x, i) => `<div class="rw pan" style="animation-delay:${i * 0.12}s">${x.p ? `<canvas data-p="${x.p}" data-s="${x.s || 0}" width="120" height="120"></canvas>` : `<span class="bigico">${ico(x.k)}</span>`}<b>${esc(x.t)}</b></div>`).join('') + (podCount() ? `<button class="btn" data-a="pods">Open next</button>` : '');
     this.paintPortraits();
   },
@@ -807,16 +811,20 @@ const STREAK = [{ k: 'flux', v: 120 }, { k: 'cores', v: 80 }, { k: 'pod', r: 0 }
 const DROP_MS = 4 * 3600e3;
 function dropPill() { const left = DROP_MS - (Date.now() - (SAVE.d.lastDrop || 0)); if (left <= 0) return `<button class="drop pan ready" data-a="drop">${ico('gift')}<span><b>Free supply drop!</b><small>Tap to claim</small></span></button>`;
   const h = Math.floor(left / 3600e3), m = Math.ceil(left % 3600e3 / 60e3); return `<div class="drop pan">${ico('gift')}<span><b>Supply drop</b><small>Ready in ${h ? h + 'h ' : ''}${m}m</small></span></div>`; }
+const PITY_MAX = 10;
+function pityLeft() { return BRAWLERS.some(b => !SAVE.own(b.id)) ? PITY_MAX - (SAVE.d.podPity || 0) : 0; }
 function podCount() { return SAVE.d.pods.reduce((a, b) => a + (b || 0), 0); }
 function rollPod() { let x = Math.random() * 100; for (let i = 0; i < POD.length; i++) { x -= POD[i].w; if (x <= 0) return i; } return 0; }
 function podRewards(r) {
   const s = SAVE.d, out = [];
   const locked = BRAWLERS.filter(b => !SAVE.own(b.id) && b.rar <= r + 2);
-  const pChance = [0.1, 0.16, 0.28, 0.48, 0.75, 1][r];
+  const pity = s.podPity || 0, pChance = pity >= PITY_MAX - 1 ? 1 : [0.1, 0.16, 0.28, 0.48, 0.75, 1][r] + pity * 0.05;
   if (locked.length && Math.random() < pChance) {
+    s.podPity = 0;
     const pick = locked.sort((a, b) => b.rar - a.rar)[Math.floor(Math.random() * Math.min(3, locked.length))];
     SAVE.unlock(pick.id); out.push({ p: pick.id, t: `New pilot: ${pick.name}` }); AU.play('reveal', 4);
   } else {
+    if (locked.length) s.podPity = pity + 1;
     const roll = Math.random();
     if (roll < 0.38) { const v = [90, 180, 340, 650, 1200, 2400][r]; s.cores += v; out.push({ k: 'cores', t: `+${v} Power Cores` }); }
     else if (roll < 0.66) { const v = [100, 200, 380, 700, 1300, 2600][r]; s.signal += v; out.push({ k: 'signal', t: `+${v} Signal` }); }
