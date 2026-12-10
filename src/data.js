@@ -194,6 +194,13 @@ const MODES = {
   duel:    { n: 'Duel', d: '1v1 against a rival pilot. First to 3 takedowns wins.', c: '#ff5ab4', team: 1, t: 120, ico: 'duel' },
   practice:{ n: 'Practice Bay', d: 'Try any pilot against target drones.', c: '#4dff9a', team: 3, t: 9999, ico: 'target' },
 };
+// bot difficulty for offline matches: shifts bot skill around the Glory-based default; tougher bots pay more Flux
+const BOT_DIFF = [
+  { n: 'Auto', v: 0, f: 1, t: 'Bots scale with your Glory.' },
+  { n: 'Chill', v: -2, f: 0.75, t: 'Relaxed bots. -25% Flux.' },
+  { n: 'Tough', v: 2, f: 1.15, t: 'Sharper aim and teamwork. +15% Flux.' },
+  { n: 'Brutal', v: 4, f: 1.3, t: 'Near-perfect bots. +30% Flux.' },
+];
 // Power orbs: mid-match pickups in offline team modes
 const ORBS = {
   heal: { n: 'REPAIR', c: '#4dff9a' }, sup: { n: 'SUPER CHARGE', c: '#ffd23a' },
