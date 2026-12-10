@@ -101,7 +101,9 @@ const NET = {
   hostPeer() {
     const ps = this.peers(); if (!ps.length) return null;
     // the newest host term among live peers wins (ties: lowest label); else the lowest label hosts
-    const withH = ps.filter(p => p.presence.H && p.presence.H.ep != null && this.fresh(p)).sort((a, b) => (fin(b.presence.H.hn) - fin(a.presence.H.hn)) || (a.peer < b.peer ? -1 : 1));
+    // a term claimed while cut off from everyone ('solo') never outranks a host that kept its players: a peer that
+    // drops and reconnects hands the match back instead of yanking host away from the stable connection
+    const withH = ps.filter(p => p.presence.H && p.presence.H.ep != null && this.fresh(p)).sort((a, b) => ((a.presence.H.so ? 1 : 0) - (b.presence.H.so ? 1 : 0)) || (a.presence.H.so ? fin(a.presence.H.hn) - fin(b.presence.H.hn) : fin(b.presence.H.hn) - fin(a.presence.H.hn)) || (a.peer < b.peer ? -1 : 1));
     if (withH.length) return withH[0];
     const live = ps.filter(p => this.fresh(p)); return (live.length ? live : ps).slice().sort((a, b) => a.peer < b.peer ? -1 : 1)[0];
   },
@@ -158,7 +160,7 @@ const NET = {
     if (amHost && !G.host) {
       G.host = true;
       const H = this.hostCache && this.hostCache.ep != null ? this.hostCache : null;
-      this.hn = (H ? fin(H.hn) : 0) + 1;
+      this.hn = (H ? fin(H.hn) : 0) + 1; this.solo = !this.conn || !this.peers().some(p => p.peer !== (meP && meP.peer) && this.fresh(p));
       if (H && H.ph === 'play') { G.time = fin(H.tl, G.time); G.score = Array.isArray(H.sc) ? H.sc.slice(0, 2) : [0, 0]; G.prog = Array.isArray(H.pr) ? H.pr.slice(0, 2) : [0, 0]; this.tm = Object.assign({}, H.tm); this.slot = Object.assign({}, H.sl); this.epoch = H.ep; }
       else { this.epoch = (H ? fin(H.ep) : 0) + 1; G.time = MODES[G.mode].t; G.score = [0, 0]; G.prog = [0, 0]; this.tm = {}; this.slot = {}; G.over = false; if (G.boss) { G.ents = G.ents.filter(e => e !== G.boss); G.boss = null; } }
       // remote bot ghosts become real bots under this host
@@ -178,6 +180,7 @@ const NET = {
     b.atkT = Math.max(b.atkT, 1.5);
   },
   stepDown() {
+    this.solo = false; this.compT = 0;
     G.host = false; G.ents = G.ents.filter(e => !e.hostBot && !(e.minion && !e.netBot)); this.bots = [];
     if (G.boss) { G.boss.auth = false; G.boss.tq.length = 0; }
   },
@@ -255,7 +258,7 @@ const NET = {
       this.bossEvs = this.bossEvs.filter(x => G.t - x.t < 1.5).slice(-4);
       const b = G.boss;
       P.H = {
-        ep: this.epoch, hn: this.hn, m: G.mode, tl: Math.round(G.time * 10) / 10, sc: G.score, pr: G.prog.map(v => Math.round(v * 10) / 10), ph: G.over ? 'end' : 'play', w: G.over ? this.endWin : null,
+        ep: this.epoch, hn: this.hn, so: this.solo ? 1 : 0, m: G.mode, tl: Math.round(G.time * 10) / 10, sc: G.score, pr: G.prog.map(v => Math.round(v * 10) / 10), ph: G.over ? 'end' : 'play', w: G.over ? this.endWin : null,
         ho: G.hold ? [G.hold.team, Math.round(G.hold.t * 10) / 10] : null, zs: G.zoneState, tm: this.tm, sl: this.slot,
         bt: this.hostedBots().map(b => [b.id, b.def.idx, Math.round(b.x), Math.round(b.y), Math.round(b.aim * 100), Math.ceil(b.hp), b.maxHp, b.alive ? 1 : 0, b.team, b.lvl, b.skin, b.cores, b.bounty, b.name, b.lastKiller || '', Math.round(b.vx), Math.round(b.vy), Math.round(b.z || 0), b.minion ? 1 : 0]),
         bs: this.botShots.map(x => [x.id].concat(x.r)),
@@ -282,6 +285,8 @@ const NET = {
       if (G.host) this.stepDown(); // another, newer host is established
       this.applyHost(H, dt, hp);
     } else if (G.host) this.hostId = meP ? meP.peer : '';
+    // a solo term becomes a real one after hosting live company for a couple of seconds
+    if (G.host && this.solo) { if (this.conn && ps.some(p => (!meP || p.peer !== meP.peer) && this.fresh(p))) { this.compT = (this.compT || 0) + dt; if (this.compT > 1.2) this.solo = false; } else this.compT = 0; }
     for (const p of ps) {
       if (meP && p.peer === meP.peer) continue; seen.add(p.peer);
       this.applyRemote(p, dt);
