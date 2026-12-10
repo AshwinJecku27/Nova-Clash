@@ -6433,6 +6433,7 @@ function astar(sx, sy, gx, gy) {
   return path.reverse();
 }
 function botTeamSpawn(e) { return e.spawn; }
+const AMBUSH = { hunt: 1, skirmish: 1, duel: 1, orbit: 1 };
 function nearestFog(e, awayX, awayY) {
   const m = G.map; let best = null, bs = -1e9;
   const ex = Math.floor(e.x / T), ey = Math.floor(e.y / T);
@@ -6494,6 +6495,10 @@ function botUpdate(e, dt) {
   }
   if (G.tele && G.tele.length) for (const tl of G.tele) { if (e.team !== 0 && !tl.met) continue; const d = Math.hypot(e.x - tl.x, e.y - tl.y); if (d < tl.r + 34) { mx += (e.x - tl.x) / (d || 1) * 2.4; my += (e.y - tl.y) / (d || 1) * 2.4; } }
   mx += ai.dodge.x; my += ai.dodge.y;
+  // hazard sense: step out of hostile fields and telegraphed strikes (sharper bots react sooner and harder)
+  if (G.areas.length && ai.sk > 0.25) for (const a of G.areas) { if (a.team === e.team || !a.r || a.k === 'heal' || a.k === 'cloud' || !(a.v > 0)) continue;
+    const d = Math.hypot(e.x - a.x, e.y - a.y), edge = a.r + 30 + ai.sk * 30; if (d >= edge) continue;
+    const w = (a.k === 'orbital' ? 3.2 : 1.6) * (0.4 + ai.sk) * (1 - d / edge + 0.25); mx += (e.x - a.x) / (d || 1) * w; my += (e.y - a.y) / (d || 1) * w; }
   // avoid storm (orbit)
   if (G.mode === 'orbit' && G.ring) { const d = Math.hypot(e.x - G.ring.x, e.y - G.ring.y); if (d > G.ring.r - 80) { mx += (G.ring.x - e.x) / d * 2.5; my += (G.ring.y - e.y) / d * 2.5; } }
   // look-ahead to avoid walking into walls
@@ -6600,7 +6605,11 @@ function botDecide(e, ai) {
       // out of ammo: give ground until the next shot is ready (tanks and assassins keep pushing)
       if (e.ammo < 1 && role !== 'Tank' && role !== 'Assassin') want = Math.min(atkRange(e) * 1.1, want * 1.4 + T);
       ai.want = want;
-      goal = { x: best.x + dx / d * want, y: best.y + dy / d * want };
+      // crossfire: when a teammate is already on this target, swing around it instead of queueing up behind them
+      let ox = dx / d, oy = dy / d;
+      if (sk > 0.55 && best.type === 'b') { let mates = 0; for (const o of allies) if (Math.hypot(o.x - best.x, o.y - best.y) < atkRange(o) * 1.1) mates++;
+        if (mates) { const sw = (e.id % 2 ? 1 : -1) * Math.min(0.9, 0.45 + mates * 0.25), cs = Math.cos(sw), sn = Math.sin(sw), nx = ox * cs - oy * sn; oy = ox * sn + oy * cs; ox = nx; } }
+      goal = { x: best.x + ox * want, y: best.y + oy * want };
       if (objective && objective.hold) goal = { x: lerp(goal.x, objective.x, 0.5), y: lerp(goal.y, objective.y, 0.5) };
     } else if (objective) { goal = objective; state = objective.prio ? 'obj' : 'roam'; }
     else if (best) { state = 'hunt'; goal = { x: best.x, y: best.y }; }
@@ -6612,6 +6621,11 @@ function botDecide(e, ai) {
     }
     if (!goal) { if (!ai.wander || Math.random() < 0.05) ai.wander = { x: rnd(2, G.map.W - 2) * T, y: rnd(2, G.map.H - 2) * T }; goal = ai.wander; }
   }
+  // ambush: with nobody in sight, sharp bots slip into a nearby bush and wait for someone to wander past
+  if (state === 'roam' && !best && sk > 0.6 && AMBUSH[G.mode] && !e.minion) {
+    if (!(ai.ambEnd > G.t) && G.t > (ai.ambCd || 0)) { ai.ambCd = G.t + rnd(5, 9); const f = nearestFog(e); if (f && Math.hypot(f.x - e.x, f.y - e.y) < 4.5 * T) { ai.amb = f; ai.ambEnd = G.t + rnd(3, 6); ai.ambCd = ai.ambEnd + rnd(6, 10); } }
+    if (ai.amb && ai.ambEnd > G.t) { goal = ai.amb; state = 'ambush'; }
+  } else if (best) ai.ambEnd = 0;
   ai.state = state; e.bot.retreat = state === 'retreat';
   const gChanged = !ai.goal || Math.hypot(goal.x - ai.goal.x, goal.y - ai.goal.y) > 48;
   ai.goal = goal;
@@ -6647,11 +6661,16 @@ function botObjective(e, ai) {
   if (G.mode === 'hunt') return null;
   return null;
 }
+const AOE_SUP = { barrage: 1, nova: 1, blackhole: 1, orbital: 1, freeze: 1, stun: 1, storm: 1 };
 function botSuper(e, ai, t, aim) {
   if (e.sup < 1 || ai.fireT > 0.3) return;
   const k = e.def.sup.k, d = aim.d, hpF = e.hp / e.maxHp, rng = supRange(e);
   const near = G.ents.filter(o => o.alive && o.type === 'b' && o.team !== e.team && Math.hypot(o.x - e.x, o.y - e.y) < 3 * T).length;
   let go = false, a = aim.a, dist = d;
+  // area supers: count how many foes the blast would catch and aim at the middle of the pack
+  let packN = 0, cx = 0, cy = 0;
+  if (AOE_SUP[k]) { for (const o of G.ents) if (o.alive && o.type === 'b' && o.team !== e.team && Math.hypot(o.x - t.x, o.y - t.y) < 2.6 * T && visibleTo(o, e.team)) { packN++; cx += o.x; cy += o.y; }
+    if (packN > 1) { cx /= packN; cy /= packN; a = Math.atan2(cy - e.y, cx - e.x); dist = Math.hypot(cx - e.x, cy - e.y); } }
   switch (k) {
     case 'barrage': case 'stun': go = d < atkRange(e) * 0.85 && los(e.x, e.y, t.x, t.y); break;
     case 'laser': case 'missile': case 'drones': go = d < rng * 0.85; break;
@@ -6668,7 +6687,9 @@ function botSuper(e, ai, t, aim) {
   if (!go && ai.state === 'retreat' && hpF < 0.3 && ai.sk > 0.5 && (k === 'dash' || k === 'leap' || k === 'blink')) {
     const sp = e.spawn; a = Math.atan2(sp.y - e.y, sp.x - e.x); dist = Math.min(rng || 4 * T, Math.hypot(sp.x - e.x, sp.y - e.y)); go = dist > T;
   }
-  if (go) { doSuper(e, a, dist); ai.fireT = 0.3; }
+  // skilled bots don't blow an area super on one healthy target; they wait (a while) for a better moment
+  if (go && AOE_SUP[k] && ai.sk > 0.6 && packN < 2 && t.hp > t.maxHp * 0.5 && hpF > 0.45 && G.t - (ai.supReady || (ai.supReady = G.t)) < 7) go = false;
+  if (go) { doSuper(e, a, dist); ai.fireT = 0.3; ai.supReady = 0; }
   if (e.hasOD && e.od >= 1 && d < atkRange(e)) doOD(e);
 }
 function botTech(e, ai, t) {
