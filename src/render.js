@@ -544,6 +544,11 @@ function drawHUD(g, dt) {
     g.font = '500 15px "Baloo 2"'; g.fillStyle = 'rgba(255,255,255,0.75)'; g.fillText(MODES[G.mode].d, VW / 2, VH * 0.42 + 108);
   } else if (G.t - G.goT < 0.9) { const f = (G.t - G.goT) / 0.9; g.save(); g.globalAlpha = 1 - Math.max(0, f - 0.6) / 0.4; g.translate(VW / 2, VH * 0.42); g.rotate(-0.06); g.scale(f < 0.15 ? 2.4 - f / 0.15 * 1.4 : 1, f < 0.15 ? 2.4 - f / 0.15 * 1.4 : 1); otext(g, 'FIGHT!', 0, 0, 110, '#ffd23a', 16); g.restore(); }
   drawPops(g, dt);
+  // last five seconds: huge ghosted numbers that punch in each second; OVERTIME tag under the timer
+  if (!G.over && G.cd <= 0 && G.mode !== 'practice' && G.mode !== 'orbit' && G.mode !== 'raid' && G.time > 0 && G.time <= 5) {
+    const s = Math.ceil(G.time), fr = 1 - (G.time - Math.floor(G.time)), sc = 1.5 - Math.min(1, fr * 5) * 0.5;
+    g.save(); g.globalAlpha = 0.55 * (1 - Math.max(0, fr - 0.7) / 0.3); g.translate(VW / 2, VH * 0.21); g.scale(sc, sc); otext(g, String(s), 0, 0, 100, G.ot ? '#ff8a2a' : '#ff3d6e', 14); g.restore(); }
+  if (G.ot && !G.over) { g.save(); g.globalAlpha = 0.75 + 0.25 * Math.sin(G.t * 8); otext(g, 'OVERTIME', VW / 2, 98, 18, '#ff8a2a', 5); g.restore(); }
   // mutator ribbon through the countdown and just after FIGHT
   if (G.mut && !G.over && (G.cd > 0 || G.t - (G.goT || 0) < 2.5)) { const mt = MUTATORS.find(m => m.id === G.mut); if (mt) {
     const a = G.cd > 0 ? 1 : Math.max(0, 1 - (G.t - G.goT - 1.8) / 0.7), y = VH * 0.85, w = Math.min(VW - 40, 440), pul = 0.5 + 0.5 * Math.sin(G.t * 6);
@@ -603,6 +608,11 @@ function drawCross(g, dt) {
     g.beginPath(); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { g.moveTo(x + dx * (r + 4), y + dy * (r + 4)); g.lineTo(x + dx * (r + 9), y + dy * (r + 9)); } g.stroke();
     g.fillStyle = g.strokeStyle; g.beginPath(); g.arc(x, y, pass ? 2 : 3.4, 0, TAU); g.fill();
   }
+  // hit marker: a quick X that pops when your damage lands (gold on crits, red on takedowns)
+  const hm = G.hitMk; if (hm && hm.t < 0.28) { hm.t += dt; const f = hm.t / 0.28, kill = G.t - (G.myKoT || -9) < 0.3, s = (kill ? 15 : 10) + f * 6 + (hm.big ? 3 : 0);
+    const hc = kill ? '#ff3d6e' : hm.crit ? '#ffd23a' : '#ffffff';
+    for (let pass = 0; pass < 2; pass++) { g.globalAlpha = 1 - f * f; g.strokeStyle = pass ? hc : 'rgba(10,4,30,0.8)'; g.lineWidth = (pass ? 2.6 : 5) + (kill ? 1 : 0); g.beginPath();
+      for (const [dx, dy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { g.moveTo(x + dx * (s - 6), y + dy * (s - 6)); g.lineTo(x + dx * s, y + dy * s); } g.stroke(); } }
   g.restore();
 }
 // ---------- HUD widgets ----------

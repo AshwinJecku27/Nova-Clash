@@ -20,7 +20,7 @@ function botSkill(glory, diff) { return clamp(0.35 + glory / 900 + (diff || 0) *
 
 function startMatch(cfg) {
   // cfg: {mode, mapIdx, def, lvl, skin, lo, name, glory, net:{...} }
-  Object.assign(G, { orbT: null, mut: !cfg.net && cfg.mut && cfg.mode !== 'practice' && cfg.mode !== 'raid' ? cfg.mut : null, tip: cfg.tip != null ? cfg.tip : -1, tipT: 0, tele: [], metW: null, mid: Math.random(), boss: null, on: true, mode: cfg.mode, ents: [], projs: [], areas: [], picks: [], twalls: [], feed: [], t: 0, score: [0, 0], prog: [0, 0], over: false, result: null, shake: 0, cd: 3.2, coreT: 3, hold: null, ring: null, uid: 1, myKillFlash: 0, dmgFlash: 0, hitstop: 0, slowT: 0, pops: [], streak: 0, lastKo: -99, vs: !cfg.net && cfg.mode !== 'orbit' && cfg.mode !== 'practice', killedBy: null, netDeath: 0, net: !!cfg.net, host: !cfg.net || cfg.host, stats: null, mapDirty: true, cfg });
+  Object.assign(G, { ot: 0, hitMk: null, orbT: null, mut: !cfg.net && cfg.mut && cfg.mode !== 'practice' && cfg.mode !== 'raid' ? cfg.mut : null, tip: cfg.tip != null ? cfg.tip : -1, tipT: 0, tele: [], metW: null, mid: Math.random(), boss: null, on: true, mode: cfg.mode, ents: [], projs: [], areas: [], picks: [], twalls: [], feed: [], t: 0, score: [0, 0], prog: [0, 0], over: false, result: null, shake: 0, cd: 3.2, coreT: 3, hold: null, ring: null, uid: 1, myKillFlash: 0, dmgFlash: 0, hitstop: 0, slowT: 0, pops: [], streak: 0, lastKo: -99, vs: !cfg.net && cfg.mode !== 'orbit' && cfg.mode !== 'practice', killedBy: null, netDeath: 0, net: !!cfg.net, host: !cfg.net || cfg.host, stats: null, mapDirty: true, cfg });
   PARTS.length = 0;
   const mode = cfg.mode; const md = MODES[mode];
   const seed = cfg.seed != null ? cfg.seed : (cfg.mapIdx || 0) + 1 + Object.keys(MODES).indexOf(mode) * 10;
@@ -121,9 +121,14 @@ function updMode(dt) {
     G.score = [a, b];
     if (G.time <= 0) return endMatch(a > b ? 0 : b > a ? 1 : -1);
   } else if (G.mode === 'skirmish') {
+    if (G.ot && G.score[0] !== G.score[1]) return endMatch(G.score[0] > G.score[1] ? 0 : 1);
+    if (G.time <= 0 && !G.net && !G.ot && G.score[0] === G.score[1]) { G.ot = 1; G.time = 30; (G.pops = G.pops || []).push({ txt: 'OVERTIME · NEXT TAKEDOWN WINS', c: '#ff8a2a', t: 0, life: 2.4, size: 40 }); AU.play('go'); G.shake = Math.max(G.shake || 0, 8); }
     if (G.score[0] >= SKIRM_GOAL || G.score[1] >= SKIRM_GOAL) return endMatch(G.score[0] > G.score[1] ? 0 : 1);
     if (G.time <= 0) return endMatch(G.score[0] > G.score[1] ? 0 : G.score[1] > G.score[0] ? 1 : -1);
   } else if (G.mode === 'hunt') {
+    // overtime: a tied bot match gets 30 more seconds and the next takedown wins it
+    if (G.ot && G.score[0] !== G.score[1]) return endMatch(G.score[0] > G.score[1] ? 0 : 1);
+    if (G.time <= 0 && !G.net && !G.ot && G.score[0] === G.score[1]) { G.ot = 1; G.time = 30; (G.pops = G.pops || []).push({ txt: 'OVERTIME · NEXT TAKEDOWN WINS', c: '#ff8a2a', t: 0, life: 2.4, size: 40 }); AU.play('go'); G.shake = Math.max(G.shake || 0, 8); }
     if (G.time <= 0) return endMatch(G.score[0] > G.score[1] ? 0 : G.score[1] > G.score[0] ? 1 : -1);
   } else if (G.mode === 'uplink') {
     const inZ = [0, 0]; for (const e of G.ents) if (e.type === 'b' && e.alive && !e.decoy && Math.hypot(e.x - cx, e.y - cy) < 2.4 * T) inZ[e.team]++;

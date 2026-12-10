@@ -92,6 +92,8 @@ A neon sci-fi arena brawler, 3v3 and battle royale, playable in the browser. It'
 - **Power orbs:** in bot matches (Star Hunt, Core Rush, Uplink, Starfall Skirmish) a glowing orb drops near the middle every ~13 s: Repair (+45% health), Super Charge (+50% super), Hyperspeed or Damage Up (5 s). Bots go for them too.
 - **Results breakdown:** animated damage bars for every pilot plus Most damage / Most takedowns / Most supers badges.
 - **Eliminated-by card:** while respawning you see who got you, their pilot and how much health they had left.
+- **Hit markers:** an X pops on your crosshair when damage lands; gold on crits, red on takedowns.
+- **Final seconds + overtime:** the last five seconds count down in huge numbers, and a tied Star Hunt or Starfall Skirmish bot match goes to 30 s of overtime where the next takedown wins.
 - **Settings:** graphics quality (Auto, Low, Medium or High), screen shake, damage numbers, weather and an FPS counter.
 - **Presentation:** VS intros, KO-streak popups, hit-stop and slow-mo finishers, Super cast banners with camera punch, spawn beams, KO ghosts, level-up celebrations, a synthwave music sequencer and WebAudio SFX. Plays on desktop and touch.
 

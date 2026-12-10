@@ -5741,7 +5741,7 @@ function hurt(t, amt, src, o = {}) {
   t.flashT = 0.1; t.revealT = Math.max(t.revealT || 0, 0.8);
   const mine = (src && src.local) || t.local;
   if (d > 0 && (mine || !G.net)) dmgText(t.x, t.y - 70, Math.round(d), t.local ? '#ff3d6e' : o.crit ? '#ffd23a' : '#ffffff', o.crit || d > 1500, o.crit ? null : t.id);
-  if (src && src.local) { AU.play('hit', 1, 0.8); if (o.crit) AU.play('crit'); }
+  if (src && src.local) { AU.play('hit', 1, 0.8); if (o.crit) AU.play('crit'); G.hitMk = { t: 0, crit: !!o.crit, big: d > 900 }; }
   if (d > 0 && (mine || Math.random() < 0.4)) for (let i = 0; i < (o.crit ? 4 : 2); i++) { const a = rnd(0, TAU), v = rnd(120, 260); addP({ k: 'hstar', x: t.x + rnd(-10, 10), y: t.y - 40 + rnd(-14, 14), vx: Math.cos(a) * v, vy: Math.sin(a) * v - 60, life: rnd(0.3, 0.5), c: o.crit ? '#ffd23a' : '#ffffff', s: rnd(6, 10) * (o.crit ? 1.4 : 1), drag: 5, rot: rnd(0, 3) }); }
   if (t.local && d > 0) { AU.play('hurt'); G.shake = Math.max(G.shake, Math.min(12, 3 + d / 300)); G.dmgFlash = 0.35; }
   // super / overdrive charge for attacker that this machine controls
@@ -5781,7 +5781,7 @@ function kill(t, src) {
   t.spree = 0;
   if (killer && killer !== t) {
     killer.kills++; killer.spree = (killer.spree || 0) + 1;
-    if (killer.local) { AU.play('kill'); G.myKillFlash = 1; G.impact = 1; ring(t.x, t.y, '#ffd23a', 220, 0.55, 12); ring(t.x, t.y, '#ffffff', 140, 0.4, 6); R3.flash && R3.flash(t.x, t.y, '#ffd23a', 220, 1.4); koPopup(); G.hitstop = 0.09; G.zoomP = Math.max(G.zoomP || 0, 0.07); }
+    if (killer.local) { AU.play('kill'); G.myKillFlash = 1; G.myKoT = G.t; G.hitMk = { t: 0, big: true }; G.impact = 1; ring(t.x, t.y, '#ffd23a', 220, 0.55, 12); ring(t.x, t.y, '#ffffff', 140, 0.4, 6); R3.flash && R3.flash(t.x, t.y, '#ffd23a', 220, 1.4); koPopup(); G.hitstop = 0.09; G.zoomP = Math.max(G.zoomP || 0, 0.07); }
     else if (killer.bot && Math.random() < 0.3) quickChat(killer, [0, 3, 5][Math.random() * 3 | 0]);
     pushFeed(killer, t);
   } else pushFeed(null, t);
@@ -6578,7 +6578,7 @@ function botSkill(glory, diff) { return clamp(0.35 + glory / 900 + (diff || 0) *
 
 function startMatch(cfg) {
   // cfg: {mode, mapIdx, def, lvl, skin, lo, name, glory, net:{...} }
-  Object.assign(G, { orbT: null, mut: !cfg.net && cfg.mut && cfg.mode !== 'practice' && cfg.mode !== 'raid' ? cfg.mut : null, tip: cfg.tip != null ? cfg.tip : -1, tipT: 0, tele: [], metW: null, mid: Math.random(), boss: null, on: true, mode: cfg.mode, ents: [], projs: [], areas: [], picks: [], twalls: [], feed: [], t: 0, score: [0, 0], prog: [0, 0], over: false, result: null, shake: 0, cd: 3.2, coreT: 3, hold: null, ring: null, uid: 1, myKillFlash: 0, dmgFlash: 0, hitstop: 0, slowT: 0, pops: [], streak: 0, lastKo: -99, vs: !cfg.net && cfg.mode !== 'orbit' && cfg.mode !== 'practice', killedBy: null, netDeath: 0, net: !!cfg.net, host: !cfg.net || cfg.host, stats: null, mapDirty: true, cfg });
+  Object.assign(G, { ot: 0, hitMk: null, orbT: null, mut: !cfg.net && cfg.mut && cfg.mode !== 'practice' && cfg.mode !== 'raid' ? cfg.mut : null, tip: cfg.tip != null ? cfg.tip : -1, tipT: 0, tele: [], metW: null, mid: Math.random(), boss: null, on: true, mode: cfg.mode, ents: [], projs: [], areas: [], picks: [], twalls: [], feed: [], t: 0, score: [0, 0], prog: [0, 0], over: false, result: null, shake: 0, cd: 3.2, coreT: 3, hold: null, ring: null, uid: 1, myKillFlash: 0, dmgFlash: 0, hitstop: 0, slowT: 0, pops: [], streak: 0, lastKo: -99, vs: !cfg.net && cfg.mode !== 'orbit' && cfg.mode !== 'practice', killedBy: null, netDeath: 0, net: !!cfg.net, host: !cfg.net || cfg.host, stats: null, mapDirty: true, cfg });
   PARTS.length = 0;
   const mode = cfg.mode; const md = MODES[mode];
   const seed = cfg.seed != null ? cfg.seed : (cfg.mapIdx || 0) + 1 + Object.keys(MODES).indexOf(mode) * 10;
@@ -6679,9 +6679,14 @@ function updMode(dt) {
     G.score = [a, b];
     if (G.time <= 0) return endMatch(a > b ? 0 : b > a ? 1 : -1);
   } else if (G.mode === 'skirmish') {
+    if (G.ot && G.score[0] !== G.score[1]) return endMatch(G.score[0] > G.score[1] ? 0 : 1);
+    if (G.time <= 0 && !G.net && !G.ot && G.score[0] === G.score[1]) { G.ot = 1; G.time = 30; (G.pops = G.pops || []).push({ txt: 'OVERTIME · NEXT TAKEDOWN WINS', c: '#ff8a2a', t: 0, life: 2.4, size: 40 }); AU.play('go'); G.shake = Math.max(G.shake || 0, 8); }
     if (G.score[0] >= SKIRM_GOAL || G.score[1] >= SKIRM_GOAL) return endMatch(G.score[0] > G.score[1] ? 0 : 1);
     if (G.time <= 0) return endMatch(G.score[0] > G.score[1] ? 0 : G.score[1] > G.score[0] ? 1 : -1);
   } else if (G.mode === 'hunt') {
+    // overtime: a tied bot match gets 30 more seconds and the next takedown wins it
+    if (G.ot && G.score[0] !== G.score[1]) return endMatch(G.score[0] > G.score[1] ? 0 : 1);
+    if (G.time <= 0 && !G.net && !G.ot && G.score[0] === G.score[1]) { G.ot = 1; G.time = 30; (G.pops = G.pops || []).push({ txt: 'OVERTIME · NEXT TAKEDOWN WINS', c: '#ff8a2a', t: 0, life: 2.4, size: 40 }); AU.play('go'); G.shake = Math.max(G.shake || 0, 8); }
     if (G.time <= 0) return endMatch(G.score[0] > G.score[1] ? 0 : G.score[1] > G.score[0] ? 1 : -1);
   } else if (G.mode === 'uplink') {
     const inZ = [0, 0]; for (const e of G.ents) if (e.type === 'b' && e.alive && !e.decoy && Math.hypot(e.x - cx, e.y - cy) < 2.4 * T) inZ[e.team]++;
@@ -7670,6 +7675,11 @@ function drawHUD(g, dt) {
     g.font = '500 15px "Baloo 2"'; g.fillStyle = 'rgba(255,255,255,0.75)'; g.fillText(MODES[G.mode].d, VW / 2, VH * 0.42 + 108);
   } else if (G.t - G.goT < 0.9) { const f = (G.t - G.goT) / 0.9; g.save(); g.globalAlpha = 1 - Math.max(0, f - 0.6) / 0.4; g.translate(VW / 2, VH * 0.42); g.rotate(-0.06); g.scale(f < 0.15 ? 2.4 - f / 0.15 * 1.4 : 1, f < 0.15 ? 2.4 - f / 0.15 * 1.4 : 1); otext(g, 'FIGHT!', 0, 0, 110, '#ffd23a', 16); g.restore(); }
   drawPops(g, dt);
+  // last five seconds: huge ghosted numbers that punch in each second; OVERTIME tag under the timer
+  if (!G.over && G.cd <= 0 && G.mode !== 'practice' && G.mode !== 'orbit' && G.mode !== 'raid' && G.time > 0 && G.time <= 5) {
+    const s = Math.ceil(G.time), fr = 1 - (G.time - Math.floor(G.time)), sc = 1.5 - Math.min(1, fr * 5) * 0.5;
+    g.save(); g.globalAlpha = 0.55 * (1 - Math.max(0, fr - 0.7) / 0.3); g.translate(VW / 2, VH * 0.21); g.scale(sc, sc); otext(g, String(s), 0, 0, 100, G.ot ? '#ff8a2a' : '#ff3d6e', 14); g.restore(); }
+  if (G.ot && !G.over) { g.save(); g.globalAlpha = 0.75 + 0.25 * Math.sin(G.t * 8); otext(g, 'OVERTIME', VW / 2, 98, 18, '#ff8a2a', 5); g.restore(); }
   // mutator ribbon through the countdown and just after FIGHT
   if (G.mut && !G.over && (G.cd > 0 || G.t - (G.goT || 0) < 2.5)) { const mt = MUTATORS.find(m => m.id === G.mut); if (mt) {
     const a = G.cd > 0 ? 1 : Math.max(0, 1 - (G.t - G.goT - 1.8) / 0.7), y = VH * 0.85, w = Math.min(VW - 40, 440), pul = 0.5 + 0.5 * Math.sin(G.t * 6);
@@ -7729,6 +7739,11 @@ function drawCross(g, dt) {
     g.beginPath(); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { g.moveTo(x + dx * (r + 4), y + dy * (r + 4)); g.lineTo(x + dx * (r + 9), y + dy * (r + 9)); } g.stroke();
     g.fillStyle = g.strokeStyle; g.beginPath(); g.arc(x, y, pass ? 2 : 3.4, 0, TAU); g.fill();
   }
+  // hit marker: a quick X that pops when your damage lands (gold on crits, red on takedowns)
+  const hm = G.hitMk; if (hm && hm.t < 0.28) { hm.t += dt; const f = hm.t / 0.28, kill = G.t - (G.myKoT || -9) < 0.3, s = (kill ? 15 : 10) + f * 6 + (hm.big ? 3 : 0);
+    const hc = kill ? '#ff3d6e' : hm.crit ? '#ffd23a' : '#ffffff';
+    for (let pass = 0; pass < 2; pass++) { g.globalAlpha = 1 - f * f; g.strokeStyle = pass ? hc : 'rgba(10,4,30,0.8)'; g.lineWidth = (pass ? 2.6 : 5) + (kill ? 1 : 0); g.beginPath();
+      for (const [dx, dy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { g.moveTo(x + dx * (s - 6), y + dy * (s - 6)); g.lineTo(x + dx * s, y + dy * s); } g.stroke(); } }
   g.restore();
 }
 // ---------- HUD widgets ----------
