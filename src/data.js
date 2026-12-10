@@ -202,6 +202,15 @@ const BOT_DIFF = [
   { n: 'Tough', v: 2, f: 1.15, t: 'Sharper aim and teamwork. +15% Flux.' },
   { n: 'Brutal', v: 4, f: 1.3, t: 'Near-perfect bots. +30% Flux.' },
 ];
+// cosmetic trails: streak behind your pilot while moving
+const TRAILS = {
+  comet: { n: 'Comet', c: ['#30f0ff', '#bff8ff'], tex: 0, cur: 'flux', cost: 900, css: 'linear-gradient(90deg,#30f0ff00,#30f0ff,#fff)' },
+  ember: { n: 'Ember', c: ['#ff7a2a', '#ffd23a'], tex: 4, cur: 'flux', cost: 1400, css: 'linear-gradient(90deg,#ff3d0000,#ff7a2a,#ffd23a)' },
+  stardust: { n: 'Stardust', c: ['#ffd23a', '#ffffff'], tex: 11, cur: 'prisms', cost: 40, css: 'radial-gradient(circle at 30% 50%,#fff 0 2px,transparent 3px),radial-gradient(circle at 70% 40%,#ffd23a 0 2px,transparent 3px),linear-gradient(90deg,#ffd23a00,#ffd23a88)' },
+  sakura: { n: 'Sakura', c: ['#ff9ad8', '#ffe0f4'], tex: 4, cur: 'prisms', cost: 50, css: 'linear-gradient(90deg,#ff9ad800,#ff9ad8,#ffe0f4)' },
+  void: { n: 'Void Rift', c: ['#8a3aff', '#ff3df2'], tex: 0, cur: 'prisms', cost: 70, css: 'linear-gradient(90deg,#2a005000,#8a3aff,#ff3df2)' },
+  rainbow: { n: 'Prismatic', c: ['#ff3d6e', '#ff8a2a', '#ffd23a', '#4dff9a', '#30f0ff', '#8a7aff', '#ff3df2'], tex: 0, cur: 'prisms', cost: 120, css: 'linear-gradient(90deg,#ff3d6e,#ffd23a,#4dff9a,#30f0ff,#8a7aff,#ff3df2)' },
+};
 // Power orbs: mid-match pickups in offline team modes
 const ORBS = {
   heal: { n: 'REPAIR', c: '#4dff9a' }, sup: { n: 'SUPER CHARGE', c: '#ffd23a' },

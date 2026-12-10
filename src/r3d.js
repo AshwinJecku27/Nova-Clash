@@ -928,6 +928,14 @@ R3.syncEnts = function (dt) {
       // jump-pad flight leaves a glowing comet tail
       { const lt = v.lt || (v.lt = []); if (e.leap && e.leap.pad && e.alive) { lt.unshift([e.x / T, 0.9 + (e.z || 0) / T, e.y / T]); if (lt.length > 14) lt.pop(); } else if (lt.length) lt.pop();
         for (let i = 0; i < lt.length; i++) { const f = 1 - i / 14, q = lt[i]; R3.sa.add(q[0], q[1], q[2], 1.1 * f, 1.1 * f, 0, i % 2 ? '#30f0ff' : v.pal.c2, 1.6, f * 0.75, 0); if (i % 3 === 0) R3.sa.add(q[0], q[1], q[2], 0.35 * f, 0.35 * f, t * 4 + i, '#ffffff', 2, f, 11); } }
+      // cosmetic trail: a ribbon of glow that streams behind a moving pilot
+      if (e.trail && TRAILS[e.trail]) { const TR = TRAILS[e.trail], tt = v.tt || (v.tt = []), hz = (e.z || 0) / T;
+        if (e.alive && (!tt.length || Math.hypot(e.x / T - tt[0][0], e.y / T - tt[0][2]) > 0.18)) { tt.unshift([e.x / T, 0.35 + hz, e.y / T, t]); if (tt.length > 18) tt.pop(); } else if (tt.length && (!e.alive || t - tt[0][3] > 0.05)) tt.pop();
+        for (let i = 0; i < tt.length; i++) { const f = 1 - i / 18, q = tt[i], col = TR.c[(i + Math.floor(t * 8)) % TR.c.length], w = (TR.tex === 11 ? 0.45 : 1.05) * (0.35 + f * 0.65);
+          if (i) { const p0 = tt[i - 1]; R3.sn.add((q[0] + p0[0]) / 2, (q[1] + p0[1]) / 2, (q[2] + p0[2]) / 2, w * 0.9, w * 0.9, t * 2 + i + 0.5, col, 1, f * 0.8, TR.tex === 11 ? 0 : TR.tex); }
+          R3.sn.add(q[0], q[1] + (TR.tex === 4 ? (1 - f) * 0.4 : 0), q[2], w, w, t * 2 + i, col, 1, f, TR.tex);
+          R3.sn.add(q[0], q[1] + 0.02, q[2], w * 0.4, w * 0.4, 0, '#ffffff', 1, f * 0.7, 0);
+          if (i % 2 === 0) R3.sa.add(q[0], q[1], q[2], w * 1.8, w * 1.8, 0, TR.c[0], 1, f * 0.4, 0); } }
       // on a spree: a crown of flame that grows with every takedown (pink-hot from 4)
       if ((e.spree || 0) >= 2 && e.alive) { const lv = Math.min(3, e.spree - 1), n = 5 + lv * 3, hz = (e.z || 0) / T, fc = lv >= 3 ? '#ff3df2' : '#ff7a2a';
         for (let i = 0; i < n; i++) { const ph = (t * 1.5 + i / n) % 1, an = i * 2.4 + t * 0.8, k = 0.8 + lv * 0.15;

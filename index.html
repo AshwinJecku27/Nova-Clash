@@ -604,6 +604,13 @@ body.showfps #fps{display:block}
 .ntrack i{width:9px;height:9px;border-radius:50%;background:var(--c);box-shadow:0 0 10px var(--c)}
 @keyframes newsRoll{to{transform:translateX(-50%)}}
 @media (max-width:1050px){.news{display:none}}
+/* shop: trails */
+.shead{margin:26px 0 12px;font:24px var(--lab)}.shead .mut{font:700 14px "Baloo 2";margin-left:8px}
+.tsw{display:block;width:150px;height:46px;border-radius:24px;position:relative;overflow:hidden;background:#0a0420;box-shadow:inset 0 0 0 2px #ffffff18}
+.tsw i{position:absolute;inset:14px 10px;border-radius:12px;background:var(--g);filter:drop-shadow(0 0 8px #fff8);animation:tswRun 1.6s ease-in-out infinite}
+.tsw::after{content:'';position:absolute;right:10px;top:50%;width:18px;height:18px;margin-top:-9px;border-radius:50%;background:#fff;box-shadow:0 0 12px #fff}
+@keyframes tswRun{0%{transform:translateX(-30%);opacity:.6}50%{transform:translateX(0);opacity:1}100%{transform:translateX(-30%);opacity:.6}}
+.offer.trailo.on{box-shadow:0 0 0 3px #4dff9a,0 0 22px #4dff9a66}
 </style></head><body>
 <div id="boot"><div class="bplan"><i></i><b></b></div><div class="blogo">NOVA<span>CLASH</span></div><div class="bbar"><i></i></div><div class="btip">Warming up the arena…</div></div>
 <canvas id="cv"></canvas><div id="ui"></div>
@@ -4810,6 +4817,15 @@ const BOT_DIFF = [
   { n: 'Tough', v: 2, f: 1.15, t: 'Sharper aim and teamwork. +15% Flux.' },
   { n: 'Brutal', v: 4, f: 1.3, t: 'Near-perfect bots. +30% Flux.' },
 ];
+// cosmetic trails: streak behind your pilot while moving
+const TRAILS = {
+  comet: { n: 'Comet', c: ['#30f0ff', '#bff8ff'], tex: 0, cur: 'flux', cost: 900, css: 'linear-gradient(90deg,#30f0ff00,#30f0ff,#fff)' },
+  ember: { n: 'Ember', c: ['#ff7a2a', '#ffd23a'], tex: 4, cur: 'flux', cost: 1400, css: 'linear-gradient(90deg,#ff3d0000,#ff7a2a,#ffd23a)' },
+  stardust: { n: 'Stardust', c: ['#ffd23a', '#ffffff'], tex: 11, cur: 'prisms', cost: 40, css: 'radial-gradient(circle at 30% 50%,#fff 0 2px,transparent 3px),radial-gradient(circle at 70% 40%,#ffd23a 0 2px,transparent 3px),linear-gradient(90deg,#ffd23a00,#ffd23a88)' },
+  sakura: { n: 'Sakura', c: ['#ff9ad8', '#ffe0f4'], tex: 4, cur: 'prisms', cost: 50, css: 'linear-gradient(90deg,#ff9ad800,#ff9ad8,#ffe0f4)' },
+  void: { n: 'Void Rift', c: ['#8a3aff', '#ff3df2'], tex: 0, cur: 'prisms', cost: 70, css: 'linear-gradient(90deg,#2a005000,#8a3aff,#ff3df2)' },
+  rainbow: { n: 'Prismatic', c: ['#ff3d6e', '#ff8a2a', '#ffd23a', '#4dff9a', '#30f0ff', '#8a7aff', '#ff3df2'], tex: 0, cur: 'prisms', cost: 120, css: 'linear-gradient(90deg,#ff3d6e,#ffd23a,#4dff9a,#30f0ff,#8a7aff,#ff3df2)' },
+};
 // Power orbs: mid-match pickups in offline team modes
 const ORBS = {
   heal: { n: 'REPAIR', c: '#4dff9a' }, sup: { n: 'SUPER CHARGE', c: '#ffd23a' },
@@ -6672,6 +6688,8 @@ function startMatch(cfg) {
     G.ents.push(mkBot(0, sp[0][0], 0), mkBot(0, sp[0][2], 1));
     for (let i = 0; i < 3; i++) G.ents.push(mkBot(1, sp[1][i], 2 + i));
   }
+  if (G.me && !cfg.net) G.me.trail = SAVE.d.trail || null;
+  if (!cfg.net) { const tk = Object.keys(TRAILS); for (const e of G.ents) if (e.bot && e.type === 'b' && Math.random() < 0.2) e.trail = tk[(Math.random() * tk.length) | 0]; }
   if (G.vs) G.cd = 5.4;
   { const R = mulberry(seed * 5 + 3), W = G.map.W * T, H = G.map.H * T; G.rocks = [];
     for (let i = 0; i < 34; i++) { const side = i % 4, r = 18 + R() * 50, o = 110 + R() * 380; const x = side === 0 ? -o : side === 1 ? W + o : R() * W, y = side === 2 ? -o : side === 3 ? H + o + 60 : R() * H;
@@ -9076,6 +9094,14 @@ R3.syncEnts = function (dt) {
       // jump-pad flight leaves a glowing comet tail
       { const lt = v.lt || (v.lt = []); if (e.leap && e.leap.pad && e.alive) { lt.unshift([e.x / T, 0.9 + (e.z || 0) / T, e.y / T]); if (lt.length > 14) lt.pop(); } else if (lt.length) lt.pop();
         for (let i = 0; i < lt.length; i++) { const f = 1 - i / 14, q = lt[i]; R3.sa.add(q[0], q[1], q[2], 1.1 * f, 1.1 * f, 0, i % 2 ? '#30f0ff' : v.pal.c2, 1.6, f * 0.75, 0); if (i % 3 === 0) R3.sa.add(q[0], q[1], q[2], 0.35 * f, 0.35 * f, t * 4 + i, '#ffffff', 2, f, 11); } }
+      // cosmetic trail: a ribbon of glow that streams behind a moving pilot
+      if (e.trail && TRAILS[e.trail]) { const TR = TRAILS[e.trail], tt = v.tt || (v.tt = []), hz = (e.z || 0) / T;
+        if (e.alive && (!tt.length || Math.hypot(e.x / T - tt[0][0], e.y / T - tt[0][2]) > 0.18)) { tt.unshift([e.x / T, 0.35 + hz, e.y / T, t]); if (tt.length > 18) tt.pop(); } else if (tt.length && (!e.alive || t - tt[0][3] > 0.05)) tt.pop();
+        for (let i = 0; i < tt.length; i++) { const f = 1 - i / 18, q = tt[i], col = TR.c[(i + Math.floor(t * 8)) % TR.c.length], w = (TR.tex === 11 ? 0.45 : 1.05) * (0.35 + f * 0.65);
+          if (i) { const p0 = tt[i - 1]; R3.sn.add((q[0] + p0[0]) / 2, (q[1] + p0[1]) / 2, (q[2] + p0[2]) / 2, w * 0.9, w * 0.9, t * 2 + i + 0.5, col, 1, f * 0.8, TR.tex === 11 ? 0 : TR.tex); }
+          R3.sn.add(q[0], q[1] + (TR.tex === 4 ? (1 - f) * 0.4 : 0), q[2], w, w, t * 2 + i, col, 1, f, TR.tex);
+          R3.sn.add(q[0], q[1] + 0.02, q[2], w * 0.4, w * 0.4, 0, '#ffffff', 1, f * 0.7, 0);
+          if (i % 2 === 0) R3.sa.add(q[0], q[1], q[2], w * 1.8, w * 1.8, 0, TR.c[0], 1, f * 0.4, 0); } }
       // on a spree: a crown of flame that grows with every takedown (pink-hot from 4)
       if ((e.spree || 0) >= 2 && e.alive) { const lv = Math.min(3, e.spree - 1), n = 5 + lv * 3, hz = (e.z || 0) / T, fc = lv >= 3 ? '#ff3df2' : '#ff7a2a';
         for (let i = 0; i < n; i++) { const ph = (t * 1.5 + i / n) % 1, an = i * 2.4 + t * 0.8, k = 0.8 + lv * 0.15;
@@ -10593,6 +10619,10 @@ const UI = {
       case 'rejoin': if (NET.lastArena && NET.status === 'online') this.joinOnline(NET.lastArena); else this.online(); break;
       case 'shop': this.shop(); break;
       case 'buy': this.buyShop(+v); break;
+      case 'trail': { const tr = TRAILS[v]; if (!tr) break; s.trails = s.trails || [];
+        if (!s.trails.includes(v)) { if ((s[tr.cur] || 0) < tr.cost) { this.deny('Not enough ' + (tr.cur === 'prisms' ? 'Prisms' : 'Flux')); break; } s[tr.cur] -= tr.cost; s.trails.push(v); s.trail = v; AU.play('coin'); AU.play('reveal', 3); this.toast(`${tr.n} trail unlocked and equipped`); }
+        else { s.trail = s.trail === v ? null : v; AU.play('click'); }
+        SAVE.save(); this.shop(); break; }
       case 'path': this.path(); break;
       case 'claimF': case 'claimP': this.claimPath(a, +v); break;
       case 'unlockPrem': if (s.prisms >= 150) { s.prisms -= 150; s.prem = 1; SAVE.save(); AU.play('reveal', 4); this.path(); } else this.deny('Need 150 Prisms'); break;
@@ -11027,10 +11057,13 @@ const UI = {
   shop() {
     const s = SAVE.d, items = this.shopItems();
     this.set(`${this.bar()}<div class="page"><div class="phead"><button class="btn ghost sm" data-a="home">← Back</button><h1>Shop <span class="mut">refreshes daily</span></h1></div>
-      <div class="shop">${items.map((it, i) => { const bought = s.shopBought.includes(i); const ownSkin = it.k === 'skin' && SAVE.pilot(it.b).skins.includes(it.sk);
+      ${''}<div class="shop">${items.map((it, i) => { const bought = s.shopBought.includes(i); const ownSkin = it.k === 'skin' && SAVE.pilot(it.b).skins.includes(it.sk);
         return `<button class="offer pan pop tilt ${bought || ownSkin ? 'sold' : ''} ${it.cur === 'free' ? 'free' : ''}" style="--i:${i}" data-a="buy" data-v="${i}" ${bought || ownSkin ? 'disabled' : ''}>
         <div class="oi">${it.k === 'skin' ? `<canvas data-p="${it.b}" data-s="${it.sk}" width="110" height="110"></canvas>` : `<span class="bigico">${ico(it.k === 'gift' ? 'gift' : it.k === 'pod' ? 'pod' : it.k)}</span>`}</div>
-        <b>${esc(it.n)}</b><p>${it.d}</p><span class="price">${bought || ownSkin ? 'Claimed' : it.cur === 'free' ? 'Free' : ico(it.cur) + it.cost}</span></button>`; }).join('')}</div></div>`, 'shop');
+        <b>${esc(it.n)}</b><p>${it.d}</p><span class="price">${bought || ownSkin ? 'Claimed' : it.cur === 'free' ? 'Free' : ico(it.cur) + it.cost}</span></button>`; }).join('')}</div>
+      <h2 class="shead">Trails <span class="mut">streak behind your pilot while you move</span></h2>
+      <div class="shop trails">${Object.entries(TRAILS).map(([k, tr], i) => { const own = (s.trails || []).includes(k), on = s.trail === k;
+        return `<button class="offer pan pop tilt trailo ${on ? 'on' : ''}" style="--i:${i}" data-a="trail" data-v="${k}"><div class="oi"><span class="tsw" style="--g:${tr.css}"><i></i></span></div><b>${tr.n}</b><p>${own ? (on ? 'Equipped. Tap to take it off.' : 'Owned. Tap to equip.') : 'Cosmetic trail'}</p><span class="price">${on ? 'Equipped' : own ? 'Equip' : ico(tr.cur) + tr.cost}</span></button>`; }).join('')}</div></div>`, 'shop');
   },
   buyShop(i) {
     const s = SAVE.d, it = this.shopItems()[i]; if (!it || s.shopBought.includes(i)) return;

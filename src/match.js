@@ -73,6 +73,8 @@ function startMatch(cfg) {
     G.ents.push(mkBot(0, sp[0][0], 0), mkBot(0, sp[0][2], 1));
     for (let i = 0; i < 3; i++) G.ents.push(mkBot(1, sp[1][i], 2 + i));
   }
+  if (G.me && !cfg.net) G.me.trail = SAVE.d.trail || null;
+  if (!cfg.net) { const tk = Object.keys(TRAILS); for (const e of G.ents) if (e.bot && e.type === 'b' && Math.random() < 0.2) e.trail = tk[(Math.random() * tk.length) | 0]; }
   if (G.vs) G.cd = 5.4;
   { const R = mulberry(seed * 5 + 3), W = G.map.W * T, H = G.map.H * T; G.rocks = [];
     for (let i = 0; i < 34; i++) { const side = i % 4, r = 18 + R() * 50, o = 110 + R() * 380; const x = side === 0 ? -o : side === 1 ? W + o : R() * W, y = side === 2 ? -o : side === 3 ? H + o + 60 : R() * H;
