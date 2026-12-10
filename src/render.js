@@ -506,10 +506,14 @@ function drawHUD(g, dt) {
   g.textBaseline = 'middle';
   G.feed.forEach((f, i) => {
     f.t -= dt / Math.max(1, G.feed.length); if (f.t <= 0 || i > 3) return; const a = Math.min(1, f.t), slide = Math.max(0, 1 - (4.2 - f.t) * 6);
-    const y = 26 + i * 30, x = VW - 16 + slide * 60; g.globalAlpha = a; g.font = '800 13px "Russo One"'; g.textAlign = 'right';
-    const vw = g.measureText(f.v).width, kw = g.measureText(f.k).width, w = vw + kw + 50;
-    glass(g, x - w, y - 13, w, 26, 9, f.kc); g.fillStyle = f.vc; g.fillText(f.v, x - 10, y + 1);
-    g.fillStyle = '#ffffff'; g.font = '900 12px "Russo One"'; g.fillText('✦', x - vw - 18, y + 1); g.font = '800 13px "Russo One"'; g.fillStyle = f.kc; g.fillText(f.k, x - vw - 32, y + 1); g.globalAlpha = 1;
+    // [killer face] killer ✦ victim [victim face, greyed]; your own takedowns and KOs get a gold rim
+    const y = 28 + i * 34, x = VW - 16 + slide * 60, R = 12; g.globalAlpha = a; g.font = '800 13px "Russo One"'; g.textAlign = 'right';
+    const vw = g.measureText(f.v).width, kw = g.measureText(f.k).width, w = vw + kw + 50 + R * 4 + 8;
+    glass(g, x - w, y - 15, w, 30, 11, f.me ? '#ffd23a' : f.kc);
+    const face = (d, sk, cx, grey) => { g.save(); g.beginPath(); g.arc(cx, y, R, 0, TAU); g.fillStyle = '#140a30'; g.fill(); g.clip(); if (d) { if (grey) g.filter = 'grayscale(1) brightness(.75)'; g.drawImage(figSnap(d, sk), cx - R * 1.45, y - R * 1.25, R * 2.9, R * 2.9); g.filter = 'none'; } g.restore(); g.lineWidth = 2; g.strokeStyle = 'rgba(255,255,255,0.5)'; g.beginPath(); g.arc(cx, y, R, 0, TAU); g.stroke(); };
+    face(f.vd, f.vs, x - 8 - R, true); g.fillStyle = f.vc; g.fillText(f.v, x - 16 - R * 2, y + 1);
+    g.fillStyle = '#ffffff'; g.font = '900 12px "Russo One"'; g.fillText('✦', x - vw - 24 - R * 2, y + 1); g.font = '800 13px "Russo One"'; g.fillStyle = f.kc; g.fillText(f.k, x - vw - 38 - R * 2, y + 1);
+    face(f.kd, f.ks, x - vw - kw - 46 - R * 3, false); g.globalAlpha = 1;
   });
   G.feed = G.feed.filter(f => f.t > 0);
   g.textBaseline = 'alphabetic';

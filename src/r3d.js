@@ -793,6 +793,7 @@ R3.syncEnts = function (dt) {
       const P = v.P, yaw = -e.aim; let dy = Math.atan2(Math.sin(yaw - P.root.rotation.y), Math.cos(yaw - P.root.rotation.y)); P.root.rotation.y += dy * (1 - Math.exp(-dt * (e.local ? 24 : 16)));
       const ca = Math.cos(e.aim), sa = Math.sin(e.aim), vf = (e.vx || 0) * ca + (e.vy || 0) * sa, vs = -(e.vx || 0) * sa + (e.vy || 0) * ca;
       const an = v.an || (v.an = { a: 9, s: 9 }); an.a = G.t - (e.atkT != null ? e.atkT : -9); an.s = G.t - (e.supT != null ? e.supT : -9); if (e.chat) { an.em = e.chat.i; an.et = G.t - e.chat.t; } else an.em = null;
+      if (e.alive && e.hp < e.maxHp * 0.3 && Math.random() < dt * 7) addP({ k: 'smoke', x: e.x + rnd(-10, 10), y: e.y - 50 - (e.z || 0), vx: rnd(-20, 20), vy: rnd(-70, -40), life: rnd(0.6, 1), c: '#3a3050', s: rnd(9, 14) }); // battle damage
       const stepped = animPilot(P, t + (e.idn || (e.idn = Math.random() * 10)), e.alive ? e.mv : 0, e.fire || 0, Math.max(0, e.flashT || 0) * 6, vf, vs, v.st, an);
       if (stepped && e.alive && !e.z) { const hv = P.bk === 'heavy'; for (let i = 0; i < (hv ? 3 : 1); i++) addP({ k: 'puff', x: e.x + rnd(-14, 14), y: e.y + rnd(-2, 6), vx: rnd(-40, 40), vy: rnd(-30, -5), life: hv ? 0.5 : 0.35, c: v.pal.c1, s: hv ? rnd(7, 10) : rnd(4, 6) }); if (hv && e.local) G.shake = Math.max(G.shake, 0.6); }
       if (an.s < 0.6 && e.alive) { const k = 1 - an.s / 0.6; R3.sa.add(e.x / T, 1, e.y / T, 3.2 * (1.2 - k * 0.5), 3.2 * (1.2 - k * 0.5), 0, v.pal.c2, 1.4, k * 0.7, 0); R3.sa.add(e.x / T, 0.06, e.y / T, 3 * (1.4 - k), 3 * (1.4 - k), t * 3, v.pal.c1, 2, k, 7); }
@@ -1084,7 +1085,7 @@ R3.frame = function (g, dt) {
   R3.dt = dt;
   const me = G.me, m = G.map;
   if (G.mapDirty && R3.tiles) { R3.buildTiles(); G.mapDirty = false; }
-  G.zoomP = Math.max(0, (G.zoomP || 0) - dt * 0.4);
+  G.zoomP = G.over ? lerp(G.zoomP || 0, 0.42, 1 - Math.exp(-dt * 1.6)) : Math.max(0, (G.zoomP || 0) - dt * 0.4); // push in on the finish
   let fx = me ? me.x : m.W * T / 2, fy = me ? me.y : m.H * T / 2;
   if (me && !me.alive && G.mode === 'orbit' && G.spec && G.spec.alive) { fx = G.spec.x; fy = G.spec.y; }
   // look-ahead toward the cursor, measured on screen so the camera never chases its own aim point

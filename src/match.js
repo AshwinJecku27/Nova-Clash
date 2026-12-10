@@ -166,6 +166,8 @@ function endMatch(win) {
   if (G.mode === 'orbit') { const place = me.alive ? 1 : me.place || 10; res = place <= 4 ? 'win' : place >= 8 ? 'lose' : 'draw'; G.result = { res, place }; }
   else { res = win === -1 ? 'draw' : win === me.team ? 'win' : 'lose'; G.result = { res, winTeam: win }; }
   AU.play(res === 'win' ? 'win' : res === 'lose' ? 'lose' : 'beep');
+  // winners celebrate, everyone else sulks (purely local flavour)
+  for (const e of G.ents) if (e.type === 'b' && e.alive && !e.decoy && !e.remote) { const won = G.mode === 'orbit' ? e === G.me && res === 'win' : e.team === win; e.chat = { i: won ? (Math.random() < 0.5 ? 1 : 5) : 4, t: G.t, n: ((e.chat && e.chat.n) || 0) + 1 }; }
   if (G.net && G.host) NET.matchOver(win);
   setTimeout(() => UI.results(), 2200);
 }

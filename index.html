@@ -5691,7 +5691,7 @@ function kill(t, src) {
   } else pushFeed(null, t);
   MODE_HOOK.onKill && MODE_HOOK.onKill(t, killer);
 }
-function pushFeed(k, v) { G.feed.unshift({ k: k ? k.name : 'The Void', kc: k ? teamCol(k) : '#ff3d6e', v: v.name, vc: teamCol(v), t: 4 }); G.feed.length = Math.min(G.feed.length, 5); }
+function pushFeed(k, v) { G.feed.unshift({ k: k ? k.name : 'The Void', kc: k ? teamCol(k) : '#ff3d6e', v: v.name, vc: teamCol(v), t: 4, kd: k && k.def ? k.def : null, ks: k ? k.skin || 0 : 0, vd: v.def || null, vs: v.skin || 0, me: k === G.me || v === G.me }); G.feed.length = Math.min(G.feed.length, 5); }
 function teamCol(e) { if (!G.me) return '#fff'; if (e === G.me) return '#7dffef'; return e.team === G.me.team ? '#3aa0ff' : '#ff3d6e'; }
 
 // ---------- projectiles ----------
@@ -6566,6 +6566,8 @@ function endMatch(win) {
   if (G.mode === 'orbit') { const place = me.alive ? 1 : me.place || 10; res = place <= 4 ? 'win' : place >= 8 ? 'lose' : 'draw'; G.result = { res, place }; }
   else { res = win === -1 ? 'draw' : win === me.team ? 'win' : 'lose'; G.result = { res, winTeam: win }; }
   AU.play(res === 'win' ? 'win' : res === 'lose' ? 'lose' : 'beep');
+  // winners celebrate, everyone else sulks (purely local flavour)
+  for (const e of G.ents) if (e.type === 'b' && e.alive && !e.decoy && !e.remote) { const won = G.mode === 'orbit' ? e === G.me && res === 'win' : e.team === win; e.chat = { i: won ? (Math.random() < 0.5 ? 1 : 5) : 4, t: G.t, n: ((e.chat && e.chat.n) || 0) + 1 }; }
   if (G.net && G.host) NET.matchOver(win);
   setTimeout(() => UI.results(), 2200);
 }
@@ -7458,10 +7460,14 @@ function drawHUD(g, dt) {
   g.textBaseline = 'middle';
   G.feed.forEach((f, i) => {
     f.t -= dt / Math.max(1, G.feed.length); if (f.t <= 0 || i > 3) return; const a = Math.min(1, f.t), slide = Math.max(0, 1 - (4.2 - f.t) * 6);
-    const y = 26 + i * 30, x = VW - 16 + slide * 60; g.globalAlpha = a; g.font = '800 13px "Russo One"'; g.textAlign = 'right';
-    const vw = g.measureText(f.v).width, kw = g.measureText(f.k).width, w = vw + kw + 50;
-    glass(g, x - w, y - 13, w, 26, 9, f.kc); g.fillStyle = f.vc; g.fillText(f.v, x - 10, y + 1);
-    g.fillStyle = '#ffffff'; g.font = '900 12px "Russo One"'; g.fillText('✦', x - vw - 18, y + 1); g.font = '800 13px "Russo One"'; g.fillStyle = f.kc; g.fillText(f.k, x - vw - 32, y + 1); g.globalAlpha = 1;
+    // [killer face] killer ✦ victim [victim face, greyed]; your own takedowns and KOs get a gold rim
+    const y = 28 + i * 34, x = VW - 16 + slide * 60, R = 12; g.globalAlpha = a; g.font = '800 13px "Russo One"'; g.textAlign = 'right';
+    const vw = g.measureText(f.v).width, kw = g.measureText(f.k).width, w = vw + kw + 50 + R * 4 + 8;
+    glass(g, x - w, y - 15, w, 30, 11, f.me ? '#ffd23a' : f.kc);
+    const face = (d, sk, cx, grey) => { g.save(); g.beginPath(); g.arc(cx, y, R, 0, TAU); g.fillStyle = '#140a30'; g.fill(); g.clip(); if (d) { if (grey) g.filter = 'grayscale(1) brightness(.75)'; g.drawImage(figSnap(d, sk), cx - R * 1.45, y - R * 1.25, R * 2.9, R * 2.9); g.filter = 'none'; } g.restore(); g.lineWidth = 2; g.strokeStyle = 'rgba(255,255,255,0.5)'; g.beginPath(); g.arc(cx, y, R, 0, TAU); g.stroke(); };
+    face(f.vd, f.vs, x - 8 - R, true); g.fillStyle = f.vc; g.fillText(f.v, x - 16 - R * 2, y + 1);
+    g.fillStyle = '#ffffff'; g.font = '900 12px "Russo One"'; g.fillText('✦', x - vw - 24 - R * 2, y + 1); g.font = '800 13px "Russo One"'; g.fillStyle = f.kc; g.fillText(f.k, x - vw - 38 - R * 2, y + 1);
+    face(f.kd, f.ks, x - vw - kw - 46 - R * 3, false); g.globalAlpha = 1;
   });
   G.feed = G.feed.filter(f => f.t > 0);
   g.textBaseline = 'alphabetic';
@@ -8621,6 +8627,7 @@ R3.syncEnts = function (dt) {
       const P = v.P, yaw = -e.aim; let dy = Math.atan2(Math.sin(yaw - P.root.rotation.y), Math.cos(yaw - P.root.rotation.y)); P.root.rotation.y += dy * (1 - Math.exp(-dt * (e.local ? 24 : 16)));
       const ca = Math.cos(e.aim), sa = Math.sin(e.aim), vf = (e.vx || 0) * ca + (e.vy || 0) * sa, vs = -(e.vx || 0) * sa + (e.vy || 0) * ca;
       const an = v.an || (v.an = { a: 9, s: 9 }); an.a = G.t - (e.atkT != null ? e.atkT : -9); an.s = G.t - (e.supT != null ? e.supT : -9); if (e.chat) { an.em = e.chat.i; an.et = G.t - e.chat.t; } else an.em = null;
+      if (e.alive && e.hp < e.maxHp * 0.3 && Math.random() < dt * 7) addP({ k: 'smoke', x: e.x + rnd(-10, 10), y: e.y - 50 - (e.z || 0), vx: rnd(-20, 20), vy: rnd(-70, -40), life: rnd(0.6, 1), c: '#3a3050', s: rnd(9, 14) }); // battle damage
       const stepped = animPilot(P, t + (e.idn || (e.idn = Math.random() * 10)), e.alive ? e.mv : 0, e.fire || 0, Math.max(0, e.flashT || 0) * 6, vf, vs, v.st, an);
       if (stepped && e.alive && !e.z) { const hv = P.bk === 'heavy'; for (let i = 0; i < (hv ? 3 : 1); i++) addP({ k: 'puff', x: e.x + rnd(-14, 14), y: e.y + rnd(-2, 6), vx: rnd(-40, 40), vy: rnd(-30, -5), life: hv ? 0.5 : 0.35, c: v.pal.c1, s: hv ? rnd(7, 10) : rnd(4, 6) }); if (hv && e.local) G.shake = Math.max(G.shake, 0.6); }
       if (an.s < 0.6 && e.alive) { const k = 1 - an.s / 0.6; R3.sa.add(e.x / T, 1, e.y / T, 3.2 * (1.2 - k * 0.5), 3.2 * (1.2 - k * 0.5), 0, v.pal.c2, 1.4, k * 0.7, 0); R3.sa.add(e.x / T, 0.06, e.y / T, 3 * (1.4 - k), 3 * (1.4 - k), t * 3, v.pal.c1, 2, k, 7); }
@@ -8912,7 +8919,7 @@ R3.frame = function (g, dt) {
   R3.dt = dt;
   const me = G.me, m = G.map;
   if (G.mapDirty && R3.tiles) { R3.buildTiles(); G.mapDirty = false; }
-  G.zoomP = Math.max(0, (G.zoomP || 0) - dt * 0.4);
+  G.zoomP = G.over ? lerp(G.zoomP || 0, 0.42, 1 - Math.exp(-dt * 1.6)) : Math.max(0, (G.zoomP || 0) - dt * 0.4); // push in on the finish
   let fx = me ? me.x : m.W * T / 2, fy = me ? me.y : m.H * T / 2;
   if (me && !me.alive && G.mode === 'orbit' && G.spec && G.spec.alive) { fx = G.spec.x; fy = G.spec.y; }
   // look-ahead toward the cursor, measured on screen so the camera never chases its own aim point
