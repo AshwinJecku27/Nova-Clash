@@ -5000,6 +5000,32 @@ const AU = {
       case 'deny': this.tone({ f: 200, t: 0.12, type: 'square', v: 0.08 }); this.tone({ f: 150, t: 0.15, type: 'square', v: 0.08, delay: 0.1 }); break;
     }
   },
+  // ---------- ambience: a quiet procedural bed per biome (wind, embers, night insects, forge hum) ----------
+  ambient(mode) {
+    if (!this.on) return; const c = this.ctx;
+    if (this.amb) { const A = this.amb; A.g.gain.setTargetAtTime(0.0001, c.currentTime, 0.3); setTimeout(() => { for (const n of A.nodes) try { n.stop ? n.stop() : 0; n.disconnect(); } catch (e) { } }, 1500); this.amb = null; }
+    if (!mode) return;
+    const g = c.createGain(); g.gain.value = 0.0001; g.connect(this.sfx); g.gain.setTargetAtTime(1, c.currentTime + 0.5, 1.2);
+    const nodes = [g], src = () => { const s = c.createBufferSource(); s.buffer = this.noiseBuf; s.loop = true; s.start(c.currentTime, Math.random()); nodes.push(s); return s; };
+    const lfo = (f, amt, target) => { const o = c.createOscillator(), k = c.createGain(); o.frequency.value = f; k.gain.value = amt; o.connect(k); k.connect(target); o.start(); nodes.push(o, k); };
+    const bed = (type, f, q, v, lf, la) => { const s = src(), fl = c.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q; const vg = c.createGain(); vg.gain.value = v; s.connect(fl); fl.connect(vg); vg.connect(g); nodes.push(fl, vg); if (lf) lfo(lf, la, fl.frequency); return vg; };
+    const k = { uplink: 'wind', orbit: 'ember', raid: 'forge', hunt: 'night', practice: 'night', skirmish: 'cosmic', rush: 'cosmic' }[mode] || 'night';
+    if (k === 'wind') { const v = bed('bandpass', 500, 0.7, 0.05, 0.11, 260); lfo(0.07, 0.03, v.gain); bed('highpass', 5000, 0.5, 0.008); }
+    if (k === 'ember') { bed('lowpass', 300, 0.5, 0.03, 0.05, 80); }
+    if (k === 'forge') { bed('lowpass', 140, 1, 0.06, 0.08, 30); const o = c.createOscillator(); o.type = 'sine'; o.frequency.value = 55; const og = c.createGain(); og.gain.value = 0.02; o.connect(og); og.connect(g); o.start(); nodes.push(o, og); }
+    if (k === 'night') bed('lowpass', 700, 0.5, 0.015);
+    if (k === 'cosmic') { const v = bed('bandpass', 1200, 2, 0.02, 0.05, 700); lfo(0.13, 0.012, v.gain); }
+    this.amb = { g, nodes, k, t: 0 };
+  },
+  // sparse one-shots layered on the bed: crackles, chirps, distant twinkles
+  ambTick(dt) {
+    const A = this.amb; if (!A || !this.on) return; A.t -= dt; if (A.t > 0) return;
+    const R = (a, b) => a + Math.random() * (b - a), v = 0.6;
+    if (A.k === 'ember' || A.k === 'forge') { A.t = R(0.05, 0.4); this.noise({ f: R(2000, 6000), t: R(0.01, 0.03), v: R(0.01, 0.04) * v, q: 3, dest: A.g }); }
+    else if (A.k === 'night') { A.t = R(0.6, 2.2); const f = R(3800, 4800); for (let i = 0; i < 3 + (Math.random() * 3 | 0); i++) this.tone({ f, t: 0.03, type: 'sine', v: 0.012 * v, delay: i * 0.07, dest: A.g }); }
+    else if (A.k === 'cosmic') { A.t = R(1.2, 3.5); this.tone({ f: R(1500, 3200), t: 0.8, type: 'sine', v: 0.012 * v, rev: 1, dest: A.g }); }
+    else A.t = 1;
+  },
   // ---------- music: lookahead step sequencer ----------
   // key: semitone shift so each mode's battle theme sits in its own key; int (0..1): intensity, raised by the match
   music(mode, key) { if (this.musicMode === mode && (key || 0) === this.key) return; this.musicMode = mode; this.key = key || 0; this.int = 0; if (this.musF) this.muffle(false); if (this.ctx) { this.seqT = this.ctx.currentTime + 0.1; this.step = 0; } },
@@ -6447,7 +6473,7 @@ function startMatch(cfg) {
   for (const e of G.ents) if (e.type === 'b') e.st.spawnProt = G.cd;
   CAM.x = G.me ? G.me.x : G.map.W * T / 2; CAM.y = G.me ? G.me.y : G.map.H * T / 2;
   MODE_HOOK.onKill = onKillMode;
-  AU.music('battle', { hunt: 0, rush: 2, uplink: -3, orbit: -5, raid: -7, skirmish: 3, practice: 5 }[mode] || 0); AU.play('beep'); G.aud = { step: 0, heart: 0, sec: 99, bush: 0 };
+  AU.music('battle', { hunt: 0, rush: 2, uplink: -3, orbit: -5, raid: -7, skirmish: 3, practice: 5 }[mode] || 0); AU.play('beep'); AU.ambient(mode); G.aud = { step: 0, heart: 0, sec: 99, bush: 0 };
 }
 function onKillMode(t, killer) {
   if (G.mode === 'hunt' && t.type === 'b') {
@@ -7758,7 +7784,7 @@ let lastT = 0;
 // match soundscape: intensity for the music, muffle while KO'd, heartbeat on low health, footsteps,
 // rustling through bushes and a ticking clock in the final ten seconds
 function matchAudio(dt) {
-  const me = G.me, A = G.aud; if (!me || !A || !AU.on) return;
+  const me = G.me, A = G.aud; if (!me || !A || !AU.on) return; AU.ambTick(dt);
   let hot = 0;
   if (G.mode !== 'practice' && G.mode !== 'orbit' && G.time < 30) hot = 1;
   if (G.mode === 'skirmish' && Math.max(G.score[0], G.score[1]) >= SKIRM_GOAL - 3) hot = 1;
@@ -8370,13 +8396,13 @@ function toonGrad() {
   TOONG = new TH3.DataTexture(d, 4, 1, TH3.RGBAFormat); TOONG.minFilter = TOONG.magFilter = TH3.NearestFilter; TOONG.generateMipmaps = false; TOONG.needsUpdate = true; return TOONG;
 }
 function mToon(c, o) { return new TH3.MeshToonMaterial(Object.assign({ color: new TH3.Color(c), gradientMap: toonGrad() }, o || {})); }
-const SWAY = '\n\t{ float sw = sin(uTime * 1.7 + instanceMatrix[3].x * 0.9 + instanceMatrix[3].z * 1.3); transformed.x += sw * 0.05 * max(0.0, position.y - 0.1); transformed.z += cos(uTime * 1.3 + instanceMatrix[3].x) * 0.035 * max(0.0, position.y - 0.1); }';
+const SWAY = '\n\t{ float sw = sin(uTime * 1.7 + instanceMatrix[3].x * 0.9 + instanceMatrix[3].z * 1.3) + iW * sin(uTime * 24.0 + instanceMatrix[3].z * 3.0) * 2.4; transformed.x += sw * 0.05 * max(0.0, position.y - 0.1); transformed.z += cos(uTime * 1.3 + instanceMatrix[3].x) * 0.035 * max(0.0, position.y - 0.1); }';
 // inverted-hull ink for world meshes; the foliage version sways and vanishes while a bush is see-through
 function inkW(w, sway) {
   const m = new TH3.MeshBasicMaterial({ color: 0x1a0f3a, side: TH3.BackSide });
   m.onBeforeCompile = s => {
     if (sway) s.uniforms.uTime = R3.uTime;
-    s.vertexShader = (sway ? 'uniform float uTime;\nattribute float iA;\n' : '') + s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = position + normal * ' + w.toFixed(3) + ';' + (sway ? SWAY + '\n\tif (iA < 0.9) transformed *= 0.0;' : ''));
+    s.vertexShader = (sway ? 'uniform float uTime;\nattribute float iA;\nattribute float iW;\n' : '') + s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = position + normal * ' + w.toFixed(3) + ';' + (sway ? SWAY + '\n\tif (iA < 0.9) transformed *= 0.0;' : ''));
   };
   m.customProgramCacheKey = () => 'inkw' + w + (sway ? 's' : ''); return m;
 }
@@ -8513,7 +8539,7 @@ R3.buildWorld = function () {
   R3.fernG = fernGeo(th);
   R3.fernMat = mToon('#ffffff', { vertexColors: true, emissive: new TH3.Color(th.bush[0]), emissiveIntensity: 0.08, transparent: true });
   R3.fernMat.onBeforeCompile = sh => { sh.uniforms.uTime = R3.uTime;
-    sh.vertexShader = 'uniform float uTime; attribute float iA; varying float vIA;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vIA = iA;' + SWAY);
+    sh.vertexShader = 'uniform float uTime; attribute float iA; attribute float iW; varying float vIA;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vIA = iA;' + SWAY);
     sh.fragmentShader = 'varying float vIA;\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.a *= vIA;'); };
   R3.fernMat.customProgramCacheKey = () => 'fern2';
   R3.tiles = new TH3.Group(); W.add(R3.tiles); R3.buildTiles();
@@ -8548,7 +8574,7 @@ R3.buildTiles = function () {
   inst(geo().box, R3.tempMat, L[5], (x, y) => mx.makeScale(0.94, 0.9, 0.94).setPosition(x + 0.5, 0.45, y + 0.5), false);
   R3.fern = null; R3.fernIdx = new Map();
   if (L[2].length) {
-    const g2 = R3.fernG.clone(), ia = new Float32Array(L[2].length).fill(1); g2.setAttribute('iA', new TH3.InstancedBufferAttribute(ia, 1));
+    const g2 = R3.fernG.clone(), ia = new Float32Array(L[2].length).fill(1); g2.setAttribute('iA', new TH3.InstancedBufferAttribute(ia, 1)); const iw = new Float32Array(L[2].length); g2.setAttribute('iW', new TH3.InstancedBufferAttribute(iw, 1)); R3.fernW = iw;
     R3.fern = inst(g2, R3.fernMat, L[2], (x, y, k) => { q.setFromAxisAngle(up, ((x * 13 + y * 7) % 10) * 0.6); sv.set(1.05, 0.9 + ((x * 3 + y) % 4) * 0.08, 1.05); pv.set(x + 0.5, 0, y + 0.5); mx.compose(pv, q, sv); R3.fernIdx.set(y * m.W + x, k); }, true, R3.inkF);
     R3.fernA = ia;
   }
@@ -8916,7 +8942,12 @@ R3.frame = function (g, dt) {
   // asteroids drift
   if (R3.floaters) for (const F of R3.floaters) { const mx = R3._m, q = R3._q, sv = R3._s; F.list.forEach((a, i) => { a.r += a.v * dt; q.setFromEuler(R3._e.set(F.spin ? a.r : 0, F.spin ? a.r * 0.7 : a.r, 0)); sv.setScalar(a.s); R3._p.set(a.x, a.y + Math.sin(G.t * 0.3 + i) * a.bob, a.z); mx.compose(R3._p, q, sv); F.meshes[0].setMatrixAt(i, mx); }); F.meshes[0].instanceMatrix.needsUpdate = true; }
   // bushes fade when one of yours is inside
-  if (R3.fern && me) { const ia = R3.fernA; let dirty = false; for (const [idx, k] of R3.fernIdx) { const bx = (idx % m.W + 0.5) * T, by = ((idx / m.W) | 0) * T + T / 2; let near = false; for (const e of G.ents) if (e.type === 'b' && e.alive && e.team === me.team && Math.abs(e.x - bx) < T * 1.6 && Math.abs(e.y - by) < T * 1.6) { near = true; break; } const tgt = near ? 0.4 : 1, nv = ia[k] + (tgt - ia[k]) * Math.min(1, dt * 8); if (Math.abs(nv - ia[k]) > 0.002) { ia[k] = nv; dirty = true; } } if (dirty) R3.fern.geometry.attributes.iA.needsUpdate = true; }
+  if (R3.fern && me) { const ia = R3.fernA; let dirty = false; for (const [idx, k] of R3.fernIdx) { const bx = (idx % m.W + 0.5) * T, by = ((idx / m.W) | 0) * T + T / 2; let near = false; for (const e of G.ents) if (e.type === 'b' && e.alive && e.team === me.team && Math.abs(e.x - bx) < T * 1.6 && Math.abs(e.y - by) < T * 1.6) { near = true; break; } const tgt = near ? 0.4 : 1, nv = ia[k] + (tgt - ia[k]) * Math.min(1, dt * 8); if (Math.abs(nv - ia[k]) > 0.002) { ia[k] = nv; dirty = true; } } if (dirty) R3.fern.geometry.attributes.iA.needsUpdate = true;
+    // bushes jiggle as a pilot pushes through (only for pilots you can see, so it never gives away a hidden foe)
+    const iw = R3.fernW; let wd = false; const kw = Math.exp(-dt * 3.5);
+    for (const e of G.ents) if (e.type === 'b' && e.alive && (e.mv || 0) > 0.25 && (e.team === me.team || visibleTo(e, me.team))) { const k = R3.fernIdx.get(Math.floor(e.y / T) * m.W + Math.floor(e.x / T)); if (k != null) { iw[k] = 1; wd = true; } }
+    for (let k = 0; k < iw.length; k++) if (iw[k] > 0.004) { iw[k] *= kw; wd = true; } else if (iw[k]) { iw[k] = 0; wd = true; }
+    if (wd) R3.fern.geometry.attributes.iW.needsUpdate = true; }
   // mode props
   const P3 = R3.props || {};
   if (P3.up) { const st = G.zoneState, col = st === 0 ? (me.team === 0 ? '#3aa0ff' : '#ff3d6e') : st === 1 ? (me.team === 1 ? '#3aa0ff' : '#ff3d6e') : st === 2 ? '#ffd23a' : '#30f0ff'; P3.up.ring.rotation.z += dt * 2; P3.up.core.rotation.y += dt * 3; for (const o of [P3.up.ring, P3.up.core]) { o.material.color.set(col); o.material.emissive.set(col); } P3.up.beam.material.color.set(col); }
@@ -10205,7 +10236,7 @@ const UI = {
       </div>
       <div class="netrow">${netRow()}</div><div id="mates">${matesHtml()}</div>${dropPill()}${questPanel()}<div class="taphint">Tap your pilot!</div><div id="bubwrap"></div>`, 'home');
     this.hpSig = this.partySig(); NET.lobbyPresence();
-    AU.music('menu');
+    AU.music('menu'); AU.ambient(null);
   },
   netChanged() { this.partyChanged(); },
   partySig() { return JSON.stringify([NET.status, NET.lobbyPeers.length, SOC.code, SOC.ready, SOC.mSig, SAVE.d.mode]); },
@@ -10373,7 +10404,7 @@ const UI = {
       ${mode !== 'practice' && this.mx ? mastResult(this.mx) : ''}
       ${(mode !== 'practice' && this.qm ? this.qm : []).map(t => `<div class="quest-done pop">Mission complete: ${esc(t)}!</div>`).join('')}
       <div class="row"><button class="btn ghost" data-a="home">Base</button>${G.cfg && G.cfg.net && SOC.members().length > 1 ? (SOC.isLeader() ? `<button class="btn ghost" data-a="online">Party</button><button class="btn play sm2" data-a="play">Play again</button>` : `<button class="btn green sm2" data-a="readyHome">Ready for another</button>`) : G.cfg && G.cfg.net ? `<button class="btn ghost" data-a="online">Arenas</button><button class="btn play sm2" data-a="rejoin">Play again</button>` : `<button class="btn play sm2" data-a="again">Play again</button>`}</div></div>`, 'results');
-    AU.music('menu'); this.confT = r.res === 'win' ? 4 : 0; this.countUp();
+    AU.music('menu'); AU.ambient(null); this.confT = r.res === 'win' ? 4 : 0; this.countUp();
     if (this.mx && this.mx.ups.length) { const mx = this.mx; setTimeout(() => { if (this.scr === 'results') { AU.play('upgrade'); this.celebrate(mx.id, MASTERY[mastTier(SAVE.pilot(mx.id).m)][1], 'Mastery tier reached!'); } }, 1900); }
   },
   countUp() {

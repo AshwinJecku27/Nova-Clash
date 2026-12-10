@@ -137,6 +137,32 @@ const AU = {
       case 'deny': this.tone({ f: 200, t: 0.12, type: 'square', v: 0.08 }); this.tone({ f: 150, t: 0.15, type: 'square', v: 0.08, delay: 0.1 }); break;
     }
   },
+  // ---------- ambience: a quiet procedural bed per biome (wind, embers, night insects, forge hum) ----------
+  ambient(mode) {
+    if (!this.on) return; const c = this.ctx;
+    if (this.amb) { const A = this.amb; A.g.gain.setTargetAtTime(0.0001, c.currentTime, 0.3); setTimeout(() => { for (const n of A.nodes) try { n.stop ? n.stop() : 0; n.disconnect(); } catch (e) { } }, 1500); this.amb = null; }
+    if (!mode) return;
+    const g = c.createGain(); g.gain.value = 0.0001; g.connect(this.sfx); g.gain.setTargetAtTime(1, c.currentTime + 0.5, 1.2);
+    const nodes = [g], src = () => { const s = c.createBufferSource(); s.buffer = this.noiseBuf; s.loop = true; s.start(c.currentTime, Math.random()); nodes.push(s); return s; };
+    const lfo = (f, amt, target) => { const o = c.createOscillator(), k = c.createGain(); o.frequency.value = f; k.gain.value = amt; o.connect(k); k.connect(target); o.start(); nodes.push(o, k); };
+    const bed = (type, f, q, v, lf, la) => { const s = src(), fl = c.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q; const vg = c.createGain(); vg.gain.value = v; s.connect(fl); fl.connect(vg); vg.connect(g); nodes.push(fl, vg); if (lf) lfo(lf, la, fl.frequency); return vg; };
+    const k = { uplink: 'wind', orbit: 'ember', raid: 'forge', hunt: 'night', practice: 'night', skirmish: 'cosmic', rush: 'cosmic' }[mode] || 'night';
+    if (k === 'wind') { const v = bed('bandpass', 500, 0.7, 0.05, 0.11, 260); lfo(0.07, 0.03, v.gain); bed('highpass', 5000, 0.5, 0.008); }
+    if (k === 'ember') { bed('lowpass', 300, 0.5, 0.03, 0.05, 80); }
+    if (k === 'forge') { bed('lowpass', 140, 1, 0.06, 0.08, 30); const o = c.createOscillator(); o.type = 'sine'; o.frequency.value = 55; const og = c.createGain(); og.gain.value = 0.02; o.connect(og); og.connect(g); o.start(); nodes.push(o, og); }
+    if (k === 'night') bed('lowpass', 700, 0.5, 0.015);
+    if (k === 'cosmic') { const v = bed('bandpass', 1200, 2, 0.02, 0.05, 700); lfo(0.13, 0.012, v.gain); }
+    this.amb = { g, nodes, k, t: 0 };
+  },
+  // sparse one-shots layered on the bed: crackles, chirps, distant twinkles
+  ambTick(dt) {
+    const A = this.amb; if (!A || !this.on) return; A.t -= dt; if (A.t > 0) return;
+    const R = (a, b) => a + Math.random() * (b - a), v = 0.6;
+    if (A.k === 'ember' || A.k === 'forge') { A.t = R(0.05, 0.4); this.noise({ f: R(2000, 6000), t: R(0.01, 0.03), v: R(0.01, 0.04) * v, q: 3, dest: A.g }); }
+    else if (A.k === 'night') { A.t = R(0.6, 2.2); const f = R(3800, 4800); for (let i = 0; i < 3 + (Math.random() * 3 | 0); i++) this.tone({ f, t: 0.03, type: 'sine', v: 0.012 * v, delay: i * 0.07, dest: A.g }); }
+    else if (A.k === 'cosmic') { A.t = R(1.2, 3.5); this.tone({ f: R(1500, 3200), t: 0.8, type: 'sine', v: 0.012 * v, rev: 1, dest: A.g }); }
+    else A.t = 1;
+  },
   // ---------- music: lookahead step sequencer ----------
   // key: semitone shift so each mode's battle theme sits in its own key; int (0..1): intensity, raised by the match
   music(mode, key) { if (this.musicMode === mode && (key || 0) === this.key) return; this.musicMode = mode; this.key = key || 0; this.int = 0; if (this.musF) this.muffle(false); if (this.ctx) { this.seqT = this.ctx.currentTime + 0.1; this.step = 0; } },

@@ -568,13 +568,13 @@ function toonGrad() {
   TOONG = new TH3.DataTexture(d, 4, 1, TH3.RGBAFormat); TOONG.minFilter = TOONG.magFilter = TH3.NearestFilter; TOONG.generateMipmaps = false; TOONG.needsUpdate = true; return TOONG;
 }
 function mToon(c, o) { return new TH3.MeshToonMaterial(Object.assign({ color: new TH3.Color(c), gradientMap: toonGrad() }, o || {})); }
-const SWAY = '\n\t{ float sw = sin(uTime * 1.7 + instanceMatrix[3].x * 0.9 + instanceMatrix[3].z * 1.3); transformed.x += sw * 0.05 * max(0.0, position.y - 0.1); transformed.z += cos(uTime * 1.3 + instanceMatrix[3].x) * 0.035 * max(0.0, position.y - 0.1); }';
+const SWAY = '\n\t{ float sw = sin(uTime * 1.7 + instanceMatrix[3].x * 0.9 + instanceMatrix[3].z * 1.3) + iW * sin(uTime * 24.0 + instanceMatrix[3].z * 3.0) * 2.4; transformed.x += sw * 0.05 * max(0.0, position.y - 0.1); transformed.z += cos(uTime * 1.3 + instanceMatrix[3].x) * 0.035 * max(0.0, position.y - 0.1); }';
 // inverted-hull ink for world meshes; the foliage version sways and vanishes while a bush is see-through
 function inkW(w, sway) {
   const m = new TH3.MeshBasicMaterial({ color: 0x1a0f3a, side: TH3.BackSide });
   m.onBeforeCompile = s => {
     if (sway) s.uniforms.uTime = R3.uTime;
-    s.vertexShader = (sway ? 'uniform float uTime;\nattribute float iA;\n' : '') + s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = position + normal * ' + w.toFixed(3) + ';' + (sway ? SWAY + '\n\tif (iA < 0.9) transformed *= 0.0;' : ''));
+    s.vertexShader = (sway ? 'uniform float uTime;\nattribute float iA;\nattribute float iW;\n' : '') + s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = position + normal * ' + w.toFixed(3) + ';' + (sway ? SWAY + '\n\tif (iA < 0.9) transformed *= 0.0;' : ''));
   };
   m.customProgramCacheKey = () => 'inkw' + w + (sway ? 's' : ''); return m;
 }
@@ -711,7 +711,7 @@ R3.buildWorld = function () {
   R3.fernG = fernGeo(th);
   R3.fernMat = mToon('#ffffff', { vertexColors: true, emissive: new TH3.Color(th.bush[0]), emissiveIntensity: 0.08, transparent: true });
   R3.fernMat.onBeforeCompile = sh => { sh.uniforms.uTime = R3.uTime;
-    sh.vertexShader = 'uniform float uTime; attribute float iA; varying float vIA;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vIA = iA;' + SWAY);
+    sh.vertexShader = 'uniform float uTime; attribute float iA; attribute float iW; varying float vIA;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vIA = iA;' + SWAY);
     sh.fragmentShader = 'varying float vIA;\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.a *= vIA;'); };
   R3.fernMat.customProgramCacheKey = () => 'fern2';
   R3.tiles = new TH3.Group(); W.add(R3.tiles); R3.buildTiles();
@@ -746,7 +746,7 @@ R3.buildTiles = function () {
   inst(geo().box, R3.tempMat, L[5], (x, y) => mx.makeScale(0.94, 0.9, 0.94).setPosition(x + 0.5, 0.45, y + 0.5), false);
   R3.fern = null; R3.fernIdx = new Map();
   if (L[2].length) {
-    const g2 = R3.fernG.clone(), ia = new Float32Array(L[2].length).fill(1); g2.setAttribute('iA', new TH3.InstancedBufferAttribute(ia, 1));
+    const g2 = R3.fernG.clone(), ia = new Float32Array(L[2].length).fill(1); g2.setAttribute('iA', new TH3.InstancedBufferAttribute(ia, 1)); const iw = new Float32Array(L[2].length); g2.setAttribute('iW', new TH3.InstancedBufferAttribute(iw, 1)); R3.fernW = iw;
     R3.fern = inst(g2, R3.fernMat, L[2], (x, y, k) => { q.setFromAxisAngle(up, ((x * 13 + y * 7) % 10) * 0.6); sv.set(1.05, 0.9 + ((x * 3 + y) % 4) * 0.08, 1.05); pv.set(x + 0.5, 0, y + 0.5); mx.compose(pv, q, sv); R3.fernIdx.set(y * m.W + x, k); }, true, R3.inkF);
     R3.fernA = ia;
   }
@@ -1114,7 +1114,12 @@ R3.frame = function (g, dt) {
   // asteroids drift
   if (R3.floaters) for (const F of R3.floaters) { const mx = R3._m, q = R3._q, sv = R3._s; F.list.forEach((a, i) => { a.r += a.v * dt; q.setFromEuler(R3._e.set(F.spin ? a.r : 0, F.spin ? a.r * 0.7 : a.r, 0)); sv.setScalar(a.s); R3._p.set(a.x, a.y + Math.sin(G.t * 0.3 + i) * a.bob, a.z); mx.compose(R3._p, q, sv); F.meshes[0].setMatrixAt(i, mx); }); F.meshes[0].instanceMatrix.needsUpdate = true; }
   // bushes fade when one of yours is inside
-  if (R3.fern && me) { const ia = R3.fernA; let dirty = false; for (const [idx, k] of R3.fernIdx) { const bx = (idx % m.W + 0.5) * T, by = ((idx / m.W) | 0) * T + T / 2; let near = false; for (const e of G.ents) if (e.type === 'b' && e.alive && e.team === me.team && Math.abs(e.x - bx) < T * 1.6 && Math.abs(e.y - by) < T * 1.6) { near = true; break; } const tgt = near ? 0.4 : 1, nv = ia[k] + (tgt - ia[k]) * Math.min(1, dt * 8); if (Math.abs(nv - ia[k]) > 0.002) { ia[k] = nv; dirty = true; } } if (dirty) R3.fern.geometry.attributes.iA.needsUpdate = true; }
+  if (R3.fern && me) { const ia = R3.fernA; let dirty = false; for (const [idx, k] of R3.fernIdx) { const bx = (idx % m.W + 0.5) * T, by = ((idx / m.W) | 0) * T + T / 2; let near = false; for (const e of G.ents) if (e.type === 'b' && e.alive && e.team === me.team && Math.abs(e.x - bx) < T * 1.6 && Math.abs(e.y - by) < T * 1.6) { near = true; break; } const tgt = near ? 0.4 : 1, nv = ia[k] + (tgt - ia[k]) * Math.min(1, dt * 8); if (Math.abs(nv - ia[k]) > 0.002) { ia[k] = nv; dirty = true; } } if (dirty) R3.fern.geometry.attributes.iA.needsUpdate = true;
+    // bushes jiggle as a pilot pushes through (only for pilots you can see, so it never gives away a hidden foe)
+    const iw = R3.fernW; let wd = false; const kw = Math.exp(-dt * 3.5);
+    for (const e of G.ents) if (e.type === 'b' && e.alive && (e.mv || 0) > 0.25 && (e.team === me.team || visibleTo(e, me.team))) { const k = R3.fernIdx.get(Math.floor(e.y / T) * m.W + Math.floor(e.x / T)); if (k != null) { iw[k] = 1; wd = true; } }
+    for (let k = 0; k < iw.length; k++) if (iw[k] > 0.004) { iw[k] *= kw; wd = true; } else if (iw[k]) { iw[k] = 0; wd = true; }
+    if (wd) R3.fern.geometry.attributes.iW.needsUpdate = true; }
   // mode props
   const P3 = R3.props || {};
   if (P3.up) { const st = G.zoneState, col = st === 0 ? (me.team === 0 ? '#3aa0ff' : '#ff3d6e') : st === 1 ? (me.team === 1 ? '#3aa0ff' : '#ff3d6e') : st === 2 ? '#ffd23a' : '#30f0ff'; P3.up.ring.rotation.z += dt * 2; P3.up.core.rotation.y += dt * 3; for (const o of [P3.up.ring, P3.up.core]) { o.material.color.set(col); o.material.emissive.set(col); } P3.up.beam.material.color.set(col); }

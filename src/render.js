@@ -832,7 +832,7 @@ let lastT = 0;
 // match soundscape: intensity for the music, muffle while KO'd, heartbeat on low health, footsteps,
 // rustling through bushes and a ticking clock in the final ten seconds
 function matchAudio(dt) {
-  const me = G.me, A = G.aud; if (!me || !A || !AU.on) return;
+  const me = G.me, A = G.aud; if (!me || !A || !AU.on) return; AU.ambTick(dt);
   let hot = 0;
   if (G.mode !== 'practice' && G.mode !== 'orbit' && G.time < 30) hot = 1;
   if (G.mode === 'skirmish' && Math.max(G.score[0], G.score[1]) >= SKIRM_GOAL - 3) hot = 1;
