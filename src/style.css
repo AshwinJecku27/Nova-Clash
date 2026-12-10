@@ -476,3 +476,13 @@ input[type=password]{min-height:48px;font:600 17px "Baloo 2";padding:8px 14px;bo
   .minv{width:52px;height:52px}.mtag{padding:3px 8px 4px}.mtag b{font-size:12px}
   .pmem{gap:6px}.pm canvas{width:56px;height:56px}.profc canvas{width:90px;height:90px}
 }
+
+/* page entrance: content glides up and fades in; respects reduced motion */
+.page{animation:pageIn .32s cubic-bezier(.2,.9,.3,1.1) both}
+@keyframes pageIn{from{opacity:0;transform:translateY(18px) scale(.985)}}
+.page h3{margin-top:22px}
+.setgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px 18px;margin:6px 0 4px}
+.seg{display:flex;gap:6px;flex-wrap:wrap}.seg .btn{min-height:36px;padding:6px 14px;font-size:14px}.seg .btn.on{--c1:#ffe46b;--c2:#ffb02e;--c3:#a86400;color:#2a1600}
+#fps{position:fixed;right:10px;bottom:6px;z-index:60;font:700 12px var(--lab,monospace);color:#bfffe8;background:rgba(8,3,24,.6);padding:2px 8px;border-radius:8px;pointer-events:none;display:none}
+body.showfps #fps{display:block}
+@media (prefers-reduced-motion: reduce){.page,.pop,.slideU,.slideD,.slideL,.slideR{animation:none!important}}

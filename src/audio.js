@@ -12,12 +12,20 @@ const AU = {
     const comp = c.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4;
     this.master.connect(comp); comp.connect(c.destination);
     this.sfx = c.createGain(); this.sfx.gain.value = this.vol.sfx; this.sfx.connect(this.master);
-    this.mus = c.createGain(); this.mus.gain.value = this.vol.mus; this.mus.connect(this.master);
-    // simple reverb
+    // music: volume -> duck (dips under big hits) -> low-pass (muffles while you're knocked out) -> master
+    this.mus = c.createGain(); this.mus.gain.value = this.vol.mus;
+    this.duck = c.createGain(); this.musF = c.createBiquadFilter(); this.musF.type = 'lowpass'; this.musF.frequency.value = 20000; this.musF.Q.value = 0.8;
+    this.mus.connect(this.duck); this.duck.connect(this.musF); this.musF.connect(this.master);
+    // reverb: stereo, decorrelated, with a short pre-delay, a few early reflections and a darker tail
     this.rev = c.createConvolver();
-    const len = c.sampleRate * 2.2, ir = c.createBuffer(2, len, c.sampleRate);
-    for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3); }
-    this.rev.buffer = ir; const rg = c.createGain(); rg.gain.value = 0.28; this.rev.connect(rg); rg.connect(this.master);
+    const sr = c.sampleRate, len = sr * 2.4 | 0, ir = c.createBuffer(2, len, sr), pre = sr * 0.018 | 0;
+    for (let ch = 0; ch < 2; ch++) {
+      const d = ir.getChannelData(ch); let lp = 0;
+      for (let i = pre; i < len; i++) { const k = (i - pre) / (len - pre), damp = 0.25 + 0.7 * k; lp += ((Math.random() * 2 - 1) - lp) * (1 - damp); d[i] = lp * Math.pow(1 - k, 2.6) * 1.6; }
+      for (let r = 0; r < 6; r++) { const at = pre + (sr * (0.011 + r * 0.013 + (ch ? 0.004 : 0)) | 0); if (at < len) d[at] += (r % 2 ? -1 : 1) * 0.5 / (r + 1); }
+    }
+    this.rev.buffer = ir; const rg = c.createGain(); rg.gain.value = 0.3; this.rev.connect(rg); rg.connect(this.master);
+    this.canPan = !!c.createStereoPanner;
     this.noiseBuf = c.createBuffer(1, c.sampleRate, c.sampleRate);
     const nd = this.noiseBuf.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
     this.on = true;
@@ -37,7 +45,7 @@ const AU = {
     g.gain.exponentialRampToValueAtTime(0.0001, t0 + (o.t || 0.2));
     let node = osc;
     if (o.filt) { const f = c.createBiquadFilter(); f.type = o.filt; f.frequency.value = o.ff || 1200; f.Q.value = o.q || 1; osc.connect(f); node = f; }
-    node.connect(g); g.connect(o.dest || this.sfx); if (o.rev) g.connect(this.rev);
+    node.connect(g); g.connect(o.dest || this._dst || this.sfx); if (o.rev) g.connect(this.rev);
     osc.start(t0); osc.stop(t0 + (o.t || 0.2) + 0.05);
   },
   noise(o) {
@@ -47,13 +55,30 @@ const AU = {
     if (o.f2) f.frequency.exponentialRampToValueAtTime(o.f2, t0 + (o.t || 0.2)); f.Q.value = o.q || 1;
     const g = c.createGain(); g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(o.v || 0.3, t0 + (o.at || 0.005));
     g.gain.exponentialRampToValueAtTime(0.0001, t0 + (o.t || 0.2));
-    s.connect(f); f.connect(g); g.connect(o.dest || this.sfx); if (o.rev) g.connect(this.rev);
+    s.connect(f); f.connect(g); g.connect(o.dest || this._dst || this.sfx); if (o.rev) g.connect(this.rev);
     s.start(t0, Math.random()); s.stop(t0 + (o.t || 0.2) + 0.05);
   },
   // throttle identical sounds
   can(k, ms) { const n = performance.now(); if (this.last[k] && n - this.last[k] < ms) return false; this.last[k] = n; return true; },
+  // A sound made somewhere in the arena: soundFalloff() stores where, and play() pans it left/right
+  // and rolls off its highs with distance, so off-screen fights sound off to the side and far away.
+  spatial() {
+    const px = this._px; this._px = null; this._dst = null;
+    if (px == null || !this.canPan || typeof G === 'undefined' || !G.me) return;
+    const c = this.ctx, dx = px - G.me.x, d = this._pd || 0; let pan = clamp(dx / 760, -1, 1) * 0.85; if (G.flip) pan = -pan;
+    if (Math.abs(pan) < 0.04 && d < 260) return;
+    const pn = c.createStereoPanner(); pn.pan.value = pan; let head = pn;
+    if (d > 380) { const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = Math.max(900, 16000 - d * 13); f.connect(pn); head = f; }
+    pn.connect(this.sfx); this._dst = head; setTimeout(() => { try { pn.disconnect(); head.disconnect(); } catch (e) { } }, 2600);
+  },
+  // briefly dip the music under heavy hits so impacts punch through
+  duckIt(amt, t) { if (!this.duck) return; const g = this.duck.gain, n = this.ctx.currentTime; g.cancelScheduledValues(n); g.setValueAtTime(Math.min(1, g.value), n); g.linearRampToValueAtTime(1 - amt, n + 0.03); g.linearRampToValueAtTime(1, n + t); },
+  muffle(on) { if (!this.musF || this.muffled === !!on) return; this.muffled = !!on; const f = this.musF.frequency, n = this.ctx.currentTime; f.cancelScheduledValues(n); f.setValueAtTime(f.value, n); f.exponentialRampToValueAtTime(on ? 650 : 20000, n + (on ? 0.35 : 0.8)); },
   play(k, p = 1, vol = 1) {
-    if (!this.on) return; vol = Math.max(0.05, Math.min(1, vol));
+    if (!this.on) { this._px = null; return; } vol = Math.max(0.05, Math.min(1, vol));
+    this.spatial(); this.sw(k, p, vol); this._dst = null;
+  },
+  sw(k, p, vol) {
     const R = (a, b) => a + Math.random() * (b - a);
     switch (k) {
       case 'click': this.tone({ f: 900, f2: 1400, t: 0.06, type: 'square', v: 0.08, filt: 'lowpass', ff: 3000 }); this.tone({ f: 1800, t: 0.05, v: 0.05 }); break;
@@ -73,7 +98,7 @@ const AU = {
       case 'wave': this.tone({ f: 300, f2: 120, t: 0.35, type: 'sawtooth', v: 0.14 * vol, filt: 'lowpass', ff: 900, rev: 1 }); this.noise({ f: 400, t: 0.3, v: 0.12 * vol }); break;
       case 'hit': if (!this.can('hit', 35)) return; this.tone({ f: R(500, 700) * p, f2: 150, t: 0.07, type: 'square', v: 0.09 * vol, filt: 'lowpass', ff: 2200 }); this.noise({ f: 2000, t: 0.05, v: 0.12 * vol }); break;
       case 'hurt': if (!this.can('hurt', 80)) return; this.tone({ f: 220, f2: 80, t: 0.15, type: 'sawtooth', v: 0.16, filt: 'lowpass', ff: 900 }); break;
-      case 'explode': if (!this.can('ex', 50)) return; this.noise({ f: 1200, f2: 80, t: 0.6 * p, v: 0.5 * vol, filt: 'lowpass', q: 0.7, rev: 1 }); this.tone({ f: 110, f2: 30, t: 0.5 * p, v: 0.5 * vol }); break;
+      case 'explode': if (!this.can('ex', 50)) return; if (vol > 0.6) this.duckIt(0.35, 0.45); this.noise({ f: 1200, f2: 80, t: 0.6 * p, v: 0.5 * vol, filt: 'lowpass', q: 0.7, rev: 1 }); this.tone({ f: 110, f2: 30, t: 0.5 * p, v: 0.5 * vol }); break;
       case 'super': this.tone({ f: 220, f2: 880, t: 0.35, type: 'sawtooth', v: 0.16, filt: 'lowpass', ff: 3000, rev: 1 }); this.tone({ f: 330, f2: 1320, t: 0.35, type: 'square', v: 0.07, rev: 1 }); this.noise({ f: 3000, f2: 600, t: 0.5, v: 0.2, rev: 1 }); break;
       case 'superReady': this.tone({ f: 660, t: 0.12, type: 'triangle', v: 0.12, rev: 1 }); this.tone({ f: 990, t: 0.18, type: 'triangle', v: 0.12, delay: 0.08, rev: 1 }); this.tone({ f: 1320, t: 0.3, type: 'triangle', v: 0.1, delay: 0.16, rev: 1 }); break;
       case 'tech': this.tone({ f: 1500, f2: 400, t: 0.2, type: 'square', v: 0.08, filt: 'bandpass', ff: 1500, q: 3, rev: 1 }); this.tone({ f: 2500, t: 0.1, v: 0.06, delay: 0.05 }); break;
@@ -92,15 +117,31 @@ const AU = {
       case 'upgrade': [0, 7, 12, 19].forEach((s, i) => this.tone({ f: 523 * Math.pow(2, s / 12), t: 0.35, type: 'square', v: 0.07, delay: i * 0.07, filt: 'lowpass', ff: 3000, rev: 1 })); break;
       case 'step': break;
       case 'crate': this.noise({ f: 900, f2: 200, t: 0.3, v: 0.3, rev: 1 }); this.tone({ f: 300, f2: 80, t: 0.2, type: 'square', v: 0.1 }); break;
+      case 'alarm': for (let i = 0; i < 3; i++) { this.tone({ f: 740, f2: 990, t: 0.16, type: 'square', v: 0.06, delay: i * 0.2, filt: 'lowpass', ff: 2600, rev: 1 }); } this.tone({ f: 2400, f2: 300, t: 1.2, type: 'sine', v: 0.05, delay: 0.6, rev: 1 }); break;
+      case 'meteor': if (!this.can('met', 60)) return; this.noise({ f: 900, f2: 60, t: 0.9, v: 0.55 * vol, filt: 'lowpass', q: 0.8, rev: 1 }); this.tone({ f: 90, f2: 28, t: 0.7, v: 0.6 * vol }); this.noise({ f: 5000, f2: 1500, t: 0.18, v: 0.2 * vol, q: 1.5 }); if (vol > 0.5) this.duckIt(0.45, 0.5); break;
+      case 'pad': this.tone({ f: 180, f2: 720, t: 0.28, type: 'triangle', v: 0.2 * vol, rev: 1 }); this.tone({ f: 360, f2: 1440, t: 0.22, type: 'sine', v: 0.08 * vol, delay: 0.03 }); this.noise({ f: 1200, f2: 4000, t: 0.3, v: 0.12 * vol, q: 2 }); break;
+      case 'land': if (!this.can('land', 80)) return; this.noise({ f: 500, f2: 120, t: 0.22, v: 0.3 * vol, filt: 'lowpass' }); this.tone({ f: 120, f2: 50, t: 0.16, v: 0.3 * vol }); break;
+      case 'heal': if (!this.can('heal', 120)) return; [0, 4, 7, 12].forEach((s2, i) => this.tone({ f: 660 * Math.pow(2, s2 / 12), t: 0.3, type: 'sine', v: 0.08 * vol, delay: i * 0.045, rev: 1 })); break;
+      case 'bloom': this.tone({ f: 520, f2: 780, t: 0.3, type: 'triangle', v: 0.07 * vol, rev: 1 }); this.noise({ f: 6000, t: 0.25, v: 0.04 * vol, q: 3, rev: 1 }); break;
+      case 'emote': { const n = [0, 4, 7, 9, 12, 16][p | 0] || 0; this.tone({ f: 523 * Math.pow(2, n / 12), f2: 523 * Math.pow(2, (n + 5) / 12), t: 0.18, type: 'triangle', v: 0.09 * vol, rev: 1 }); this.tone({ f: 1046 * Math.pow(2, n / 12), t: 0.12, type: 'sine', v: 0.05 * vol, delay: 0.09, rev: 1 }); break; }
+      case 'whoosh': if (!this.can('wh', 90)) return; this.noise({ f: 400, f2: 2600, t: 0.22, v: 0.08, q: 1.2 }); break;
+      case 'heart': this.tone({ f: 70, f2: 45, t: 0.14, type: 'sine', v: 0.35 }); this.tone({ f: 65, f2: 40, t: 0.16, type: 'sine', v: 0.28, delay: 0.17 }); break;
+      case 'step': if (!this.can('st', 120)) return; this.noise({ f: R(260, 420) * p, f2: 120, t: 0.07, v: 0.05 * vol, filt: 'lowpass', q: 0.7 }); break;
+      case 'rustle': if (!this.can('ru', 180)) return; this.noise({ f: R(2500, 4000), f2: 1200, t: 0.28, v: 0.07 * vol, q: 0.9 }); break;
+      case 'tick': this.tone({ f: 1320 * p, t: 0.06, type: 'square', v: 0.06, filt: 'lowpass', ff: 3200 }); this.tone({ f: 660 * p, t: 0.12, type: 'triangle', v: 0.06 }); break;
+      case 'crit': if (!this.can('cr', 60)) return; this.tone({ f: 1760, f2: 2640, t: 0.09, type: 'square', v: 0.06, filt: 'lowpass', ff: 5000 }); this.tone({ f: 3520, t: 0.12, v: 0.05, delay: 0.04, rev: 1 }); break;
+      case 'shield': if (!this.can('sh', 60)) return; this.tone({ f: 2200, f2: 1400, t: 0.14, type: 'triangle', v: 0.07 * vol, rev: 1 }); this.noise({ f: 7000, t: 0.08, v: 0.06 * vol, q: 4 }); break;
+      case 'streak': [0, 4, 7, 12, 16, 19].forEach((s2, i) => this.tone({ f: 440 * Math.pow(2, (s2 + p * 2) / 12), t: 0.22, type: 'square', v: 0.05, delay: i * 0.04, filt: 'lowpass', ff: 3600, rev: 1 })); break;
       case 'deny': this.tone({ f: 200, t: 0.12, type: 'square', v: 0.08 }); this.tone({ f: 150, t: 0.15, type: 'square', v: 0.08, delay: 0.1 }); break;
     }
   },
   // ---------- music: lookahead step sequencer ----------
-  music(mode) { this.musicMode = mode; if (this.ctx) { this.seqT = this.ctx.currentTime + 0.1; this.step = 0; } },
+  // key: semitone shift so each mode's battle theme sits in its own key; int (0..1): intensity, raised by the match
+  music(mode, key) { if (this.musicMode === mode && (key || 0) === this.key) return; this.musicMode = mode; this.key = key || 0; this.int = 0; if (this.musF) this.muffle(false); if (this.ctx) { this.seqT = this.ctx.currentTime + 0.1; this.step = 0; } },
   musTick() {
     if (!this.on || !this.musicMode || this.ctx.state !== 'running') return;
     const c = this.ctx; const battle = this.musicMode === 'battle';
-    const bpm = battle ? 124 : 100, sd = 60 / bpm / 4;
+    const bpm = battle ? 124 + (this.int > 0.5 ? 8 : 0) : 100, sd = 60 / bpm / 4;
     if (this.seqT < c.currentTime) this.seqT = c.currentTime + 0.05;
     while (this.seqT < c.currentTime + 0.25) {
       this.schedStep(this.step, this.seqT, battle, sd); this.seqT += sd; this.step++;
@@ -110,7 +151,7 @@ const AU = {
     const c = this.ctx, d = this.mus, bar = Math.floor(s / 16) % 4, st = s % 16;
     // chord progression (minor, spacey): i - VI - III - VII
     const roots = [45, 41, 48, 43]; // A, F, C, G (midi)
-    const r = roots[bar]; const mf = m => 440 * Math.pow(2, (m - 69) / 12);
+    const r = roots[bar] + (this.key || 0), hot = battle && this.int > 0.5; const mf = m => 440 * Math.pow(2, (m - 69) / 12);
     const env = (node, a, dur, v) => { const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); node.connect(g); return g; };
     // bass
     if (battle ? st % 2 === 0 : (st % 4 === 0 || st === 10)) {
@@ -134,10 +175,25 @@ const AU = {
         o.connect(f); const g = env(f, 0.6, sd * 16, 0.022); g.connect(d); g.connect(this.rev); o.start(t); o.stop(t + sd * 16 + 0.1);
       });
     }
+    // lead: a pentatonic hook that comes in when the match heats up (last 30s, close score, Titan low)
+    if (hot && st % 2 === 0) {
+      const ph = [[12, 15, 17, 19, 22, 19, 17, 15], [24, 22, 19, 17, 19, 17, 15, 12], [12, 12, 15, 17, 19, 19, 22, 24], [22, 19, 17, 15, 17, 15, 12, 10]][bar], n = ph[(st / 2) | 0];
+      if (st % 4 === 0 || (s * 7 + bar) % 3) { const o = c.createOscillator(); o.type = 'square'; o.frequency.value = mf(r + 12 + n); const o2 = c.createOscillator(); o2.type = 'sawtooth'; o2.frequency.value = mf(r + 12 + n); o2.detune.value = 12;
+        const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(3400, t); f.frequency.exponentialRampToValueAtTime(900, t + sd * 1.8);
+        o.connect(f); o2.connect(f); const g = env(f, 0.004, sd * 1.9, 0.03); g.connect(d); g.connect(this.rev); o.start(t); o2.start(t); o.stop(t + sd * 2); o2.stop(t + sd * 2); }
+    }
+    // menu: a soft bell melody over the pads once the groove is in
+    if (!battle && s >= 32 && (st === 0 || st === 6 || st === 10 || (st === 14 && bar % 2))) {
+      const n = [19, 15, 17, 12][(st / 4 | 0) % 4] + (bar === 2 ? 2 : 0), o = c.createOscillator(); o.type = 'sine'; o.frequency.value = mf(r + 24 + n);
+      const o2 = c.createOscillator(); o2.type = 'sine'; o2.frequency.value = mf(r + 24 + n) * 2.76; const g2 = c.createGain(); g2.gain.value = 0.25; o2.connect(g2);
+      const g = env(o, 0.004, sd * 6, 0.028); g2.connect(g); g.connect(d); g.connect(this.rev); o.start(t); o2.start(t); o.stop(t + sd * 6); o2.stop(t + sd * 6);
+    }
     // drums
     if (battle || s >= 64) {
       if (st % 4 === 0) { const o = c.createOscillator(); o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(40, t + 0.15); env(o, 0.002, 0.22, battle ? 0.5 : 0.3).connect(d); o.start(t); o.stop(t + 0.25); }
       if (st % 8 === 4) { const s2 = c.createBufferSource(); s2.buffer = this.noiseBuf; const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1800; s2.connect(f); const g = env(f, 0.002, 0.18, battle ? 0.2 : 0.1); g.connect(d); g.connect(this.rev); s2.start(t, Math.random()); s2.stop(t + 0.2); }
+      if (hot && st % 4 === 2) { const s4 = c.createBufferSource(); s4.buffer = this.noiseBuf; const f = c.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 5500; s4.connect(f); env(f, 0.002, 0.16, 0.05).connect(d); s4.start(t, Math.random()); s4.stop(t + 0.18); }
+      if (hot && st === 15 && bar === 3) { const s5 = c.createBufferSource(); s5.buffer = this.noiseBuf; const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.setValueAtTime(600, t - sd * 6); f.frequency.exponentialRampToValueAtTime(7000, t); s5.connect(f); const g = c.createGain(); g.gain.setValueAtTime(0.0001, t - sd * 6); g.gain.exponentialRampToValueAtTime(0.08, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05); f.connect(g); g.connect(d); s5.start(Math.max(c.currentTime, t - sd * 6), Math.random()); s5.stop(t + 0.1); }
       if (st % 2 === 1 || battle) { const s3 = c.createBufferSource(); s3.buffer = this.noiseBuf; const f = c.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 7000; s3.connect(f); env(f, 0.001, 0.04, st % 4 === 2 ? 0.06 : 0.03).connect(d); s3.start(t, Math.random()); s3.stop(t + 0.05); }
     }
   },

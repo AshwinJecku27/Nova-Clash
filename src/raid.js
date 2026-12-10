@@ -141,6 +141,7 @@ function drawTele(g) {
     g.fillStyle = hexA(t.c, 0.12 + f * 0.12); g.beginPath(); g.ellipse(t.x, t.y, t.r, t.r * 0.8, 0, 0, TAU); g.fill();
     g.fillStyle = hexA(t.c, 0.28 + 0.2 * pulse * f); g.beginPath(); g.ellipse(t.x, t.y, t.r * f, t.r * 0.8 * f, 0, 0, TAU); g.fill();
     g.strokeStyle = hexA('#ffffff', 0.7); g.lineWidth = 3; g.setLineDash([14, 10]); g.lineDashOffset = -G.t * 60; g.beginPath(); g.ellipse(t.x, t.y, t.r, t.r * 0.8, 0, 0, TAU); g.stroke(); g.setLineDash([]);
+    if (t.met) { const u = 1 - f, mx = t.x + u * 260, my = t.y - u * 520; g.globalCompositeOperation = 'lighter'; g.strokeStyle = hexA('#ffd23a', 0.7); g.lineWidth = 10; g.beginPath(); g.moveTo(mx, my); g.lineTo(mx + 70, my - 140); g.stroke(); drawGlow(g, '#b4a8ff', mx, my, 34, 1); drawGlow(g, '#ffffff', mx, my, 12, 1); g.globalCompositeOperation = 'source-over'; }
     g.strokeStyle = t.c; g.lineWidth = 2; for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + G.t; g.beginPath(); g.moveTo(t.x + Math.cos(a) * t.r * 0.3, t.y + Math.sin(a) * t.r * 0.24); g.lineTo(t.x + Math.cos(a) * t.r * 0.55, t.y + Math.sin(a) * t.r * 0.44); g.stroke(); }
   }
 }

@@ -20,7 +20,7 @@ function botSkill(glory, diff) { return clamp(0.35 + glory / 900 + (diff || 0) *
 
 function startMatch(cfg) {
   // cfg: {mode, mapIdx, def, lvl, skin, lo, name, glory, net:{...} }
-  Object.assign(G, { tip: cfg.tip != null ? cfg.tip : -1, tipT: 0, tele: [], boss: null, on: true, mode: cfg.mode, ents: [], projs: [], areas: [], picks: [], twalls: [], feed: [], t: 0, score: [0, 0], prog: [0, 0], over: false, result: null, shake: 0, cd: 3.2, coreT: 3, hold: null, ring: null, uid: 1, myKillFlash: 0, dmgFlash: 0, hitstop: 0, slowT: 0, pops: [], streak: 0, lastKo: -99, vs: !cfg.net && cfg.mode !== 'orbit' && cfg.mode !== 'practice', killedBy: null, netDeath: 0, net: !!cfg.net, host: !cfg.net || cfg.host, stats: null, mapDirty: true, cfg });
+  Object.assign(G, { tip: cfg.tip != null ? cfg.tip : -1, tipT: 0, tele: [], metW: null, mid: Math.random(), boss: null, on: true, mode: cfg.mode, ents: [], projs: [], areas: [], picks: [], twalls: [], feed: [], t: 0, score: [0, 0], prog: [0, 0], over: false, result: null, shake: 0, cd: 3.2, coreT: 3, hold: null, ring: null, uid: 1, myKillFlash: 0, dmgFlash: 0, hitstop: 0, slowT: 0, pops: [], streak: 0, lastKo: -99, vs: !cfg.net && cfg.mode !== 'orbit' && cfg.mode !== 'practice', killedBy: null, netDeath: 0, net: !!cfg.net, host: !cfg.net || cfg.host, stats: null, mapDirty: true, cfg });
   PARTS.length = 0;
   const mode = cfg.mode; const md = MODES[mode];
   const seed = cfg.seed != null ? cfg.seed : (cfg.mapIdx || 0) + 1 + Object.keys(MODES).indexOf(mode) * 10;
@@ -73,13 +73,14 @@ function startMatch(cfg) {
   for (const e of G.ents) if (e.type === 'b') e.st.spawnProt = G.cd;
   CAM.x = G.me ? G.me.x : G.map.W * T / 2; CAM.y = G.me ? G.me.y : G.map.H * T / 2;
   MODE_HOOK.onKill = onKillMode;
-  AU.music('battle'); AU.play('beep');
+  AU.music('battle', { hunt: 0, rush: 2, uplink: -3, orbit: -5, raid: -7, skirmish: 3, practice: 5 }[mode] || 0); AU.play('beep'); G.aud = { step: 0, heart: 0, sec: 99, bush: 0 };
 }
 function onKillMode(t, killer) {
   if (G.mode === 'hunt' && t.type === 'b') {
     if (killer && killer.team !== t.team && G.host) { G.score[killer.team] += t.bounty; if (!killer.remote) killer.bounty = Math.min(7, killer.bounty + 1); }
     if (t.auth) t.bounty = 2;
   }
+  if (G.mode === 'skirmish' && t.type === 'b' && !t.decoy && killer && killer.team !== t.team && G.host) G.score[killer.team]++;
   if (G.mode === 'rush' && t.cores > 0 && (!G.net || G.host)) {
     for (let i = 0; i < t.cores; i++) { const a = Math.random() * TAU; G.picks.push({ k: 'core', x: t.x, y: t.y, vx: Math.cos(a) * rnd(100, 260), vy: Math.sin(a) * rnd(100, 260), t: 0, id: G.uid++ }); }
     t.cores = 0;
@@ -93,6 +94,7 @@ function onKillMode(t, killer) {
 function updMode(dt) {
   if (G.over) return;
   const m = G.map, cx = m.W * T / 2, cy = m.H * T / 2;
+  if (G.mode === 'skirmish') starfall(dt);
   if (G.net && !G.host) return; // host-authoritative objective
   if (G.mode !== 'practice') G.time -= dt;
   if (G.mode === 'rush') {
@@ -105,6 +107,9 @@ function updMode(dt) {
     else G.hold = null;
     G.score = [a, b];
     if (G.time <= 0) return endMatch(a > b ? 0 : b > a ? 1 : -1);
+  } else if (G.mode === 'skirmish') {
+    if (G.score[0] >= SKIRM_GOAL || G.score[1] >= SKIRM_GOAL) return endMatch(G.score[0] > G.score[1] ? 0 : 1);
+    if (G.time <= 0) return endMatch(G.score[0] > G.score[1] ? 0 : G.score[1] > G.score[0] ? 1 : -1);
   } else if (G.mode === 'hunt') {
     if (G.time <= 0) return endMatch(G.score[0] > G.score[1] ? 0 : G.score[1] > G.score[0] ? 1 : -1);
   } else if (G.mode === 'uplink') {
@@ -124,6 +129,35 @@ function updMode(dt) {
     if (!G.me.alive) return endMatch(-2);
     if (alive.length <= 1) { G.me.place = 1; return endMatch(0); }
   }
+}
+// ---------- Starfall Skirmish: meteor showers ----------
+// Waves fire on a fixed timetable; strike points come from the map seed and the wave number, so every
+// client (host or not) drops the same meteors at the same moment. Each client only applies damage to the
+// pilots it owns (hurt() is authority-gated), so this stays consistent online.
+const SKIRM_GOAL = 12;
+function starfall(dt) {
+  if (G.over || G.cd > 0) return;
+  const el = MODES.skirmish.t - G.time, n = Math.floor((el - 14) / 11);
+  if (G.metEl != null && el < G.metEl - 5) G.metW = null; G.metEl = el; // a new online round restarted the clock
+  if (n < 0 || n <= (G.metW == null ? -1 : G.metW)) return;
+  G.metW = n; if (el - (14 + n * 11) > 1.5) return; // joined late: skip waves already gone
+  const m = G.map, R = mulberry(m.seed * 977 + n * 131 + 7), cnt = Math.min(10, 5 + n), pts = [];
+  for (let k = 0, tries = 0; k < cnt && tries < 200; tries++) {
+    const x = (1 + R() * (m.W - 2)) * T, y = (3 + R() * (m.H - 6)) * T;
+    if (solidAt(x, y) || pts.some(p => Math.hypot(p.x - x, p.y - y) < 150)) continue; pts.push({ x, y }); k++;
+  }
+  (G.pops = G.pops || []).push({ txt: 'STARFALL INCOMING', c: '#b4a8ff', t: 0, life: 1.4, size: 26, small: 1 }); AU.play('alarm');
+  const mid = G.mid;
+  pts.forEach((p, i) => {
+    const dur = 1.6 + i * 0.14, r = 100;
+    G.tele.push({ x: p.x, y: p.y, r, t: 0, dur, c: '#ff4f8a', met: 1 });
+    setTimeout(() => { if (!G.on || G.over || G.mid !== mid) return;
+      explosion(p.x, p.y, '#b4a8ff', r); explosion(p.x, p.y, '#ffd23a', r * 0.6); addP({ k: 'beam', x: p.x, y: p.y - 900, x2: p.x, y2: p.y, life: 0.28, c: '#d8d0ff', w: 46 });
+      for (const e of G.ents) if (e.alive && e.type === 'b' && Math.hypot(e.x - p.x, e.y - p.y) < r + e.r * 0.5) hurt(e, 1300, null, { noCrit: 1, kb: { x: (e.x - p.x) * 3, y: (e.y - p.y) * 3 } });
+      breakCrystal(p.x, p.y, r); AU.play('meteor', 1, soundFalloff(p)); if (G.me && Math.hypot(G.me.x - p.x, G.me.y - p.y) < 6 * T) G.shake = Math.max(G.shake, 12);
+      for (let j = 0; j < 5; j++) addP({ k: 'dot', x: p.x + rnd(-30, 30), y: p.y - rnd(0, 20), vx: rnd(-60, 60), vy: -rnd(60, 160), life: rnd(0.6, 1.1), c: j % 2 ? '#ffd23a' : '#b4a8ff', s: rnd(6, 10) });
+    }, dur * 1000);
+  });
 }
 function endMatch(win) {
   if (G.over) return; G.over = true; G.overT = 0; G.slowT = 1.4;
@@ -146,6 +180,7 @@ const THEMES = {
   uplink:  { n: 'Frost Moon', a: '#dbeeff', b: '#cde4fb', line: '#a9c8ec', top: '#ffffff', front: '#86a3ea', side: '#4f66b4', neon: '#30f0ff', edge: '#8fb0de', bush: ['#40e0c8', '#1ea596', '#b4fff0'], spore: '#ff8a3d', crys: '#4ff0ff', dirt: ['#8494cc', '#383c78'] },
   orbit:   { n: 'Ember Dunes', a: '#ffd28c', b: '#f8c77d', line: '#e0a65e', top: '#ffeab8', front: '#e7794e', side: '#a64a33', neon: '#ff3d6e', edge: '#d99a52', bush: ['#a9e84a', '#6caf28', '#e6ffb6'], spore: '#ff4f9a', crys: '#ff5fd0', dirt: ['#c47c50', '#6a3a3c'] },
   raid:    { n: 'Forge Moon', a: '#6c5c92', b: '#63558a', line: '#4c4072', top: '#9a8ac6', front: '#54467e', side: '#2e2450', neon: '#ff8a2a', edge: '#4a3c70', bush: ['#ff7a4a', '#c8442a', '#ffc89a'], spore: '#ffd23a', crys: '#ff9a3c', dirt: ['#4c3c6a', '#1e1638'], glow: '#ff6a2a' },
+  skirmish:{ n: 'Twilight Moon', a: '#8a92e6', b: '#818adf', line: '#646cc6', top: '#d2c4ff', front: '#6a58b0', side: '#3e2e7a', neon: '#8a7aff', edge: '#5a62b8', bush: ['#ffb36b', '#e0782a', '#ffe2b8'], spore: '#9dffef', crys: '#ffe14d', dirt: ['#6e5ea8', '#2a2056'] },
   practice:{ n: 'Training Moon', a: '#79d6a2', b: '#6ecb97', line: '#4ead7a', top: '#b8f08a', front: '#8ea4dc', side: '#5a6aaa', neon: '#4dff9a', edge: '#4a9a72', bush: ['#ffb44a', '#d9822a', '#ffe0a8'], spore: '#ffffff', crys: '#7af0ff', dirt: ['#9a7a62', '#4a3a52'] },
 };
 const WH = 44; // wall height (2.5D)

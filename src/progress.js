@@ -16,6 +16,7 @@ const MISSIONS = [
   { id: 'hunt', t: 'Win 2 Star Hunt matches', n: 2, f: c => +(c.mode === 'hunt' && c.win), r: { k: 'flux', v: 170 } },
   { id: 'rush', t: 'Win 2 Core Rush matches', n: 2, f: c => +(c.mode === 'rush' && c.win), r: { k: 'signal', v: 90 } },
   { id: 'uplink', t: 'Win 2 Uplink matches', n: 2, f: c => +(c.mode === 'uplink' && c.win), r: { k: 'cores', v: 100 } },
+  { id: 'skirm', t: 'Win 2 Starfall Skirmish matches', n: 2, f: c => +(c.mode === 'skirmish' && c.win), r: { k: 'prisms', v: 10 } },
   { id: 'orbit', t: 'Finish top 4 in Last Orbit twice', n: 2, f: c => +(c.mode === 'orbit' && c.top4), r: { k: 'flux', v: 200 } },
   { id: 'tank', t: 'Win a match as a Tank', n: 1, f: c => +(c.role === 'Tank' && c.win), r: { k: 'cores', v: 80 } },
   { id: 'support', t: 'Win a match as a Support', n: 1, f: c => +(c.role === 'Support' && c.win), r: { k: 'signal', v: 90 } },

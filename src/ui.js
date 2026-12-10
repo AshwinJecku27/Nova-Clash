@@ -40,6 +40,15 @@ function drawPortrait(cv, def, skin, opt = {}) {
   g.drawImage(c, 0, 0);
 }
 const PORTS = new Map();
+// graphics options (kept in the save so they follow the account)
+function gfx() { const d = SAVE.d || {}; if (!d.gfx) d.gfx = {}; return Object.assign(d.gfx, Object.assign({ q: 'auto', shake: 1, dmg: 1, fps: 0, wx: 1 }, d.gfx)); }
+function applyGfx() {
+  const o = gfx(); document.body.classList.toggle('showfps', !!o.fps);
+  if (!document.getElementById('fps')) { const f = document.createElement('div'); f.id = 'fps'; document.body.appendChild(f); }
+  if (!R3.ok || R3.noAutoTest) return;
+  if (o.q === 'auto') { if (R3.noAuto) { R3.noAuto = 0; R3.warm = 2; } }
+  else { R3.noAuto = 1; R3.rs = 1; if (R3.q !== o.q) R3.quality(o.q); else R3.resize(); }
+}
 
 // ===================== UI =====================
 const UI = {
@@ -56,7 +65,7 @@ const UI = {
     if (a !== 'noop') AU.play(a === 'back' || a === 'home' ? 'back' : 'click');
     const s = SAVE.d;
     switch (a) {
-      case 'start': AU.init(); AU.vol = SAVE.d.vol; AU.setVol(); AU.music('menu'); this.home(); this.dailyCheck(); break;
+      case 'start': applyGfx(); AU.init(); AU.vol = SAVE.d.vol; AU.setVol(); AU.music('menu'); this.home(); this.dailyCheck(); break;
       case 'home': this.home(); break;
       case 'pilots': this.pilots(); break;
       case 'pilot': this.pilot(v); break;
@@ -136,6 +145,7 @@ const UI = {
   modal(html) { let m = document.getElementById('modal'); if (!m) { m = document.createElement('div'); m.id = 'modal'; this.el.appendChild(m); } m.innerHTML = `<div class="mbox pan">${html}</div>`; m.style.display = 'flex'; },
   closeModal() { const m = document.getElementById('modal'); if (m) m.style.display = 'none'; },
   set(html, scr) {
+    if (scr !== this.scr && scr !== 'loading' && this.scr !== 'title') AU.play('whoosh');
     this.scr = scr; this.el.innerHTML = html; this.el.className = 'scr-' + scr; this.paintPortraits(); this.showT = 0; navI = 0; SOC.ui();
     const s = SAVE.d, prev = this.prevCur || {};
     for (const k of ['flux', 'cores', 'signal', 'prisms']) { if (prev[k] != null && prev[k] !== s[k]) { const el = document.getElementById('cur-' + k); if (el) { el.classList.add('bump'); AU.play('coin', 1 + Math.random() * 0.2); } } prev[k] = s[k]; }
@@ -550,6 +560,13 @@ const UI = {
       <label class="fl">Callsign<div class="row"><input id="nm" maxlength="16" value="${esc(s.name)}"><button class="btn sm" data-a="saveName">Save</button></div></label>
       <label class="fl">Effects volume<input type="range" id="vs" min="0" max="1" step="0.05" value="${s.vol.sfx}"></label>
       <label class="fl">Music volume<input type="range" id="vm" min="0" max="1" step="0.05" value="${s.vol.mus}"></label>
+      <h3>Graphics</h3>
+      <div class="setgrid"><div class="fl">Quality<div class="seg" id="gq">${[['auto', 'Auto'], [0, 'Low'], [1, 'Medium'], [2, 'High']].map(([v, n]) => `<button class="btn sm ${String(gfx().q) === String(v) ? 'on' : ''}" data-q="${v}">${n}</button>`).join('')}</div></div>
+      <label class="fl">Screen shake<input type="range" id="gsh" min="0" max="1" step="0.1" value="${gfx().shake}"></label></div>
+      <label class="chk"><input type="checkbox" id="gdmg" ${gfx().dmg ? 'checked' : ''}> Show damage numbers</label>
+      <label class="chk"><input type="checkbox" id="gfps" ${gfx().fps ? 'checked' : ''}> Show frame rate</label>
+      <label class="chk"><input type="checkbox" id="gwx" ${gfx().wx ? 'checked' : ''}> Weather and ambient particles</label>
+      <h3>Social</h3>
       <label class="chk"><input type="checkbox" id="chatg" ${s.chatG !== 0 ? 'checked' : ''}> Show global chat from other pilots</label>
       <div class="statsum"><span class="pan">Matches <b>${s.games}</b></span><span class="pan">Wins <b>${s.wins}</b></span><span class="pan">Pilots <b>${BRAWLERS.filter(b => SAVE.own(b.id)).length}/${BRAWLERS.length}</b></span></div>
       <h3>Controls</h3><p class="mut">Desktop: WASD or arrows to move, mouse to aim, click to attack, Space to auto-aim, E or right-click to aim and release a Super, Q for Tech, F for Overdrive, Esc to leave. Touch: left stick moves; drag the right stick to aim and release to fire, or tap it to auto-aim; drag the star for Supers.</p>
@@ -558,6 +575,10 @@ const UI = {
       <button class="btn red sm" data-a="reset">Reset progress</button></div>`, 'settings');
     const bind = (id, k) => { const el = document.getElementById(id); el.addEventListener('input', () => { s.vol[k] = +el.value; AU.vol = s.vol; AU.setVol(); SAVE.save(); }); };
     bind('vs', 'sfx'); bind('vm', 'mus');
+    document.getElementById('gq').addEventListener('click', e => { const b = e.target.closest('[data-q]'); if (!b) return; const v = b.dataset.q; gfx().q = v === 'auto' ? 'auto' : +v; SAVE.save(); applyGfx(); this.el.querySelectorAll('#gq .btn').forEach(x => x.classList.toggle('on', x === b)); });
+    const gb = (id, k) => { const el = document.getElementById(id); el.addEventListener('change', () => { gfx()[k] = el.checked ? 1 : 0; SAVE.save(); applyGfx(); }); };
+    gb('gdmg', 'dmg'); gb('gfps', 'fps'); gb('gwx', 'wx');
+    const gs = document.getElementById('gsh'); gs.addEventListener('input', () => { gfx().shake = +gs.value; SAVE.save(); });
     const cg = document.getElementById('chatg'); cg.addEventListener('change', () => { s.chatG = cg.checked ? 1 : 0; if (!s.chatG) SOC.unread.g = 0; SAVE.save(); SOC.badge(); });
   },
   // ---------- NOVA PODS ----------
@@ -626,7 +647,9 @@ const UI = {
         if (et > 2) this.emo = null;
         if (et < 0.6 && et + dt >= 0.6) { ring(cx, fy, '#ffffff', h * 0.5, 0.4, 6); AU.play('explode', 0.5, 0.4); }
       }
-      const o = { t, d, pal, cx, cy: fy, h, jump, spin, fire, biome, slots, mates };
+      // idle personality: every so often the pilot breaks into an emote
+      let em = null, emt = 0; if (!E && this.scr === 'home') { const c = t % 9; if (c > 6.4) { em = Math.floor(t / 9) % 6; emt = c - 6.4; } }
+      const o = { t, d, pal, cx, cy: fy, h, jump, spin, fire, biome, slots, mates, em, et: emt };
       R3.menu(o); if (slots && o.out) this.placeMates(o.out);
       drawParts(g, 1); return;
     }
@@ -759,7 +782,7 @@ function atkDesc(d) {
   }; return m[A.k];
 }
 function modeIco(k) {
-  const c = { core: '<path d="M12 2l6 10-6 10-6-10z"/>', star: '<path d="M12 2l3 7 7 .6-5.4 4.6 1.7 7-6.3-3.9-6.3 3.9 1.7-7L2 9.6 9 9z"/>', beacon: '<path d="M12 3v4M5 8l3 2M19 8l-3 2"/><circle cx="12" cy="14" r="4"/><path d="M8 21h8"/>', titan: '<path d="M5 10a7 7 0 0114 0v6H5z"/><path d="M9 12h6M8 16v4M16 16v4M12 3V1"/>', ring: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>', target: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1"/>' }[MODES[k].ico];
+  const c = { core: '<path d="M12 2l6 10-6 10-6-10z"/>', star: '<path d="M12 2l3 7 7 .6-5.4 4.6 1.7 7-6.3-3.9-6.3 3.9 1.7-7L2 9.6 9 9z"/>', beacon: '<path d="M12 3v4M5 8l3 2M19 8l-3 2"/><circle cx="12" cy="14" r="4"/><path d="M8 21h8"/>', titan: '<path d="M5 10a7 7 0 0114 0v6H5z"/><path d="M9 12h6M8 16v4M16 16v4M12 3V1"/>', ring: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>', meteor: '<circle cx="15" cy="15" r="5"/><path d="M11 11L3 3M14 9L8 2M9 14L2 8"/>', target: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1"/>' }[MODES[k].ico];
   return `<svg viewBox="0 0 24 24" class="svg">${c}</svg>`;
 }
 function ico(k) {

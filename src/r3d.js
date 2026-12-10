@@ -260,12 +260,24 @@ function animPilot(P, t, mv, fire, hit, vf, vs, st, an) {
     if (f < 0.18) { crouch += 0.18 * (f / 0.18); dy = -0.7; }
     else { const g = (f - 0.18) / 0.82, k = Math.sin(Math.min(1, g * 1.3) * Math.PI * 0.5) * (1 - ease3((g - 0.6) / 0.4)); hop += k * 0.22; crouch -= k * 0.14; spinY += ease3(g / 0.6) * TAU; dx = 0.3; dy = 0.2 + k * 0.7; dz = 0.4; both = 3; }
   }
+  // emotes (quick chat): a 1.6s gesture layered over idle or running, skipped while attacking
+  let emL = null; const em = an && an.em != null && an.et < 1.6 && aa >= 0.5 && sa >= 0.75 ? an.em : -1;
+  if (em >= 0) {
+    const e = an.et, k = Math.min(1, e / 0.15, (1.6 - e) / 0.25);
+    if (em === 0) { emL = [0.15 + Math.sin(e * 14) * 0.45 * k, 0.2 + 0.9 * k, -0.35]; P.head.rotation.z += Math.sin(e * 7) * 0.1 * k; } // wave
+    else if (em === 1) { const b = Math.max(0, Math.sin(e * 9)); dy = lerp(dy, 1.1, k); dx = lerp(dx, 0.25, k); hop += b * 0.06 * k; P.head.rotation.z -= 0.15 * k; } // fist pump
+    else if (em === 2) { const w = Math.sin(e * 18); emL = [w * 0.55, 1, -0.2]; dy = lerp(dy, 1, k); dx = lerp(dx, -w * 0.5, k); hop += Math.abs(Math.sin(e * 9)) * 0.04 * k; } // frantic arms
+    else if (em === 3) { emL = [0.5, -0.6, 0.5]; crouch += Math.abs(Math.sin(e * 16)) * 0.05 * k; P.head.rotation.z += (0.3 + Math.sin(e * 30) * 0.06) * k; P.head.position.y += Math.abs(Math.sin(e * 16)) * 0.02 * k; } // belly laugh
+    else if (em === 4) { emL = [0.15, 1.1, 0.35]; P.head.rotation.x = Math.sin(e * 5) * 0.18 * k; P.head.rotation.z -= 0.12 * k; crouch += 0.04 * k; } // oops: hand on head
+    else if (em === 5) { const f = Math.min(1, e / 0.7); spinY += ease3(f) * TAU; hop += Math.sin(f * Math.PI) * 0.22; dy = lerp(dy, 1.2, k); dx = lerp(dx, 0.2, k); emL = [0.2, 1.1, -0.2]; } // spin jump
+  } else if (P.head.rotation.x) P.head.rotation.x = 0;
   const d = aimLimb(P.armR, dx, dy, dz);
   P.wpn.position.set(sR.x + d.x * L + wx, sR.y + d.y * L + 0.01, sR.z + d.z * L);
   P.armR.position.copy(sR);
   if (wry || wrz || P._wr) { P.wpn.rotation.y = wry; P.wpn.rotation.z = wrz; P._wr = !!(wry || wrz); }
   // off hand: steadies two-handed guns, joins casts, otherwise swings with the stride
-  if (both === 3) aimLimb(P.armL, 0.3, 0.2 + hop * 3, -0.6);
+  if (emL) aimLimb(P.armL, emL[0], emL[1], emL[2]);
+  else if (both === 3) aimLimb(P.armL, 0.3, 0.2 + hop * 3, -0.6);
   else if (both === 2) aimLimb(P.armL, dx, dy, -0.25);
   else if (both === 1 && !P.two) aimLimb(P.armL, 1, -0.1, -0.2);
   else if (P.two) { _v2.set(P.wpn.position.x + 0.2 - sL.x, P.wpn.position.y + 0.02 - sL.y, P.wpn.position.z - 0.05 - sL.z); aimLimb(P.armL, _v2.x, _v2.y, _v2.z); }
@@ -474,11 +486,11 @@ R3.adapt = function (dt) {
   const fps = R3.fpsN / R3.fpsT; R3.fpsT = 0; R3.fpsN = 0; R3.fps = fps;
   if (document.hidden || R3.warm-- > 0) return;
   if (fps < 50) {
-    R3.good = 0;
+    R3.good = 0; if (performance.now() - (R3.raiseT || -1e9) < 8000) R3.osc = Math.min(5, (R3.osc || 0) + 1); // we just stepped up and it didn't hold: wait longer next time
     if (R3.rs > 0.62) { R3.rs = Math.max(0.6, R3.rs * (fps < 35 ? 0.8 : 0.9)); R3.resize(); }
     else if (R3.q > 0) { R3.quality(R3.q - 1); R3.rs = 0.85; R3.resize(); }
   } else if (fps > 57) {
-    if (++R3.good >= 3 && R3.rs < 1) { R3.rs = Math.min(1, R3.rs * 1.08); R3.resize(); R3.good = 0; }
+    if (++R3.good >= 3 + (R3.osc || 0) * 3 && R3.rs < 1) { R3.rs = Math.min(1, R3.rs * 1.08); R3.resize(); R3.good = 0; R3.raiseT = performance.now(); }
   } else R3.good = 0;
 };
 R3.warm = 2; R3.good = 0;
@@ -673,6 +685,8 @@ R3.buildWorld = function () {
   if (G.mode === 'uplink') { const p = new TH3.Group(); p.position.set(m.W / 2, 0, m.H / 2); part(p, G3.cyl, mToon('#3a3270'), 0.32, 1.2, 0.32, 0, 0.6, 0); const ring = part(p, G3.tor, mNeon('#30f0ff', 2.4), 0.5, 0.5, 0.5, 0, 1.5, 0, false); ring.rotation.x = Math.PI / 2; const core = part(p, G3.oct, mNeon('#30f0ff', 3), 0.22, 0.3, 0.22, 0, 1.55, 0, false); const beam = part(p, G3.beam, mAdd('#30f0ff', { opacity: 0.22, side: TH3.DoubleSide }), 0.16, 40, 0.16, 0, 20, 0, false); W.add(p); R3.props.up = { ring, core, beam }; }
   if (G.mode === 'rush') { const p = new TH3.Group(); p.position.set(m.W / 2, 0, m.H / 2); part(p, G3.cyl, mToon('#4a2a7a'), 0.75, 0.12, 0.75, 0, 0.06, 0); const ring = part(p, G3.tor, mNeon('#d06bff', 2), 0.75, 0.75, 0.75, 0, 0.13, 0, false); ring.rotation.x = Math.PI / 2; W.add(p); R3.props.rush = { ring }; }
   if (G.mode === 'orbit') { R3.props.storm = part(W, G3.beam, mAdd('#ff3d6e', { opacity: 0.16, side: TH3.DoubleSide }), 1, 7, 1, m.W / 2, 3.5, m.H / 2, false); }
+  // jump pads: dark plate, glowing rim, bright core
+  R3.props.pads = (m.pads || []).map(pd => { const p = new TH3.Group(); p.position.set(pd.x / T, 0, pd.y / T); part(p, G3.cyl, mToon('#2a2050'), 0.82, 0.1, 0.82, 0, 0.05, 0); const ring = part(p, G3.tor, mNeon('#7dffef', 1.3), 0.62, 0.62, 0.62, 0, 0.11, 0, false); ring.rotation.x = Math.PI / 2; const core = part(p, G3.cyl, mNeon('#3ab8b0', 0.55), 0.44, 0.04, 0.44, 0, 0.11, 0, false); W.add(p); return { ring, core, pd }; });
   // pickups pool + light tint per biome
   R3.picks = new Map(); R3.hemi.color = new TH3.Color(mixHex('#dfe8ff', th.a, 0.15)); R3.hemi.groundColor = new TH3.Color(mixHex(th.dirt[1], '#2a1a5a', 0.4));
   R3.fill.color = new TH3.Color(th.neon); G.mapDirty = false;
@@ -741,7 +755,7 @@ R3.syncEnts = function (dt) {
     if (e.type === 'b') {
       const P = v.P, yaw = -e.aim; let dy = Math.atan2(Math.sin(yaw - P.root.rotation.y), Math.cos(yaw - P.root.rotation.y)); P.root.rotation.y += dy * (1 - Math.exp(-dt * (e.local ? 24 : 16)));
       const ca = Math.cos(e.aim), sa = Math.sin(e.aim), vf = (e.vx || 0) * ca + (e.vy || 0) * sa, vs = -(e.vx || 0) * sa + (e.vy || 0) * ca;
-      const an = v.an || (v.an = { a: 9, s: 9 }); an.a = G.t - (e.atkT != null ? e.atkT : -9); an.s = G.t - (e.supT != null ? e.supT : -9);
+      const an = v.an || (v.an = { a: 9, s: 9 }); an.a = G.t - (e.atkT != null ? e.atkT : -9); an.s = G.t - (e.supT != null ? e.supT : -9); if (e.chat) { an.em = e.chat.i; an.et = G.t - e.chat.t; } else an.em = null;
       const stepped = animPilot(P, t + (e.idn || (e.idn = Math.random() * 10)), e.alive ? e.mv : 0, e.fire || 0, Math.max(0, e.flashT || 0) * 6, vf, vs, v.st, an);
       if (stepped && e.alive && !e.z) { const hv = P.bk === 'heavy'; for (let i = 0; i < (hv ? 3 : 1); i++) addP({ k: 'puff', x: e.x + rnd(-14, 14), y: e.y + rnd(-2, 6), vx: rnd(-40, 40), vy: rnd(-30, -5), life: hv ? 0.5 : 0.35, c: v.pal.c1, s: hv ? rnd(7, 10) : rnd(4, 6) }); if (hv && e.local) G.shake = Math.max(G.shake, 0.6); }
       if (an.s < 0.6 && e.alive) { const k = 1 - an.s / 0.6; R3.sa.add(e.x / T, 1, e.y / T, 3.2 * (1.2 - k * 0.5), 3.2 * (1.2 - k * 0.5), 0, v.pal.c2, 1.4, k * 0.7, 0); R3.sa.add(e.x / T, 0.06, e.y / T, 3 * (1.4 - k), 3 * (1.4 - k), t * 3, v.pal.c1, 2, k, 7); }
@@ -848,6 +862,35 @@ R3.syncParts = function () {
     }
   }
 };
+// ---------- weather: a cheap procedural layer of drifting motes around the camera, one look per biome ----------
+// [count, colour(s), size, fall speed (y/s), drift x, drift z, additive, sway, kind]
+const WX = {
+  hunt: [70, ['#fff27a', '#d6ff8a'], 0.11, 0.08, 0.25, 0.1, 1, 0.5, 'fly'],
+  practice: [40, ['#ffffff', '#fff2b0'], 0.08, -0.05, 0.3, 0.1, 1, 0.4, 'fly'],
+  rush: [60, ['#e0b0ff', '#ffe14d'], 0.1, 0.35, 0.05, -0.1, 1, 0.3, 'spark'],
+  uplink: [140, ['#ffffff', '#dff4ff'], 0.09, -0.9, 0.35, 0.15, 0, 0.6, 'snow'],
+  orbit: [90, ['#ffb04d', '#ff6a3d'], 0.09, 0.6, 0.5, -0.2, 1, 0.4, 'ember'],
+  raid: [100, ['#ff9a3c', '#8a7aa0'], 0.08, 0.45, 0.2, 0.1, 1, 0.3, 'ember'],
+  skirmish: [60, ['#cfc8ff', '#9dffef'], 0.09, 0.05, 0.12, 0.05, 1, 0.5, 'fly'],
+};
+function fract(v) { return v - Math.floor(v); }
+R3.weather = function (cx, cz) {
+  const o = SAVE.d && SAVE.d.gfx; if (o && o.wx === 0) return;
+  const W = WX[G.mode]; if (!W) return; const [n0, cols, sz, vy, vx, vz, add, sw, kind] = W, n = R3.q > 0 ? n0 : n0 >> 1, t = G.t, B = add ? R3.sa : R3.sn, BX = 24, BZ = 18, BY = 5.5;
+  for (let i = 0; i < n; i++) {
+    const h1 = fract(Math.sin(i * 12.9898) * 43758.5453), h2 = fract(Math.sin(i * 78.233) * 24634.6345), h3 = fract(Math.sin(i * 39.425) * 11975.137), sp = 0.6 + h3 * 0.8;
+    const x = cx - BX / 2 + fract(h1 + (vx * t * sp + Math.sin(t * sw + i) * 0.3) / BX - cx / BX) * BX;
+    const z = cz - BZ / 2 + fract(h2 + (vz * t * sp) / BZ - cz / BZ) * BZ;
+    let y = fract(h3 + vy * t * sp / BY) * BY + 0.15, a = Math.min(1, y * 2, (BY - y) * 1.5);
+    if (kind === 'fly') { y = 0.4 + h3 * 2.2 + Math.sin(t * 1.3 + i * 2) * 0.25; a = Math.max(0, Math.sin(t * (1.2 + h2) + i * 3)) ** 2; }
+    if (kind === 'spark') a *= 0.5 + 0.5 * Math.sin(t * 6 + i);
+    const s = sz * (0.7 + h2 * 0.7), c = cols[i & 1];
+    if (add) { B.add(x, y, z, s * 3, s * 3, 0, c, 1.2, a * 0.5, 0); B.add(x, y, z, s, s, 0, '#ffffff', 1.6, a, 0); }
+    else B.add(x, y, z, s * 1.6, s * 1.6, t * (h1 - 0.5) * 3, c, 1, a * 0.9, kind === 'snow' ? 11 : 0);
+  }
+  // Twilight Moon: the occasional shooting star high over the arena
+  if (G.mode === 'skirmish') for (let k = 0; k < 2; k++) { const ph = (t * 0.23 + k * 0.5) % 1; if (ph > 0.18) continue; const u = ph / 0.18, sx = cx - 10 + fract(Math.floor(t * 0.23 + k * 0.5) * 0.618 + k * 0.3) * 20 + u * 9, sy = 7 - u * 2.5, sz2 = cz - 6 - u * 2; for (let j = 0; j < 6; j++) R3.sa.add(sx - j * 0.35, sy + j * 0.1, sz2 - j * 0.08, 0.35 - j * 0.04, 0.35 - j * 0.04, 0, j ? '#b4a8ff' : '#ffffff', 1.5, (1 - u) * (1 - j / 6), 0); }
+};
 R3.beam = function (x1, y1, z1, x2, y2, z2, r, hex, a) {
   if (a <= 0.01) return; let b = R3.beams[R3.bi];
   if (!b) { b = new TH3.Mesh(geo().beam, mAdd('#ffffff', { side: TH3.DoubleSide })); b.renderOrder = 21; b.frustumCulled = false; R3.scene.add(b); R3.beams.push(b); }
@@ -906,11 +949,25 @@ R3.decals = function () {
   }
   // Last Orbit storm: dim everything outside, bright rim, dashed inner ring
   if (G.ring) { const R2 = G.ring; N.outside(R2.x, R2.y, R2.r, '#4a0026', 0.34); A.circle(R2.x, R2.y, R2.r, '#ff3d6e', 0.95, { w: 6, glow: 14 }); A.circle(R2.x, R2.y, R2.r - 14, '#ff9de0', 0.5, { w: 2, dash: Math.max(12, Math.round(R2.r / 50)), off: t * 0.2 }); }
+  // jump pads: chevrons streaming toward the landing spot, and a faint landing marker
+  if (m.pads) for (const p of m.pads) {
+    const c = Math.cos(p.a), s = Math.sin(p.a);
+    A.circle(p.x, p.y, 34, '#7dffef', 0.22, { grad: 0.6 });
+    for (let k = 0; k < 3; k++) { const u = (t * 1.3 + k / 3) % 1, d = 8 + u * 58, x = p.x + c * d, y = p.y + s * d, al = Math.sin(u * Math.PI) * 0.95;
+      A.line(x - c * 9 - s * 11, y - s * 9 + c * 11, x, y, 4, '#bfffe8', al, { round: 1 }); A.line(x - c * 9 + s * 11, y - s * 9 - c * 11, x, y, 4, '#bfffe8', al, { round: 1 }); }
+    A.circle(p.tx, p.ty, 22, '#7dffef', 0.35, { w: 2, dash: 8, off: t * 0.4 });
+  }
   // Titan telegraphs
   if (G.tele) for (const q of G.tele) {
     const f = clamp(q.t / q.dur, 0, 1), pulse = 0.5 + Math.sin(t * 18) * 0.5;
     A.circle(q.x, q.y, q.r, q.c, 0.14 + f * 0.12, { grad: 0.5 }); A.circle(q.x, q.y, q.r * f, q.c, 0.3 + 0.2 * pulse * f);
     A.circle(q.x, q.y, q.r, '#ffffff', 0.8, { w: 3, dash: 16, off: -t * 0.5 });
+    if (q.met) { // a falling star: glowing core and tail dropping onto its marker, shadow growing beneath
+      const u = 1 - f, iT = 1 / T, hx = (q.x + u * 260) * iT, hy = u * u * 13 + 0.4, hz = (q.y - u * 120) * iT;
+      N.circle(q.x, q.y, q.r * 0.5 * f, '#000014', 0.35 * f);
+      for (let k = 1; k <= 5; k++) { const v = Math.min(1, u + k * 0.05); R3.sa.add((q.x + v * 260) * iT, v * v * 13 + 0.4, (q.y - v * 120) * iT, 1.3 - k * 0.18, 1.3 - k * 0.18, 0, k < 3 ? '#ffd23a' : '#9a8cff', 1.4, 0.9 - k * 0.15, 0); }
+      R3.sa.add(hx, hy, hz, 2.2, 2.2, 0, '#b4a8ff', 1.2, 0.8, 0); R3.sa.add(hx, hy, hz, 0.9, 0.9, t * 6, '#ffffff', 2, 1, 7);
+    }
     for (let i = 0; i < 4; i++) { const an = i * Math.PI / 2 + t; A.line(q.x + Math.cos(an) * q.r * 0.3, q.y + Math.sin(an) * q.r * 0.3, q.x + Math.cos(an) * q.r * 0.55, q.y + Math.sin(an) * q.r * 0.55, 3, q.c, 0.9); }
   }
   // shock rings and melee swings
@@ -1002,7 +1059,7 @@ R3.frame = function (g, dt) {
     if (Math.abs(CAM.x - fx) > 30 * T || Math.abs(CAM.y - fy) > 30 * T) { CAM.x = fx; CAM.y = fy; R3.cvx = R3.cvy = 0; } }
   G.shake = Math.max(0, G.shake - dt * 30);
   const cam = R3.cam, D = R3.camDist(), pitch = R3.PITCH, sgn = G.flip ? -1 : 1;
-  const tx = CAM.x / T, tz = CAM.y / T, sh = G.shake * 0.01;
+  const tx = CAM.x / T, tz = CAM.y / T, sh = G.shake * 0.01 * shakeK();
   R3.cd = lerp(R3.cd || D, D, 1 - Math.exp(-dt * 4));
   const nt = performance.now() / 1000, n1 = Math.sin(nt * 53) * 0.6 + Math.sin(nt * 97 + 1.7) * 0.4, n2 = Math.sin(nt * 61 + 0.6) * 0.6 + Math.sin(nt * 89 + 2.9) * 0.4; // smooth shake, no white-noise jitter
   cam.position.set(tx + n1 * sh * 0.5, 0.4 + Math.sin(pitch) * R3.cd + n2 * sh * 0.5, tz + sgn * Math.cos(pitch) * R3.cd);
@@ -1018,10 +1075,12 @@ R3.frame = function (g, dt) {
   const P3 = R3.props || {};
   if (P3.up) { const st = G.zoneState, col = st === 0 ? (me.team === 0 ? '#3aa0ff' : '#ff3d6e') : st === 1 ? (me.team === 1 ? '#3aa0ff' : '#ff3d6e') : st === 2 ? '#ffd23a' : '#30f0ff'; P3.up.ring.rotation.z += dt * 2; P3.up.core.rotation.y += dt * 3; for (const o of [P3.up.ring, P3.up.core]) { o.material.color.set(col); o.material.emissive.set(col); } P3.up.beam.material.color.set(col); }
   if (P3.rush) P3.rush.ring.scale.setScalar(0.75 + Math.sin(G.t * 3) * 0.05);
+  if (P3.pads) for (const q of P3.pads) { const b = Math.max(0, 1 - (G.t - (q.pd.hitT || -9)) * 3); q.ring.scale.setScalar(0.62 + Math.sin(G.t * 4 + q.pd.x) * 0.03 + b * 0.25); q.ring.position.y = 0.11 + b * 0.25; q.core.position.y = 0.11 + b * 0.12; }
   if (P3.storm && G.ring) { const r = G.ring.r / T; P3.storm.scale.set(r, 7, r); P3.storm.position.set(G.ring.x / T, 3.5, G.ring.y / T); }
   R3.bi = 0;
   R3.syncEnts(dt); R3.syncPicks(); R3.syncProjs(); R3.syncParts(); R3.lasers();
   for (let i = R3.bi; i < R3.beams.length; i++) R3.beams[i].visible = false;
+  R3.weather(tx, tz);
   R3.sa.flush(); R3.sn.flush();
   R3.decals(); R3.aim3(dt); R3.ga.flush(); R3.gn.flush();
   R3.r.info.reset(); R3.comp.render(dt);
@@ -1150,7 +1209,8 @@ R3.menu = function (o) {
     P = get('h', o.d, o.pal);
     if (M.cur !== P) { if (M.cur) M.slot.remove(M.cur.root); M.slot.add(P.root); M.cur = P; }
     P.root.position.y = o.jump || 0; P.root.rotation.y = -Math.PI / 2 + 0.55 + Math.sin(t * 0.5) * 0.25 + (o.spin || 0);
-    animPilot(P, t, 0, o.fire || 0, 0, 0, 0, null);
+    const mA = M.an || (M.an = { a: 9, s: 9 }); if (o.em != null) { mA.em = o.em; mA.et = o.et; } else mA.em = null;
+    animPilot(P, t, 0, o.fire || 0, 0, 0, 0, null, mA);
   } else if (M.cur) { M.slot.remove(M.cur.root); M.cur = null; }
   M.mslots.forEach((S, i) => {
     S.g.visible = !!o.slots; const m = o.slots && o.mates && o.mates[i]; const Q = m ? get('m' + i, m.d, m.pal) : null;

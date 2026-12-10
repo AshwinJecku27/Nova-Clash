@@ -79,7 +79,7 @@ function botUpdate(e, dt) {
     }
     ai.dodge.x = lerp(ai.dodge.x, ddx, 0.5); ai.dodge.y = lerp(ai.dodge.y, ddy, 0.5);
   }
-  if (G.tele && G.tele.length && e.team === 0) for (const tl of G.tele) { const d = Math.hypot(e.x - tl.x, e.y - tl.y); if (d < tl.r + 34) { mx += (e.x - tl.x) / (d || 1) * 2.4; my += (e.y - tl.y) / (d || 1) * 2.4; } }
+  if (G.tele && G.tele.length) for (const tl of G.tele) { if (e.team !== 0 && !tl.met) continue; const d = Math.hypot(e.x - tl.x, e.y - tl.y); if (d < tl.r + 34) { mx += (e.x - tl.x) / (d || 1) * 2.4; my += (e.y - tl.y) / (d || 1) * 2.4; } }
   mx += ai.dodge.x; my += ai.dodge.y;
   // avoid storm (orbit)
   if (G.mode === 'orbit' && G.ring) { const d = Math.hypot(e.x - G.ring.x, e.y - G.ring.y); if (d > G.ring.r - 80) { mx += (G.ring.x - e.x) / d * 2.5; my += (G.ring.y - e.y) / d * 2.5; } }

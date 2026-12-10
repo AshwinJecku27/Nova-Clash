@@ -310,7 +310,7 @@ function burst(x, y, col, n = 12, spd = 300, life = 0.5, size = 3) {
 function ring(x, y, col, r = 100, life = 0.4, w = 6) { addP({ k: 'ring', x, y, r, life, c: col, w }); }
 function flash(x, y, col, r = 60, life = 0.18) { addP({ k: 'flash', x, y, r, life, c: col }); }
 function smoke(x, y, n = 6, col = '#2a1a44') { for (let i = 0; i < n; i++) addP({ k: 'smoke', x: x + rnd(-15, 15), y: y + rnd(-15, 15), vx: rnd(-40, 40), vy: rnd(-60, -10), life: rnd(0.6, 1.2), c: col, s: rnd(14, 28) }); }
-function dmgText(x, y, v, col, big) { addP({ k: 'text', x: x + rnd(-10, 10), y, vy: -90, life: 0.9, txt: String(v), c: col, s: big ? 30 : 22 }); }
+function dmgText(x, y, v, col, big) { if (SAVE.d && SAVE.d.gfx && SAVE.d.gfx.dmg === 0) return; addP({ k: 'text', x: x + rnd(-10, 10), y, vy: -90, life: 0.9, txt: String(v), c: col, s: big ? 30 : 22 }); }
 function puff(x, y, col, s = 1) { for (let i = 0; i < 3; i++) { const a = rnd(0, TAU); addP({ k: 'puff', x: x + Math.cos(a) * 6 * s, y: y + Math.sin(a) * 6 * s, vx: Math.cos(a) * 60 * s, vy: Math.sin(a) * 60 * s - 20, life: rnd(0.22, 0.32), c: col, s: rnd(9, 14) * s, drag: 6 }); } }
 function explosion(x, y, col, r) {
   flash(x, y, '#ffffff', r * 0.9, 0.12); flash(x, y, col, r * 1.6, 0.35); ring(x, y, col, r * 1.2, 0.4, 8); ring(x, y, '#ffffff', r * 0.8, 0.25, 3);
@@ -318,13 +318,16 @@ function explosion(x, y, col, r) {
   for (let i = 0; i < 7; i++) { const a = i / 7 * TAU + rnd(-0.3, 0.3), d = r * rnd(0.2, 0.5); addP({ k: 'cloud', x: x + Math.cos(a) * d, y: y + Math.sin(a) * d * 0.7, vx: Math.cos(a) * r * 1.6, vy: Math.sin(a) * r * 1.1 - 40, life: rnd(0.5, 0.8), c: col, s: r * rnd(0.28, 0.4), drag: 4 }); }
   for (let i = 0; i < 6; i++) { const a = Math.random() * TAU, s = rnd(150, 400); addP({ k: 'debris', x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, z: 0, vz: rnd(200, 420), life: rnd(0.6, 1), c: col, s: rnd(3, 6), rot: rnd(0, 6) }); }
 }
+// one pass, compacting in place: no per-particle splice (that was O(n²) during big fights)
 function updParts(dt) {
-  for (let i = PARTS.length - 1; i >= 0; i--) {
-    const p = PARTS[i]; p.t += dt; if (p.t >= p.life) { PARTS.splice(i, 1); continue; }
+  let w = 0;
+  for (let i = 0; i < PARTS.length; i++) {
+    const p = PARTS[i]; p.t += dt; if (p.t >= p.life) continue; PARTS[w++] = p;
     if (p.vx !== undefined) { const dr = p.drag ? Math.exp(-p.drag * dt) : 1; p.vx *= dr; p.vy *= dr; p.x += p.vx * dt; p.y += p.vy * dt; }
     if (p.k === 'conf') { p.vy += 120 * dt; p.rot += p.vr * dt; p.x += Math.sin(p.t * 3 + p.s) * 30 * dt; }
     if (p.k === 'debris') { p.vz -= 1200 * dt; p.z += p.vz * dt; if (p.z < 0) { p.z = 0; p.vz *= -0.4; p.vx *= 0.6; p.vy *= 0.6; } p.rot += dt * 10; }
   }
+  PARTS.length = w;
 }
 function drawParts(g, layer) {
   for (const p of PARTS) {

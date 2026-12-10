@@ -3,8 +3,8 @@
 // the clock, team seats and (in co-op raids) the Titan, all shared through presence.
 // Remote motion uses timestamped snapshot interpolation, so other pilots glide smoothly even when
 // packets arrive in uneven bursts. Arenas reconnect by themselves if the link drops.
-const ONLINE_MODES = ['hunt', 'rush', 'uplink', 'raid'];
-const ARENA_CAP = { hunt: 6, rush: 6, uplink: 6, raid: 3 };
+const ONLINE_MODES = ['hunt', 'rush', 'uplink', 'skirmish', 'raid'];
+const ARENA_CAP = { hunt: 6, rush: 6, uplink: 6, skirmish: 6, raid: 3 };
 const fin = (v, d = 0) => (typeof v === 'number' && isFinite(v) ? v : d);
 const NET = {
   room: null, status: 'connecting', lobbyPeers: [], arena: null, arenaName: '', lastArena: '', myPeer: null,
@@ -411,6 +411,7 @@ const NET = {
   },
   hostRemoteDied(e, killer) {
     if (G.mode === 'hunt' && killer) G.score[killer.team] += e.bounty || 2;
+    if (G.mode === 'skirmish' && killer && killer.team !== e.team) G.score[killer.team]++;
     if (G.mode === 'rush' && e.cores > 0) { for (let i = 0; i < e.cores; i++) { const a = Math.random() * TAU; G.picks.push({ k: 'core', x: e.x, y: e.y, vx: Math.cos(a) * rnd(100, 260), vy: Math.sin(a) * rnd(100, 260), t: 0, id: G.uid++ }); } e.cores = 0; }
   },
 };

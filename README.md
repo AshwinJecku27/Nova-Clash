@@ -58,6 +58,12 @@ A neon sci-fi arena brawler, 3v3 and battle royale, playable in the browser. It'
   - **Camera and movement:** the camera follows with critical damping, looks ahead toward your aim, and shakes smoothly. Pilots accelerate and turn smoothly, and slide along walls instead of sticking.
   - **Health bars:** they ease to their new value, and lost health lingers as a pale chip that drains away after a moment.
   - Quality steps down by itself on slower devices. Add `?gfx=2d` to the URL for the classic 2D renderer.
+- **Starfall Skirmish:** a 3v3 mode where the first team to 12 takedowns wins, under meteor showers. Strike points are marked on the floor before each impact. Every client works out the same meteors from the shared clock and map seed, so it plays online with no extra network traffic.
+- **Jump pads:** each map has mirrored launch pads that fling pilots over walls and gaps. Animated chevrons on the floor show where you'll land.
+- **Emotes:** quick chat (keys 1–6) makes your pilot wave, fist-pump, flail, laugh, facepalm or spin-jump, and other players see it. Your pilot in the lobby breaks into emotes on its own too.
+- **Weather:** each biome has its own drifting particles: fireflies, sparkles, snow, embers and ash, plus shooting stars over Twilight Moon.
+- **Sound:** sounds are panned left or right and muffled with distance. Explosions dip the music. Each mode's battle theme is in its own key and adds a lead melody when the match gets close. Music muffles while you're knocked out. Other cues include a heartbeat on low health, footsteps, rustling in bushes, a ticking clock in the last 10 seconds, crit dings and jump-pad sounds.
+- **Settings:** graphics quality (Auto, Low, Medium or High), screen shake, damage numbers, weather and an FPS counter.
 - **Presentation:** VS intros, KO-streak popups, hit-stop and slow-mo finishers, Super cast banners with camera punch, spawn beams, KO ghosts, level-up celebrations, a synthwave music sequencer and WebAudio SFX. Plays on desktop and touch.
 
 ## Build

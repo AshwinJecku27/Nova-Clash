@@ -47,11 +47,33 @@ function genMap(mode, seed) {
     const seen = new Uint8Array(W * H); const st = [start]; seen[start] = 1; let cnt = 0;
     while (st.length) { const i = st.pop(); cnt++; const x = i % W, y = i / W | 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue; const j = ny * W + nx; if (!seen[j] && pass(j)) { seen[j] = 1; st.push(j); } } }
     let total = 0; for (let i = 0; i < W * H; i++) if (pass(i)) total++;
-    if (cnt === total) return { W, H, t: tl, seed };
+    if (cnt === total) return { W, H, t: tl, seed, pads: mode === 'raid' ? [] : findPads(W, H, tl, seed, mode) };
   }
   return { W, H, t: new Uint8Array(W * H), seed };
 }
 
+// Jump pads: a floor tile facing a wall or void, with clear floor 4-5 tiles beyond it. Chosen in one
+// quadrant and mirrored like the rest of the map, so both sides get the same routes.
+function findPads(W, H, tl, seed, mode) {
+  const R = mulberry(seed * 4241 + 99), qw = Math.ceil(W / 2), qh = Math.ceil(H / 2), at = (x, y) => x < 0 || y < 0 || x >= W || y >= H ? 1 : tl[y * W + x];
+  const clear = (x, y) => at(x, y) === 0 || at(x, y) === 2, cand = [];
+  for (let y = 2; y < qh; y++) for (let x = 1; x < qw; x++) {
+    if (at(x, y) !== 0 || (mode !== 'orbit' && y < 4)) continue;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      if (!SOLID[at(x + dx, y + dy)] && !SOLID[at(x + dx * 2, y + dy * 2)]) continue;
+      for (const L of [4, 5]) { const tx = x + dx * L, ty = y + dy * L; if (tx < 1 || ty < 1 || tx >= W - 1 || ty >= H - 1 || !clear(tx, ty) || !clear(tx - dx, ty - dy) || !clear(tx + dy, ty + dx) || !clear(tx - dy, ty - dx)) continue; if (mode !== 'orbit' && (ty < 4 || ty > H - 5)) continue; cand.push({ x, y, tx, ty }); break; }
+    }
+  }
+  const pick = [];
+  while (cand.length && pick.length < (mode === 'orbit' ? 3 : 2)) { const c = cand.splice((R() * cand.length) | 0, 1)[0]; if (pick.some(p => Math.abs(p.x - c.x) + Math.abs(p.y - c.y) < 5)) continue; pick.push(c); }
+  const out = [], key = new Set();
+  for (const p of pick) for (const [mx, my] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+    const f = (v, n, m) => m ? n - 1 - v : v, o = { x: f(p.x, W, mx), y: f(p.y, H, my), tx: f(p.tx, W, mx), ty: f(p.ty, H, my) }, k = o.x + ',' + o.y;
+    if (key.has(k)) continue; key.add(k); out.push({ x: o.x * T + T / 2, y: o.y * T + T / 2, tx: o.tx * T + T / 2, ty: o.ty * T + T / 2, a: Math.atan2(o.ty - o.y, o.tx - o.x) });
+  }
+  return out.filter(p => !out.some(q => Math.hypot(q.x - p.tx, q.y - p.ty) < T * 1.5));
+}
+function padAt(e) { const ps = G.map && G.map.pads; if (!ps) return null; for (const p of ps) if (Math.abs(e.x - p.x) < 24 && Math.abs(e.y - p.y) < 24) return p; return null; }
 const M = () => G.map;
 function tileAt(px, py) { const m = G.map, x = Math.floor(px / T), y = Math.floor(py / T); if (x < 0 || y < 0 || x >= m.W || y >= m.H) return 1; return m.t[y * m.W + x]; }
 function setTile(x, y, v) { const m = G.map; if (x < 0 || y < 0 || x >= m.W || y >= m.H) return; m.t[y * m.W + x] = v; G.mapDirty = true; }
@@ -154,7 +176,7 @@ function hurt(t, amt, src, o = {}) {
   t.flashT = 0.1; t.revealT = Math.max(t.revealT || 0, 0.8);
   const mine = (src && src.local) || t.local;
   if (d > 0 && (mine || !G.net)) dmgText(t.x, t.y - 70, d, t.local ? '#ff3d6e' : o.crit ? '#ffd23a' : '#ffffff', o.crit || d > 1500);
-  if (src && src.local) { AU.play('hit', 1, 0.8); }
+  if (src && src.local) { AU.play('hit', 1, 0.8); if (o.crit) AU.play('crit'); }
   if (d > 0 && (mine || Math.random() < 0.4)) for (let i = 0; i < (o.crit ? 4 : 2); i++) { const a = rnd(0, TAU), v = rnd(120, 260); addP({ k: 'hstar', x: t.x + rnd(-10, 10), y: t.y - 40 + rnd(-14, 14), vx: Math.cos(a) * v, vy: Math.sin(a) * v - 60, life: rnd(0.3, 0.5), c: o.crit ? '#ffd23a' : '#ffffff', s: rnd(6, 10) * (o.crit ? 1.4 : 1), drag: 5, rot: rnd(0, 3) }); }
   if (t.local && d > 0) { AU.play('hurt'); G.shake = Math.max(G.shake, Math.min(12, 3 + d / 300)); G.dmgFlash = 0.35; }
   // super / overdrive charge for attacker that this machine controls
@@ -276,7 +298,7 @@ function fireAtk(e, ang, dist, seed, echo) {
     }
   }
 }
-function soundFalloff(e) { if (!G.me) return 1; const d = Math.hypot(G.me.x - e.x, G.me.y - e.y); return clamp(1.3 - d / 900, 0, 1); }
+function soundFalloff(e) { if (!G.me) return 1; const d = Math.hypot(G.me.x - e.x, G.me.y - e.y); AU._px = e.x; AU._pd = d; return clamp(1.3 - d / 900, 0, 1); }
 
 function targetsOf(team) { return G.ents.filter(o => o.alive && o.team !== team && !o.ghost); }
 function beam(e, ang, len, dmg, w, col, o = {}) {
@@ -622,12 +644,15 @@ function updEnt(e, dt) {
   if (e.leap) {
     const L = e.leap; L.t += dt; const f = Math.min(1, L.t / L.dur);
     e.x = lerp(L.sx, L.tx, f); e.y = lerp(L.sy, L.ty, f); e.z = Math.sin(f * Math.PI) * 160;
+    if (L.pad) { e.z = Math.sin(f * Math.PI) * 190; if (f >= 1) { e.z = 0; e.leap = null; collideEnt(e); e.padT = 0.5; puff(e.x, e.y, '#ffffff', 1.4); ring(e.x, e.y, '#bfffe8', 70, 0.35, 4); AU.play('land', 1, e.local ? 1 : 0.5 * soundFalloff(e)); } e.mv = 1; return; }
     if (f >= 1) { e.z = 0; e.leap = null; if (solidAt(e.x, e.y)) { e.x = L.sx; e.y = L.sy; } collideEnt(e); const lc = palOf(e.def, e.skin).c2, X = L.x || {}; explosion(e.x, e.y, lc, L.r * 0.8); aoe(e.x, e.y, L.r, L.dmg, e, e.team, lc, { kb: L.kb || 300, crystal: 1, fx: X.slow ? { slow: 0.5, slowT: 2.5 } : null });
       if (X.slow) { for (let i = 0; i < 3; i++) ring(e.x, e.y, '#7ad8ff', L.r * (1 + i * 0.35), 0.45 + i * 0.1, 8); aoe(e.x, e.y, L.r * 1.7, 0, e, e.team, lc, { fx: { slow: 0.4, slowT: 2 } }); }
       if (X.patch) G.areas.push({ k: 'patch', x: e.x, y: e.y, r: L.r, life: 3.5, t: 0, team: e.team, owner: e, v: 300 * e.dmgMul, col: '#ff7a2a' });
       if (X.rocks) for (let i = 0; i < 8; i++) { const a = i / 8 * TAU, wx = Math.floor((e.x + Math.cos(a) * T * 2) / T), wy = Math.floor((e.y + Math.sin(a) * T * 2) / T), m2 = G.map; if (wx < 0 || wy < 0 || wx >= m2.W || wy >= m2.H || G.twalls.some(w => w.x === wx && w.y === wy)) continue; const cur = m2.t[wy * m2.W + wx]; if (cur !== 0 && cur !== 2) continue; if (G.ents.some(o => o.alive && Math.floor(o.x / T) === wx && Math.floor(o.y / T) === wy)) continue; G.twalls.push({ x: wx, y: wy, prev: cur, life: 4 }); setTile(wx, wy, 5); burst(wx * T + 32, wy * T + 32, '#c9a27a', 10, 260, 0.5); } AU.play('explode', 1, 1); G.shake = Math.max(G.shake, e.local ? 14 : 5); }
     e.mv = 1; return;
   }
+  e.padT = (e.padT || 0) - dt;
+  if (e.padT <= 0 && !e.dash) { const pd = padAt(e); if (pd) { e.leap = { sx: e.x, sy: e.y, tx: pd.tx, ty: pd.ty, t: 0, dur: 0.72, pad: 1 }; pd.hitT = G.t; e.vx = e.vy = 0; AU.play('pad', 1, e.local ? 1 : 0.5 * soundFalloff(e)); ring(pd.x, pd.y, '#7dffef', 80, 0.4, 6); burst(pd.x, pd.y, '#bfffe8', 10, 260, 0.4); return; } }
   const len = Math.hypot(mx, my); if (len > 1) { mx /= len; my /= len; }
   const sp = spdOf(e), ka = 1 - Math.exp(-dt * (mx || my ? 16 : 24)); // quick to start, quicker to stop
   e.vx += (mx * sp - e.vx) * ka; e.vy += (my * sp - e.vy) * ka;
