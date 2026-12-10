@@ -6590,6 +6590,7 @@ function endMatch(win) {
   AU.play(res === 'win' ? 'win' : res === 'lose' ? 'lose' : 'beep');
   // winners celebrate, everyone else sulks (purely local flavour)
   for (const e of G.ents) if (e.type === 'b' && e.alive && !e.decoy && !e.remote) { const won = G.mode === 'orbit' ? e === G.me && res === 'win' : e.team === win; e.chat = { i: won ? (Math.random() < 0.5 ? 1 : 5) : 4, t: G.t, n: ((e.chat && e.chat.n) || 0) + 1 }; }
+  if (res === 'win' && me) { const mid = G.mid; [0, 0.35, 0.7].forEach((d, k) => setTimeout(() => { if (G.mid !== mid || !G.on) return; for (let j = 0; j < 2; j++) { const a = (k * 2 + j) * 1.3; R3.confetti && R3.confetti(me.x + Math.cos(a) * 110, me.y + Math.sin(a) * 80); } AU.play('emote', 1 + k * 0.15); }, d * 1000)); }
   if (G.net && G.host) NET.matchOver(win);
   setTimeout(() => UI.results(), 2200);
 }
@@ -8386,6 +8387,11 @@ R3.chunks = function (x, y, h, cols, n, pow, sz, kind) {
   for (let i = 0; i < n; i++) { if (C.L.length >= C.N) C.L.shift(); const a = Math.random() * TAU, sp = (0.35 + Math.random() * 0.9) * pow;
     C.L.push({ x: x / T, y: h + Math.random() * 0.3, z: y / T, vx: Math.cos(a) * sp, vz: Math.sin(a) * sp, vy: 2.5 + Math.random() * pow * 1.4, rx: Math.random() * 6, rz: Math.random() * 6, wx: rnd(-14, 14), wz: rnd(-14, 14), s: sz * (0.55 + Math.random() * 0.8), c: cols[i % cols.length], t: 0, life: 1.5 + Math.random() * 0.9, b: 0 }); }
 };
+R3.confetti = function (x, y) {
+  const C = R3.ck && R3.ck[0]; if (!C || !R3.ok) return; const cols = ['#ffd23a', '#30f0ff', '#ff3df2', '#ffffff', '#4dff9a'];
+  for (let i = 0; i < 34; i++) { if (C.L.length >= C.N) C.L.shift(); const a = Math.random() * TAU, sp = 0.6 + Math.random() * 2.4;
+    C.L.push({ x: x / T, y: 0.3, z: y / T, vx: Math.cos(a) * sp, vz: Math.sin(a) * sp, vy: 9 + Math.random() * 6, rx: Math.random() * 6, rz: Math.random() * 6, wx: rnd(-18, 18), wz: rnd(-18, 18), s: 0.07 + Math.random() * 0.07, c: cols[i % cols.length], t: 0, life: 2.4 + Math.random(), b: 0 }); }
+};
 R3.updChunks = function (dt) {
   if (!R3.ck) return; const m = G.map, mx = R3._m, q = R3._q, col = R3.ckC;
   for (const C of R3.ck) { const L = C.L, im = C.im; let k = 0;
@@ -9038,6 +9044,7 @@ R3.aim3 = function (dt) {
 // wide tactical view: about 21 tiles across in landscape (the whole arena width), 12 on phones held
 // upright, and always enough depth to see what's coming. Mouse wheel / pinch nudges it.
 R3.PITCH = 0.96;
+function smooth01(x) { return x * x * (3 - 2 * x); }
 R3.camDist = function () {
   const asp = VW / Math.max(1, VH), tanH = Math.tan(R3.cam.fov * Math.PI / 360), port = asp < 1;
   const wantW = port ? 12.5 : 21, wantH = port ? 17 : 12.5;
@@ -9078,9 +9085,10 @@ R3.frame = function (g, dt) {
   G.shake = Math.max(0, G.shake - dt * 30);
   const cam = R3.cam, D = R3.camDist(), pitch = R3.PITCH, sgn = G.flip ? -1 : 1;
   const tx = CAM.x / T, tz = CAM.y / T, sh = G.shake * 0.01 * shakeK();
-  R3.cd = lerp(R3.cd || D, D, 1 - Math.exp(-dt * 4));
+  const intro = G.cd > 0 && !G.over ? smooth01(clamp(G.cd / 3.6, 0, 1)) : 0, ia = intro * 0.75 * sgn;
+  R3.cd = lerp(R3.cd || D, D * (1 + intro * 1.1), 1 - Math.exp(-dt * 4));
   const nt = performance.now() / 1000, n1 = Math.sin(nt * 53) * 0.6 + Math.sin(nt * 97 + 1.7) * 0.4, n2 = Math.sin(nt * 61 + 0.6) * 0.6 + Math.sin(nt * 89 + 2.9) * 0.4; // smooth shake, no white-noise jitter
-  cam.position.set(tx + n1 * sh * 0.5, 0.4 + Math.sin(pitch) * R3.cd + n2 * sh * 0.5, tz + sgn * Math.cos(pitch) * R3.cd);
+  cam.position.set(tx + n1 * sh * 0.5 + Math.sin(ia) * Math.cos(pitch) * R3.cd, 0.4 + Math.sin(pitch) * R3.cd + n2 * sh * 0.5, tz + sgn * Math.cos(ia) * Math.cos(pitch) * R3.cd);
   cam.lookAt(tx, 0.4, tz);
   R3.key.position.set(tx - 7, 16, tz + 6 * sgn); R3.key.target.position.set(tx, 0, tz); R3.rim.position.set(tx + 6, 7, tz - 12 * sgn); R3.rim.target.position.set(tx, 0.5, tz); R3.fill.position.set(tx - 8, 4, tz + 8 * sgn); R3.fill.target.position.set(tx, 0.5, tz);
   R3.space.position.copy(cam.position); if (R3.space.userData.tick) R3.space.userData.tick(G.t);
@@ -9208,6 +9216,7 @@ function mkMenuScene(th) {
   const isl = new TH3.Group(); sc.add(isl); M.isl = isl;
   const ig = islandGeo(th, 2.5, 3.4, 11), top = add(ig, toon, 0, 0, 0, 1); top.receiveShadow = true; isl.add(top);
   const pad = new TH3.Mesh(new TH3.CylinderGeometry(0.85, 0.9, 0.08, 28), mToon(mixHex(th.line, '#ffffff', 0.35))); pad.position.y = 0.04; pad.receiveShadow = true; isl.add(pad);
+  M.lights = [0, 1].map(i => { const g = new TH3.CylinderGeometry(0.15, 2.6, 22, 24, 1, true).translate(0, 11, 0), b = new TH3.Mesh(g, mAdd(i ? th.neon : '#30f0ff', { opacity: 0.08, side: TH3.DoubleSide })); b.position.set(i ? 2.6 : -2.6, -3, -5); sc.add(b); return b; });
   const ringM = new TH3.Mesh(new TH3.TorusGeometry(0.88, 0.035, 8, 48), mNeon(th.neon, 1.6)); ringM.rotation.x = Math.PI / 2; ringM.position.y = 0.09; isl.add(ringM); M.ring = ringM;
   const fern = fernGeo(th), fm = mToon('#ffffff', { vertexColors: true, emissive: new TH3.Color(th.bush[0]), emissiveIntensity: 0.08 });
   [[-1.95, 0.8, 0.6], [-0.75, -1.8, 0.66], [2.05, -1.25, 0.62], [2.0, 0.8, 0.55]].forEach(([x, z, s], i) => isl.add(add(fern, fm, x, 0, z, s, i)));
@@ -9256,6 +9265,7 @@ R3.menu = function (o) {
   });
   // world motion
   M.isl.position.y = Math.sin(t * 0.8) * 0.08; M.isl.rotation.y = Math.sin(t * 0.2) * 0.08; M.ring.rotation.z = t * 0.5;
+  if (M.lights) M.lights.forEach((b, i) => { b.rotation.z = Math.sin(t * 0.45 + i * 2.6) * 0.55 + (i ? 0.35 : -0.35); b.material.opacity = 0.07 + Math.sin(t * 1.3 + i) * 0.025 + (AU.beat ? AU.beat() * 0.04 : 0); });
   for (const [m, y, i] of M.minis) { m.position.y = y + Math.sin(t * 0.6 + i * 1.7) * 0.35; m.rotation.y += 0.002; }
   R3.uTime.value = t;
   M.sa.n = 0; M.sn.n = 0; R3.weather(0, -1, { mode: o.biome, t, sa: M.sa, sn: M.sn }); M.sa.flush(); M.sn.flush();

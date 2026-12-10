@@ -77,6 +77,9 @@ A neon sci-fi arena brawler, 3v3 and battle royale, playable in the browser. It'
 - **Beat-synced neon:** the floor's neon, jump pads, crystals and bloom pulse on the music's kick drum.
 - **Spree flames:** a pilot on a takedown streak wears a crown of cartoon flame that grows with each takedown and turns pink-hot from four.
 - **Team rim light:** each pilot's edge glow leans toward their team colour, so friend and foe read at a glance.
+- **Match intro swoop:** during the countdown the camera starts high above the arena, swung round, and glides down onto your pilot.
+- **Victory confetti:** winning fires three volleys of 3D confetti up around your pilot.
+- **Home searchlights:** two beams sweep the sky behind your pilot on the home screen, pulsing with the music.
 - **Settings:** graphics quality (Auto, Low, Medium or High), screen shake, damage numbers, weather and an FPS counter.
 - **Presentation:** VS intros, KO-streak popups, hit-stop and slow-mo finishers, Super cast banners with camera punch, spawn beams, KO ghosts, level-up celebrations, a synthwave music sequencer and WebAudio SFX. Plays on desktop and touch.
 
