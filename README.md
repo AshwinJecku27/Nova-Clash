@@ -115,6 +115,7 @@ A neon sci-fi arena brawler, 3v3 and battle royale, playable in the browser. It'
 - **Match-end animation:** winners keep bouncing with weapons pumped skyward and losers slump with heads down through the whole finish, instead of a single quick gesture.
 - **Bots v3:** teammates swing around a shared target for crossfire angles, sharp bots lie in wait in bushes, area supers are saved for packs and aimed at the middle of them, and bots step out of telegraphed strikes and hostile fields.
 - **Audio:** hit confirms now sound like the weapon (pellet ticks, heavy-round thunks, flame sizzles, arc buzzes, wave thumps) and every super kind layers its own motif over the cast sweep: laser rise, singularity drop, healing chord, crystal chime, whoosh, shield hum and more.
+- **Phone layout:** a dedicated compact layout for phones held sideways (2-column icon nav, slimmer header and play bar, repositioned supply drop and mutator chip), plus portrait fixes; an automated overlap audit now shows no colliding buttons on PC or phones.
 - **Settings:** graphics quality (Auto, Low, Medium or High), screen shake, damage numbers, weather and an FPS counter.
 - **Presentation:** VS intros, KO-streak popups, hit-stop and slow-mo finishers, Super cast banners with camera punch, spawn beams, KO ghosts, level-up celebrations, a synthwave music sequencer and WebAudio SFX. Plays on desktop and touch.
 

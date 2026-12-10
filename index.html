@@ -594,7 +594,7 @@ body.showfps #fps{display:block}
 .card.trialc{box-shadow:0 0 0 3px #ffd23a,0 0 26px #ffd23a88!important}
 .card.trialc .rib{background:linear-gradient(90deg,#ffd23a,#ff8a2a)!important;color:#2a0d00}
 /* home news ticker */
-.news{position:absolute;left:258px;bottom:14px;width:min(540px,calc(100vw - 770px));overflow:hidden;border-radius:14px;background:#0c0424cc;box-shadow:0 0 0 2px #ffffff14,0 4px 0 var(--ol);
+.news{position:absolute;left:300px;bottom:14px;width:min(500px,calc(100vw - 980px));overflow:hidden;border-radius:14px;background:#0c0424cc;box-shadow:0 0 0 2px #ffffff14,0 4px 0 var(--ol);
   -webkit-mask:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent);mask:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent)}
 .ntrack{display:flex;width:max-content;animation:newsRoll 38s linear infinite}
 .news:hover .ntrack{animation-play-state:paused}
@@ -603,7 +603,7 @@ body.showfps #fps{display:block}
 .ntrack button:hover b{color:#ffd23a}
 .ntrack i{width:9px;height:9px;border-radius:50%;background:var(--c);box-shadow:0 0 10px var(--c)}
 @keyframes newsRoll{to{transform:translateX(-50%)}}
-@media (max-width:1050px){.news{display:none}}
+@media (max-width:1260px){.news{display:none}}
 /* shop: trails */
 .shead{margin:26px 0 12px;font:24px var(--lab)}.shead .mut{font:700 14px "Baloo 2";margin-left:8px}
 .tsw{display:block;width:150px;height:46px;border-radius:24px;position:relative;overflow:hidden;background:#0a0420;box-shadow:inset 0 0 0 2px #ffffff18}
@@ -613,6 +613,28 @@ body.showfps #fps{display:block}
 .offer.trailo.on{box-shadow:0 0 0 3px #4dff9a,0 0 22px #4dff9a66}
 .kfxsw{display:block;width:70px;height:70px;border-radius:50%;background:var(--g);box-shadow:0 0 0 3px #ffffff22,0 0 22px #ffffff33;animation:kfxPulse 1.8s ease-in-out infinite}
 @keyframes kfxPulse{50%{transform:scale(1.1) rotate(20deg);box-shadow:0 0 0 3px #ffffff44,0 0 34px #ffffff66}}
+
+/* ---------- short landscape screens (phones held sideways): compact HUD so nothing stacks ---------- */
+@media (max-height:500px) and (min-aspect-ratio:4/3){
+  .topbar{padding:6px 10px}.prof{padding:3px 10px 3px 3px;gap:6px}.avatar{width:38px;height:38px}.prof b{font-size:13px}.gbar{width:84px}
+  .c{padding:2px 8px 2px 4px;font-size:13px;min-height:0}.c .ico{width:20px;height:20px}
+  .side{top:70px;transform:none;display:grid;grid-template-columns:repeat(2,46px);gap:6px;left:10px}
+  .nav{min-height:44px;padding:3px;border-radius:13px;justify-content:center}.nav span{display:none}.nav .icw{width:36px;height:36px;border-radius:10px}.nav .badge{transform:scale(.75);top:-8px;right:-8px}
+  .nav:hover{transform:scale(1.06)}
+  .netpill{position:fixed;top:10px;left:50%;bottom:auto;right:auto;transform:translateX(-50%) scale(.85);transform-origin:center top;z-index:3}
+  .showcase-info{top:52px;gap:4px}.pname{font-size:clamp(30px,7vh,44px);--sw:6px;--sd:4px}.showcase-info .chip{font-size:12px;padding:2px 8px}.showcase-info .btn{min-height:0;padding:4px 10px;font-size:12px}
+  .bottom{padding:8px 10px;gap:8px}
+  .pods{min-height:46px;font-size:14px;padding:4px 14px 4px 6px}.pods .ico,.pods i{transform:scale(.8)}
+  .btn.play{min-height:58px;font-size:30px;padding:6px 28px;border-radius:18px}
+  .modebtn{padding:4px 12px 4px 6px}.modebtn b{font-size:15px}
+  .mutchip{right:calc(100% + 10px);bottom:0;padding:5px 10px 5px 6px}.mutchip small{display:none}.mutchip b{font-size:13px}
+  .drop{top:auto;bottom:84px;right:10px;left:auto;transform:none;padding:4px 10px}.drop small{display:none}.drop b{font-size:12px}
+  .quests,.news,.taphint{display:none}
+  .page{padding-top:74px}
+}
+@media (max-height:500px) and (max-width:760px) and (min-aspect-ratio:4/3){ .mutchip b{display:none}.mutchip{padding:6px} .pname{font-size:30px} .netpill{top:60px} }
+/* portrait phones: the mutator chip sits above the nav row instead of on top of it */
+@media (max-width:640px) and (max-aspect-ratio:3/4){ .mutchip{bottom:calc(100% + 70px);right:auto;left:0;padding:5px 10px 5px 6px}.mutchip small{display:none}.mutchip b{font-size:13px}.netpill{position:absolute;top:96px;bottom:auto;right:12px;left:auto} }
 </style></head><body>
 <div id="boot"><div class="bplan"><i></i><b></b></div><div class="blogo">NOVA<span>CLASH</span></div><div class="bbar"><i></i></div><div class="btip">Warming up the arena…</div></div>
 <canvas id="cv"></canvas><div id="ui"></div>
