@@ -427,7 +427,7 @@ function updProjs(dt) {
           p.hit.add(t);
           let dmg = p.dmg; if (p.kind === 'flame' || p.fall) dmg *= 1 - Math.min(0.4, p.t * 0.6);
           const g = p.sg; if (g && p.life0) { const f = Math.min(1, p.t / p.life0); if (g.far) dmg *= 1 + g.far * f; if (g.close) dmg *= 1 + g.close * Math.max(0, 1 - f * 2); }
-          hurt(t, dmg, p.owner, { ch: p.ch, fx: p.fx, kb: p.kb ? { x: p.vx / Math.hypot(p.vx, p.vy) * p.kb, y: p.vy / Math.hypot(p.vx, p.vy) * p.kb } : null, stun: p.stun, slow: p.slow });
+          if (p.owner && p.owner.local) AU.hk = p.kind; hurt(t, dmg, p.owner, { ch: p.ch, fx: p.fx, kb: p.kb ? { x: p.vx / Math.hypot(p.vx, p.vy) * p.kb, y: p.vy / Math.hypot(p.vx, p.vy) * p.kb } : null, stun: p.stun, slow: p.slow }); AU.hk = null;
           if (g && (g.pop || (g.patch && (p.kind !== 'flame' || !(p.hit.size > 1))))) sigLand(p, p.x, p.y + 24);
           impactFx(p, t);
           if (p.kind === 'chain' && p.jumps > 0) chainZap(p, t);
@@ -472,7 +472,7 @@ function castSuper(e, ang, dist, seed, od) {
   const m = (od ? 1.3 : 1) * e.dmgMul, k = S.k, rngS = supRange(e);
   const d = clamp(dist == null ? rngS : dist, T, rngS), tx = e.x + Math.cos(ang) * d, ty = e.y + Math.sin(ang) * d;
   const base = { owner: e, team: e.team, col, c1, ch: 0 };
-  AU.play('super'); ring(e.x, e.y - 20, col, 90, 0.4, 5);
+  AU.play('super'); AU.sk = k; AU.play('supk', 1, e.local ? 1 : 0.4 * soundFalloff(e)); ring(e.x, e.y - 20, col, 90, 0.4, 5);
   { const sg = G.sigils || (G.sigils = []); if (sg.length > 8) sg.shift(); sg.push({ k, x: e.x, y: e.y, tx, ty, a: ang, c: col, c1, t: 0, life: 1.25 }); }
   if (e.local) { G.shake = Math.max(G.shake, 6); e.supN = (e.supN || 0) + 1; G.supCine = { t: 0, n: supName(e.def), p: e.def.name, c: col, c1, d: e.def, sk: e.skin }; G.zoomP = 0.14; G.hitstop = Math.max(G.hitstop || 0, 0.06); for (let i = 0; i < 2; i++) ring(e.x, e.y - 20, i ? c1 : '#ffffff', 160 + i * 60, 0.45, 8); }
   e.supT = G.t; R3.flash(e.x, e.y, col, 130, 0.9);

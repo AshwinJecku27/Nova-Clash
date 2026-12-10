@@ -114,6 +114,7 @@ A neon sci-fi arena brawler, 3v3 and battle royale, playable in the browser. It'
 - **Super identities:** every super stamps its own glyph on the floor in the caster's colours: barrage crosshairs, dash chevrons, strike reticles, heal crosses, turret hexes, laser lances, singularity spirals, snowflakes, starbursts and more.
 - **Match-end animation:** winners keep bouncing with weapons pumped skyward and losers slump with heads down through the whole finish, instead of a single quick gesture.
 - **Bots v3:** teammates swing around a shared target for crossfire angles, sharp bots lie in wait in bushes, area supers are saved for packs and aimed at the middle of them, and bots step out of telegraphed strikes and hostile fields.
+- **Audio:** hit confirms now sound like the weapon (pellet ticks, heavy-round thunks, flame sizzles, arc buzzes, wave thumps) and every super kind layers its own motif over the cast sweep: laser rise, singularity drop, healing chord, crystal chime, whoosh, shield hum and more.
 - **Settings:** graphics quality (Auto, Low, Medium or High), screen shake, damage numbers, weather and an FPS counter.
 - **Presentation:** VS intros, KO-streak popups, hit-stop and slow-mo finishers, Super cast banners with camera punch, spawn beams, KO ghosts, level-up celebrations, a synthwave music sequencer and WebAudio SFX. Plays on desktop and touch.
 

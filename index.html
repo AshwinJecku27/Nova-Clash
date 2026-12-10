@@ -5101,7 +5101,33 @@ const AU = {
       case 'homing': this.tone({ f: 500 * p, f2: 1500, t: 0.18, type: 'sine', v: 0.14 * vol, rev: 1 }); break;
       case 'mine': this.tone({ f: 1200, t: 0.05, type: 'square', v: 0.08 * vol }); this.tone({ f: 1200, t: 0.05, type: 'square', v: 0.08 * vol, delay: 0.1 }); break;
       case 'wave': this.tone({ f: 300, f2: 120, t: 0.35, type: 'sawtooth', v: 0.14 * vol, filt: 'lowpass', ff: 900, rev: 1 }); this.noise({ f: 400, t: 0.3, v: 0.12 * vol }); break;
-      case 'hit': if (!this.can('hit', 35)) return; this.tone({ f: R(500, 700) * p, f2: 150, t: 0.07, type: 'square', v: 0.09 * vol, filt: 'lowpass', ff: 2200 }); this.noise({ f: 2000, t: 0.05, v: 0.12 * vol }); break;
+      case 'hit': { if (!this.can('hit', 35)) return; const hk = this.hk; this.hk = null;
+        // each weapon family confirms differently: pellets tick, heavy rounds thunk, flames sizzle, arcs buzz, waves thump
+        if (hk === 'shot') { this.tone({ f: R(900, 1100) * p, f2: 400, t: 0.04, type: 'square', v: 0.06 * vol, filt: 'lowpass', ff: 3000 }); this.noise({ f: 4000, t: 0.03, v: 0.1 * vol, q: 2 }); }
+        else if (hk === 'bolt' || hk === 'lance') { this.tone({ f: 180 * p, f2: 60, t: 0.14, type: 'sine', v: 0.2 * vol }); this.noise({ f: 3000, f2: 800, t: 0.08, v: 0.14 * vol }); this.tone({ f: 1400 * p, t: 0.05, type: 'triangle', v: 0.05 * vol, delay: 0.01 }); }
+        else if (hk === 'flame') { this.noise({ f: 5000, f2: 2500, t: 0.12, v: 0.08 * vol, q: 1.2 }); }
+        else if (hk === 'chain') { this.tone({ f: 120 * p, t: 0.09, type: 'sawtooth', v: 0.07 * vol, filt: 'bandpass', ff: 1800, q: 4 }); this.noise({ f: 6000, t: 0.04, v: 0.08 * vol, q: 6 }); }
+        else if (hk === 'wave') { this.tone({ f: 300 * p, f2: 140, t: 0.12, type: 'sine', v: 0.14 * vol }); }
+        else if (hk === 'homing' || hk === 'missile' || hk === 'drone' || hk === 'split') { this.tone({ f: 700 * p, f2: 1300, t: 0.06, type: 'triangle', v: 0.08 * vol }); this.noise({ f: 2600, t: 0.05, v: 0.1 * vol }); }
+        else { this.tone({ f: R(500, 700) * p, f2: 150, t: 0.07, type: 'square', v: 0.09 * vol, filt: 'lowpass', ff: 2200 }); this.noise({ f: 2000, t: 0.05, v: 0.12 * vol }); }
+        break; }
+      case 'supk': { // a signature motif per super kind, layered over the shared cast sweep
+        const k = this.sk, v = vol * 0.9; this.sk = null;
+        switch (k) {
+          case 'laser': this.tone({ f: 110, f2: 1760, t: 0.6, type: 'sawtooth', v: 0.09 * v, filt: 'lowpass', ff: 5000, rev: 1 }); break;
+          case 'blackhole': this.tone({ f: 600, f2: 40, t: 0.8, type: 'sine', v: 0.22 * v, rev: 1 }); this.noise({ f: 400, f2: 60, t: 0.7, v: 0.12 * v, rev: 1 }); break;
+          case 'heal': [0, 4, 7, 12].forEach((s, i) => this.tone({ f: 523 * Math.pow(2, s / 12), t: 0.5, type: 'sine', v: 0.07 * v, delay: i * 0.05, rev: 1 })); break;
+          case 'freeze': [0, 7, 14, 19].forEach((s, i) => this.tone({ f: 1320 * Math.pow(2, s / 12), t: 0.25, type: 'triangle', v: 0.05 * v, delay: i * 0.04, rev: 1 })); this.noise({ f: 9000, t: 0.3, v: 0.05 * v, q: 8, rev: 1 }); break;
+          case 'dash': case 'blink': case 'leap': this.noise({ f: 600, f2: 5000, t: 0.3, v: 0.2 * v, q: 1.5, rev: 1 }); this.tone({ f: 300, f2: 900, t: 0.2, type: 'triangle', v: 0.08 * v }); break;
+          case 'shield': case 'bubble': case 'wall': this.tone({ f: 330, t: 0.5, type: 'triangle', v: 0.1 * v, rev: 1 }); this.tone({ f: 495, t: 0.5, type: 'triangle', v: 0.08 * v, rev: 1 }); this.noise({ f: 7000, t: 0.12, v: 0.06 * v, q: 5 }); break;
+          case 'turret': case 'drones': [0, 0.07, 0.14].forEach((d, i) => this.tone({ f: 880 + i * 220, t: 0.06, type: 'square', v: 0.05 * v, delay: d, filt: 'lowpass', ff: 3000 })); break;
+          case 'stun': case 'nova': this.tone({ f: 80, f2: 40, t: 0.4, type: 'sine', v: 0.25 * v }); this.noise({ f: 2500, f2: 300, t: 0.35, v: 0.18 * v, rev: 1 }); break;
+          case 'cloak': case 'decoy': this.tone({ f: 1200, f2: 300, t: 0.4, type: 'sine', v: 0.08 * v, rev: 1 }); this.tone({ f: 1800, f2: 450, t: 0.4, type: 'sine', v: 0.05 * v, delay: 0.05, rev: 1 }); break;
+          case 'buff': [0, 5, 9, 12].forEach((s, i) => this.tone({ f: 392 * Math.pow(2, s / 12), t: 0.16, type: 'square', v: 0.05 * v, delay: i * 0.06, filt: 'lowpass', ff: 3500, rev: 1 })); break;
+          case 'orbital': case 'missile': case 'storm': this.tone({ f: 1600, f2: 400, t: 0.5, type: 'triangle', v: 0.07 * v, rev: 1 }); this.tone({ f: 1610, f2: 405, t: 0.5, type: 'triangle', v: 0.05 * v, rev: 1 }); break;
+          case 'barrage': for (let i = 0; i < 5; i++) this.noise({ f: 1800, f2: 500, t: 0.06, v: 0.1 * v, delay: i * 0.05 }); break;
+        }
+        break; }
       case 'hurt': if (!this.can('hurt', 80)) return; this.tone({ f: 220, f2: 80, t: 0.15, type: 'sawtooth', v: 0.16, filt: 'lowpass', ff: 900 }); break;
       case 'explode': if (!this.can('ex', 50)) return; if (vol > 0.6) this.duckIt(0.35, 0.45); this.noise({ f: 1200, f2: 80, t: 0.6 * p, v: 0.5 * vol, filt: 'lowpass', q: 0.7, rev: 1 }); this.tone({ f: 110, f2: 30, t: 0.5 * p, v: 0.5 * vol }); break;
       case 'super': this.tone({ f: 220, f2: 880, t: 0.35, type: 'sawtooth', v: 0.16, filt: 'lowpass', ff: 3000, rev: 1 }); this.tone({ f: 330, f2: 1320, t: 0.35, type: 'square', v: 0.07, rev: 1 }); this.noise({ f: 3000, f2: 600, t: 0.5, v: 0.2, rev: 1 }); break;
@@ -6091,7 +6117,7 @@ function updProjs(dt) {
           p.hit.add(t);
           let dmg = p.dmg; if (p.kind === 'flame' || p.fall) dmg *= 1 - Math.min(0.4, p.t * 0.6);
           const g = p.sg; if (g && p.life0) { const f = Math.min(1, p.t / p.life0); if (g.far) dmg *= 1 + g.far * f; if (g.close) dmg *= 1 + g.close * Math.max(0, 1 - f * 2); }
-          hurt(t, dmg, p.owner, { ch: p.ch, fx: p.fx, kb: p.kb ? { x: p.vx / Math.hypot(p.vx, p.vy) * p.kb, y: p.vy / Math.hypot(p.vx, p.vy) * p.kb } : null, stun: p.stun, slow: p.slow });
+          if (p.owner && p.owner.local) AU.hk = p.kind; hurt(t, dmg, p.owner, { ch: p.ch, fx: p.fx, kb: p.kb ? { x: p.vx / Math.hypot(p.vx, p.vy) * p.kb, y: p.vy / Math.hypot(p.vx, p.vy) * p.kb } : null, stun: p.stun, slow: p.slow }); AU.hk = null;
           if (g && (g.pop || (g.patch && (p.kind !== 'flame' || !(p.hit.size > 1))))) sigLand(p, p.x, p.y + 24);
           impactFx(p, t);
           if (p.kind === 'chain' && p.jumps > 0) chainZap(p, t);
@@ -6136,7 +6162,7 @@ function castSuper(e, ang, dist, seed, od) {
   const m = (od ? 1.3 : 1) * e.dmgMul, k = S.k, rngS = supRange(e);
   const d = clamp(dist == null ? rngS : dist, T, rngS), tx = e.x + Math.cos(ang) * d, ty = e.y + Math.sin(ang) * d;
   const base = { owner: e, team: e.team, col, c1, ch: 0 };
-  AU.play('super'); ring(e.x, e.y - 20, col, 90, 0.4, 5);
+  AU.play('super'); AU.sk = k; AU.play('supk', 1, e.local ? 1 : 0.4 * soundFalloff(e)); ring(e.x, e.y - 20, col, 90, 0.4, 5);
   { const sg = G.sigils || (G.sigils = []); if (sg.length > 8) sg.shift(); sg.push({ k, x: e.x, y: e.y, tx, ty, a: ang, c: col, c1, t: 0, life: 1.25 }); }
   if (e.local) { G.shake = Math.max(G.shake, 6); e.supN = (e.supN || 0) + 1; G.supCine = { t: 0, n: supName(e.def), p: e.def.name, c: col, c1, d: e.def, sk: e.skin }; G.zoomP = 0.14; G.hitstop = Math.max(G.hitstop || 0, 0.06); for (let i = 0; i < 2; i++) ring(e.x, e.y - 20, i ? c1 : '#ffffff', 160 + i * 60, 0.45, 8); }
   e.supT = G.t; R3.flash(e.x, e.y, col, 130, 0.9);
