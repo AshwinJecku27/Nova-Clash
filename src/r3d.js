@@ -916,6 +916,9 @@ R3.syncEnts = function (dt) {
       if (e.st.mark > 0 && e.alive) { const hy = 2.45 + (e.z || 0) / T, pu = 1 + Math.sin(t * 9) * 0.08; R3.sa.add(e.x / T, hy, e.y / T, 0.55 * pu, 0.55 * pu, t * 2, '#ff3d6e', 2, 0.95, 3); R3.sa.add(e.x / T, hy, e.y / T, 0.32, 0.32, t * 2, '#ff3d6e', 2, 0.9, 15); }
       if (e.st.slow > 0 && e.alive) { R3.sa.add(e.x / T, 0.1, e.y / T, 1.4, 1.4, t, '#7ad8ff', 1.4, 0.5, 3); if (Math.random() < 0.15) addP({ k: 'dot', x: e.x + rnd(-16, 16), y: e.y - rnd(0, 40), vx: 0, vy: 40, life: 0.5, c: '#bff4ff', s: 6 }); }
       if (e.odT > 0) R3.sa.add(e.x / T, 0.7, e.y / T, 2.2, 2.2, 0, v.pal.c2, 1, 0.45, 0);
+      // jump-pad flight leaves a glowing comet tail
+      { const lt = v.lt || (v.lt = []); if (e.leap && e.leap.pad && e.alive) { lt.unshift([e.x / T, 0.9 + (e.z || 0) / T, e.y / T]); if (lt.length > 14) lt.pop(); } else if (lt.length) lt.pop();
+        for (let i = 0; i < lt.length; i++) { const f = 1 - i / 14, q = lt[i]; R3.sa.add(q[0], q[1], q[2], 1.1 * f, 1.1 * f, 0, i % 2 ? '#30f0ff' : v.pal.c2, 1.6, f * 0.75, 0); if (i % 3 === 0) R3.sa.add(q[0], q[1], q[2], 0.35 * f, 0.35 * f, t * 4 + i, '#ffffff', 2, f, 11); } }
       // on a spree: a crown of flame that grows with every takedown (pink-hot from 4)
       if ((e.spree || 0) >= 2 && e.alive) { const lv = Math.min(3, e.spree - 1), n = 5 + lv * 3, hz = (e.z || 0) / T, fc = lv >= 3 ? '#ff3df2' : '#ff7a2a';
         for (let i = 0; i < n; i++) { const ph = (t * 1.5 + i / n) % 1, an = i * 2.4 + t * 0.8, k = 0.8 + lv * 0.15;
@@ -1231,7 +1234,7 @@ R3.frame = function (g, dt) {
   if (R3.fern && me) { const ia = R3.fernA; let dirty = false; for (const [idx, k] of R3.fernIdx) { const bx = (idx % m.W + 0.5) * T, by = ((idx / m.W) | 0) * T + T / 2; let near = false; for (const e of G.ents) if (e.type === 'b' && e.alive && e.team === me.team && Math.abs(e.x - bx) < T * 1.6 && Math.abs(e.y - by) < T * 1.6) { near = true; break; } const tgt = near ? 0.4 : 1, nv = ia[k] + (tgt - ia[k]) * Math.min(1, dt * 8); if (Math.abs(nv - ia[k]) > 0.002) { ia[k] = nv; dirty = true; } } if (dirty) R3.fern.geometry.attributes.iA.needsUpdate = true;
     // bushes jiggle as a pilot pushes through (only for pilots you can see, so it never gives away a hidden foe)
     const iw = R3.fernW; let wd = false; const kw = Math.exp(-dt * 3.5);
-    for (const e of G.ents) if (e.type === 'b' && e.alive && (e.mv || 0) > 0.25 && (e.team === me.team || visibleTo(e, me.team))) { const k = R3.fernIdx.get(Math.floor(e.y / T) * m.W + Math.floor(e.x / T)); if (k != null) { iw[k] = 1; wd = true; } }
+    for (const e of G.ents) if (e.type === 'b' && e.alive && (e.mv || 0) > 0.25 && (e.team === me.team || visibleTo(e, me.team))) { const k = R3.fernIdx.get(Math.floor(e.y / T) * m.W + Math.floor(e.x / T)); if (k != null) { iw[k] = 1; wd = true; if (Math.random() < dt * 5) { const th = MG.th || THEMES.hunt; R3.chunks(e.x, e.y, 0.7, [th.bush[0], th.bush[2], th.bush[1]], 2, 1.3, 0.08, 1); } } }
     for (let k = 0; k < iw.length; k++) if (iw[k] > 0.004) { iw[k] *= kw; wd = true; } else if (iw[k]) { iw[k] = 0; wd = true; }
     if (wd) R3.fern.geometry.attributes.iW.needsUpdate = true; }
   // mode props

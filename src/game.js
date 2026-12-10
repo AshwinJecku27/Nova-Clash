@@ -382,6 +382,7 @@ function updProjs(dt) {
           if (p.sg && p.sg.bsplit) { const a0 = Math.atan2(p.vy, p.vx); for (const s2 of [-0.55, 0.55]) addProj({ owner: p.owner, team: p.team, col: p.col, c1: p.c1, ch: p.ch * 0.3, x: p.x, y: p.y, vx: Math.cos(a0 + s2) * 1000, vy: Math.sin(a0 + s2) * 1000, r: 8, dmg: p.dmg * 0.35, life: 0.32, kind: 'shot', vs: p.vs, sub: 1, fx: p.fx }); }
         } else {
           dead = true; burst(p.x, p.y, p.col, 6, 200, 0.25); puff(p.x, p.y, p.col, 0.8); if (p.sg) sigLand(p, p.x, p.y + 24);
+          if (R3.chunks) { const th = MG.th || {}, tv = tileAt(nx, ny + 24); R3.chunks(p.x, p.y + PZ, 0.55, tv === 4 ? [th.crys || '#9ff', '#ffffff'] : [th.top || '#ddd', th.side || '#888', th.front || '#aaa'], 4, 1.8, 0.09, tv === 4 ? 1 : 0); } // chips off the wall
           if (p.crystal) breakCrystal(nx, ny + 24, 60);
           if (p.split) splitProj(p);
           if (p.boomAoe) { explosion(p.x, p.y + 24, p.col, p.boomAoe); aoe(p.x, p.y + 24, p.boomAoe, p.dmg, p.owner, p.team, p.col, { ch: p.ch, crystal: p.crystal }); AU.play('explode', 1, 0.6); }
