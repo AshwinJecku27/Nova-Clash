@@ -70,6 +70,11 @@ const maxLvl = () => Math.max(...Object.values(SAVE.d.p).map(p => p.lvl || 1));
 const maxMast = () => Math.max(0, ...Object.values(SAVE.d.p).map(p => mastTier(p.m)));
 const ownedN = () => BRAWLERS.filter(b => SAVE.own(b.id)).length;
 const TROPHIES = [
+  { id: 'duel5', n: 'Duelist', d: 'Win 5 Duels', v: s => s.duelW || 0, g: 5, r: { k: 'prisms', v: 25 } },
+  { id: 'duel25', n: 'Undefeated', d: 'Win 25 Duels', v: s => s.duelW || 0, g: 25, r: { k: 'prisms', v: 80 } },
+  { id: 'orbs20', n: 'Orb Hoarder', d: 'Grab 20 power orbs', v: s => s.orbsT || 0, g: 20, r: { k: 'cores', v: 150 } },
+  { id: 'brutal', n: 'Brutal Truth', d: 'Win a match with bots on Brutal', v: s => s.brutalW || 0, g: 1, r: { k: 'prisms', v: 30 } },
+  { id: 'mut10', n: 'Mad Scientist', d: 'Win 10 matches with the Daily Mutator on', v: s => s.mutW || 0, g: 10, r: { k: 'signal', v: 250 } },
   { id: 'w1', n: 'First Light', d: 'Win your first match', v: s => s.wins, g: 1, r: { k: 'flux', v: 100 } },
   { id: 'w10', n: 'Rising Star', d: 'Win 10 matches', v: s => s.wins, g: 10, r: { k: 'cores', v: 120 } },
   { id: 'w50', n: 'Veteran', d: 'Win 50 matches', v: s => s.wins, g: 50, r: { k: 'prisms', v: 40 } },

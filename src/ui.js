@@ -468,6 +468,8 @@ const UI = {
       if (s.first) { s.first = 0; pods++; }
       s.kos = (s.kos || 0) + me.kills; s.dmgT = (s.dmgT || 0) + me.dmgDone; s.best = Math.max(s.best || 0, me.kills);
       if (trial) dg = 0;
+      s.orbsT = (s.orbsT || 0) + (me.orbs || 0);
+      if (won) { if (mode === 'duel') s.duelW = (s.duelW || 0) + 1; if (G.mut) s.mutW = (s.mutW || 0) + 1; if (!G.net && G.cfg && G.cfg.botDiff === 4) s.brutalW = (s.brutalW || 0) + 1; }
       p.g = Math.max(0, p.g + dg); s.flux += flux; s.xp += xp; s.pods[0] = (s.pods[0] || 0) + pods;
       this.rx = { mut: G.mut, stB, bonusPod, streak: s.winStreak, meter: s.podMeter || 0 };
       s.mapI[mode] = ((s.mapI[mode] || 0) + 1) % MAP_NAMES[mode].length;
