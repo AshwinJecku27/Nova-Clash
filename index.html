@@ -583,6 +583,16 @@ body.showfps #fps{display:block}
 .hl{display:flex;align-items:center;gap:7px;padding:5px 12px;border-radius:12px;background:#170838cc;box-shadow:0 0 0 2px #ffffff1a,0 3px 0 var(--ol);font-size:16px;animation-delay:calc(.9s + var(--i) * .12s)!important}
 .hl small{font:700 11px "Baloo 2";color:var(--mut)}.hl b{font:13px var(--lab)}.hl em{font:700 12px "Baloo 2";font-style:normal;color:#ffd23a}
 .hl.me{box-shadow:0 0 0 2px var(--cy),0 3px 0 var(--ol),0 0 16px #30f0ff55}.hl.me b{color:var(--cy)}
+/* Pilot of the Day */
+.trialbar{margin-left:auto;display:flex;align-items:center;gap:10px;padding:4px 16px 4px 6px;border:0;border-radius:16px;cursor:pointer;color:#fff;text-align:left;
+  background:linear-gradient(90deg,color-mix(in srgb,var(--c) 40%,#2a1260),#170838);box-shadow:inset 0 2px 0 rgba(255,255,255,.18),0 4px 0 var(--ol),0 0 0 3px var(--c),0 0 24px color-mix(in srgb,var(--c) 55%,transparent);transition:transform .15s cubic-bezier(.3,2,.5,1)}
+.trialbar:hover{transform:scale(1.04) rotate(-1deg)}
+.trialbar canvas{width:52px;height:52px;margin:-8px 0 -4px}
+.trialbar small{display:block;font:700 11px "Baloo 2";color:var(--c)}.trialbar b{display:block;font:17px var(--lab)}
+.trialbar em{font:800 12px "Russo One";font-style:normal;color:#ffd23a;margin-left:6px;animation:trialNudge 1.2s ease-in-out infinite}
+@keyframes trialNudge{50%{transform:translateX(4px)}}
+.card.trialc{box-shadow:0 0 0 3px #ffd23a,0 0 26px #ffd23a88!important}
+.card.trialc .rib{background:linear-gradient(90deg,#ffd23a,#ff8a2a)!important;color:#2a0d00}
 </style></head><body>
 <div id="boot"><div class="bplan"><i></i><b></b></div><div class="blogo">NOVA<span>CLASH</span></div><div class="bbar"><i></i></div><div class="btip">Warming up the arena…</div></div>
 <canvas id="cv"></canvas><div id="ui"></div>
@@ -10409,6 +10419,12 @@ function drawPortrait(cv, def, skin, opt = {}) {
   const M = figMaster(def, skin, opt.locked), k = h / FIGH; g.drawImage(M, w / 2 - FIGH / 2 * k, 0, FIGH * k, FIGH * k);
 }
 // paint a batch of portrait canvases: cached ones at once, new renders a few per frame so a screen never freezes
+// Pilot of the Day: one locked pilot anyone can take into a bot match for free, rotating daily
+function trialPilot() {
+  const day = Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5), n = BRAWLERS.length;
+  for (let i = 0; i < n; i++) { const b = BRAWLERS[(day * 37 + i * 11) % n]; if (!SAVE.own(b.id)) return b; }
+  return null;
+}
 const PQ = [];
 function queuePortraits(list) {
   for (const c of list) { const d = BY_ID[c.dataset.p]; if (!d) continue; const sk = +(c.dataset.s || 0), o = { locked: c.dataset.l === '1', noBg: c.dataset.nb === '1' };
@@ -10467,6 +10483,9 @@ const UI = {
       case 'buyOD': { const p = SAVE.pilot(this.sel); if (p.lvl < OD_LVL) return this.deny(`Reach Power ${OD_LVL} first`); if (s.flux < OD_COST) return this.deny('Not enough Flux'); s.flux -= OD_COST; p.od = 1; SAVE.save(); AU.play('od'); this.toast('Overdrive installed!'); this.pilot(this.sel); break; }
       case 'skin': { const p = SAVE.pilot(this.sel), i = +v; if (p.skins.includes(i)) { p.skin = i; SAVE.save(); this.pilot(this.sel); } else { const c = SKINS[i].p; if (s.prisms >= c) { s.prisms -= c; p.skins.push(i); p.skin = i; SAVE.save(); AU.play('reveal', 2); this.toast(`${SKINS[i].n} ${BY_ID[this.sel].name} unlocked`); this.pilot(this.sel); } else this.deny('Not enough Prisms'); } break; }
       case 'modes': this.modes(); break;
+      case 'trial': { const d = BY_ID[v]; if (!d || SAVE.own(v)) break; if (SOC.members().length > 1) { this.deny('Leave the party to try a pilot'); break; }
+        const cfg = Object.assign(this.cfgFor(), { def: d, lvl: 7, skin: 0, lo: { tech: d.tech[0], trait: d.tr[0], mods: ['plating', 'coolant'], od: 1 }, mode: s.mode, mapIdx: s.mapI[s.mode] || 0, trial: 1 });
+        this.toast(`Trying ${d.name} at Power 7. Glory and mastery stay with your pilots.`); this.launch(cfg); break; }
       case 'mut': { s.mutOn = !s.mutOn; SAVE.save(); const mt = todayMut(); AU.play(s.mutOn ? 'reveal' : 'click', s.mutOn ? 2 : 1); this.toast(s.mutOn ? `Mutator ON: ${mt.n}. ${mt.d}` : 'Mutator off'); this.home(); break; }
       case 'mode': if (!SOC.isLeader()) { this.deny('The party leader picks the mode'); this.home(); break; } s.mode = v; SAVE.save(); NET.lobbyPresence(); this.home(); break;
       case 'play': this.play(); break;
@@ -10683,16 +10702,16 @@ const UI = {
   pilots() {
     const s = SAVE.d;
     const owned = BRAWLERS.filter(b => SAVE.own(b.id)).length;
-    let ci = 0; const cards = UNLOCK_ORDER.map(b => {
-      const own = SAVE.own(b.id), p = SAVE.pilot(b.id);
-      return `<button class="card pop tilt ${own ? '' : 'locked'} ${s.sel === b.id ? 'sel' : ''}" data-a="pilot" data-v="${b.id}" style="--c:${RARITIES[b.rar].c};--i:${Math.min(ci++, 24)}"><span class="rib">${RARITIES[b.rar].n}</span>
-        <canvas data-p="${b.id}" data-s="${own ? p.skin : 0}" data-l="${own ? 0 : 1}" width="150" height="150"></canvas>
+    const tp = trialPilot(); let ci = 0; const cards = UNLOCK_ORDER.map(b => {
+      const own = SAVE.own(b.id), p = SAVE.pilot(b.id), tr = tp === b;
+      return `<button class="card pop tilt ${own ? '' : 'locked'}${tr ? ' trialc' : ''} ${s.sel === b.id ? 'sel' : ''}" data-a="pilot" data-v="${b.id}" style="--c:${RARITIES[b.rar].c};--i:${Math.min(ci++, 24)}"><span class="rib">${tr ? 'FREE TODAY' : RARITIES[b.rar].n}</span>
+        <canvas data-p="${b.id}" data-s="${own ? p.skin : 0}" data-l="${own || tr ? 0 : 1}" width="150" height="150"></canvas>
         <div class="cn">${b.name}</div>
         <div class="cm">${own ? `<span class="lv">P${p.lvl}</span><span>◆ ${p.g}</span>` : `<span>${ico('signal')}${RARITIES[b.rar].cost}</span>`}</div>
         <div class="dpip" style="--c:${DIFF_C[b.diff]}">${'●'.repeat(b.diff)}${'○'.repeat(4 - b.diff)}</div>
       </button>`;
     }).join('');
-    this.set(`${this.bar()}<div class="page"><div class="phead"><button class="btn ghost sm" data-a="home">← Back</button><h1>Pilots <span class="mut">${owned}/${BRAWLERS.length}</span></h1></div>
+    this.set(`${this.bar()}<div class="page"><div class="phead"><button class="btn ghost sm" data-a="home">← Back</button><h1>Pilots <span class="mut">${owned}/${BRAWLERS.length}</span></h1>${tp ? `<button class="trialbar pop" data-a="trial" data-v="${tp.id}" style="--c:${RARITIES[tp.rar].c}"><canvas data-p="${tp.id}" data-s="0" data-nb="1" width="64" height="64"></canvas><span><small>Pilot of the Day · free trial</small><b>${tp.name}</b></span><em>Play a bot match ▶</em></button>` : ''}</div>
       <p class="mut legend">Difficulty: <span style="color:${DIFF_C[1]}">●</span> Easy <span style="color:${DIFF_C[2]}">●●</span> Medium <span style="color:${DIFF_C[3]}">●●●</span> Hard <span style="color:${DIFF_C[4]}">●●●●</span> Expert</p>
       <div class="grid">${cards}</div></div>`, 'pilots');
   },
@@ -10795,7 +10814,7 @@ const UI = {
   // ---------- RESULTS ----------
   results() {
     if (this.scr === 'results') return;
-    const s = SAVE.d, me = G.me, r = G.result || { res: 'lose' }, p = SAVE.pilot(me.def.id), mode = G.mode;
+    const s = SAVE.d, me = G.me, r = G.result || { res: 'lose' }, trial = !!(G.cfg && G.cfg.trial), p = (!trial && SAVE.pilot(me.def.id)) || { g: 0, m: 0, lvl: 1 }, mode = G.mode;
     G.on = false; if (G.net) NET.leave(); else NET.lobbyPresence();
     let dg = 0, flux = 0, xp = 0, pods = 0; this.mx = null;
     if (mode !== 'practice') {
@@ -10813,6 +10832,7 @@ const UI = {
       let bonusPod = -1; if (won && s.firstWinDay !== SAVE.today()) { s.firstWinDay = SAVE.today(); bonusPod = 1; s.pods[1] = (s.pods[1] || 0) + 1; }
       if (s.first) { s.first = 0; pods++; }
       s.kos = (s.kos || 0) + me.kills; s.dmgT = (s.dmgT || 0) + me.dmgDone; s.best = Math.max(s.best || 0, me.kills);
+      if (trial) dg = 0;
       p.g = Math.max(0, p.g + dg); s.flux += flux; s.xp += xp; s.pods[0] = (s.pods[0] || 0) + pods;
       this.rx = { mut: G.mut, stB, bonusPod, streak: s.winStreak, meter: s.podMeter || 0 };
       s.mapI[mode] = ((s.mapI[mode] || 0) + 1) % MAP_NAMES[mode].length;
@@ -10820,6 +10840,7 @@ const UI = {
       this.qm = questProgress(ctx);
       s.bestStreak = Math.max(s.bestStreak || 0, s.winStreak || 0); s.supT = (s.supT || 0) + (me.supN || 0);
       const mg = mastGain(ctx), m0 = p.m || 0, ups = addMastery(p, mg); this.mx = { mg, m0, ups, id: me.def.id };
+      if (trial) this.mx = null;
       SAVE.save();
     }
     // star player
