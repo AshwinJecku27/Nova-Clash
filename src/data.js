@@ -222,7 +222,7 @@ const KOFX = {
 // Power orbs: mid-match pickups in offline team modes
 const ORBS = {
   heal: { n: 'REPAIR', c: '#4dff9a' }, sup: { n: 'SUPER CHARGE', c: '#ffd23a' },
-  speed: { n: 'HYPERSPEED', c: '#30f0ff' }, dmg: { n: 'DAMAGE UP', c: '#ff3d6e' },
+  speed: { n: 'HYPERSPEED', c: '#30f0ff' }, dmg: { n: 'DAMAGE UP', c: '#ff3d6e' }, titan: { n: 'TITAN MODE!', c: '#ffb43a' },
 };
 // Daily Mutator: one rule-twist per day for bot matches, opt-in for bonus rewards
 const MUTATORS = [

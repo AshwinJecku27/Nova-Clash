@@ -900,6 +900,8 @@ R3.syncEnts = function (dt) {
     const vis = (e.alive || (v.st && v.st.die > 0)) && (e.type !== 'b' || visibleTo(e, G.me.team) || !e.alive) && !(e.type === 'b' && e.pending);
     v.root.visible = vis; if (!vis) continue;
     v.root.position.set(e.x / T, (e.z || 0) / T, e.y / T);
+    if (e.type === 'b') { const gt = e.st && e.st.giant > 0 ? (e.st.giant < 0.6 ? 1 + 0.55 * e.st.giant / 0.6 : 1.55) : 1; v.gs = lerp(v.gs || 1, gt, 0.15); v.root.scale.setScalar(v.gs);
+      if (v.gs > 1.05 && e.alive) { R3.sa.add(e.x / T, 0.15, e.y / T, 2.6 * v.gs, 2.6 * v.gs, t, '#ffb43a', 1.4, 0.35 + 0.15 * Math.sin(t * 8), 3); if (Math.random() < 0.4) R3.sn.add(e.x / T + rnd(-0.7, 0.7), 0.4 + Math.random() * 2.2, e.y / T + rnd(-0.7, 0.7), 0.2, 0.2, t, '#ffd23a', 1, 0.9, 11); } }
     if (e.type === 'b') {
       const P = v.P, yaw = -e.aim; let dy = Math.atan2(Math.sin(yaw - P.root.rotation.y), Math.cos(yaw - P.root.rotation.y)); P.root.rotation.y += dy * (1 - Math.exp(-dt * (e.local ? 24 : 16)));
       const ca = Math.cos(e.aim), sa = Math.sin(e.aim), vf = (e.vx || 0) * ca + (e.vy || 0) * sa, vs = -(e.vx || 0) * sa + (e.vy || 0) * ca;

@@ -139,6 +139,7 @@ function spdOf(e) {
   let s = 300 * e.def.spd; const st = e.st;
   if (e.trait === 'swift') s *= 1.1;
   if (G.mut === 'zoom') s *= 1.35;
+  if (st.giant > 0) s *= 0.9;
   if (st.haste > 0) s *= 1.4; if (st.buff > 0) s *= 1.25; if (st.cloak > 0) s *= 1.3; if (e.odT > 0) s *= 1.22;
   if (st.slow > 0) s *= (1 - (st.slowV || 0.3));
   if (e.mods.includes('thruster') && tileAt(e.x, e.y) === 2) s *= 1.15;
@@ -168,6 +169,7 @@ function hurt(t, amt, src, o = {}) {
     if (src.trait === 'crit' && !o.noCrit && Math.random() < 0.15) { d *= 2; o.crit = true; }
     if (src.mods && src.mods.includes('amp') && src.hp < src.maxHp * 0.5) d *= 1.15;
     if (src.st && src.st.buff > 0) d *= 1.3;
+    if (src.st && src.st.giant > 0) d *= 1.35;
     if (src.odT > 0) d *= 1.15;
     d *= 1 + (src.cells || 0) * 0.1;
   }
@@ -638,7 +640,7 @@ function updEnt(e, dt) {
     return;
   }
   const st = e.st;
-  for (const k of ['slow', 'stun', 'shield', 'haste', 'cloak', 'buff', 'spawnProt', 'bubbleT', 'mark']) if (st[k] > 0) st[k] -= dt;
+  for (const k of ['slow', 'stun', 'shield', 'haste', 'cloak', 'buff', 'spawnProt', 'bubbleT', 'mark', 'giant']) if (st[k] > 0) st[k] -= dt;
   if (st.bubbleT <= 0) st.bubble = 0;
   e.revealT -= dt; e.flashT -= dt; e.fire = Math.max(0, e.fire - dt * 5); e.techCD -= dt; e.cd -= dt;
   if (e.odT > 0) { e.odT -= dt; if (Math.random() < 0.5) addP({ k: 'dot', x: e.x + rnd(-20, 20), y: e.y - rnd(0, 60), vx: 0, vy: -120, life: 0.5, c: palOf(e.def, e.skin).c2, s: 10 }); }
@@ -717,7 +719,7 @@ function updPicks(dt) {
     for (const e of G.ents) if (e.alive && e.type === 'b' && !e.decoy && dist2(e.x, e.y, p.x, p.y) < 48 * 48) {
       if (p.k === 'core') e.cores++; else if (p.k === 'cell') { e.cells++; e.maxHp = Math.round(e.maxHp * 1.08); heal(e, e.maxHp * 0.1); }
       else if (p.k === 'orb') { const O = ORBS[p.pw]; e.orbs = (e.orbs || 0) + 1;
-        if (p.pw === 'heal') heal(e, e.maxHp * 0.45); else if (p.pw === 'sup') e.sup = Math.min(1, e.sup + 0.5); else if (p.pw === 'speed') e.st.haste = Math.max(e.st.haste || 0, 5); else e.st.buff = Math.max(e.st.buff || 0, 5);
+        if (p.pw === 'heal') heal(e, e.maxHp * 0.45); else if (p.pw === 'sup') e.sup = Math.min(1, e.sup + 0.5); else if (p.pw === 'speed') e.st.haste = Math.max(e.st.haste || 0, 5); else if (p.pw === 'titan') { e.st.giant = 8; heal(e, e.maxHp * 0.4); G.shake = Math.max(G.shake || 0, 10); ring(p.x, p.y, '#ffb43a', 220, 0.6, 12); } else e.st.buff = Math.max(e.st.buff || 0, 5);
         dmgText(e.x, e.y - 96, O.n, O.c); ring(p.x, p.y, O.c, 90, 0.5, 6); burst(p.x, p.y, O.c, 18, 280, 0.5); if (e === G.me) AU.play('reveal', 2); }
       if (e.local || (!G.net && e === G.me)) AU.play('pickup'); burst(p.x, p.y, p.k === 'core' ? '#d06bff' : p.k === 'orb' ? ORBS[p.pw].c : '#4dff9a', 10, 200, 0.4);
       G.picks.splice(i, 1); break;

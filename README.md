@@ -106,6 +106,7 @@ A neon sci-fi arena brawler, 3v3 and battle royale, playable in the browser. It'
 - **Swarm Siege:** co-op PvE with 2 bot allies. Hold the line against 8 escalating waves (a Champion arrives on waves 4 and 8), heal up between waves, and don't run out of the team's 8 shared lives.
 - **Trails:** six cosmetic trails in the Shop (Comet, Ember, Stardust, Sakura, Void Rift, Prismatic) stream behind your pilot as you move. Some bots show off trails too.
 - **Takedown effects:** five cosmetic eliminations in the Shop (Party Popper, Thunderclap, Gem Burst, Black Hole, Supernova). Some bots use them too.
+- **Titan Orb:** a rare golden power orb (1 in 10) turns you into a giant for 8 seconds: bigger, +35% damage, a 40% heal and a golden aura.
 - **Settings:** graphics quality (Auto, Low, Medium or High), screen shake, damage numbers, weather and an FPS counter.
 - **Presentation:** VS intros, KO-streak popups, hit-stop and slow-mo finishers, Super cast banners with camera punch, spawn beams, KO ghosts, level-up celebrations, a synthwave music sequencer and WebAudio SFX. Plays on desktop and touch.
 

@@ -130,7 +130,7 @@ function updMode(dt) {
         const x = Math.floor(rnd(m.W * 0.2, m.W * 0.8)), y = Math.floor(rnd(m.H * 0.25, m.H * 0.75)), tt = m.t[y * m.W + x];
         if (SOLID[tt] || tt === 2 || tt === 6) continue; const px = x * T + T / 2, py = y * T + T / 2;
         if (G.ents.some(e => e.type === 'b' && e.alive && dist2(e.x, e.y, px, py) < (2.5 * T) ** 2)) continue;
-        const kinds = Object.keys(ORBS); G.picks.push({ k: 'orb', pw: kinds[(Math.random() * kinds.length) | 0], x: px, y: py, vx: 0, vy: 0, t: 0, id: G.uid++ });
+        const kinds = ['heal', 'sup', 'speed', 'dmg']; G.picks.push({ k: 'orb', pw: Math.random() < 0.1 ? 'titan' : kinds[(Math.random() * kinds.length) | 0], x: px, y: py, vx: 0, vy: 0, t: 0, id: G.uid++ });
         ring(px, py, '#ffffff', 120, 0.7, 5); burst(px, py, '#ffffff', 14, 240, 0.5); break;
       }
     }
