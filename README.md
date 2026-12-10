@@ -89,6 +89,7 @@ A neon sci-fi arena brawler, 3v3 and battle royale, playable in the browser. It'
 - **Smarter bots:** they lead their shots with a proper intercept, focus fire with teammates, fight back against whoever is hitting them, protect hurt allies, kite shorter-range pilots, back off while reloading, check bushes where they last saw you, sidestep when you line up a shot, retreat when outnumbered, use dash/leap/blink supers to escape, stick with their team and unstick themselves from walls.
 - **Daily Mutator:** a rotating rule-twist each day (Supercharged, Glass Cannons, Hyperdrive, Bottomless Mags, Vampire Void, Long Shot, Juggernauts). Toggle it above the Play button for bot matches; +30% Flux and +15% XP while it's on.
 - **Stall-free launch:** the arena is built and its shaders compiled behind the loading card, so the match never freezes after it appears.
+- **Power orbs:** in bot matches (Star Hunt, Core Rush, Uplink, Starfall Skirmish) a glowing orb drops near the middle every ~13 s: Repair (+45% health), Super Charge (+50% super), Hyperspeed or Damage Up (5 s). Bots go for them too.
 - **Settings:** graphics quality (Auto, Low, Medium or High), screen shake, damage numbers, weather and an FPS counter.
 - **Presentation:** VS intros, KO-streak popups, hit-stop and slow-mo finishers, Super cast banners with camera punch, spawn beams, KO ghosts, level-up celebrations, a synthwave music sequencer and WebAudio SFX. Plays on desktop and touch.
 

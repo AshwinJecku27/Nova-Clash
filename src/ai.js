@@ -186,7 +186,11 @@ function botDecide(e, ai) {
     const sp = e.spawn; goal = fog && Math.hypot(fog.x - th.x, fog.y - th.y) > 3 * T ? fog : { x: lerp(e.x, sp.x, 0.6) + (e.x - th.x) * 0.5, y: lerp(e.y, sp.y, 0.6) + (e.y - th.y) * 0.5 };
   }
   if (!goal) {
-    const objective = botObjective(e, ai);
+    let objective = botObjective(e, ai);
+    // power orbs: worth a detour when close (a repair kit only when hurt)
+    if (!(objective && objective.prio) && sk > 0.4) { let ob = null, od = 5 * T * (0.6 + sk * 0.6);
+      for (const p of G.picks) if (p.k === 'orb' && (p.pw !== 'heal' || hpF < 0.75)) { const d = Math.hypot(p.x - e.x, p.y - e.y); if (d < od) { od = d; ob = p; } }
+      if (ob && (!best || Math.hypot(best.x - e.x, best.y - e.y) > atkRange(e) * 0.8 || od < 1.5 * T)) objective = { x: ob.x, y: ob.y, prio: 1 }; }
     if (best && Math.hypot(best.x - e.x, best.y - e.y) < atkRange(e) * 1.35 && !(objective && objective.prio)) {
       state = 'fight';
       const dx = e.x - best.x, dy = e.y - best.y, d = Math.hypot(dx, dy) || 1;

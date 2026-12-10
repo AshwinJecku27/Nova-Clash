@@ -953,9 +953,19 @@ R3.syncPicks = function () {
   const G3 = geo(), seen = new Set();
   for (const p of G.picks) {
     let o = R3.picks.get(p);
-    if (!o) { o = new TH3.Group(); if (p.k === 'core') part(o, G3.oct, mNeon('#d06bff', 1.8), 0.17, 0.26, 0.17, 0, 0, 0); else { part(o, G3.box, mStd('#0d2a1c', { metalness: 0.6 }), 0.24, 0.36, 0.24, 0, 0, 0); part(o, G3.box, mNeon('#4dff9a', 2.4), 0.14, 0.26, 0.26, 0, 0, 0, false); } R3.world.add(o); R3.picks.set(p, o); }
+    if (!o) { o = new TH3.Group(); if (p.k === 'core') part(o, G3.oct, mNeon('#d06bff', 1.8), 0.17, 0.26, 0.17, 0, 0, 0);
+      else if (p.k === 'orb') { const oc = ORBS[p.pw].c; part(o, G3.ico, mNeon(oc, 2.6), 0.3, 0.3, 0.3, 0, 0.1, 0); part(o, G3.sph, mNeon('#ffffff', 2), 0.13, 0.13, 0.13, 0, 0.1, 0, false);
+        const rg = part(o, G3.tor, mNeon(mixHex(oc, '#ffffff', 0.5), 2), 0.5, 0.5, 0.5, 0, 0.1, 0, false); rg.rotation.x = Math.PI / 2; o.userData.rg = rg;
+        const gr = part(o, G3.tor, mNeon(oc, 1.8), 0.62, 0.62, 0.3, 0, -0.5, 0, false); gr.rotation.x = Math.PI / 2; o.userData.gr = gr; }
+      else { part(o, G3.box, mStd('#0d2a1c', { metalness: 0.6 }), 0.24, 0.36, 0.24, 0, 0, 0); part(o, G3.box, mNeon('#4dff9a', 2.4), 0.14, 0.26, 0.26, 0, 0, 0, false); } R3.world.add(o); R3.picks.set(p, o); }
     seen.add(p); o.position.set(p.x / T, 0.45 + Math.sin(G.t * 4 + p.id) * 0.08, p.y / T); o.rotation.y = G.t * 2 + p.id;
-    R3.sa.add(p.x / T, 0.45, p.y / T, 1.1, 1.1, 0, p.k === 'core' ? '#c04dff' : '#4dff9a', 1, 0.6, 0);
+    if (p.k === 'orb') { const oc = ORBS[p.pw].c, pu = 0.5 + 0.5 * Math.sin(G.t * 5 + p.id); o.position.y = 0.55 + Math.sin(G.t * 3 + p.id) * 0.1; if (o.userData.rg) { o.userData.rg.rotation.y = G.t * 3; o.userData.rg.rotation.x = Math.PI / 2 + Math.sin(G.t * 2) * 0.5; }
+      const sp = Math.min(1, p.t * 2); o.scale.setScalar(sp * (1 + pu * 0.08));
+      if (o.userData.gr) { o.userData.gr.position.y = 0.05 - o.position.y; o.userData.gr.scale.set(0.62 + pu * 0.08, 0.62 + pu * 0.08, 0.3); }
+      R3.sn.add(p.x / T, 0.65, p.y / T, 1.9 * sp, 1.9 * sp, G.t, oc, 1, 0.4 + pu * 0.2, 0); R3.sa.add(p.x / T, 0.65, p.y / T, 1.2, 1.2, 0, '#ffffff', 1, 0.5, 0);
+      for (let k = 0; k < 3; k++) { const hy = ((G.t * 0.9 + k / 3 + p.id * 0.37) % 1); R3.sn.add(p.x / T, 0.2 + hy * 2.2, p.y / T, 0.7 * (1 - hy * 0.5), 0.7 * (1 - hy * 0.5), hy * 3, oc, 1, 0.45 * (1 - hy), 4); }
+      if (Math.random() < 0.5) R3.sn.add(p.x / T + rnd(-0.4, 0.4), 0.3 + Math.random() * 1.1, p.y / T + rnd(-0.4, 0.4), 0.16, 0.16, G.t, oc, 1, 0.9, 11); }
+    else R3.sa.add(p.x / T, 0.45, p.y / T, 1.1, 1.1, 0, p.k === 'core' ? '#c04dff' : '#4dff9a', 1, 0.6, 0);
   }
   for (const [p, o] of R3.picks) if (!seen.has(p)) { R3.world.remove(o); R3.picks.delete(p); }
 };

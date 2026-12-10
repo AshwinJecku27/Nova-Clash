@@ -193,6 +193,11 @@ const MODES = {
   skirmish:{ n: 'Starfall Skirmish', d: 'First team to 12 takedowns wins. Dodge the falling stars!', c: '#8a7aff', team: 3, t: 150, ico: 'meteor' },
   practice:{ n: 'Practice Bay', d: 'Try any pilot against target drones.', c: '#4dff9a', team: 3, t: 9999, ico: 'target' },
 };
+// Power orbs: mid-match pickups in offline team modes
+const ORBS = {
+  heal: { n: 'REPAIR', c: '#4dff9a' }, sup: { n: 'SUPER CHARGE', c: '#ffd23a' },
+  speed: { n: 'HYPERSPEED', c: '#30f0ff' }, dmg: { n: 'DAMAGE UP', c: '#ff3d6e' },
+};
 // Daily Mutator: one rule-twist per day for bot matches, opt-in for bonus rewards
 const MUTATORS = [
   { id: 'super', n: 'Supercharged', d: 'Supers charge 2.5x faster.', c: '#ffd23a' },

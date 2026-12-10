@@ -4768,6 +4768,11 @@ const MODES = {
   skirmish:{ n: 'Starfall Skirmish', d: 'First team to 12 takedowns wins. Dodge the falling stars!', c: '#8a7aff', team: 3, t: 150, ico: 'meteor' },
   practice:{ n: 'Practice Bay', d: 'Try any pilot against target drones.', c: '#4dff9a', team: 3, t: 9999, ico: 'target' },
 };
+// Power orbs: mid-match pickups in offline team modes
+const ORBS = {
+  heal: { n: 'REPAIR', c: '#4dff9a' }, sup: { n: 'SUPER CHARGE', c: '#ffd23a' },
+  speed: { n: 'HYPERSPEED', c: '#30f0ff' }, dmg: { n: 'DAMAGE UP', c: '#ff3d6e' },
+};
 // Daily Mutator: one rule-twist per day for bot matches, opt-in for bonus rewards
 const MUTATORS = [
   { id: 'super', n: 'Supercharged', d: 'Supers charge 2.5x faster.', c: '#ffd23a' },
@@ -6242,7 +6247,10 @@ function updPicks(dt) {
     if (p.t < 0.4 || (G.net && !G.host)) continue;
     for (const e of G.ents) if (e.alive && e.type === 'b' && !e.decoy && dist2(e.x, e.y, p.x, p.y) < 48 * 48) {
       if (p.k === 'core') e.cores++; else if (p.k === 'cell') { e.cells++; e.maxHp = Math.round(e.maxHp * 1.08); heal(e, e.maxHp * 0.1); }
-      if (e.local || (!G.net && e === G.me)) AU.play('pickup'); burst(p.x, p.y, p.k === 'core' ? '#d06bff' : '#4dff9a', 10, 200, 0.4);
+      else if (p.k === 'orb') { const O = ORBS[p.pw];
+        if (p.pw === 'heal') heal(e, e.maxHp * 0.45); else if (p.pw === 'sup') e.sup = Math.min(1, e.sup + 0.5); else if (p.pw === 'speed') e.st.haste = Math.max(e.st.haste || 0, 5); else e.st.buff = Math.max(e.st.buff || 0, 5);
+        dmgText(e.x, e.y - 96, O.n, O.c); ring(p.x, p.y, O.c, 90, 0.5, 6); burst(p.x, p.y, O.c, 18, 280, 0.5); if (e === G.me) AU.play('reveal', 2); }
+      if (e.local || (!G.net && e === G.me)) AU.play('pickup'); burst(p.x, p.y, p.k === 'core' ? '#d06bff' : p.k === 'orb' ? ORBS[p.pw].c : '#4dff9a', 10, 200, 0.4);
       G.picks.splice(i, 1); break;
     }
   }
@@ -6436,7 +6444,11 @@ function botDecide(e, ai) {
     const sp = e.spawn; goal = fog && Math.hypot(fog.x - th.x, fog.y - th.y) > 3 * T ? fog : { x: lerp(e.x, sp.x, 0.6) + (e.x - th.x) * 0.5, y: lerp(e.y, sp.y, 0.6) + (e.y - th.y) * 0.5 };
   }
   if (!goal) {
-    const objective = botObjective(e, ai);
+    let objective = botObjective(e, ai);
+    // power orbs: worth a detour when close (a repair kit only when hurt)
+    if (!(objective && objective.prio) && sk > 0.4) { let ob = null, od = 5 * T * (0.6 + sk * 0.6);
+      for (const p of G.picks) if (p.k === 'orb' && (p.pw !== 'heal' || hpF < 0.75)) { const d = Math.hypot(p.x - e.x, p.y - e.y); if (d < od) { od = d; ob = p; } }
+      if (ob && (!best || Math.hypot(best.x - e.x, best.y - e.y) > atkRange(e) * 0.8 || od < 1.5 * T)) objective = { x: ob.x, y: ob.y, prio: 1 }; }
     if (best && Math.hypot(best.x - e.x, best.y - e.y) < atkRange(e) * 1.35 && !(objective && objective.prio)) {
       state = 'fight';
       const dx = e.x - best.x, dy = e.y - best.y, d = Math.hypot(dx, dy) || 1;
@@ -6554,7 +6566,7 @@ function botSkill(glory, diff) { return clamp(0.35 + glory / 900 + (diff || 0) *
 
 function startMatch(cfg) {
   // cfg: {mode, mapIdx, def, lvl, skin, lo, name, glory, net:{...} }
-  Object.assign(G, { mut: !cfg.net && cfg.mut && cfg.mode !== 'practice' && cfg.mode !== 'raid' ? cfg.mut : null, tip: cfg.tip != null ? cfg.tip : -1, tipT: 0, tele: [], metW: null, mid: Math.random(), boss: null, on: true, mode: cfg.mode, ents: [], projs: [], areas: [], picks: [], twalls: [], feed: [], t: 0, score: [0, 0], prog: [0, 0], over: false, result: null, shake: 0, cd: 3.2, coreT: 3, hold: null, ring: null, uid: 1, myKillFlash: 0, dmgFlash: 0, hitstop: 0, slowT: 0, pops: [], streak: 0, lastKo: -99, vs: !cfg.net && cfg.mode !== 'orbit' && cfg.mode !== 'practice', killedBy: null, netDeath: 0, net: !!cfg.net, host: !cfg.net || cfg.host, stats: null, mapDirty: true, cfg });
+  Object.assign(G, { orbT: null, mut: !cfg.net && cfg.mut && cfg.mode !== 'practice' && cfg.mode !== 'raid' ? cfg.mut : null, tip: cfg.tip != null ? cfg.tip : -1, tipT: 0, tele: [], metW: null, mid: Math.random(), boss: null, on: true, mode: cfg.mode, ents: [], projs: [], areas: [], picks: [], twalls: [], feed: [], t: 0, score: [0, 0], prog: [0, 0], over: false, result: null, shake: 0, cd: 3.2, coreT: 3, hold: null, ring: null, uid: 1, myKillFlash: 0, dmgFlash: 0, hitstop: 0, slowT: 0, pops: [], streak: 0, lastKo: -99, vs: !cfg.net && cfg.mode !== 'orbit' && cfg.mode !== 'practice', killedBy: null, netDeath: 0, net: !!cfg.net, host: !cfg.net || cfg.host, stats: null, mapDirty: true, cfg });
   PARTS.length = 0;
   const mode = cfg.mode; const md = MODES[mode];
   const seed = cfg.seed != null ? cfg.seed : (cfg.mapIdx || 0) + 1 + Object.keys(MODES).indexOf(mode) * 10;
@@ -6630,6 +6642,19 @@ function updMode(dt) {
   const m = G.map, cx = m.W * T / 2, cy = m.H * T / 2;
   if (G.mode === 'skirmish') starfall(dt);
   if (G.net && !G.host) return; // host-authoritative objective
+  // power orbs: offline team modes drop one every ~13s on open ground near the middle (two at most)
+  if (!G.net && (G.mode === 'hunt' || G.mode === 'rush' || G.mode === 'uplink' || G.mode === 'skirmish') && G.cd <= 0) {
+    G.orbT = (G.orbT == null ? 9 : G.orbT) - dt;
+    if (G.orbT <= 0) { G.orbT = rnd(11, 15);
+      if (G.picks.filter(p => p.k === 'orb').length < 2) for (let k = 0; k < 30; k++) {
+        const x = Math.floor(rnd(m.W * 0.2, m.W * 0.8)), y = Math.floor(rnd(m.H * 0.25, m.H * 0.75)), tt = m.t[y * m.W + x];
+        if (SOLID[tt] || tt === 2 || tt === 6) continue; const px = x * T + T / 2, py = y * T + T / 2;
+        if (G.ents.some(e => e.type === 'b' && e.alive && dist2(e.x, e.y, px, py) < (2.5 * T) ** 2)) continue;
+        const kinds = Object.keys(ORBS); G.picks.push({ k: 'orb', pw: kinds[(Math.random() * kinds.length) | 0], x: px, y: py, vx: 0, vy: 0, t: 0, id: G.uid++ });
+        ring(px, py, '#ffffff', 120, 0.7, 5); burst(px, py, '#ffffff', 14, 240, 0.5); break;
+      }
+    }
+  }
   if (G.mode !== 'practice') G.time -= dt;
   if (G.mode === 'rush') {
     G.coreT -= dt;
@@ -8941,9 +8966,19 @@ R3.syncPicks = function () {
   const G3 = geo(), seen = new Set();
   for (const p of G.picks) {
     let o = R3.picks.get(p);
-    if (!o) { o = new TH3.Group(); if (p.k === 'core') part(o, G3.oct, mNeon('#d06bff', 1.8), 0.17, 0.26, 0.17, 0, 0, 0); else { part(o, G3.box, mStd('#0d2a1c', { metalness: 0.6 }), 0.24, 0.36, 0.24, 0, 0, 0); part(o, G3.box, mNeon('#4dff9a', 2.4), 0.14, 0.26, 0.26, 0, 0, 0, false); } R3.world.add(o); R3.picks.set(p, o); }
+    if (!o) { o = new TH3.Group(); if (p.k === 'core') part(o, G3.oct, mNeon('#d06bff', 1.8), 0.17, 0.26, 0.17, 0, 0, 0);
+      else if (p.k === 'orb') { const oc = ORBS[p.pw].c; part(o, G3.ico, mNeon(oc, 2.6), 0.3, 0.3, 0.3, 0, 0.1, 0); part(o, G3.sph, mNeon('#ffffff', 2), 0.13, 0.13, 0.13, 0, 0.1, 0, false);
+        const rg = part(o, G3.tor, mNeon(mixHex(oc, '#ffffff', 0.5), 2), 0.5, 0.5, 0.5, 0, 0.1, 0, false); rg.rotation.x = Math.PI / 2; o.userData.rg = rg;
+        const gr = part(o, G3.tor, mNeon(oc, 1.8), 0.62, 0.62, 0.3, 0, -0.5, 0, false); gr.rotation.x = Math.PI / 2; o.userData.gr = gr; }
+      else { part(o, G3.box, mStd('#0d2a1c', { metalness: 0.6 }), 0.24, 0.36, 0.24, 0, 0, 0); part(o, G3.box, mNeon('#4dff9a', 2.4), 0.14, 0.26, 0.26, 0, 0, 0, false); } R3.world.add(o); R3.picks.set(p, o); }
     seen.add(p); o.position.set(p.x / T, 0.45 + Math.sin(G.t * 4 + p.id) * 0.08, p.y / T); o.rotation.y = G.t * 2 + p.id;
-    R3.sa.add(p.x / T, 0.45, p.y / T, 1.1, 1.1, 0, p.k === 'core' ? '#c04dff' : '#4dff9a', 1, 0.6, 0);
+    if (p.k === 'orb') { const oc = ORBS[p.pw].c, pu = 0.5 + 0.5 * Math.sin(G.t * 5 + p.id); o.position.y = 0.55 + Math.sin(G.t * 3 + p.id) * 0.1; if (o.userData.rg) { o.userData.rg.rotation.y = G.t * 3; o.userData.rg.rotation.x = Math.PI / 2 + Math.sin(G.t * 2) * 0.5; }
+      const sp = Math.min(1, p.t * 2); o.scale.setScalar(sp * (1 + pu * 0.08));
+      if (o.userData.gr) { o.userData.gr.position.y = 0.05 - o.position.y; o.userData.gr.scale.set(0.62 + pu * 0.08, 0.62 + pu * 0.08, 0.3); }
+      R3.sn.add(p.x / T, 0.65, p.y / T, 1.9 * sp, 1.9 * sp, G.t, oc, 1, 0.4 + pu * 0.2, 0); R3.sa.add(p.x / T, 0.65, p.y / T, 1.2, 1.2, 0, '#ffffff', 1, 0.5, 0);
+      for (let k = 0; k < 3; k++) { const hy = ((G.t * 0.9 + k / 3 + p.id * 0.37) % 1); R3.sn.add(p.x / T, 0.2 + hy * 2.2, p.y / T, 0.7 * (1 - hy * 0.5), 0.7 * (1 - hy * 0.5), hy * 3, oc, 1, 0.45 * (1 - hy), 4); }
+      if (Math.random() < 0.5) R3.sn.add(p.x / T + rnd(-0.4, 0.4), 0.3 + Math.random() * 1.1, p.y / T + rnd(-0.4, 0.4), 0.16, 0.16, G.t, oc, 1, 0.9, 11); }
+    else R3.sa.add(p.x / T, 0.45, p.y / T, 1.1, 1.1, 0, p.k === 'core' ? '#c04dff' : '#4dff9a', 1, 0.6, 0);
   }
   for (const [p, o] of R3.picks) if (!seen.has(p)) { R3.world.remove(o); R3.picks.delete(p); }
 };

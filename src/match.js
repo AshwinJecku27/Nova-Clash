@@ -20,7 +20,7 @@ function botSkill(glory, diff) { return clamp(0.35 + glory / 900 + (diff || 0) *
 
 function startMatch(cfg) {
   // cfg: {mode, mapIdx, def, lvl, skin, lo, name, glory, net:{...} }
-  Object.assign(G, { mut: !cfg.net && cfg.mut && cfg.mode !== 'practice' && cfg.mode !== 'raid' ? cfg.mut : null, tip: cfg.tip != null ? cfg.tip : -1, tipT: 0, tele: [], metW: null, mid: Math.random(), boss: null, on: true, mode: cfg.mode, ents: [], projs: [], areas: [], picks: [], twalls: [], feed: [], t: 0, score: [0, 0], prog: [0, 0], over: false, result: null, shake: 0, cd: 3.2, coreT: 3, hold: null, ring: null, uid: 1, myKillFlash: 0, dmgFlash: 0, hitstop: 0, slowT: 0, pops: [], streak: 0, lastKo: -99, vs: !cfg.net && cfg.mode !== 'orbit' && cfg.mode !== 'practice', killedBy: null, netDeath: 0, net: !!cfg.net, host: !cfg.net || cfg.host, stats: null, mapDirty: true, cfg });
+  Object.assign(G, { orbT: null, mut: !cfg.net && cfg.mut && cfg.mode !== 'practice' && cfg.mode !== 'raid' ? cfg.mut : null, tip: cfg.tip != null ? cfg.tip : -1, tipT: 0, tele: [], metW: null, mid: Math.random(), boss: null, on: true, mode: cfg.mode, ents: [], projs: [], areas: [], picks: [], twalls: [], feed: [], t: 0, score: [0, 0], prog: [0, 0], over: false, result: null, shake: 0, cd: 3.2, coreT: 3, hold: null, ring: null, uid: 1, myKillFlash: 0, dmgFlash: 0, hitstop: 0, slowT: 0, pops: [], streak: 0, lastKo: -99, vs: !cfg.net && cfg.mode !== 'orbit' && cfg.mode !== 'practice', killedBy: null, netDeath: 0, net: !!cfg.net, host: !cfg.net || cfg.host, stats: null, mapDirty: true, cfg });
   PARTS.length = 0;
   const mode = cfg.mode; const md = MODES[mode];
   const seed = cfg.seed != null ? cfg.seed : (cfg.mapIdx || 0) + 1 + Object.keys(MODES).indexOf(mode) * 10;
@@ -96,6 +96,19 @@ function updMode(dt) {
   const m = G.map, cx = m.W * T / 2, cy = m.H * T / 2;
   if (G.mode === 'skirmish') starfall(dt);
   if (G.net && !G.host) return; // host-authoritative objective
+  // power orbs: offline team modes drop one every ~13s on open ground near the middle (two at most)
+  if (!G.net && (G.mode === 'hunt' || G.mode === 'rush' || G.mode === 'uplink' || G.mode === 'skirmish') && G.cd <= 0) {
+    G.orbT = (G.orbT == null ? 9 : G.orbT) - dt;
+    if (G.orbT <= 0) { G.orbT = rnd(11, 15);
+      if (G.picks.filter(p => p.k === 'orb').length < 2) for (let k = 0; k < 30; k++) {
+        const x = Math.floor(rnd(m.W * 0.2, m.W * 0.8)), y = Math.floor(rnd(m.H * 0.25, m.H * 0.75)), tt = m.t[y * m.W + x];
+        if (SOLID[tt] || tt === 2 || tt === 6) continue; const px = x * T + T / 2, py = y * T + T / 2;
+        if (G.ents.some(e => e.type === 'b' && e.alive && dist2(e.x, e.y, px, py) < (2.5 * T) ** 2)) continue;
+        const kinds = Object.keys(ORBS); G.picks.push({ k: 'orb', pw: kinds[(Math.random() * kinds.length) | 0], x: px, y: py, vx: 0, vy: 0, t: 0, id: G.uid++ });
+        ring(px, py, '#ffffff', 120, 0.7, 5); burst(px, py, '#ffffff', 14, 240, 0.5); break;
+      }
+    }
+  }
   if (G.mode !== 'practice') G.time -= dt;
   if (G.mode === 'rush') {
     G.coreT -= dt;
