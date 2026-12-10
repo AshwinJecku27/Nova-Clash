@@ -544,6 +544,11 @@ function drawHUD(g, dt) {
     g.font = '500 15px "Baloo 2"'; g.fillStyle = 'rgba(255,255,255,0.75)'; g.fillText(MODES[G.mode].d, VW / 2, VH * 0.42 + 108);
   } else if (G.t - G.goT < 0.9) { const f = (G.t - G.goT) / 0.9; g.save(); g.globalAlpha = 1 - Math.max(0, f - 0.6) / 0.4; g.translate(VW / 2, VH * 0.42); g.rotate(-0.06); g.scale(f < 0.15 ? 2.4 - f / 0.15 * 1.4 : 1, f < 0.15 ? 2.4 - f / 0.15 * 1.4 : 1); otext(g, 'FIGHT!', 0, 0, 110, '#ffd23a', 16); g.restore(); }
   drawPops(g, dt);
+  // practice bay: live damage-per-second readout (resets after 4s without hitting anything)
+  if (G.mode === 'practice' && !G.over) { const L = G.dps || []; while (L.length && G.t - L[0][0] > 3) L.shift(); if (!L.length && G.dpsTot && G.t - (G.dpsLast || 0) > 4) G.dpsTot = 0; if (L.length) G.dpsLast = G.t;
+    const dps = L.reduce((a, x) => a + x[1], 0) / 3; g.save(); g.textAlign = 'center'; g.fillStyle = 'rgba(8,3,24,0.72)'; rr(g, VW / 2 - 110, 92, 220, 44, 12); g.fill();
+    g.font = '800 11px "Russo One"'; g.fillStyle = '#7dffef'; g.fillText('DAMAGE / SEC', VW / 2 - 50, 108); g.fillText('TOTAL', VW / 2 + 55, 108);
+    g.font = '400 18px Bungee'; g.fillStyle = '#fff'; g.fillText(fmt(Math.round(dps)), VW / 2 - 50, 128); g.fillText(fmt(Math.round(G.dpsTot || 0)), VW / 2 + 55, 128); g.restore(); }
   // last five seconds: huge ghosted numbers that punch in each second; OVERTIME tag under the timer
   if (!G.over && G.cd <= 0 && G.mode !== 'practice' && G.mode !== 'orbit' && G.mode !== 'raid' && G.time > 0 && G.time <= 5) {
     const s = Math.ceil(G.time), fr = 1 - (G.time - Math.floor(G.time)), sc = 1.5 - Math.min(1, fr * 5) * 0.5;

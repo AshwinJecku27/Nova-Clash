@@ -559,3 +559,14 @@ body.showfps #fps{display:block}
 @keyframes trialNudge{50%{transform:translateX(4px)}}
 .card.trialc{box-shadow:0 0 0 3px #ffd23a,0 0 26px #ffd23a88!important}
 .card.trialc .rib{background:linear-gradient(90deg,#ffd23a,#ff8a2a)!important;color:#2a0d00}
+/* home news ticker */
+.news{position:absolute;left:258px;bottom:14px;width:min(540px,calc(100vw - 770px));overflow:hidden;border-radius:14px;background:#0c0424cc;box-shadow:0 0 0 2px #ffffff14,0 4px 0 var(--ol);
+  -webkit-mask:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent);mask:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent)}
+.ntrack{display:flex;width:max-content;animation:newsRoll 38s linear infinite}
+.news:hover .ntrack{animation-play-state:paused}
+.ntrack button{display:flex;align-items:center;gap:8px;padding:9px 26px 9px 14px;border:0;background:none;color:#d8ccff;font:700 13px "Baloo 2";white-space:nowrap;cursor:pointer}
+.ntrack button b{color:#fff;font:14px var(--lab)}
+.ntrack button:hover b{color:#ffd23a}
+.ntrack i{width:9px;height:9px;border-radius:50%;background:var(--c);box-shadow:0 0 10px var(--c)}
+@keyframes newsRoll{to{transform:translateX(-50%)}}
+@media (max-width:1050px){.news{display:none}}

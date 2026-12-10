@@ -98,6 +98,8 @@ A neon sci-fi arena brawler, 3v3 and battle royale, playable in the browser. It'
 - **Shutdown / Revenge:** end an enemy's 3+ streak for a SHUTDOWN! callout, or take down whoever last eliminated you for REVENGE!
 - **New missions:** Win 2 Duels, Grab 4 power orbs, Win 2 matches with the Daily Mutator on.
 - **Pilot of the Day:** each day one locked pilot is free to try at Power 7 in a bot match, from the banner on the Pilots screen. You still earn Flux and XP; Glory and mastery stay with your own pilots.
+- **News ticker:** a scrolling strip on the home screen shows today's Mutator, Pilot of the Day and new features; tap one to jump straight there.
+- **Practice DPS meter:** Practice Bay shows live damage per second and total damage while you test a pilot.
 - **Settings:** graphics quality (Auto, Low, Medium or High), screen shake, damage numbers, weather and an FPS counter.
 - **Presentation:** VS intros, KO-streak popups, hit-stop and slow-mo finishers, Super cast banners with camera punch, spawn beams, KO ghosts, level-up celebrations, a synthwave music sequencer and WebAudio SFX. Plays on desktop and touch.
 

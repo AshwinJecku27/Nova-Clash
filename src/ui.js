@@ -44,6 +44,15 @@ function drawPortrait(cv, def, skin, opt = {}) {
   const M = figMaster(def, skin, opt.locked), k = h / FIGH; g.drawImage(M, w / 2 - FIGH / 2 * k, 0, FIGH * k, FIGH * k);
 }
 // paint a batch of portrait canvases: cached ones at once, new renders a few per frame so a screen never freezes
+// home news ticker: what's on today, each item a shortcut
+function newsTicker() {
+  const mt = todayMut(), tp = trialPilot();
+  const items = [`<button data-a="mode" data-v="duel"><i style="--c:#ff5ab4"></i>NEW MODE <b>Duel</b> · 1v1, first to 3</button>`,
+    `<button data-a="mut"><i style="--c:${mt.c}"></i>TODAY'S MUTATOR <b>${mt.n}</b> · ${mt.d}</button>`,
+    tp ? `<button data-a="pilots"><i style="--c:#ffd23a"></i>PILOT OF THE DAY <b>${tp.name}</b> · try free</button>` : '',
+    `<button data-a="modes"><i style="--c:#4dff9a"></i>POWER ORBS <b>drop mid-match</b> · in bot games</button>`].filter(Boolean).join('');
+  return `<div class="news"><div class="ntrack">${items}${items}</div></div>`;
+}
 // Pilot of the Day: one locked pilot anyone can take into a bot match for free, rotating daily
 function trialPilot() {
   const day = Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5), n = BRAWLERS.length;
@@ -297,7 +306,7 @@ const UI = {
         <button class="pods pan slideU ${nPods ? 'has' : ''}" data-a="pods">${ico('pod')}<span><b>${nPods}</b> Nova Pods</span></button>
         <div class="playbox slideU" style="--i:2">${playBox()}</div>
       </div>
-      <div class="netrow">${netRow()}</div><div id="mates">${matesHtml()}</div>${dropPill()}${questPanel()}<div class="taphint">Tap your pilot!</div><div id="bubwrap"></div>`, 'home');
+      <div class="netrow">${netRow()}</div><div id="mates">${matesHtml()}</div>${dropPill()}${questPanel()}<div class="taphint">Tap your pilot!</div>${newsTicker()}<div id="bubwrap"></div>`, 'home');
     this.hpSig = this.partySig(); NET.lobbyPresence();
     AU.music('menu'); AU.ambient(null);
     warmPortraits();

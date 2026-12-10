@@ -184,6 +184,7 @@ function hurt(t, amt, src, o = {}) {
   t.flashT = 0.1; t.revealT = Math.max(t.revealT || 0, 0.8);
   const mine = (src && src.local) || t.local;
   if (d > 0 && (mine || !G.net)) dmgText(t.x, t.y - 70, Math.round(d), t.local ? '#ff3d6e' : o.crit ? '#ffd23a' : '#ffffff', o.crit || d > 1500, o.crit ? null : t.id);
+  if (src && src.local && G.mode === 'practice') { (G.dps = G.dps || []).push([G.t, d]); G.dpsTot = (G.dpsTot || 0) + d; }
   if (src && src.local) { AU.play('hit', 1, 0.8); if (o.crit) AU.play('crit'); G.hitMk = { t: 0, crit: !!o.crit, big: d > 900 }; }
   if (d > 0 && (mine || Math.random() < 0.4)) for (let i = 0; i < (o.crit ? 4 : 2); i++) { const a = rnd(0, TAU), v = rnd(120, 260); addP({ k: 'hstar', x: t.x + rnd(-10, 10), y: t.y - 40 + rnd(-14, 14), vx: Math.cos(a) * v, vy: Math.sin(a) * v - 60, life: rnd(0.3, 0.5), c: o.crit ? '#ffd23a' : '#ffffff', s: rnd(6, 10) * (o.crit ? 1.4 : 1), drag: 5, rot: rnd(0, 3) }); }
   if (t.local && d > 0) { AU.play('hurt'); G.shake = Math.max(G.shake, Math.min(12, 3 + d / 300)); G.dmgFlash = 0.35; }

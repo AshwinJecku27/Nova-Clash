@@ -593,6 +593,17 @@ body.showfps #fps{display:block}
 @keyframes trialNudge{50%{transform:translateX(4px)}}
 .card.trialc{box-shadow:0 0 0 3px #ffd23a,0 0 26px #ffd23a88!important}
 .card.trialc .rib{background:linear-gradient(90deg,#ffd23a,#ff8a2a)!important;color:#2a0d00}
+/* home news ticker */
+.news{position:absolute;left:258px;bottom:14px;width:min(540px,calc(100vw - 770px));overflow:hidden;border-radius:14px;background:#0c0424cc;box-shadow:0 0 0 2px #ffffff14,0 4px 0 var(--ol);
+  -webkit-mask:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent);mask:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent)}
+.ntrack{display:flex;width:max-content;animation:newsRoll 38s linear infinite}
+.news:hover .ntrack{animation-play-state:paused}
+.ntrack button{display:flex;align-items:center;gap:8px;padding:9px 26px 9px 14px;border:0;background:none;color:#d8ccff;font:700 13px "Baloo 2";white-space:nowrap;cursor:pointer}
+.ntrack button b{color:#fff;font:14px var(--lab)}
+.ntrack button:hover b{color:#ffd23a}
+.ntrack i{width:9px;height:9px;border-radius:50%;background:var(--c);box-shadow:0 0 10px var(--c)}
+@keyframes newsRoll{to{transform:translateX(-50%)}}
+@media (max-width:1050px){.news{display:none}}
 </style></head><body>
 <div id="boot"><div class="bplan"><i></i><b></b></div><div class="blogo">NOVA<span>CLASH</span></div><div class="bbar"><i></i></div><div class="btip">Warming up the arena…</div></div>
 <canvas id="cv"></canvas><div id="ui"></div>
@@ -5753,6 +5764,7 @@ function hurt(t, amt, src, o = {}) {
   t.flashT = 0.1; t.revealT = Math.max(t.revealT || 0, 0.8);
   const mine = (src && src.local) || t.local;
   if (d > 0 && (mine || !G.net)) dmgText(t.x, t.y - 70, Math.round(d), t.local ? '#ff3d6e' : o.crit ? '#ffd23a' : '#ffffff', o.crit || d > 1500, o.crit ? null : t.id);
+  if (src && src.local && G.mode === 'practice') { (G.dps = G.dps || []).push([G.t, d]); G.dpsTot = (G.dpsTot || 0) + d; }
   if (src && src.local) { AU.play('hit', 1, 0.8); if (o.crit) AU.play('crit'); G.hitMk = { t: 0, crit: !!o.crit, big: d > 900 }; }
   if (d > 0 && (mine || Math.random() < 0.4)) for (let i = 0; i < (o.crit ? 4 : 2); i++) { const a = rnd(0, TAU), v = rnd(120, 260); addP({ k: 'hstar', x: t.x + rnd(-10, 10), y: t.y - 40 + rnd(-14, 14), vx: Math.cos(a) * v, vy: Math.sin(a) * v - 60, life: rnd(0.3, 0.5), c: o.crit ? '#ffd23a' : '#ffffff', s: rnd(6, 10) * (o.crit ? 1.4 : 1), drag: 5, rot: rnd(0, 3) }); }
   if (t.local && d > 0) { AU.play('hurt'); G.shake = Math.max(G.shake, Math.min(12, 3 + d / 300)); G.dmgFlash = 0.35; }
@@ -7699,6 +7711,11 @@ function drawHUD(g, dt) {
     g.font = '500 15px "Baloo 2"'; g.fillStyle = 'rgba(255,255,255,0.75)'; g.fillText(MODES[G.mode].d, VW / 2, VH * 0.42 + 108);
   } else if (G.t - G.goT < 0.9) { const f = (G.t - G.goT) / 0.9; g.save(); g.globalAlpha = 1 - Math.max(0, f - 0.6) / 0.4; g.translate(VW / 2, VH * 0.42); g.rotate(-0.06); g.scale(f < 0.15 ? 2.4 - f / 0.15 * 1.4 : 1, f < 0.15 ? 2.4 - f / 0.15 * 1.4 : 1); otext(g, 'FIGHT!', 0, 0, 110, '#ffd23a', 16); g.restore(); }
   drawPops(g, dt);
+  // practice bay: live damage-per-second readout (resets after 4s without hitting anything)
+  if (G.mode === 'practice' && !G.over) { const L = G.dps || []; while (L.length && G.t - L[0][0] > 3) L.shift(); if (!L.length && G.dpsTot && G.t - (G.dpsLast || 0) > 4) G.dpsTot = 0; if (L.length) G.dpsLast = G.t;
+    const dps = L.reduce((a, x) => a + x[1], 0) / 3; g.save(); g.textAlign = 'center'; g.fillStyle = 'rgba(8,3,24,0.72)'; rr(g, VW / 2 - 110, 92, 220, 44, 12); g.fill();
+    g.font = '800 11px "Russo One"'; g.fillStyle = '#7dffef'; g.fillText('DAMAGE / SEC', VW / 2 - 50, 108); g.fillText('TOTAL', VW / 2 + 55, 108);
+    g.font = '400 18px Bungee'; g.fillStyle = '#fff'; g.fillText(fmt(Math.round(dps)), VW / 2 - 50, 128); g.fillText(fmt(Math.round(G.dpsTot || 0)), VW / 2 + 55, 128); g.restore(); }
   // last five seconds: huge ghosted numbers that punch in each second; OVERTIME tag under the timer
   if (!G.over && G.cd <= 0 && G.mode !== 'practice' && G.mode !== 'orbit' && G.mode !== 'raid' && G.time > 0 && G.time <= 5) {
     const s = Math.ceil(G.time), fr = 1 - (G.time - Math.floor(G.time)), sc = 1.5 - Math.min(1, fr * 5) * 0.5;
@@ -10419,6 +10436,15 @@ function drawPortrait(cv, def, skin, opt = {}) {
   const M = figMaster(def, skin, opt.locked), k = h / FIGH; g.drawImage(M, w / 2 - FIGH / 2 * k, 0, FIGH * k, FIGH * k);
 }
 // paint a batch of portrait canvases: cached ones at once, new renders a few per frame so a screen never freezes
+// home news ticker: what's on today, each item a shortcut
+function newsTicker() {
+  const mt = todayMut(), tp = trialPilot();
+  const items = [`<button data-a="mode" data-v="duel"><i style="--c:#ff5ab4"></i>NEW MODE <b>Duel</b> · 1v1, first to 3</button>`,
+    `<button data-a="mut"><i style="--c:${mt.c}"></i>TODAY'S MUTATOR <b>${mt.n}</b> · ${mt.d}</button>`,
+    tp ? `<button data-a="pilots"><i style="--c:#ffd23a"></i>PILOT OF THE DAY <b>${tp.name}</b> · try free</button>` : '',
+    `<button data-a="modes"><i style="--c:#4dff9a"></i>POWER ORBS <b>drop mid-match</b> · in bot games</button>`].filter(Boolean).join('');
+  return `<div class="news"><div class="ntrack">${items}${items}</div></div>`;
+}
 // Pilot of the Day: one locked pilot anyone can take into a bot match for free, rotating daily
 function trialPilot() {
   const day = Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5), n = BRAWLERS.length;
@@ -10672,7 +10698,7 @@ const UI = {
         <button class="pods pan slideU ${nPods ? 'has' : ''}" data-a="pods">${ico('pod')}<span><b>${nPods}</b> Nova Pods</span></button>
         <div class="playbox slideU" style="--i:2">${playBox()}</div>
       </div>
-      <div class="netrow">${netRow()}</div><div id="mates">${matesHtml()}</div>${dropPill()}${questPanel()}<div class="taphint">Tap your pilot!</div><div id="bubwrap"></div>`, 'home');
+      <div class="netrow">${netRow()}</div><div id="mates">${matesHtml()}</div>${dropPill()}${questPanel()}<div class="taphint">Tap your pilot!</div>${newsTicker()}<div id="bubwrap"></div>`, 'home');
     this.hpSig = this.partySig(); NET.lobbyPresence();
     AU.music('menu'); AU.ambient(null);
     warmPortraits();
