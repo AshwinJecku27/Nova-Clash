@@ -228,7 +228,7 @@ function endMatch(win) {
   else { res = win === -1 ? 'draw' : win === me.team ? 'win' : 'lose'; G.result = { res, winTeam: win }; }
   AU.play(res === 'win' ? 'win' : res === 'lose' ? 'lose' : 'beep');
   // winners celebrate, everyone else sulks (purely local flavour)
-  for (const e of G.ents) if (e.type === 'b' && e.alive && !e.decoy && !e.remote) { const won = G.mode === 'orbit' ? e === G.me && res === 'win' : e.team === win; e.chat = { i: won ? (Math.random() < 0.5 ? 1 : 5) : 4, t: G.t, n: ((e.chat && e.chat.n) || 0) + 1 }; }
+  for (const e of G.ents) if (e.type === 'b' && e.alive && !e.decoy && !e.remote) { const won = G.mode === 'orbit' ? e === G.me && res === 'win' : e.team === win; e.won = won; e.chat = { i: won ? (Math.random() < 0.5 ? 1 : 5) : 4, t: G.t, n: ((e.chat && e.chat.n) || 0) + 1 }; }
   if (res === 'win' && me) { const mid = G.mid; [0, 0.35, 0.7].forEach((d, k) => setTimeout(() => { if (G.mid !== mid || !G.on) return; for (let j = 0; j < 2; j++) { const a = (k * 2 + j) * 1.3; R3.confetti && R3.confetti(me.x + Math.cos(a) * 110, me.y + Math.sin(a) * 80); } AU.play('emote', 1 + k * 0.15); }, d * 1000)); }
   if (G.net && G.host) NET.matchOver(win);
   setTimeout(() => UI.results(), 2200);

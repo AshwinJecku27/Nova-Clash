@@ -274,7 +274,7 @@ function animPilot(P, t, mv, fire, hit, vf, vs, st, an) {
     else { const g = (f - 0.18) / 0.82, k = Math.sin(Math.min(1, g * 1.3) * Math.PI * 0.5) * (1 - ease3((g - 0.6) / 0.4)); hop += k * 0.22; crouch -= k * 0.14; spinY += ease3(g / 0.6) * TAU; dx = 0.3; dy = 0.2 + k * 0.7; dz = 0.4; both = 3; }
   }
   // emotes (quick chat): a 1.6s gesture layered over idle or running, skipped while attacking
-  let emL = null; const em = an && an.em != null && an.et < 1.6 && aa >= 0.5 && sa >= 0.75 ? an.em : -1;
+  let emL = null; const em = an && an.em != null && an.et < 1.6 && aa >= 0.5 && sa >= 0.75 && !an.ov ? an.em : -1;
   if (em >= 0) {
     const e = an.et, k = Math.min(1, e / 0.15, (1.6 - e) / 0.25);
     if (em === 0) { emL = [0.15 + Math.sin(e * 14) * 0.45 * k, 0.2 + 0.9 * k, -0.35]; P.head.rotation.z += Math.sin(e * 7) * 0.1 * k; } // wave
@@ -284,6 +284,10 @@ function animPilot(P, t, mv, fire, hit, vf, vs, st, an) {
     else if (em === 4) { emL = [0.15, 1.1, 0.35]; P.head.rotation.x = Math.sin(e * 5) * 0.18 * k; P.head.rotation.z -= 0.12 * k; crouch += 0.04 * k; } // oops: hand on head
     else if (em === 5) { const f = Math.min(1, e / 0.7); spinY += ease3(f) * TAU; hop += Math.sin(f * Math.PI) * 0.22; dy = lerp(dy, 1.2, k); dx = lerp(dx, 0.2, k); emL = [0.2, 1.1, -0.2]; } // spin jump
   } else if (P.head.rotation.x) P.head.rotation.x = 0;
+  // match over: winners keep bouncing with their weapon pumped skyward, losers slump (after the 1.6 s emote)
+  const ov = an && an.ov ? an.ov : 0;
+  if (ov > 0) { const u = Math.max(0, Math.sin(t * 6.5 + (P.seed || 0) * 9)); hop += u * u * 0.2; dx = 0.25; dy = 1; dz = 0.1 + Math.sin(t * 6.5) * 0.15; emL = [0.15, 0.95, -0.4]; P.head.rotation.z += 0.18; spinY += Math.sin(t * 2.2) * 0.35; crouch -= u * 0.04; }
+  else if (ov < 0) { dx = 0.35; dy = -1; dz = 0.05; emL = [0.25, -1, -0.2]; P.head.rotation.z -= 0.38; crouch += 0.06; lean -= 0.1; P.eyes.scale.y *= 0.55; }
   const d = aimLimb(P.armR, dx, dy, dz);
   P.wpn.position.set(sR.x + d.x * L + wx, sR.y + d.y * L + 0.01, sR.z + d.z * L);
   P.armR.position.copy(sR);
@@ -922,7 +926,7 @@ R3.syncEnts = function (dt) {
     if (e.type === 'b') {
       const P = v.P, yaw = -e.aim; let dy = Math.atan2(Math.sin(yaw - P.root.rotation.y), Math.cos(yaw - P.root.rotation.y)); P.root.rotation.y += dy * (1 - Math.exp(-dt * (e.local ? 24 : 16)));
       const ca = Math.cos(e.aim), sa = Math.sin(e.aim), vf = (e.vx || 0) * ca + (e.vy || 0) * sa, vs = -(e.vx || 0) * sa + (e.vy || 0) * ca;
-      const an = v.an || (v.an = { a: 9, s: 9 }); an.a = G.t - (e.atkT != null ? e.atkT : -9); an.s = G.t - (e.supT != null ? e.supT : -9); if (e.chat) { an.em = e.chat.i; an.et = G.t - e.chat.t; } else an.em = null;
+      const an = v.an || (v.an = { a: 9, s: 9 }); an.a = G.t - (e.atkT != null ? e.atkT : -9); an.s = G.t - (e.supT != null ? e.supT : -9); if (e.chat) { an.em = e.chat.i; an.et = G.t - e.chat.t; } else an.em = null; an.ov = G.over && e.alive && G.result ? ((G.mode === 'orbit' ? e === G.me && G.result.res === 'win' : e.team === G.result.winTeam) ? 1 : G.result.res === 'draw' ? 0 : -1) : 0;
       if (e.alive && e.hp < e.maxHp * 0.3 && Math.random() < dt * 4) { const a0 = Math.random() * TAU; for (let i = 0; i < 3; i++) addP({ k: 'spark', x: e.x + rnd(-14, 14), y: e.y - 40 - (e.z || 0) + rnd(-12, 12), vx: Math.cos(a0 + i * 0.5) * rnd(160, 320), vy: Math.sin(a0 + i * 0.5) * rnd(160, 320) - 80, life: 0.28, c: i ? '#ffe066' : '#7dffef', s: 5, drag: 3 }); } // shorting out
       if (e.alive && e.hp < e.maxHp * 0.3 && Math.random() < dt * 7) addP({ k: 'smoke', x: e.x + rnd(-10, 10), y: e.y - 50 - (e.z || 0), vx: rnd(-20, 20), vy: rnd(-70, -40), life: rnd(0.6, 1), c: '#3a3050', s: rnd(9, 14) }); // battle damage
       const stepped = animPilot(P, t + (e.idn || (e.idn = Math.random() * 10)), e.alive ? e.mv : 0, e.fire || 0, Math.max(0, e.flashT || 0) * 6, vf, vs, v.st, an);
