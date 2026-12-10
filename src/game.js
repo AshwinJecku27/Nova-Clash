@@ -218,7 +218,7 @@ function kill(t, src) {
   t.spree = 0;
   if (killer && killer !== t) {
     killer.kills++; killer.spree = (killer.spree || 0) + 1;
-    if (killer.local) { AU.play('kill'); G.myKillFlash = 1; G.impact = 1; koPopup(); G.hitstop = 0.09; G.zoomP = Math.max(G.zoomP || 0, 0.07); }
+    if (killer.local) { AU.play('kill'); G.myKillFlash = 1; G.impact = 1; ring(t.x, t.y, '#ffd23a', 220, 0.55, 12); ring(t.x, t.y, '#ffffff', 140, 0.4, 6); R3.flash && R3.flash(t.x, t.y, '#ffd23a', 220, 1.4); koPopup(); G.hitstop = 0.09; G.zoomP = Math.max(G.zoomP || 0, 0.07); }
     else if (killer.bot && Math.random() < 0.3) quickChat(killer, [0, 3, 5][Math.random() * 3 | 0]);
     pushFeed(killer, t);
   } else pushFeed(null, t);

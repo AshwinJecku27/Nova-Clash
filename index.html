@@ -5707,7 +5707,7 @@ function kill(t, src) {
   t.spree = 0;
   if (killer && killer !== t) {
     killer.kills++; killer.spree = (killer.spree || 0) + 1;
-    if (killer.local) { AU.play('kill'); G.myKillFlash = 1; G.impact = 1; koPopup(); G.hitstop = 0.09; G.zoomP = Math.max(G.zoomP || 0, 0.07); }
+    if (killer.local) { AU.play('kill'); G.myKillFlash = 1; G.impact = 1; ring(t.x, t.y, '#ffd23a', 220, 0.55, 12); ring(t.x, t.y, '#ffffff', 140, 0.4, 6); R3.flash && R3.flash(t.x, t.y, '#ffd23a', 220, 1.4); koPopup(); G.hitstop = 0.09; G.zoomP = Math.max(G.zoomP || 0, 0.07); }
     else if (killer.bot && Math.random() < 0.3) quickChat(killer, [0, 3, 5][Math.random() * 3 | 0]);
     pushFeed(killer, t);
   } else pushFeed(null, t);
@@ -8765,7 +8765,7 @@ R3.syncEnts = function (dt) {
     if (!v) { if (!e.alive) continue; v = mkView(e); R3.ents.set(e, v); v.was = true; }
     seen.add(e);
     // pilots pop out of existence when they fall and spring back in on respawn
-    if (v.st) { if (v.was && !e.alive && !e.pending) { v.st.die = 0.001; if (e.type === 'b' && v.pal) { const pc = [v.pal.c1, v.pal.c2, mixHex(v.pal.c1, '#ffffff', 0.5), mixHex(v.pal.c2, '#2a2050', 0.45)]; R3.chunks(e.x, e.y, 0.9 + (e.z || 0) / T, pc, 14, 3.4, 0.2, 0); R3.chunks(e.x, e.y, 1.1, ['#ffd23a', '#ffffff'], 4, 2.6, 0.16, 1); } } else if (!v.was && e.alive) { v.st.spawn = 1; v.st.die = 0; } v.was = e.alive; if (v.st.die > 0) v.st.die += dt / 0.55; if (v.st.die >= 1) v.st.die = 0; v.st.spawn = Math.max(0, v.st.spawn - dt / 0.45); }
+    if (v.st) { if (v.was && !e.alive && !e.pending) { v.st.die = 0.001; if (e.type === 'b' && v.pal) { const pc = [v.pal.c1, v.pal.c2, mixHex(v.pal.c1, '#ffffff', 0.5), mixHex(v.pal.c2, '#2a2050', 0.45)]; R3.chunks(e.x, e.y, 0.9 + (e.z || 0) / T, pc, 14, 3.4, 0.2, 0); R3.chunks(e.x, e.y, 1.1, ['#ffd23a', '#ffffff'], 4, 2.6, 0.16, 1); } } else if (!v.was && e.alive) { v.st.spawn = 1; v.st.die = 0; if (e.type === 'b' && v.pal && G.on && G.cd <= 0) { R3.chunks(e.x, e.y, 0.15, [v.pal.c1, v.pal.c2, '#ffffff'], 12, 3, 0.11, 1); R3.flash(e.x, e.y, v.pal.c2, 150, 1.1); ring(e.x, e.y, v.pal.c2, 130, 0.5, 8); ring(e.x, e.y, '#ffffff', 80, 0.35, 5); } } v.was = e.alive; if (v.st.die > 0) v.st.die += dt / 0.55; if (v.st.die >= 1) v.st.die = 0; v.st.spawn = Math.max(0, v.st.spawn - dt / 0.45); }
     const vis = (e.alive || (v.st && v.st.die > 0)) && (e.type !== 'b' || visibleTo(e, G.me.team) || !e.alive) && !(e.type === 'b' && e.pending);
     v.root.visible = vis; if (!vis) continue;
     v.root.position.set(e.x / T, (e.z || 0) / T, e.y / T);
@@ -8782,7 +8782,8 @@ R3.syncEnts = function (dt) {
       let a = 1; if (e.st.cloak > 0) a = e.team === G.me.team ? 0.4 : 0.15; if (e.decoy && e.team === G.me.team) a = 0.75; if (e.st.spawnProt > 0) a *= 0.65 + Math.sin(t * 20) * 0.25;
       fadePilot(P, Math.round(a * 20) / 20);
       const tc = teamHex(e); if (v.tc !== tc) { v.ring.material.color.set(tc); v.tc = tc; }
-      v.sup.visible = e.alive && e.sup >= 1 && !e.dummy; if (v.sup.visible) v.sup.rotation.y = t * 3;
+      v.sup.visible = e.alive && e.sup >= 1 && !e.dummy; if (v.sup.visible) { v.sup.rotation.y = t * 3; // super ready: gold sparks orbit the pilot
+        for (let i = 0; i < 4; i++) { const an = t * 2.6 + i * TAU / 4, hy = 0.7 + Math.sin(t * 3 + i * 1.7) * 0.35 + (e.z || 0) / T; R3.sn.add(e.x / T + Math.cos(an) * 0.66, hy, e.y / T + Math.sin(an) * 0.52, 0.42, 0.42, t * 5 + i, '#ffd23a', 1.15, 1, 11); R3.sa.add(e.x / T + Math.cos(an) * 0.62, hy, e.y / T + Math.sin(an) * 0.5, 0.7, 0.7, 0, '#ffb020', 1.2, 0.4, 0); } }
       v.shield.visible = e.alive && e.st.shield > 0; if (v.shield.visible) v.shield.rotation.y = t;
       v.bubble.visible = e.alive && e.st.bubble > 0; v.od.visible = e.alive && e.odT > 0; if (v.od.visible) { v.od.rotation.x = t * 6; v.od.rotation.y = t * 4; }
       if (e.mv && !e.z && P.hover && Math.random() < 0.12) addP({ k: 'smoke', x: e.x + rnd(-10, 10), y: e.y + 2, vx: rnd(-25, 25), vy: rnd(-25, -5), life: 0.45, c: '#8a7ad8', s: rnd(5, 9) });
