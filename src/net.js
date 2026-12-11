@@ -69,7 +69,7 @@ const NET = {
     if (!this.room) return false;
     if (this.arena) await this.leave();
     try { this.arena = await this.room.join(name); } catch (e) { return false; }
-    this.arenaName = name; this.lastArena = name; this.mode = mode; this.remotes = new Map(); this.lastSeen = {}; this.shots = []; this.botShots = []; this.hostCache = null; this.joinedAt = performance.now();
+    this.arenaName = name; this.lastArena = name; this.mode = mode; this.remotes = new Map(); this.lastSeen = {}; this.shots = []; this.botShots = []; this.hits = []; this.lastHit = {}; this.hk = {}; this.myTrail = []; this.hitStats = { sent: 0, got: 0, bad: 0 }; this.hostCache = null; this.joinedAt = performance.now();
     this.clk = {}; this.rx = {}; this.bossEvs = []; this.lastBossEv = 0; this.hn = 0; this.conn = true; this.rejoinN = 0; this.rejoinT = 0;
     this.waiting = true; this.lobbyPresence(); this.watch(this.arena);
     return true;
@@ -234,8 +234,62 @@ const NET = {
   // ---------- outgoing ----------
   shot(e, ang, dist, seed, kind) {
     const rec = [0, Math.round(ang * 1000), Math.round(dist || 0), seed | 0, kind];
-    if (e.local) { rec[0] = ++this.seq; this.shots.push({ r: rec, t: G.t }); }
+    if (e.local) { rec[0] = ++this.seq; this.shots.push({ r: rec, t: G.t }); this.soon(); }
     else if (G.host && (e.hostBot || e.minion)) { this.botSeq[e.id] = (this.botSeq[e.id] || 0) + 1; rec[0] = this.botSeq[e.id]; this.botShots.push({ id: e.id, r: rec, t: G.t }); }
+  },
+  // ---------- hit claims (the shooter's screen decides) ----------
+  // [seq, target id, damage after the shooter's bonuses, effects, target x, target y]
+  hits: [], hseq: 0, lastHit: {}, hk: {}, myTrail: [], lastPub: 0, hitStats: { sent: 0, got: 0, bad: 0 },
+  hit(t, d, src, o) {
+    if (!this.arena || !t || !t.id || d <= 0 && !o.stun && !o.kb) return;
+    const fx = {};
+    if (o.crit) fx.c = 1;
+    if (o.burn || src.trait === 'burn') fx.b = 1;
+    if (o.slow || src.trait === 'slow') fx.s = [Math.round((o.slow || 0.25) * 100), Math.round((o.slowT || 1) * 100)];
+    if (o.stun) fx.st = Math.round(o.stun * 100);
+    if (o.kb && t.type === 'b') fx.k = [Math.round(o.kb.x), Math.round(o.kb.y)];
+    if (o.reflect) fx.r = 1;
+    if (o.fx) { const f = {}; for (const k of ['burn', 'slow', 'slowT', 'mark', 'shock', 'reveal', 'pull', 'exec']) if (typeof o.fx[k] === 'number' && o.fx[k]) f[k] = Math.round(o.fx[k] * 1000) / 1000; if (Object.keys(f).length) fx.f = f; }
+    // pellets that land together on one target travel as one claim
+    const last = this.hits[this.hits.length - 1];
+    if (last && last.tid === t.id && last.t === G.t && !last.sent && Object.keys(fx).length === 0 && Object.keys(last.fx).length === 0) { last.d += d; last.r[2] = last.d; }
+    else { const r = [++this.hseq, t.id, d, fx, Math.round(t.x), Math.round(t.y)]; this.hits.push({ r, tid: t.id, d, fx, t: G.t, at: performance.now(), sent: false }); }
+    // show the damage on the target's health bar now; the owner's next update confirms it
+    if (t.alive) t.hp = Math.max(1, t.hp - d);
+    this.hitStats.sent++; this.soon();
+  },
+  // publish on the next frame (at most ~30 times a second) so hits and shots leave right away
+  soon() { this.pubT = Math.min(this.pubT, Math.max(0, 0.033 - (performance.now() - this.lastPub) / 1000)); },
+  // the health a target shows here: its owner's latest figure, minus our hits it hasn't counted yet
+  predHp(id, hp, ownerP) {
+    const ack = this.ackFrom(ownerP); let d = 0;
+    for (const h of this.hits) if (h.tid === id && h.r[0] > ack && performance.now() - h.at < 1500) d += h.d;
+    return d ? Math.max(1, hp - d) : hp;
+  },
+  ackFrom(P) { if (!P || !Array.isArray(P.hk)) return 0; for (const r of P.hk) if (Array.isArray(r) && r[0] === this.myPeer) return r[1] | 0; return 0; },
+  // claims from one remote shooter against things this machine owns
+  applyHits(e, P, peer) {
+    const list = Array.isArray(P.hc) ? P.hc.slice(-24) : []; const last = this.lastHit[peer];
+    if (last == null) { this.lastHit[peer] = this.hk[peer] = Math.max(0, ...list.map(r => Array.isArray(r) ? r[0] | 0 : 0)); return; } // joined mid-fight: older claims aren't ours to replay
+    let mx = last;
+    for (const r of list) {
+      if (!Array.isArray(r) || r.length < 6) continue; const sq = r[0] | 0; if (sq <= last) continue; mx = Math.max(mx, sq);
+      const tid = String(r[1]); let t = null;
+      if (tid === G.me.id) t = G.me;
+      else if (G.host) t = G.ents.find(x => x.id === tid && x.auth && (x.hostBot || x.minion || x.type === 'boss'));
+      if (!t || !t.alive || t.team === e.team) continue;
+      // sanity: the target must have been near where the shooter saw it within the last second or so
+      if (t === G.me) { const tx = fin(r[4]), ty = fin(r[5]), lim = (170 + t.r) ** 2; let ok = dist2(t.x, t.y, tx, ty) < lim; for (const q of this.myTrail) if (!ok && dist2(q[1], q[2], tx, ty) < lim) ok = true; if (!ok) { this.hitStats.bad++; continue; } }
+      const fx = r[3] && typeof r[3] === 'object' ? r[3] : {}, o = { net: 1, noCrit: 1 };
+      if (fx.c) o.crit = true; if (fx.b) o.burn = 1; if (fx.r) o.reflect = 1;
+      if (Array.isArray(fx.s)) { o.slow = clamp(fin(fx.s[0]) / 100, 0, 0.9); o.slowT = clamp(fin(fx.s[1]) / 100, 0, 6); }
+      if (fx.st) o.stun = clamp(fin(fx.st) / 100, 0, 3);
+      if (Array.isArray(fx.k)) o.kb = { x: clamp(fin(fx.k[0]), -1500, 1500), y: clamp(fin(fx.k[1]), -1500, 1500) };
+      if (fx.f && typeof fx.f === 'object') { const f = {}; for (const k of ['burn', 'slow', 'slowT', 'mark', 'shock', 'reveal', 'pull', 'exec']) if (typeof fx.f[k] === 'number' && isFinite(fx.f[k])) f[k] = clamp(fx.f[k], -800, 800); o.fx = f; }
+      this.hitStats.got++;
+      hurt(t, clamp(fin(r[2]), 0, 60000), e, o);
+    }
+    this.lastHit[peer] = this.hk[peer] = mx;
   },
   bossEv(ev) {
     const sp = (ev.sp || []).slice(0, 30);
@@ -247,11 +301,14 @@ const NET = {
     if (!this.arena) return;
     const me = G.me, s = SAVE.d;
     this.shots = this.shots.filter(x => G.t - x.t < 1.2).slice(-8);
+    const now = performance.now(); this.lastPub = now;
+    this.hits = this.hits.filter(h => now - h.at < 1500).slice(-40); for (const h of this.hits) h.sent = true;
     const st = (me.st.shield > 0 ? 1 : 0) | (me.st.cloak > 0 ? 2 : 0) | (me.st.stun > 0 ? 4 : 0) | (me.st.slow > 0 ? 8 : 0) | (me.st.bubble > 0 ? 16 : 0) | (me.st.buff > 0 ? 32 : 0) | (me.odT > 0 ? 64 : 0) | (me.st.spawnProt > 0 ? 128 : 0);
     const P = {
       v: 1, t: Math.round(performance.now()), nm: s.name.slice(0, 16), u: SOC.uid(), pt: SOC.code || 0, ps: SOC.size(), b: me.def.idx, lv: me.lvl, sk: me.skin, tc: me.tech || '', od: me.hasOD ? 1 : 0,
       p: [Math.round(me.x), Math.round(me.y), Math.round(me.aim * 100), Math.ceil(me.hp), me.maxHp, me.alive && !me.pending ? 1 : 0, Math.round(me.vx), Math.round(me.vy), Math.round(me.z || 0)],
       f: st, sh: this.shots.map(x => x.r), dn: G.netDeath || 0, kb: G.killedBy || '', bo: me.bounty, k: me.kills, dd: Math.round((me.dmgDone || 0) / 100), ch: me.chat ? [me.chat.i, me.chat.n] : 0, oq: G.ocReq || 0, pg: G.pingN || 0,
+      hc: this.hits.filter(h => now - h.at < 900).slice(-20).map(h => h.r), hk: Object.keys(this.hk).filter(k => this.remotes.has(k)).map(k => [k, this.hk[k]]),
     };
     if (G.host) {
       this.botShots = this.botShots.filter(x => G.t - x.t < 1.2).slice(-16);
@@ -270,7 +327,7 @@ const NET = {
         ba: this.raid() ? this.bossEvs.map(x => x.r) : null,
       };
     }
-    this.arena.presence(P).then(() => { this.pubFail = 0; }, err => { this.pubFail = (this.pubFail || 0) + 1; if (this.pubFail === 1 || this.pubFail % 100 === 0) console.warn('arena presence rejected', err && err.code, err && err.message); if (err && err.code === 'invalid_argument' && P.H) { P.H.bs = []; P.H.co = null; P.sh = []; this.arena.presence(P).catch(() => { }); } });
+    this.arena.presence(P).then(() => { this.pubFail = 0; }, err => { this.pubFail = (this.pubFail || 0) + 1; if (this.pubFail === 1 || this.pubFail % 100 === 0) console.warn('arena presence rejected', err && err.code, err && err.message); if (err && err.code === 'invalid_argument') { if (P.H) { P.H.bs = []; P.H.co = null; } P.sh = []; P.hc = P.hc.slice(-6); this.arena.presence(P).catch(() => { }); } });
   },
   // the host sends its peer-keyed tables as [peer, value] pairs; rebuild them as lookups (cached per presence object)
   unpackH(raw) {
@@ -287,6 +344,7 @@ const NET = {
   tick(dt) {
     if (!this.arena) return;
     if (this.rejoinT > 0) { this.rejoinT -= dt; if (this.rejoinT <= 0) this.rejoin(); }
+    const me = G.me; if (me && me.alive) { const now = performance.now(); this.myTrail.push([now, me.x, me.y]); while (this.myTrail.length && now - this.myTrail[0][0] > 1300) this.myTrail.shift(); }
     this.pubT -= dt; if (this.pubT <= 0) { this.pubT = 1 / 20; this.publish(); }
     if (!G.host) { if (performance.now() - this.joinedAt > 1600) this.decideHost(); } else if (Math.random() < dt * 2) { this.assignTeams(); this.fillBots(); }
     const ps = this.peers(); const meP = this.meP(); const seen = new Set();
@@ -327,7 +385,7 @@ const NET = {
     }
     e.mate = !!(SOC.code && P.pt === SOC.code); e.uid = typeof P.u === 'string' ? P.u.slice(0, 12) : '';
     const H = G.host ? { tm: this.tm } : this.hostCache; if (H && H.tm && (H.tm[p.peer] === 0 || H.tm[p.peer] === 1)) e.team = H.tm[p.peer];
-    this.syncEnt(e, a, p.peer, P.t);
+    this.syncEnt(e, a, p.peer, P.t); if (e.alive) e.hp = this.predHp(e.id, e.hp, P);
     const f = P.f | 0; e.st.shield = f & 1 ? 0.2 : 0; e.st.cloak = f & 2 ? 0.2 : 0; e.st.stun = f & 4 ? 0.2 : 0; e.st.slow = f & 8 ? 0.2 : 0; e.st.bubble = f & 16 ? 1 : 0; e.st.bubbleT = f & 16 ? 0.2 : 0; e.st.buff = f & 32 ? 0.2 : 0; e.odT = f & 64 ? 0.2 : 0; e.st.spawnProt = f & 128 ? 0.2 : 0;
     e.bounty = clamp(P.bo | 0, 0, 9); e.kills = Math.max(0, P.k | 0); if (P.dd != null) e.dmgDone = Math.max(0, (P.dd | 0) * 100);
     if (Array.isArray(P.pg) && P.pg.length >= 3) { const sq = P.pg[0] | 0; if (e.pgSeq != null && sq !== e.pgSeq && e.alive) doPing(fin(P.pg[1]), fin(P.pg[2]), e); e.pgSeq = sq; } else if (e.pgSeq == null) e.pgSeq = 0;
@@ -337,6 +395,7 @@ const NET = {
     const last = this.lastSeen[p.peer] || 0; let mx = last;
     for (const r of (Array.isArray(P.sh) ? P.sh.slice(0, 12) : [])) { if (!Array.isArray(r)) continue; const sq = r[0] | 0; if (sq <= last) continue; mx = Math.max(mx, sq); this.replay(e, r); }
     this.lastSeen[p.peer] = mx;
+    this.applyHits(e, P, p.peer);
     // deaths
     const dn = P.dn | 0;
     if (dn > (e.lastDn || 0)) {
@@ -373,7 +432,7 @@ const NET = {
     b.auth = false;
     if (!b.alive) return;
     const ph = clamp(v[4] | 0, 1, 3); if (ph > b.phase) bossRoar(b, ph);
-    b.hp = clamp(v[2], 0, b.maxHp); b.maxHp = Math.max(1, v[3]);
+    b.maxHp = Math.max(1, v[3]); b.hp = this.predHp(b.id, clamp(v[2], 0, b.maxHp), this.arena && this.arena.peers().find(q => q.peer === peer) ? this.arena.peers().find(q => q.peer === peer).presence : null);
     this.pushSnap(b, peer, fin(H._t, 0), v[0], v[1], v[8], v[9], 0, v[5] / 100);
     // attacks
     for (const r of (Array.isArray(H.ba) ? H.ba.slice(0, 6) : [])) {
@@ -409,7 +468,7 @@ const NET = {
       const def = BRAWLERS[clamp(b[1] | 0, 0, BRAWLERS.length - 1)];
       if (!e) { e = mkBrawler(def, { id, team: b[8] ? 1 : 0, lvl: clamp(b[9] | 0, 1, 11), skin: clamp(b[10] | 0, 0, SKINS.length - 1), name: String(b[13] || 'Bot').slice(0, 22), x: fin(b[2]), y: fin(b[3]), auth: false }); e.netBot = true; e.minion = !!b[18]; e.alive = !!b[7]; if (e.minion) { spawnBeam(e); } G.ents.push(e); }
       const wasAlive = e.alive;
-      this.syncEnt(e, [b[2], b[3], b[4], b[5], b[6], b[7], b[15], b[16], b[17]].map(v => fin(v)), hp.peer, fin(hp.presence.t, undefined));
+      this.syncEnt(e, [b[2], b[3], b[4], b[5], b[6], b[7], b[15], b[16], b[17]].map(v => fin(v)), hp.peer, fin(hp.presence.t, undefined)); if (e.alive) e.hp = this.predHp(id, e.hp, hp.presence);
       e.cores = b[11] | 0; e.bounty = clamp(b[12] | 0, 0, 9);
       if (wasAlive && !e.alive) this.botDied(e, String(b[14]));
     }

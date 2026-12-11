@@ -183,12 +183,18 @@ function visibleTo(e, team) {
 }
 
 // ---------- damage ----------
+// Online, the shooter's screen decides: a hit that lands on what the shooter sees is sent to whoever
+// owns the target (NET.hit), and that machine applies it. Hits this machine simulates from another
+// player's replayed shots are left to that player's claim, so nothing counts twice or goes missing.
+function netCtl(x) { if (!x) return ''; const o = (x.type === 'd' || x.decoy) && x.owner ? x.owner : x; return o.local ? 'me' : o.remote ? 'rem' : ''; }
 function hurt(t, amt, src, o = {}) {
   if (!t.alive || G.over) return;
   if (t.type === 'b' && t.st.spawnProt > 0) return;
+  const tb = t.type === 'b' || t.type === 'boss';
+  if (G.net && !o.net && !o.dot && tb && t.auth && !t.decoy && netCtl(src) === 'rem') return;
   if (t.bot && src && src.type === 'b' && src.team !== t.team) { t.bot.hitBy = src; t.bot.hitT = G.t; }
   let d = amt;
-  if (src && src.type === 'b') {
+  if (src && src.type === 'b' && !o.net) {
     if (src.trait === 'crit' && !o.noCrit && Math.random() < 0.15) { d *= 2; o.crit = true; }
     if (src.mods && src.mods.includes('amp') && src.hp < src.maxHp * 0.5) d *= 1.15;
     if (src.st && src.st.buff > 0) d *= 1.3;
@@ -196,6 +202,7 @@ function hurt(t, amt, src, o = {}) {
     if (src.odT > 0) d *= 1.15;
     d *= 1 + (src.cells || 0) * 0.1;
   }
+  if (G.net && !o.net && !o.dot && tb && !t.auth && !t.decoy && netCtl(src) === 'me') { NET.hit(t, Math.round(d), src, o); if (G.mut === 'vamp' && src.type === 'b' && src.alive && src.hp < src.maxHp) heal(src, d * 0.3); }
   if (t.type === 'b') {
     if (t.st.mark > 0) d *= 1.15;
     if (o.fx && o.fx.exec && t.hp < t.maxHp * 0.35) d *= 1 + o.fx.exec;
@@ -223,6 +230,8 @@ function hurt(t, amt, src, o = {}) {
     if (src.hasOD && src.odT <= 0) src.od = Math.min(1, src.od + d / 16000);
     src.dmgDone += d;
     if (src.trait === 'vamp' && d > 0) heal(src, d * 0.12);
+  }
+  if (src && src.type === 'b' && src !== t && (src.auth || o.net)) {
     if (o.burn || src.trait === 'burn') { if (t.type === 'b') { t.st.burn = 2; t.st.burnBy = src; } }
     if (o.slow || src.trait === 'slow') { if (t.type === 'b') { t.st.slow = Math.max(t.st.slow || 0, o.slowT || 1); t.st.slowV = o.slow || 0.25; } }
   }
@@ -716,7 +725,7 @@ function updEnt(e, dt) {
   if (e.odT > 0) { e.odT -= dt; if (Math.random() < 0.5) addP({ k: 'dot', x: e.x + rnd(-20, 20), y: e.y - rnd(0, 60), vx: 0, vy: -120, life: 0.5, c: palOf(e.def, e.skin).c2, s: 10 }); }
   if (e.decoy) { e.life -= dt; if (e.life <= 0) { e.alive = false; flash(e.x, e.y - 24, palOf(e.def, e.skin).c2, 60); return; } }
   // burn
-  if (st.burn > 0) { st.burn -= dt; st.burnTk = (st.burnTk || 0) - dt; if (st.burnTk <= 0) { st.burnTk = 0.5; hurt(e, 75, st.burnBy, { noCrit: 1 }); addP({ k: 'dot', x: e.x, y: e.y - 40, vx: 0, vy: -80, life: 0.4, c: '#ff8a2a', s: 14 }); } }
+  if (st.burn > 0) { st.burn -= dt; st.burnTk = (st.burnTk || 0) - dt; if (st.burnTk <= 0) { st.burnTk = 0.5; hurt(e, 75, st.burnBy, { noCrit: 1, dot: 1 }); addP({ k: 'dot', x: e.x, y: e.y - 40, vx: 0, vy: -80, life: 0.4, c: '#ff8a2a', s: 14 }); } }
   // queued shots
   if (e.q.length) { for (let i = e.q.length - 1; i >= 0; i--) if (G.t >= e.q[i].at) { const f = e.q[i].fn; e.q.splice(i, 1); f(); } if (!e.q.length) e.aimHold = null; }
   // reload

@@ -120,7 +120,7 @@ const RELAY = (() => {
       const now = performance.now();
       let ch = false; for (const [k, v] of this.peersM) if (Date.now() - v.at > 4000) { this.peersM.delete(k); ch = true; }
       if (ch) this.notify();
-      if (now - this.lastSent < 48) return;
+      if (now - this.lastSent < 48) { if (this.dirty && !this.soonT) this.soonT = setTimeout(() => { this.soonT = 0; if (this.alive) this.pump(); }, 49 - (now - this.lastSent)); return; }
       if (!this.dirty && now - this.lastSent < 1000) return;
       this.flush(false);
     }
