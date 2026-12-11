@@ -53,6 +53,7 @@ function newsTicker() {
     `<button data-a="pilots"><i style="--c:#7dffef"></i>BALANCE UPDATE <b>13 pilots tuned</b> · Spectra, Echo, Nova up · Pulsar, Quasar down</button>`,
     `<button data-a="pods"><i style="--c:#c04dff"></i>NOVA PODS <b>new pilot guaranteed</b> · within 10 pods</button>`,
     `<button data-a="pilots"><i style="--c:#2affc8"></i>NEW PILOT <b>TESSER</b> · opens portals for the whole team · free to try</button>`,
+    `<button data-a="modes"><i style="--c:#9ab0ff"></i>NEON NIGHT <b>lightning storms &amp; fireflies</b> · golden hour arenas too</button>`,
     `<button data-a="modes"><i style="--c:#ffb43a"></i>ARENA FORGE <b>build &amp; share your own arenas</b></button>`,
     `<button data-a="modes"><i style="--c:#ffd23a"></i>ORBITAL CACHE <b>crashes in mid-match</b> · first to grab it is OVERCHARGED</button>`,
     `<button data-a="modes"><i style="--c:#4dff9a"></i>POWER ORBS <b>drop mid-match</b> · in bot games</button>`].filter(Boolean).join('');

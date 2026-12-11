@@ -137,6 +137,7 @@ A neon sci-fi arena brawler, 3v3 and battle royale, playable in the browser. It'
 - **Time of day:** some matches play at Golden Hour or under a Neon Night, with their own lighting and colour grade (shown on the VS card).
 - **Night fireflies:** Neon Night arenas fill with blinking fireflies; Golden Hour drifts with warm sun motes.
 - **Night storms:** Neon Night arenas get forked lightning strikes that light up the whole arena, leave a scorch mark and roll thunder (cosmetic).
+
 - **Settings:** graphics quality (Auto, Low, Medium or High), screen shake, damage numbers, weather and an FPS counter.
 - **Presentation:** VS intros, KO-streak popups, hit-stop and slow-mo finishers, Super cast banners with camera punch, spawn beams, KO ghosts, level-up celebrations, a synthwave music sequencer and WebAudio SFX. Plays on desktop and touch.
 
