@@ -133,6 +133,7 @@ A neon sci-fi arena brawler, 3v3 and battle royale, playable in the browser. It'
 - **Cloud shadows:** soft cloud shadows drift across the turf and grass on medium and high graphics.
 - **Death cam:** when you go down, the camera swings over to whoever got you, marks them with a crimson lock-on ring, then returns before you respawn.
 - **Blast ripples:** explosions send a visible ring rolling through the turf, flattening the grass as it passes.
+- **Finale camera:** the moment a match is decided the camera sweeps low around your pilot and pushes in during the slow-mo.
 - **Settings:** graphics quality (Auto, Low, Medium or High), screen shake, damage numbers, weather and an FPS counter.
 - **Presentation:** VS intros, KO-streak popups, hit-stop and slow-mo finishers, Super cast banners with camera punch, spawn beams, KO ghosts, level-up celebrations, a synthwave music sequencer and WebAudio SFX. Plays on desktop and touch.
 

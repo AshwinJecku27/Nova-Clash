@@ -1454,10 +1454,12 @@ R3.frame = function (g, dt) {
     for (let ci = 0; ci < 2; ci++) { const k = ci ? 'y' : 'x', v = ci ? 'cvy' : 'cvx', tgt = ci ? fy : fx, ch = CAM[k] - tgt, tmp = ((R3[v] || 0) + om * ch) * dt; R3[v] = ((R3[v] || 0) - om * tmp) * ex; CAM[k] = tgt + (ch + tmp) * ex; }
     if (Math.abs(CAM.x - fx) > 30 * T || Math.abs(CAM.y - fy) > 30 * T) { CAM.x = fx; CAM.y = fy; R3.cvx = R3.cvy = 0; } }
   G.shake = Math.max(0, G.shake - dt * 30);
-  const cam = R3.cam, D = R3.camDist(), pitch = R3.PITCH, sgn = G.flip ? -1 : 1;
+  // finale: when the match is decided the camera sweeps low around your pilot and dollies in during the slow-mo
+  if (G.over && G.on) { if (R3.ovS == null) R3.ovS = performance.now(); } else R3.ovS = null; const oT = R3.ovS != null ? (performance.now() - R3.ovS) / 1000 : 0, outro = smooth01(clamp(oT / 1.3, 0, 1));
+  const cam = R3.cam, D = R3.camDist(), pitch = R3.PITCH - outro * 0.2, sgn = G.flip ? -1 : 1;
   const tx = CAM.x / T, tz = CAM.y / T, sh = G.shake * 0.01 * shakeK();
-  const intro = G.cd > 0 && !G.over ? smooth01(clamp(G.cd / 3.6, 0, 1)) : 0, ia = intro * 0.75 * sgn;
-  R3.cd = lerp(R3.cd || D, D * (1 + intro * 1.1), 1 - Math.exp(-dt * 4));
+  const intro = G.cd > 0 && !G.over ? smooth01(clamp(G.cd / 3.6, 0, 1)) : 0, ia = intro * 0.75 * sgn + outro * (0.25 + Math.min(oT, 6) * 0.12) * sgn;
+  R3.cd = lerp(R3.cd || D, D * (1 + intro * 1.1 - outro * 0.36), 1 - Math.exp(-dt * 4));
   const nt = performance.now() / 1000, n1 = Math.sin(nt * 53) * 0.6 + Math.sin(nt * 97 + 1.7) * 0.4, n2 = Math.sin(nt * 61 + 0.6) * 0.6 + Math.sin(nt * 89 + 2.9) * 0.4; // smooth shake, no white-noise jitter
   cam.position.set(tx + n1 * sh * 0.5 + Math.sin(ia) * Math.cos(pitch) * R3.cd, 0.4 + Math.sin(pitch) * R3.cd + n2 * sh * 0.5, tz + sgn * Math.cos(ia) * Math.cos(pitch) * R3.cd);
   cam.lookAt(tx, 0.4, tz);
