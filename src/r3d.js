@@ -351,7 +351,7 @@ function buildTitan(b) {
 }
 
 // ---------- billboard particle batches ----------
-const WARP_C = '#c04dff';
+const FP_O = null, WARP_C = '#c04dff', FOOT = { uplink: '#4a5c9a', orbit: '#7a4424' };
 // a pilot just came out of a warp gate (spotted from the jump in position, so it works the same for remote pilots)
 function warpFx(e, fx, fy) {
   const ws = G.map.warps, near = (x, y) => ws.find(w => Math.abs(x - w.x) < 60 && Math.abs(y - w.y) < 60), a = near(fx, fy), b = near(e.x, e.y); if (!a || !b || a === b) return;
@@ -495,7 +495,7 @@ R3.init = function () {
     R3.beams = []; R3.uTime = { value: 0 }; R3.uCloud = { value: 0.3 };
     R3._v = new TH3.Vector3(); R3._up = new TH3.Vector3(0, 1, 0); R3._m = new TH3.Matrix4(); R3._q = new TH3.Quaternion(); R3._s = new TH3.Vector3(); R3._p = new TH3.Vector3(); R3._e = new TH3.Euler();
     // ground shapes (sharp SDF discs, rings, arcs and lines)
-    R3.ga = new GBatch(700, true); R3.gn = new GBatch(300, false); sc.add(R3.ga.mesh); sc.add(R3.gn.mesh);
+    R3.ga = new GBatch(700, true); R3.gn = new GBatch(480, false); sc.add(R3.ga.mesh); sc.add(R3.gn.mesh);
     R3.ok = true; R3.resize(); R3.quality(R3.q);
     // portrait renderer for menus (separate context, keeps its pixels so 2D canvases can copy them)
     try { R3.pr = mkPortrait(); } catch (e) { R3.pr = null; }
@@ -1036,6 +1036,7 @@ R3.syncEnts = function (dt) {
       if (e.alive && e.hp < e.maxHp * 0.3 && Math.random() < dt * 7) addP({ k: 'smoke', x: e.x + rnd(-10, 10), y: e.y - 50 - (e.z || 0), vx: rnd(-20, 20), vy: rnd(-70, -40), life: rnd(0.6, 1), c: '#3a3050', s: rnd(9, 14) }); // battle damage
       P.hurt = e.alive && e.maxHp ? clamp(1 - e.hp / (e.maxHp * 0.3), 0, 1) : 0;
       const stepped = animPilot(P, t + (e.idn || (e.idn = Math.random() * 10)), e.alive ? e.mv : 0, e.fire || 0, Math.max(0, e.flashT || 0) * 6, vf, vs, v.st, an);
+      if (stepped && e.alive && !e.z && FOOT[G.mode] && (e.mv || 0) > 0.3) { const fp = G.fp || (G.fp = []), sp = Math.hypot(e.vx || 0, e.vy || 0) || 1, ux = (e.vx || 0) / sp, uy = (e.vy || 0) / sp, sd = (v.fs = -(v.fs || 1)) * (P.bk === 'heavy' ? 10 : 7); fp.push({ x: e.x - uy * sd, y: e.y + 4 + ux * sd, ux, uy, t: G.t, w: P.bk === 'heavy' ? 13 : 9 }); if (fp.length > 150) fp.shift(); }
       if (stepped && e.alive && !e.z) { const hv = P.bk === 'heavy'; for (let i = 0; i < (hv ? 3 : 1); i++) addP({ k: 'puff', x: e.x + rnd(-14, 14), y: e.y + rnd(-2, 6), vx: rnd(-40, 40), vy: rnd(-30, -5), life: hv ? 0.5 : 0.35, c: v.pal.c1, s: hv ? rnd(7, 10) : rnd(4, 6) }); if (hv && e.local) G.shake = Math.max(G.shake, 0.6); }
       if (an.s < 0.6 && e.alive) { const k = 1 - an.s / 0.6; R3.sa.add(e.x / T, 1, e.y / T, 3.2 * (1.2 - k * 0.5), 3.2 * (1.2 - k * 0.5), 0, v.pal.c2, 1.4, k * 0.7, 0); R3.sa.add(e.x / T, 0.06, e.y / T, 3 * (1.4 - k), 3 * (1.4 - k), t * 3, v.pal.c1, 2, k, 7); }
       flashPilot(P, v.st.die > 0 ? 0.8 * (1 - v.st.die) : e.flashT > 0 ? Math.min(0.9, e.flashT * 9) : 0);
@@ -1416,6 +1417,8 @@ R3.decals = function () {
   }
   // Last Orbit storm: dim everything outside, bright rim, dashed inner ring
   if (G.ring) { const R2 = G.ring; N.outside(R2.x, R2.y, R2.r, '#4a0026', 0.34); A.circle(R2.x, R2.y, R2.r, '#ff3d6e', 0.95, { w: 6, glow: 14 }); A.circle(R2.x, R2.y, R2.r - 14, '#ff9de0', 0.5, { w: 2, dash: Math.max(12, Math.round(R2.r / 50)), off: t * 0.2 }); }
+  // footprints in snow and sand, fading over a few seconds
+  if (G.fp && G.fp.length && FOOT[G.mode]) { const fc = FOOT[G.mode]; let k = 0; for (const f of G.fp) { const a = 1 - (t - f.t) / 7; if (a <= 0) { k++; continue; } const al = 0.5 * Math.min(1, a * 2.5); N.circle(f.x + f.ux * 3, f.y + f.uy * 3, f.w * 0.5, fc, al, FP_O); N.circle(f.x - f.ux * 5, f.y - f.uy * 5, f.w * 0.36, fc, al, FP_O); } if (k) G.fp.splice(0, k); }
   // warp gates: a soft pool of light and a slowly turning dashed ring
   if (m.warps) for (const w of m.warps) { A.circle(w.x, w.y, 46, WARP_C, 0.2, { grad: 0.6 }); A.circle(w.x, w.y, 36, WARP_C, 0.55, { w: 2, dash: 7, off: -t * 0.5 }); }
   // jump pads: chevrons streaming toward the landing spot, and a faint landing marker
