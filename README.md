@@ -156,6 +156,7 @@ A neon sci-fi arena brawler, 3v3 and battle royale, playable in the browser. It'
 - **Neon arenas:** every mode has its own neon palette (Neon Foundry, Plasma Core, Cryo Relay, Solar Furnace, Titan Forge, Void Rift, Crimson Arena, Bio Hive, Hyper Pitch, Sim Grid) with PBR materials, environment lighting, glowing circuit floors and armored walls.
 - **Combat VFX:** shots carry real light across the floor and walls, leave longer hot trails, light the ground on every hit and muzzle flash; pilots glow with a team light pool and rim light.
 - **Neon hangar UI:** the lobby is a mirror-dark hangar with a holo pedestal and halo gate; menus use smoked-glass panels, slanted glowing buttons and Orbitron type; the in-match HUD, VS intro and action buttons match.
+- **Look:** bright cartoon arenas with cinematic lighting, lens streaks, glowing projectiles and broadcast-style callouts.
 - **Settings:** graphics quality (Auto, Low, Medium or High), screen shake, damage numbers, weather and an FPS counter.
 - **Presentation:** VS intros, KO-streak popups, hit-stop and slow-mo finishers, Super cast banners with camera punch, spawn beams, KO ghosts, level-up celebrations, a synthwave music sequencer and WebAudio SFX. Plays on desktop and touch.
 

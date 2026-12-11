@@ -423,7 +423,7 @@ function drawParts(g, layer) {
       case 'text': {
         g.globalCompositeOperation = 'source-over'; const sc = f < 0.15 ? 0.6 + f / 0.15 * 0.7 : 1.3 - Math.min(0.3, (f - 0.15) * 2);
         g.save(); g.translate(p.x, p.y); if (typeof G !== 'undefined' && G.flip) g.rotate(Math.PI);
-        g.rotate(-0.08); g.font = `800 ${Math.round(p.s * sc * 1.05)}px Orbitron, "Russo One", sans-serif`; g.textAlign = 'center'; g.lineJoin = 'round'; g.globalAlpha = Math.min(1, a * 2);
+        g.rotate(-0.08); g.font = `${Math.round(p.s * sc * 1.05)}px Bungee, "Russo One", sans-serif`; g.textAlign = 'center'; g.lineJoin = 'round'; g.globalAlpha = Math.min(1, a * 2);
         g.lineWidth = 7; g.strokeStyle = '#0b0420'; g.strokeText(p.txt, 0, 3); g.strokeText(p.txt, 0, 0);
         g.fillStyle = p.c; g.fillText(p.txt, 0, 0); g.globalAlpha = 1; g.restore(); break;
       }
