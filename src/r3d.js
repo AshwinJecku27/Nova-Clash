@@ -300,6 +300,13 @@ function animPilot(P, t, mv, fire, hit, vf, vs, st, an) {
   else if (P.two) { _v2.set(P.wpn.position.x + 0.2 - sL.x, P.wpn.position.y + 0.02 - sL.y, P.wpn.position.z - 0.05 - sL.z); aimLimb(P.armL, _v2.x, _v2.y, _v2.z); }
   else aimLimb(P.armL, m ? Math.sin(ph + Math.PI) * 0.6 * m : 0.12 + Math.sin(t * 2.4) * 0.05, -1, -0.25 - (P.hover ? 0.2 : 0));
   P.tor.rotation.y += twist;
+  // badly hurt (under 30% health): a limping, uneven gait, a slumped head and laboured breathing
+  const hu = P.hurt || 0;
+  if (hu > 0 && !(st && st.die > 0) && ov === 0) {
+    if (m && !P.hover) { const lp = Math.max(0, Math.sin(ph)); lean += (lp * 0.09 - 0.03) * hu * m; P.rig.position.y *= 1 - 0.35 * hu * (1 - lp); sway += Math.sin(ph) * 0.05 * hu * m; }
+    else { crouch += (Math.sin(t * 4.2) * 0.5 + 0.5) * 0.03 * hu; sway += Math.sin(t * 1.3) * 0.03 * hu; }
+    P.head.rotation.z -= 0.1 * hu; P.head.position.y -= 0.01 * hu;
+  }
   // squash & stretch, lean into motion
   let sq = (m ? Math.sin(ph * 2) * 0.03 : Math.sin(t * 2.6) * 0.018) + fire * 0.05 - hit * 0.12 + crouch, sc = S;
   if (st) {
@@ -999,7 +1006,9 @@ R3.syncEnts = function (dt) {
       const ca = Math.cos(e.aim), sa = Math.sin(e.aim), vf = (e.vx || 0) * ca + (e.vy || 0) * sa, vs = -(e.vx || 0) * sa + (e.vy || 0) * ca;
       const an = v.an || (v.an = { a: 9, s: 9 }); an.a = G.t - (e.atkT != null ? e.atkT : -9); an.s = G.t - (e.supT != null ? e.supT : -9); if (e.chat) { an.em = e.chat.i; an.et = G.t - e.chat.t; } else an.em = null; an.ov = G.over && e.alive && G.result ? ((G.mode === 'orbit' ? e === G.me && G.result.res === 'win' : e.team === G.result.winTeam) ? 1 : G.result.res === 'draw' ? 0 : -1) : 0;
       if (e.alive && e.hp < e.maxHp * 0.3 && Math.random() < dt * 4) { const a0 = Math.random() * TAU; for (let i = 0; i < 3; i++) addP({ k: 'spark', x: e.x + rnd(-14, 14), y: e.y - 40 - (e.z || 0) + rnd(-12, 12), vx: Math.cos(a0 + i * 0.5) * rnd(160, 320), vy: Math.sin(a0 + i * 0.5) * rnd(160, 320) - 80, life: 0.28, c: i ? '#ffe066' : '#7dffef', s: 5, drag: 3 }); } // shorting out
+      if (e.alive && e.hp < e.maxHp * 0.15 && Math.random() < dt * 2.5) { const sa = Math.random() * TAU; for (let i = 0; i < 4; i++) { const a = sa + rnd(-0.6, 0.6), sp = rnd(120, 260); addP({ k: 'spark', x: e.x + rnd(-8, 8), y: e.y - 40 - (e.z || 0), vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 120, life: rnd(0.2, 0.4), c: i % 2 ? '#ffd23a' : '#9ff6ff', s: rnd(2, 3.5), g: 500 }); } } // critical: shorting-out sparks
       if (e.alive && e.hp < e.maxHp * 0.3 && Math.random() < dt * 7) addP({ k: 'smoke', x: e.x + rnd(-10, 10), y: e.y - 50 - (e.z || 0), vx: rnd(-20, 20), vy: rnd(-70, -40), life: rnd(0.6, 1), c: '#3a3050', s: rnd(9, 14) }); // battle damage
+      P.hurt = e.alive && e.maxHp ? clamp(1 - e.hp / (e.maxHp * 0.3), 0, 1) : 0;
       const stepped = animPilot(P, t + (e.idn || (e.idn = Math.random() * 10)), e.alive ? e.mv : 0, e.fire || 0, Math.max(0, e.flashT || 0) * 6, vf, vs, v.st, an);
       if (stepped && e.alive && !e.z) { const hv = P.bk === 'heavy'; for (let i = 0; i < (hv ? 3 : 1); i++) addP({ k: 'puff', x: e.x + rnd(-14, 14), y: e.y + rnd(-2, 6), vx: rnd(-40, 40), vy: rnd(-30, -5), life: hv ? 0.5 : 0.35, c: v.pal.c1, s: hv ? rnd(7, 10) : rnd(4, 6) }); if (hv && e.local) G.shake = Math.max(G.shake, 0.6); }
       if (an.s < 0.6 && e.alive) { const k = 1 - an.s / 0.6; R3.sa.add(e.x / T, 1, e.y / T, 3.2 * (1.2 - k * 0.5), 3.2 * (1.2 - k * 0.5), 0, v.pal.c2, 1.4, k * 0.7, 0); R3.sa.add(e.x / T, 0.06, e.y / T, 3 * (1.4 - k), 3 * (1.4 - k), t * 3, v.pal.c1, 2, k, 7); }
