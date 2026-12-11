@@ -447,6 +447,7 @@ function updProjs(dt) {
           if (p.owner && p.owner.local) AU.hk = p.kind; hurt(t, dmg, p.owner, { ch: p.ch, fx: p.fx, kb: p.kb ? { x: p.vx / Math.hypot(p.vx, p.vy) * p.kb, y: p.vy / Math.hypot(p.vx, p.vy) * p.kb } : null, stun: p.stun, slow: p.slow }); AU.hk = null;
           if (g && (g.pop || (g.patch && (p.kind !== 'flame' || !(p.hit.size > 1))))) sigLand(p, p.x, p.y + 24);
           impactFx(p, t);
+          if (p.hook && t.type === 'b' && p.owner) hookPull(p, t);
           if (p.kind === 'chain' && p.jumps > 0) chainZap(p, t);
           if (p.split) splitProj(p, t);
           if (p.boomAoe) { explosion(p.x, p.y + 24, p.col, p.boomAoe); aoe(p.x, p.y + 24, p.boomAoe, p.dmg * 0.6, p.owner, p.team, p.col, { ch: 0, crystal: p.crystal }); AU.play('explode', 1, 0.6); }
@@ -475,7 +476,14 @@ function chainZap(p, from) {
 }
 
 // ---------- supers ----------
-function supRange(e) { const k = e.def.sup.k; return T * ({ leap: 6, blink: 6, orbital: 8.5, blackhole: 7, heal: 6, freeze: 7, storm: 7, missile: 10, laser: 11, wall: 4, turret: 2, decoy: 2, rift: 6.5 }[k] || atkRange(e) / T * 1.1); }
+// COMET GRAPPLE: reel the caught pilot in to just in front of the caster (applied where that pilot is simulated)
+function hookPull(p, t) {
+  const o = p.owner, dx = o.x - t.x, dy = o.y - t.y, d = Math.hypot(dx, dy) || 1, pull = Math.max(0, d - 70);
+  if (t.auth) { t.kbx = dx / d * pull * 2; t.kby = dy / d * pull * 2; if (t.st) { t.st.shield = 0; t.st.stun = Math.max(t.st.stun || 0, p.stun || 0.7); } }
+  (G.hooks || (G.hooks = [])).push({ a: o, b: t, t: 0, col: p.col }); burst(t.x, t.y - 30, p.col, 16, 380, 0.45); ring(t.x, t.y, p.col, 90, 0.35, 6);
+  AU.play('crack', 0.8, o.local || t.local ? 1 : 0.4); if (o.local || t.local) G.shake = Math.max(G.shake || 0, 6);
+}
+function supRange(e) { const k = e.def.sup.k; return T * ({ hook: 7.5, leap: 6, blink: 6, orbital: 8.5, blackhole: 7, heal: 6, freeze: 7, storm: 7, missile: 10, laser: 11, wall: 4, turret: 2, decoy: 2, rift: 6.5 }[k] || atkRange(e) / T * 1.1); }
 function doSuper(e, ang, dist, seed) {
   if (!e.alive || e.sup < 1 || e.st.stun > 0) return false;
   e.sup = 0; e.revealT = 1.5; e.regenT = 0;
@@ -549,6 +557,7 @@ function castSuper(e, ang, dist, seed, od) {
       if (X.after) Q(0.25, () => { explosion(ox, oy, col, 90); aoe(ox, oy, 120, 800 * m, e, e.team, col, { kb: 240 }); AU.play('explode', 1.2, e.local ? 0.8 : 0.3); });
       if (X.shards) for (let i = 0; i < 8; i++) { const a = ang + i / 8 * TAU; addProj(Object.assign({}, base, { x: e.x, y: e.y - 24, vx: Math.cos(a) * 1000, vy: Math.sin(a) * 1000, r: 10, dmg: 380 * m, life: 0.45, kind: 'shot', vs: sigOf(e.def).v })); }
       break; }
+    case 'hook': { const sp = 1350; addProj(Object.assign({}, base, { x: e.x, y: e.y - 24, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, r: 20, dmg: 1100 * m, life: rngS / sp, kind: 'hook', hook: od ? 1.4 : 1, stun: od ? 1 : 0.7, crystal: 1 })); AU.play('whoosh', 0.7, e.local ? 0.9 : 0.4 * soundFalloff(e)); break; }
     case 'missile': addProj(Object.assign({}, base, { x: e.x, y: e.y - 24, vx: Math.cos(ang) * 850, vy: Math.sin(ang) * 850, r: 20, dmg: 2400 * m * (X.cluster ? 0.75 : X.home ? 0.85 : 1), life: 10 * T / 850 * (X.home ? 1.3 : 1), kind: 'missile', boomAoe: od ? 170 : 130, crystal: 1, trail: 1, kb: 300 }, X.cluster ? { split: 5, subDmg: 420 * m } : X.home ? { homing: 1 } : {})); break;
     case 'drones': { const n = od ? 7 : 5; for (let i = 0; i < n; i++) { const a = ang + (i / (n - 1) - 0.5) * 1.6; addProj(Object.assign({}, base, { x: e.x, y: e.y - 24, vx: Math.cos(a) * 640, vy: Math.sin(a) * 640, r: 11, dmg: 520 * m, life: 2.2, kind: 'drone', homing: 1, trail: 1 }, X.slow ? { fx: { slow: 0.4, slowT: 1.5 } } : X.pierce ? { pierce: 1, dmg: 400 * m } : X.boom ? { boomAoe: 70, dmg: 420 * m } : {})); } break; }
     case 'cloak': e.st.cloak = od ? 5.5 : 4; e.cloakBonus = X.snipe ? 2.2 : 1.5; burst(e.x, e.y - 24, col, 20, 300, 0.5);

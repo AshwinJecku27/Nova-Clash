@@ -113,7 +113,7 @@ const AU = {
           case 'blackhole': this.tone({ f: 600, f2: 40, t: 0.8, type: 'sine', v: 0.22 * v, rev: 1 }); this.noise({ f: 400, f2: 60, t: 0.7, v: 0.12 * v, rev: 1 }); break;
           case 'heal': [0, 4, 7, 12].forEach((s, i) => this.tone({ f: 523 * Math.pow(2, s / 12), t: 0.5, type: 'sine', v: 0.07 * v, delay: i * 0.05, rev: 1 })); break;
           case 'freeze': [0, 7, 14, 19].forEach((s, i) => this.tone({ f: 1320 * Math.pow(2, s / 12), t: 0.25, type: 'triangle', v: 0.05 * v, delay: i * 0.04, rev: 1 })); this.noise({ f: 9000, t: 0.3, v: 0.05 * v, q: 8, rev: 1 }); break;
-          case 'dash': case 'blink': case 'rift': case 'leap': this.noise({ f: 600, f2: 5000, t: 0.3, v: 0.2 * v, q: 1.5, rev: 1 }); this.tone({ f: 300, f2: 900, t: 0.2, type: 'triangle', v: 0.08 * v }); break;
+          case 'dash': case 'blink': case 'rift': case 'leap': case 'hook': this.noise({ f: 600, f2: 5000, t: 0.3, v: 0.2 * v, q: 1.5, rev: 1 }); this.tone({ f: 300, f2: 900, t: 0.2, type: 'triangle', v: 0.08 * v }); break;
           case 'shield': case 'bubble': case 'wall': this.tone({ f: 330, t: 0.5, type: 'triangle', v: 0.1 * v, rev: 1 }); this.tone({ f: 495, t: 0.5, type: 'triangle', v: 0.08 * v, rev: 1 }); this.noise({ f: 7000, t: 0.12, v: 0.06 * v, q: 5 }); break;
           case 'turret': case 'drones': [0, 0.07, 0.14].forEach((d, i) => this.tone({ f: 880 + i * 220, t: 0.06, type: 'square', v: 0.05 * v, delay: d, filt: 'lowpass', ff: 3000 })); break;
           case 'stun': case 'nova': this.tone({ f: 80, f2: 40, t: 0.4, type: 'sine', v: 0.25 * v }); this.noise({ f: 2500, f2: 300, t: 0.35, v: 0.18 * v, rev: 1 }); break;

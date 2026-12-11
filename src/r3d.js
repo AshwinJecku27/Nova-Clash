@@ -1118,6 +1118,7 @@ R3.syncProjs = function () {
       case 'wave': A.add(x, PH, z, (p.r + 6) * 2.6 * iT, (p.r + 6) * 2.6 * iT, a, p.col, 2, 0.95, 13); A.add(x, PH, z, p.r * 2.8 * iT, p.r * 2.8 * iT, 0, p.col, 1, 0.4, 0); break;
       case 'boom': A.add(x, PH, z, p.r * 2.6 * iT, p.r * 2.6 * iT, p.spin || 0, p.col, 2, 1, 7); A.add(x, PH, z, 1, 1, 0, p.col, 1, 0.7, 0); break;
       case 'missile': A.add(x, PH, z, 0.7, 0.26, a, '#ffffff', 1.6, 1, 6); A.add(x - Math.cos(Math.atan2(p.vy, p.vx)) * 0.38, PH, z - Math.sin(Math.atan2(p.vy, p.vx)) * 0.38, 0.8, 0.8, 0, '#ff9d2e', 1.6, 1, 0); if (Math.random() < 0.5) smoke(p.x - p.vx * 0.03, p.y - p.vy * 0.03, 1, '#3a2a55'); break;
+      case 'hook': break; // drawn with its chain in R3.hooks
       case 'drone': A.add(x, PH, z, 0.6, 0.6, 0, p.col, 1.2, 0.9, 0); A.add(x, PH, z, 0.32, 0.32, a, '#ffffff', 1.5, 1, 14); break;
       default: {
         const V = p.vs;
@@ -1252,6 +1253,15 @@ R3.storm = function (dt) {
   R3.ga.circle(k.x, k.y, 60 + k.t * 120, '#bfe0ff', 0.5 * fl, { grad: 0.5 }); R3.sa.add(k.x / T, 0.4, k.y / T, 3.2, 3.2, 0, '#bfe0ff', 1.4, 0.6 * fl, 0);
   if (fl > 0.4) { R3.flash(k.x, k.y, '#cfe4ff', 260, 1.6 * fl); if (R3.out) R3.out.uniforms.uPunch.value = Math.max(R3.out.uniforms.uPunch.value, 0.28 * fl); }
 };
+// COMET GRAPPLE: a glowing chain from the caster to the flying hook, then to the pilot being reeled in
+R3.hooks = function (dt) {
+  const iT = 1 / T, chain = (a, b, col, k) => { const ax = a.x * iT, az = (a.y + PZ) * iT, bx = b.x * iT, bz = (b.y + PZ) * iT, L = Math.hypot(bx - ax, bz - az), n = Math.max(2, Math.min(28, L / 0.34 | 0));
+    R3.beam(ax, PH, az, bx, PH, bz, 0.05, col, 0.5 * k);
+    for (let i = 1; i < n; i++) { const f = i / n, sag = Math.sin(f * Math.PI) * 0.12 * (1 - k * 0.5); R3.sa.add(ax + (bx - ax) * f, PH - sag, az + (bz - az) * f, 0.15, 0.1, Math.atan2(bz - az, bx - ax) + (i % 2) * 1.57, i % 2 ? '#ffffff' : col, 1.4, k, 0); } };
+  for (const p of G.projs) if (p.kind === 'hook' && p.owner && p.owner.alive) { chain({ x: p.owner.x, y: p.owner.y - 24 }, p, p.col, 1); const x = p.x * iT, z = (p.y + PZ) * iT; R3.sa.add(x, PH, z, 0.75, 0.75, vrot(p.vx, p.vy), p.col, 1.6, 1, 14); R3.sa.add(x, PH, z, 1.3, 1.3, 0, p.col, 1, 0.45, 0); }
+  const H = G.hooks; if (!H || !H.length) return;
+  for (let i = H.length - 1; i >= 0; i--) { const h = H[i]; h.t += dt; if (h.t > 0.45 || !h.a.alive || !h.b.alive) { H.splice(i, 1); continue; } chain({ x: h.a.x, y: h.a.y - 24 }, { x: h.b.x, y: h.b.y - 24 }, h.col, 1 - h.t / 0.45); }
+};
 // death cam target: a crimson lock-on ring and chevrons over the pilot who took you down
 R3.dcMark = function () {
   const e = R3.dcE, k = R3.dcK || 0; if (!e || k < 0.05 || !e.alive) return; const t = G.t, a = Math.min(1, k * 1.4), col = '#ff3d6e';
@@ -1338,7 +1348,7 @@ function sigilDraw(A, s, t) {
     case 'leap': case 'orbital': case 'missile': { const X = s.tx, Y = s.ty; A.circle(X, Y, R, c, al, o(['w', 'glow'], [4, 8])); A.circle(X, Y, R * 0.3, '#ffffff', al, o(['w'], [3])); rays(X, Y, 4, R * 0.45, R * 1.25, spin * 0.5 + Math.PI / 4, 4, w, al); break; }
     case 'heal': A.circle(x, y, R * 1.2, c, al * 0.18, o(['grad'], [0.7])); A.line(x - R * 0.5, y, x + R * 0.5, y, 14, '#ffffff', al * 0.85); A.line(x, y - R * 0.5, x, y + R * 0.5, 14, '#ffffff', al * 0.85); A.circle(x, y, R * 1.2, c, al, o(['w', 'dash', 'off'], [3, 22, spin * 0.2])); break;
     case 'turret': poly(s.tx, s.ty, 6, R * 0.8, spin * 0.3, 4, c, al); poly(s.tx, s.ty, 6, R * 0.45, -spin * 0.5, 3, w, al); break;
-    case 'laser': { const L = 560 * e2; A.line(x, y, x + ca * L, y + sa * L, 26, c, al * 0.35); A.line(x, y, x + ca * L, y + sa * L, 6, '#ffffff', al); for (let i = 1; i < 6; i++) { const d = L * i / 6; A.line(x + ca * d - sa * 22, y + sa * d + ca * 22, x + ca * d + sa * 22, y + sa * d - ca * 22, 3, w, al * 0.7); } break; }
+    case 'laser': case 'hook': { const L = 560 * e2; A.line(x, y, x + ca * L, y + sa * L, 26, c, al * 0.35); A.line(x, y, x + ca * L, y + sa * L, 6, '#ffffff', al); for (let i = 1; i < 6; i++) { const d = L * i / 6; A.line(x + ca * d - sa * 22, y + sa * d + ca * 22, x + ca * d + sa * 22, y + sa * d - ca * 22, 3, w, al * 0.7); } break; }
     case 'blackhole': { const X = s.tx, Y = s.ty; for (let i = 0; i < 4; i++) A.circle(X, Y, R * (0.35 + i * 0.25), i % 2 ? w : c, al * (1 - i * 0.18), o(['w', 'arc'], [4, [-spin * (2 + i) + i, 1.1]])); A.circle(X, Y, R * 0.25, '#05010c', al * 0.8, NOO); break; }
     case 'shield': poly(x, y, 6, R * 0.95, spin * 0.2, 5, c, al); poly(x, y, 6, R * 1.15, -spin * 0.2 + Math.PI / 6, 2, w, al * 0.7); break;
     case 'decoy': A.circle(x - 26, y, R * 0.6, c, al, o(['w', 'dash'], [3, 10])); A.circle(x + 26, y, R * 0.6, w, al, o(['w', 'dash'], [3, 10])); break;
@@ -1538,7 +1548,7 @@ R3.frame = function (g, dt) {
   if (P3.pads) for (const q of P3.pads) { const b = Math.max(0, 1 - (G.t - (q.pd.hitT || -9)) * 3); q.ring.scale.setScalar(0.62 + Math.sin(G.t * 4 + q.pd.x) * 0.03 + b * 0.25); q.ring.position.y = 0.11 + b * 0.25; q.core.position.y = 0.11 + b * 0.12; }
   if (P3.storm && G.ring) { const r = G.ring.r / T; P3.storm.scale.set(r, 7, r); P3.storm.position.set(G.ring.x / T, 3.5, G.ring.y / T); }
   R3.bi = 0;
-  R3.syncEnts(dt); R3.syncPicks(); R3.syncProjs(); R3.syncParts(); R3.lasers(); R3.cache(); R3.pings(); R3.rifts(); R3.dcMark(); R3.storm(dt);
+  R3.syncEnts(dt); R3.syncPicks(); R3.syncProjs(); R3.syncParts(); R3.lasers(); R3.cache(); R3.pings(); R3.rifts(); R3.dcMark(); R3.storm(dt); R3.hooks(dt);
   for (let i = R3.bi; i < R3.beams.length; i++) R3.beams[i].visible = false;
   if (R3.grass && R3.grassP) { let n = 0; for (const e of G.ents) { if (n >= 8) break; if (e.type !== 'b' || !e.alive || (e.z || 0) > 30 || Math.abs(e.x / T - tx) > 14 || Math.abs(e.y / T - tz) > 11) continue; if (me && e.team !== me.team && !visibleTo(e, me.team)) continue; R3.grassP[n++].set(e.x / T, e.y / T, 0, 1); } for (; n < 8; n++) R3.grassP[n].set(0, 0, 0, 0); }
   if (R3.grass && R3.grassB) { const L = R3.gbL; for (let i = L.length - 1; i >= 0; i--) { const b = L[i]; b.t += dt; if (b.t >= b.life) L.splice(i, 1); }

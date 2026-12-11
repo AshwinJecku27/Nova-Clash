@@ -290,6 +290,7 @@ function botSuper(e, ai, t, aim) {
   switch (k) {
     case 'barrage': case 'stun': go = d < atkRange(e) * 0.85 && los(e.x, e.y, t.x, t.y); break;
     case 'laser': case 'missile': case 'drones': go = d < rng * 0.85; break;
+    case 'hook': go = d < rng * 0.9 && d > 2.2 * T && los(e.x, e.y, t.x, t.y); break;
     case 'dash': go = d < 4 * T && (t.hp < t.maxHp * 0.6 || e.def.role === 'Assassin'); break;
     case 'leap': case 'blink': case 'rift': go = d < rng * 0.95 && (t.hp < t.maxHp * 0.55 || near === 0 || e.def.role === 'Tank'); break;
     case 'orbital': case 'blackhole': case 'storm': case 'freeze': go = d < rng; break;

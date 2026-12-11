@@ -52,6 +52,7 @@ function newsTicker() {
     tp ? `<button data-a="pilots"><i style="--c:#ffd23a"></i>PILOT OF THE DAY <b>${tp.name}</b> · try free</button>` : '',
     `<button data-a="pilots"><i style="--c:#7dffef"></i>BALANCE UPDATE <b>13 pilots tuned</b> · Spectra, Echo, Nova up · Pulsar, Quasar down</button>`,
     `<button data-a="pods"><i style="--c:#c04dff"></i>NOVA PODS <b>new pilot guaranteed</b> · within 10 pods</button>`,
+    `<button data-a="pilots"><i style="--c:#ff9d2e"></i>NEW PILOT <b>CORSAIR</b> · grapples foes and reels them in · free to try</button>`,
     `<button data-a="pilots"><i style="--c:#2affc8"></i>NEW PILOT <b>TESSER</b> · opens portals for the whole team · free to try</button>`,
     `<button data-a="modes"><i style="--c:#9ab0ff"></i>NEON NIGHT <b>lightning storms &amp; fireflies</b> · golden hour arenas too</button>`,
     `<button data-a="modes"><i style="--c:#ffb43a"></i>ARENA FORGE <b>build &amp; share your own arenas</b></button>`,
@@ -61,6 +62,7 @@ function newsTicker() {
 }
 // Pilot of the Day: one locked pilot anyone can take into a bot match for free, rotating daily
 function trialPilot() {
+  if (BY_ID.corsair && !SAVE.own('corsair')) return BY_ID.corsair;
   if (BY_ID.tesser && !SAVE.own('tesser')) return BY_ID.tesser; // the newest pilot is free to try until you own it
   const day = Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5), n = BRAWLERS.length;
   for (let i = 0; i < n; i++) { const b = BRAWLERS[(day * 37 + i * 11) % n]; if (!SAVE.own(b.id)) return b; }

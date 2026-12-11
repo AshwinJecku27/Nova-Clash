@@ -4729,13 +4729,14 @@ const SUP = {
   storm:    'Summons a static storm that shreds anyone inside.',
   rewind:   'Rewinds 3 seconds of time, restoring health, then pulses.',
   bubble:   'Wraps nearby allies in an absorbing shield bubble.',
+  hook:     'Fires a grappling chain: the first foe it catches is stunned and reeled right in. Breaks shields.',
   rift:     'Tears open a pair of linked portals and steps through with a blast. Allies can warp through for 6 s.',
 };
 const SUP_NAME = {
   barrage: 'Supernova Burst', dash: 'Overvolt Dash', leap: 'Meteor Drop', heal: 'Halo Field', turret: 'Sentry Pylon',
   laser: 'Railspike', blackhole: 'Singularity', shield: 'Hardlight Plating', decoy: 'Mirror Echo', buff: 'Overcharge',
   stun: 'Pulse Shock', blink: 'Phase Step', missile: 'Warhead', drones: 'Swarm', cloak: 'Ghost Protocol', wall: 'Bulwark',
-  freeze: 'Cryo Field', nova: 'Corona', orbital: 'Sunfall', storm: 'Ion Storm', rewind: 'Chrono Loop', bubble: 'Aegis Bubble', rift: 'Tesseract Gate'
+  freeze: 'Cryo Field', nova: 'Corona', orbital: 'Sunfall', storm: 'Ion Storm', rewind: 'Chrono Loop', bubble: 'Aegis Bubble', rift: 'Tesseract Gate', hook: 'Comet Grapple'
 };
 const TECH = {
   heal:    { n: 'Nanopatch', d: 'Instantly restores 30% health.' },
@@ -4852,6 +4853,7 @@ const BRAWLERS = [
   B('zero','ZERO',6,4,'Assassin',3100,1.14,'#4a4a8a','#ff3df2','slim','mono','scarf','blade',{k:'cone',dmg:1200,rng:2.5},{k:'cloak'},['blink','haste'],['crit','swift'],'The quietest pilot in the galaxy. Statistically, the deadliest.'),
   B('orrery','ORRERY',6,4,'Artillery',3400,0.98,'#ffd23a','#c04dff','orb','crown','shards','launcher',{k:'lob',dmg:900,aoe:120},{k:'orbital'},['surge','mine'],['range','burn'],'A clockwork planetarium that calculates exactly where you will stand.'),
   B('tesser','TESSER',4,3,'Controller',3500,1.06,'#2affc8','#b44dff','crystal','visor','shards','orb',{k:'ricochet',dmg:640},{k:'rift'},['blink','haste'],['swift','quick'],'Lives in four dimensions and keeps forgetting which one the fight is in. Opens doors nobody else can see.'),
+  B('corsair','CORSAIR',3,2,'Assassin',4200,1.08,'#ff9d2e','#30f0ff','beast','horns','cape','blade',{k:'cone',dmg:1150,rng:2.4},{k:'hook'},['blink','shield'],['vamp','swift'],'Void pirate with a grapple forged from a captured comet tail. If it can reach you, it can reel you in.'),
 ];
 BRAWLERS.forEach((b, i) => { b.idx = i; b.sup.dmg = b.sup.dmg || 0; });
 const BY_ID = Object.fromEntries(BRAWLERS.map(b => [b.id, b]));
@@ -5179,7 +5181,7 @@ const AU = {
           case 'blackhole': this.tone({ f: 600, f2: 40, t: 0.8, type: 'sine', v: 0.22 * v, rev: 1 }); this.noise({ f: 400, f2: 60, t: 0.7, v: 0.12 * v, rev: 1 }); break;
           case 'heal': [0, 4, 7, 12].forEach((s, i) => this.tone({ f: 523 * Math.pow(2, s / 12), t: 0.5, type: 'sine', v: 0.07 * v, delay: i * 0.05, rev: 1 })); break;
           case 'freeze': [0, 7, 14, 19].forEach((s, i) => this.tone({ f: 1320 * Math.pow(2, s / 12), t: 0.25, type: 'triangle', v: 0.05 * v, delay: i * 0.04, rev: 1 })); this.noise({ f: 9000, t: 0.3, v: 0.05 * v, q: 8, rev: 1 }); break;
-          case 'dash': case 'blink': case 'rift': case 'leap': this.noise({ f: 600, f2: 5000, t: 0.3, v: 0.2 * v, q: 1.5, rev: 1 }); this.tone({ f: 300, f2: 900, t: 0.2, type: 'triangle', v: 0.08 * v }); break;
+          case 'dash': case 'blink': case 'rift': case 'leap': case 'hook': this.noise({ f: 600, f2: 5000, t: 0.3, v: 0.2 * v, q: 1.5, rev: 1 }); this.tone({ f: 300, f2: 900, t: 0.2, type: 'triangle', v: 0.08 * v }); break;
           case 'shield': case 'bubble': case 'wall': this.tone({ f: 330, t: 0.5, type: 'triangle', v: 0.1 * v, rev: 1 }); this.tone({ f: 495, t: 0.5, type: 'triangle', v: 0.08 * v, rev: 1 }); this.noise({ f: 7000, t: 0.12, v: 0.06 * v, q: 5 }); break;
           case 'turret': case 'drones': [0, 0.07, 0.14].forEach((d, i) => this.tone({ f: 880 + i * 220, t: 0.06, type: 'square', v: 0.05 * v, delay: d, filt: 'lowpass', ff: 3000 })); break;
           case 'stun': case 'nova': this.tone({ f: 80, f2: 40, t: 0.4, type: 'sine', v: 0.25 * v }); this.noise({ f: 2500, f2: 300, t: 0.35, v: 0.18 * v, rev: 1 }); break;
@@ -6212,6 +6214,7 @@ function updProjs(dt) {
           if (p.owner && p.owner.local) AU.hk = p.kind; hurt(t, dmg, p.owner, { ch: p.ch, fx: p.fx, kb: p.kb ? { x: p.vx / Math.hypot(p.vx, p.vy) * p.kb, y: p.vy / Math.hypot(p.vx, p.vy) * p.kb } : null, stun: p.stun, slow: p.slow }); AU.hk = null;
           if (g && (g.pop || (g.patch && (p.kind !== 'flame' || !(p.hit.size > 1))))) sigLand(p, p.x, p.y + 24);
           impactFx(p, t);
+          if (p.hook && t.type === 'b' && p.owner) hookPull(p, t);
           if (p.kind === 'chain' && p.jumps > 0) chainZap(p, t);
           if (p.split) splitProj(p, t);
           if (p.boomAoe) { explosion(p.x, p.y + 24, p.col, p.boomAoe); aoe(p.x, p.y + 24, p.boomAoe, p.dmg * 0.6, p.owner, p.team, p.col, { ch: 0, crystal: p.crystal }); AU.play('explode', 1, 0.6); }
@@ -6240,7 +6243,14 @@ function chainZap(p, from) {
 }
 
 // ---------- supers ----------
-function supRange(e) { const k = e.def.sup.k; return T * ({ leap: 6, blink: 6, orbital: 8.5, blackhole: 7, heal: 6, freeze: 7, storm: 7, missile: 10, laser: 11, wall: 4, turret: 2, decoy: 2, rift: 6.5 }[k] || atkRange(e) / T * 1.1); }
+// COMET GRAPPLE: reel the caught pilot in to just in front of the caster (applied where that pilot is simulated)
+function hookPull(p, t) {
+  const o = p.owner, dx = o.x - t.x, dy = o.y - t.y, d = Math.hypot(dx, dy) || 1, pull = Math.max(0, d - 70);
+  if (t.auth) { t.kbx = dx / d * pull * 2; t.kby = dy / d * pull * 2; if (t.st) { t.st.shield = 0; t.st.stun = Math.max(t.st.stun || 0, p.stun || 0.7); } }
+  (G.hooks || (G.hooks = [])).push({ a: o, b: t, t: 0, col: p.col }); burst(t.x, t.y - 30, p.col, 16, 380, 0.45); ring(t.x, t.y, p.col, 90, 0.35, 6);
+  AU.play('crack', 0.8, o.local || t.local ? 1 : 0.4); if (o.local || t.local) G.shake = Math.max(G.shake || 0, 6);
+}
+function supRange(e) { const k = e.def.sup.k; return T * ({ hook: 7.5, leap: 6, blink: 6, orbital: 8.5, blackhole: 7, heal: 6, freeze: 7, storm: 7, missile: 10, laser: 11, wall: 4, turret: 2, decoy: 2, rift: 6.5 }[k] || atkRange(e) / T * 1.1); }
 function doSuper(e, ang, dist, seed) {
   if (!e.alive || e.sup < 1 || e.st.stun > 0) return false;
   e.sup = 0; e.revealT = 1.5; e.regenT = 0;
@@ -6314,6 +6324,7 @@ function castSuper(e, ang, dist, seed, od) {
       if (X.after) Q(0.25, () => { explosion(ox, oy, col, 90); aoe(ox, oy, 120, 800 * m, e, e.team, col, { kb: 240 }); AU.play('explode', 1.2, e.local ? 0.8 : 0.3); });
       if (X.shards) for (let i = 0; i < 8; i++) { const a = ang + i / 8 * TAU; addProj(Object.assign({}, base, { x: e.x, y: e.y - 24, vx: Math.cos(a) * 1000, vy: Math.sin(a) * 1000, r: 10, dmg: 380 * m, life: 0.45, kind: 'shot', vs: sigOf(e.def).v })); }
       break; }
+    case 'hook': { const sp = 1350; addProj(Object.assign({}, base, { x: e.x, y: e.y - 24, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, r: 20, dmg: 1100 * m, life: rngS / sp, kind: 'hook', hook: od ? 1.4 : 1, stun: od ? 1 : 0.7, crystal: 1 })); AU.play('whoosh', 0.7, e.local ? 0.9 : 0.4 * soundFalloff(e)); break; }
     case 'missile': addProj(Object.assign({}, base, { x: e.x, y: e.y - 24, vx: Math.cos(ang) * 850, vy: Math.sin(ang) * 850, r: 20, dmg: 2400 * m * (X.cluster ? 0.75 : X.home ? 0.85 : 1), life: 10 * T / 850 * (X.home ? 1.3 : 1), kind: 'missile', boomAoe: od ? 170 : 130, crystal: 1, trail: 1, kb: 300 }, X.cluster ? { split: 5, subDmg: 420 * m } : X.home ? { homing: 1 } : {})); break;
     case 'drones': { const n = od ? 7 : 5; for (let i = 0; i < n; i++) { const a = ang + (i / (n - 1) - 0.5) * 1.6; addProj(Object.assign({}, base, { x: e.x, y: e.y - 24, vx: Math.cos(a) * 640, vy: Math.sin(a) * 640, r: 11, dmg: 520 * m, life: 2.2, kind: 'drone', homing: 1, trail: 1 }, X.slow ? { fx: { slow: 0.4, slowT: 1.5 } } : X.pierce ? { pierce: 1, dmg: 400 * m } : X.boom ? { boomAoe: 70, dmg: 420 * m } : {})); } break; }
     case 'cloak': e.st.cloak = od ? 5.5 : 4; e.cloakBonus = X.snipe ? 2.2 : 1.5; burst(e.x, e.y - 24, col, 20, 300, 0.5);
@@ -6823,6 +6834,7 @@ function botSuper(e, ai, t, aim) {
   switch (k) {
     case 'barrage': case 'stun': go = d < atkRange(e) * 0.85 && los(e.x, e.y, t.x, t.y); break;
     case 'laser': case 'missile': case 'drones': go = d < rng * 0.85; break;
+    case 'hook': go = d < rng * 0.9 && d > 2.2 * T && los(e.x, e.y, t.x, t.y); break;
     case 'dash': go = d < 4 * T && (t.hp < t.maxHp * 0.6 || e.def.role === 'Assassin'); break;
     case 'leap': case 'blink': case 'rift': go = d < rng * 0.95 && (t.hp < t.maxHp * 0.55 || near === 0 || e.def.role === 'Tank'); break;
     case 'orbital': case 'blackhole': case 'storm': case 'freeze': go = d < rng; break;
@@ -6883,7 +6895,7 @@ function botSkill(glory, diff) { return clamp(0.35 + (+glory || 0) / 900 + (+dif
 
 function startMatch(cfg) {
   // cfg: {mode, mapIdx, def, lvl, skin, lo, name, glory, net:{...} }
-  Object.assign(G, { ot: 0, hitMk: null, broken: [], brokenK: '', surge: 0, surgeV: 0, oc: null, ocDone: 0, ocReq: 0, pings: [], pingN: null, pingT: -9, sigils: [], dmgDirs: [], kick: null, ammoShk: 0, hitN: 0, orbT: null, mut: !cfg.net && cfg.mut && cfg.mode !== 'practice' && cfg.mode !== 'raid' ? cfg.mut : null, tip: cfg.tip != null ? cfg.tip : -1, tipT: 0, tele: [], metW: null, mid: Math.random(), boss: null, on: true, mode: cfg.mode, ents: [], projs: [], areas: [], picks: [], twalls: [], feed: [], t: 0, score: [0, 0], prog: [0, 0], over: false, result: null, shake: 0, cd: 3.2, coreT: 3, hold: null, ring: null, uid: 1, myKillFlash: 0, dmgFlash: 0, hitstop: 0, slowT: 0, pops: [], streak: 0, lastKo: -99, vs: !cfg.net && cfg.mode !== 'orbit' && cfg.mode !== 'practice' && cfg.mode !== 'swarm', killedBy: null, netDeath: 0, net: !!cfg.net, host: !cfg.net || cfg.host, stats: null, mapDirty: true, cfg });
+  Object.assign(G, { ot: 0, hitMk: null, broken: [], brokenK: '', surge: 0, surgeV: 0, oc: null, ocDone: 0, ocReq: 0, hooks: [], pings: [], pingN: null, pingT: -9, sigils: [], dmgDirs: [], kick: null, ammoShk: 0, hitN: 0, orbT: null, mut: !cfg.net && cfg.mut && cfg.mode !== 'practice' && cfg.mode !== 'raid' ? cfg.mut : null, tip: cfg.tip != null ? cfg.tip : -1, tipT: 0, tele: [], metW: null, mid: Math.random(), boss: null, on: true, mode: cfg.mode, ents: [], projs: [], areas: [], picks: [], twalls: [], feed: [], t: 0, score: [0, 0], prog: [0, 0], over: false, result: null, shake: 0, cd: 3.2, coreT: 3, hold: null, ring: null, uid: 1, myKillFlash: 0, dmgFlash: 0, hitstop: 0, slowT: 0, pops: [], streak: 0, lastKo: -99, vs: !cfg.net && cfg.mode !== 'orbit' && cfg.mode !== 'practice' && cfg.mode !== 'swarm', killedBy: null, netDeath: 0, net: !!cfg.net, host: !cfg.net || cfg.host, stats: null, mapDirty: true, cfg });
   PARTS.length = 0;
   const mode = cfg.mode; const md = MODES[mode];
   const seed = cfg.seed != null ? cfg.seed : (cfg.mapIdx || 0) + 1 + Object.keys(MODES).indexOf(mode) * 10;
@@ -9690,6 +9702,7 @@ R3.syncProjs = function () {
       case 'wave': A.add(x, PH, z, (p.r + 6) * 2.6 * iT, (p.r + 6) * 2.6 * iT, a, p.col, 2, 0.95, 13); A.add(x, PH, z, p.r * 2.8 * iT, p.r * 2.8 * iT, 0, p.col, 1, 0.4, 0); break;
       case 'boom': A.add(x, PH, z, p.r * 2.6 * iT, p.r * 2.6 * iT, p.spin || 0, p.col, 2, 1, 7); A.add(x, PH, z, 1, 1, 0, p.col, 1, 0.7, 0); break;
       case 'missile': A.add(x, PH, z, 0.7, 0.26, a, '#ffffff', 1.6, 1, 6); A.add(x - Math.cos(Math.atan2(p.vy, p.vx)) * 0.38, PH, z - Math.sin(Math.atan2(p.vy, p.vx)) * 0.38, 0.8, 0.8, 0, '#ff9d2e', 1.6, 1, 0); if (Math.random() < 0.5) smoke(p.x - p.vx * 0.03, p.y - p.vy * 0.03, 1, '#3a2a55'); break;
+      case 'hook': break; // drawn with its chain in R3.hooks
       case 'drone': A.add(x, PH, z, 0.6, 0.6, 0, p.col, 1.2, 0.9, 0); A.add(x, PH, z, 0.32, 0.32, a, '#ffffff', 1.5, 1, 14); break;
       default: {
         const V = p.vs;
@@ -9824,6 +9837,15 @@ R3.storm = function (dt) {
   R3.ga.circle(k.x, k.y, 60 + k.t * 120, '#bfe0ff', 0.5 * fl, { grad: 0.5 }); R3.sa.add(k.x / T, 0.4, k.y / T, 3.2, 3.2, 0, '#bfe0ff', 1.4, 0.6 * fl, 0);
   if (fl > 0.4) { R3.flash(k.x, k.y, '#cfe4ff', 260, 1.6 * fl); if (R3.out) R3.out.uniforms.uPunch.value = Math.max(R3.out.uniforms.uPunch.value, 0.28 * fl); }
 };
+// COMET GRAPPLE: a glowing chain from the caster to the flying hook, then to the pilot being reeled in
+R3.hooks = function (dt) {
+  const iT = 1 / T, chain = (a, b, col, k) => { const ax = a.x * iT, az = (a.y + PZ) * iT, bx = b.x * iT, bz = (b.y + PZ) * iT, L = Math.hypot(bx - ax, bz - az), n = Math.max(2, Math.min(28, L / 0.34 | 0));
+    R3.beam(ax, PH, az, bx, PH, bz, 0.05, col, 0.5 * k);
+    for (let i = 1; i < n; i++) { const f = i / n, sag = Math.sin(f * Math.PI) * 0.12 * (1 - k * 0.5); R3.sa.add(ax + (bx - ax) * f, PH - sag, az + (bz - az) * f, 0.15, 0.1, Math.atan2(bz - az, bx - ax) + (i % 2) * 1.57, i % 2 ? '#ffffff' : col, 1.4, k, 0); } };
+  for (const p of G.projs) if (p.kind === 'hook' && p.owner && p.owner.alive) { chain({ x: p.owner.x, y: p.owner.y - 24 }, p, p.col, 1); const x = p.x * iT, z = (p.y + PZ) * iT; R3.sa.add(x, PH, z, 0.75, 0.75, vrot(p.vx, p.vy), p.col, 1.6, 1, 14); R3.sa.add(x, PH, z, 1.3, 1.3, 0, p.col, 1, 0.45, 0); }
+  const H = G.hooks; if (!H || !H.length) return;
+  for (let i = H.length - 1; i >= 0; i--) { const h = H[i]; h.t += dt; if (h.t > 0.45 || !h.a.alive || !h.b.alive) { H.splice(i, 1); continue; } chain({ x: h.a.x, y: h.a.y - 24 }, { x: h.b.x, y: h.b.y - 24 }, h.col, 1 - h.t / 0.45); }
+};
 // death cam target: a crimson lock-on ring and chevrons over the pilot who took you down
 R3.dcMark = function () {
   const e = R3.dcE, k = R3.dcK || 0; if (!e || k < 0.05 || !e.alive) return; const t = G.t, a = Math.min(1, k * 1.4), col = '#ff3d6e';
@@ -9910,7 +9932,7 @@ function sigilDraw(A, s, t) {
     case 'leap': case 'orbital': case 'missile': { const X = s.tx, Y = s.ty; A.circle(X, Y, R, c, al, o(['w', 'glow'], [4, 8])); A.circle(X, Y, R * 0.3, '#ffffff', al, o(['w'], [3])); rays(X, Y, 4, R * 0.45, R * 1.25, spin * 0.5 + Math.PI / 4, 4, w, al); break; }
     case 'heal': A.circle(x, y, R * 1.2, c, al * 0.18, o(['grad'], [0.7])); A.line(x - R * 0.5, y, x + R * 0.5, y, 14, '#ffffff', al * 0.85); A.line(x, y - R * 0.5, x, y + R * 0.5, 14, '#ffffff', al * 0.85); A.circle(x, y, R * 1.2, c, al, o(['w', 'dash', 'off'], [3, 22, spin * 0.2])); break;
     case 'turret': poly(s.tx, s.ty, 6, R * 0.8, spin * 0.3, 4, c, al); poly(s.tx, s.ty, 6, R * 0.45, -spin * 0.5, 3, w, al); break;
-    case 'laser': { const L = 560 * e2; A.line(x, y, x + ca * L, y + sa * L, 26, c, al * 0.35); A.line(x, y, x + ca * L, y + sa * L, 6, '#ffffff', al); for (let i = 1; i < 6; i++) { const d = L * i / 6; A.line(x + ca * d - sa * 22, y + sa * d + ca * 22, x + ca * d + sa * 22, y + sa * d - ca * 22, 3, w, al * 0.7); } break; }
+    case 'laser': case 'hook': { const L = 560 * e2; A.line(x, y, x + ca * L, y + sa * L, 26, c, al * 0.35); A.line(x, y, x + ca * L, y + sa * L, 6, '#ffffff', al); for (let i = 1; i < 6; i++) { const d = L * i / 6; A.line(x + ca * d - sa * 22, y + sa * d + ca * 22, x + ca * d + sa * 22, y + sa * d - ca * 22, 3, w, al * 0.7); } break; }
     case 'blackhole': { const X = s.tx, Y = s.ty; for (let i = 0; i < 4; i++) A.circle(X, Y, R * (0.35 + i * 0.25), i % 2 ? w : c, al * (1 - i * 0.18), o(['w', 'arc'], [4, [-spin * (2 + i) + i, 1.1]])); A.circle(X, Y, R * 0.25, '#05010c', al * 0.8, NOO); break; }
     case 'shield': poly(x, y, 6, R * 0.95, spin * 0.2, 5, c, al); poly(x, y, 6, R * 1.15, -spin * 0.2 + Math.PI / 6, 2, w, al * 0.7); break;
     case 'decoy': A.circle(x - 26, y, R * 0.6, c, al, o(['w', 'dash'], [3, 10])); A.circle(x + 26, y, R * 0.6, w, al, o(['w', 'dash'], [3, 10])); break;
@@ -10110,7 +10132,7 @@ R3.frame = function (g, dt) {
   if (P3.pads) for (const q of P3.pads) { const b = Math.max(0, 1 - (G.t - (q.pd.hitT || -9)) * 3); q.ring.scale.setScalar(0.62 + Math.sin(G.t * 4 + q.pd.x) * 0.03 + b * 0.25); q.ring.position.y = 0.11 + b * 0.25; q.core.position.y = 0.11 + b * 0.12; }
   if (P3.storm && G.ring) { const r = G.ring.r / T; P3.storm.scale.set(r, 7, r); P3.storm.position.set(G.ring.x / T, 3.5, G.ring.y / T); }
   R3.bi = 0;
-  R3.syncEnts(dt); R3.syncPicks(); R3.syncProjs(); R3.syncParts(); R3.lasers(); R3.cache(); R3.pings(); R3.rifts(); R3.dcMark(); R3.storm(dt);
+  R3.syncEnts(dt); R3.syncPicks(); R3.syncProjs(); R3.syncParts(); R3.lasers(); R3.cache(); R3.pings(); R3.rifts(); R3.dcMark(); R3.storm(dt); R3.hooks(dt);
   for (let i = R3.bi; i < R3.beams.length; i++) R3.beams[i].visible = false;
   if (R3.grass && R3.grassP) { let n = 0; for (const e of G.ents) { if (n >= 8) break; if (e.type !== 'b' || !e.alive || (e.z || 0) > 30 || Math.abs(e.x / T - tx) > 14 || Math.abs(e.y / T - tz) > 11) continue; if (me && e.team !== me.team && !visibleTo(e, me.team)) continue; R3.grassP[n++].set(e.x / T, e.y / T, 0, 1); } for (; n < 8; n++) R3.grassP[n].set(0, 0, 0, 0); }
   if (R3.grass && R3.grassB) { const L = R3.gbL; for (let i = L.length - 1; i >= 0; i--) { const b = L[i]; b.t += dt; if (b.t >= b.life) L.splice(i, 1); }
@@ -11224,6 +11246,7 @@ function newsTicker() {
     tp ? `<button data-a="pilots"><i style="--c:#ffd23a"></i>PILOT OF THE DAY <b>${tp.name}</b> · try free</button>` : '',
     `<button data-a="pilots"><i style="--c:#7dffef"></i>BALANCE UPDATE <b>13 pilots tuned</b> · Spectra, Echo, Nova up · Pulsar, Quasar down</button>`,
     `<button data-a="pods"><i style="--c:#c04dff"></i>NOVA PODS <b>new pilot guaranteed</b> · within 10 pods</button>`,
+    `<button data-a="pilots"><i style="--c:#ff9d2e"></i>NEW PILOT <b>CORSAIR</b> · grapples foes and reels them in · free to try</button>`,
     `<button data-a="pilots"><i style="--c:#2affc8"></i>NEW PILOT <b>TESSER</b> · opens portals for the whole team · free to try</button>`,
     `<button data-a="modes"><i style="--c:#9ab0ff"></i>NEON NIGHT <b>lightning storms &amp; fireflies</b> · golden hour arenas too</button>`,
     `<button data-a="modes"><i style="--c:#ffb43a"></i>ARENA FORGE <b>build &amp; share your own arenas</b></button>`,
@@ -11233,6 +11256,7 @@ function newsTicker() {
 }
 // Pilot of the Day: one locked pilot anyone can take into a bot match for free, rotating daily
 function trialPilot() {
+  if (BY_ID.corsair && !SAVE.own('corsair')) return BY_ID.corsair;
   if (BY_ID.tesser && !SAVE.own('tesser')) return BY_ID.tesser; // the newest pilot is free to try until you own it
   const day = Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5), n = BRAWLERS.length;
   for (let i = 0; i < n; i++) { const b = BRAWLERS[(day * 37 + i * 11) % n]; if (!SAVE.own(b.id)) return b; }
