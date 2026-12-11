@@ -620,18 +620,19 @@ function drawHUD(g, dt) {
     g.font = '400 24px Bungee'; g.fillStyle = mt.c; g.fillText(mt.n.toUpperCase(), VW / 2, y + 9);
     g.font = '700 13px "Baloo 2"'; g.fillStyle = '#e8e0ff'; g.fillText(mt.d, VW / 2, y + 28); g.restore(); } }
   drawSupCine(g, dt);
-  if (G.tip >= 0 && G.cd <= 0 && !G.over) { G.tipT += dt; const T2 = INP.touchOn ? TIPS_T : TIPS; const L = 8; if (G.tipT > L) G.tip = -1; else { const a = Math.min(1, G.tipT * 3, (L - G.tipT) * 2), txt = T2[G.tip % T2.length]; g.save(); g.globalAlpha = a; g.font = '700 16px "Baloo 2"'; const w = Math.min(VW - 40, g.measureText(txt).width + 70), x = VW / 2 - w / 2, y = VH - (INP.touchOn ? 260 : 150) - (1 - a) * 20; g.fillStyle = '#0b0420'; rr(g, x - 3, y - 3, w + 6, 46, 16); g.fill(); g.fillStyle = '#2a1878'; rr(g, x, y, w, 40, 14); g.fill(); g.fillStyle = '#ffd23a'; g.beginPath(); g.arc(x + 22, y + 20, 11, 0, TAU); g.fill(); g.fillStyle = '#0b0420'; g.font = '900 15px "Russo One"'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('!', x + 22, y + 21); g.fillStyle = '#fff'; g.font = '700 16px "Baloo 2"'; g.textAlign = 'left'; g.fillText(txt, x + 42, y + 21, w - 52); g.restore(); } }
+  if (G.tip >= 0 && G.cd <= 0 && !G.over && !(R3.dcK > 0.2)) { G.tipT += dt; const T2 = INP.touchOn ? TIPS_T : TIPS; const L = 8; if (G.tipT > L) G.tip = -1; else { const a = Math.min(1, G.tipT * 3, (L - G.tipT) * 2), txt = T2[G.tip % T2.length]; g.save(); g.globalAlpha = a; g.font = '700 16px "Baloo 2"'; const w = Math.min(VW - 40, g.measureText(txt).width + 70), x = VW / 2 - w / 2, y = VH - (INP.touchOn ? 260 : 150) - (1 - a) * 20; g.fillStyle = '#0b0420'; rr(g, x - 3, y - 3, w + 6, 46, 16); g.fill(); g.fillStyle = '#2a1878'; rr(g, x, y, w, 40, 14); g.fill(); g.fillStyle = '#ffd23a'; g.beginPath(); g.arc(x + 22, y + 20, 11, 0, TAU); g.fill(); g.fillStyle = '#0b0420'; g.font = '900 15px "Russo One"'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('!', x + 22, y + 21); g.fillStyle = '#fff'; g.font = '700 16px "Baloo 2"'; g.textAlign = 'left'; g.fillText(txt, x + 42, y + 21, w - 52); g.restore(); } }
   if (G.net && me.pending) { g.textAlign = 'center'; g.fillStyle = 'rgba(8,3,24,0.8)'; rr(g, VW / 2 - 200, VH * 0.45 - 34, 400, 64, 14); g.fill(); g.font = '800 18px "Russo One"'; g.fillStyle = '#7dffef'; g.fillText(NET.hostCache && NET.hostCache.ph === 'end' ? 'Round ending, next one soon…' : 'Syncing with arena…', VW / 2, VH * 0.45); return; }
   // dead banner
   if (!me.alive && !G.over) {
-    g.textAlign = 'center'; g.fillStyle = 'rgba(8,3,24,0.7)'; rr(g, VW / 2 - 170, VH * 0.25 - 34, 340, 60, 14); g.fill();
+    const dy0 = VH * (0.25 + 0.36 * smooth01(clamp(R3.dcK || 0, 0, 1))); // slide down while the death cam frames your killer
+    g.textAlign = 'center'; g.fillStyle = 'rgba(8,3,24,0.7)'; rr(g, VW / 2 - 170, dy0 - 34, 340, 60, 14); g.fill();
     g.font = '900 22px "Russo One"'; g.fillStyle = '#ff3d6e';
-    g.fillText(G.mode === 'orbit' ? 'ELIMINATED' : `RESPAWNING IN ${Math.ceil(me.rsp)}`, VW / 2, VH * 0.25);
+    g.fillText(G.mode === 'orbit' ? 'ELIMINATED' : `RESPAWNING IN ${Math.ceil(me.rsp)}`, VW / 2, dy0);
     // who got you: their pilot, name and how much health they had left
     const kb = G.killedBy && G.ents.find(e => e.id === G.killedBy && e.type === 'b');
     if (kb) {
       G.kbT = (G.kbId === G.netDeath ? G.kbT : 0) + dt; G.kbId = G.netDeath; const f = Math.min(1, G.kbT * 4), ez = 1 - Math.pow(1 - f, 3);
-      const w = 340, h = 96, x = VW / 2 - w / 2, y = VH * 0.25 + 40 + (1 - ez) * 30, tc = kb.team === me.team ? '#3aa0ff' : '#ff3d6e';
+      const w = 340, h = 96, x = VW / 2 - w / 2, y = Math.min(dy0 + 40, VH - h - 12) + (1 - ez) * 30, tc = kb.team === me.team ? '#3aa0ff' : '#ff3d6e';
       g.save(); g.globalAlpha = ez; g.fillStyle = 'rgba(8,3,24,0.82)'; rr(g, x, y, w, h, 16); g.fill(); g.strokeStyle = tc; g.lineWidth = 3; g.stroke();
       g.save(); rr(g, x + 8, y + 8, 80, 80, 12); g.clip(); const gr = g.createLinearGradient(0, y, 0, y + h); gr.addColorStop(0, hexA(tc, 0.5)); gr.addColorStop(1, '#0a0420'); g.fillStyle = gr; g.fillRect(x + 8, y + 8, 80, 80);
       g.drawImage(figSnap(kb.def, kb.skin, 1), x + 8 - 10, y + 8 - 4, 100, 100); g.restore();

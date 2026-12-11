@@ -909,7 +909,7 @@ R3.buildWorld = function () {
   // jump pads: dark plate, glowing rim, bright core
   R3.props.pads = (m.pads || []).map(pd => { const p = new TH3.Group(); p.position.set(pd.x / T, 0, pd.y / T); part(p, G3.cyl, mToon('#2a2050'), 0.82, 0.1, 0.82, 0, 0.05, 0); const ring = part(p, G3.tor, mNeon('#7dffef', 1.3), 0.62, 0.62, 0.62, 0, 0.11, 0, false); ring.rotation.x = Math.PI / 2; const core = part(p, G3.cyl, mNeon('#3ab8b0', 0.55), 0.44, 0.04, 0.44, 0, 0.11, 0, false); W.add(p); return { ring, core, pd }; });
   // pickups pool + light tint per biome
-  R3.picks = new Map(); R3.ocM = null; if (ocOn()) R3.mkCache().visible = false; if (R3.beams && !R3.beams.length && R3._up) { R3.beam(0, 0, 0, 0, 1, 0, 0.1, '#ffffff', 1); R3.bi = 0; R3.beams[0].visible = false; } R3.hemi.color = new TH3.Color(mixHex('#dfe8ff', th.a, 0.15)); R3.hemi.groundColor = new TH3.Color(mixHex(th.dirt[1], '#2a1a5a', 0.4));
+  R3.picks = new Map(); R3.ocM = null; R3.dcK = 0; R3.dcT = 0; R3.dcE = null; R3.dcX = null; if (ocOn()) R3.mkCache().visible = false; if (R3.beams && !R3.beams.length && R3._up) { R3.beam(0, 0, 0, 0, 1, 0, 0.1, '#ffffff', 1); R3.bi = 0; R3.beams[0].visible = false; } R3.hemi.color = new TH3.Color(mixHex('#dfe8ff', th.a, 0.15)); R3.hemi.groundColor = new TH3.Color(mixHex(th.dirt[1], '#2a1a5a', 0.4));
   if (R3.lb) { R3.key.color.copy(R3.lb.k); R3.fill.intensity = R3.lb.fi; } R3.lb = null; R3.lbOn = false; R3.fill.color = new TH3.Color(th.neon); G.mapDirty = false;
   // compile every shader the arena needs now, rather than hitching on the first frame something new appears
   try { R3.cam.position.set(m.W / 2, 14, m.H / 2 + 8); R3.cam.lookAt(m.W / 2, 0, m.H / 2); R3.warming = R3.r.compileAsync ? R3.r.compileAsync(R3.scene, R3.cam).catch(() => { }) : (R3.r.compile(R3.scene, R3.cam), null); } catch (e) { R3.warming = null; }
@@ -1192,6 +1192,13 @@ R3.pings = function () {
     R3.beam(x, 0, z, x, 3.2 * pop, z, 0.05, col, 0.55 * a); const hy = 2.1 + Math.sin(t * 4) * 0.12;
     R3.sa.add(x, hy, z, 0.75 * pop, 0.75 * pop, Math.PI / 4, col, 2, a, 2); R3.sa.add(x, hy, z, 1.6 * pop, 1.6 * pop, 0, col, 1, 0.35 * a, 0); }
 };
+// death cam target: a crimson lock-on ring and chevrons over the pilot who took you down
+R3.dcMark = function () {
+  const e = R3.dcE, k = R3.dcK || 0; if (!e || k < 0.05 || !e.alive) return; const t = G.t, a = Math.min(1, k * 1.4), col = '#ff3d6e';
+  R3.ga.circle(e.x, e.y, 52, col, 0.22 * a, { grad: 0.5 }); R3.ga.circle(e.x, e.y, 60 - k * 8, col, 0.95 * a, { w: 3.5, dash: 14, off: t * 30 });
+  const rp = (t * 0.9) % 1; R3.ga.circle(e.x, e.y, 40 + rp * 70, col, (1 - rp) * 0.6 * a, { w: 2 });
+  const x = e.x / T, z = e.y / T, hy = 2.6 + Math.sin(t * 5) * 0.1; R3.sa.add(x, hy, z, 0.55, 0.55, Math.PI / 4, col, 2, a, 2); R3.sa.add(x, hy, z, 1.3, 1.3, 0, col, 1, 0.3 * a, 0);
+};
 R3.mkCache = function () {
   { let o; const G3 = geo(), hull = mToon('#ece6f8'), trim = mToon('#ff8a2a'), dark = mToon('#3a2a52');
     o = R3.ocM = new TH3.Group(); const b = new TH3.Group(); o.add(b); o.userData.b = b;
@@ -1421,6 +1428,11 @@ R3.frame = function (g, dt) {
   G.zoomP = G.over ? lerp(G.zoomP || 0, 0.42, 1 - Math.exp(-dt * 1.6)) : Math.max(0, (G.zoomP || 0) - dt * 0.4); // push in on the finish
   let fx = me ? me.x : m.W * T / 2, fy = me ? me.y : m.H * T / 2;
   if (me && !me.alive && G.mode === 'orbit' && G.spec && G.spec.alive) { fx = G.spec.x; fy = G.spec.y; }
+  // death cam: a beat after you drop, the camera drifts over to whoever took you down, then swings home before you respawn
+  R3.dcT = me && !me.alive && !G.over && G.mode !== 'orbit' ? (R3.dcT || 0) + dt : 0; R3.dcK = R3.dcK || 0;
+  { const kb = R3.dcT > 0.7 && me.rsp > 1.1 && G.killedBy ? G.ents.find(e => e.id === G.killedBy && e.type === 'b' && e.alive) : null;
+    R3.dcK += ((kb ? 1 : 0) - R3.dcK) * (1 - Math.exp(-dt * 3.2)); if (kb) { R3.dcX = kb.x; R3.dcY = kb.y; R3.dcE = kb; } else if (R3.dcK < 0.02) R3.dcE = null;
+    if (R3.dcK > 0.001 && R3.dcX != null) { const k = smooth01(clamp(R3.dcK, 0, 1)); fx = lerp(fx, R3.dcX, k); fy = lerp(fy, R3.dcY, k); } }
   // look-ahead toward the cursor, measured on screen so the camera never chases its own aim point
   { const fl = me && me.team === 1 && G.mode !== 'orbit' ? -1 : 1; let lx = 0, ly = 0;
     if (me && me.alive && INP.hasMouse && !INP.touchOn) { lx = clamp(INP.mouse.x / VW * 2 - 1, -1, 1) * 1.4 * T * fl; ly = clamp(INP.mouse.y / VH * 2 - 1, -1, 1) * 1.1 * T * fl; }
@@ -1464,7 +1476,7 @@ R3.frame = function (g, dt) {
   if (P3.pads) for (const q of P3.pads) { const b = Math.max(0, 1 - (G.t - (q.pd.hitT || -9)) * 3); q.ring.scale.setScalar(0.62 + Math.sin(G.t * 4 + q.pd.x) * 0.03 + b * 0.25); q.ring.position.y = 0.11 + b * 0.25; q.core.position.y = 0.11 + b * 0.12; }
   if (P3.storm && G.ring) { const r = G.ring.r / T; P3.storm.scale.set(r, 7, r); P3.storm.position.set(G.ring.x / T, 3.5, G.ring.y / T); }
   R3.bi = 0;
-  R3.syncEnts(dt); R3.syncPicks(); R3.syncProjs(); R3.syncParts(); R3.lasers(); R3.cache(); R3.pings(); R3.rifts();
+  R3.syncEnts(dt); R3.syncPicks(); R3.syncProjs(); R3.syncParts(); R3.lasers(); R3.cache(); R3.pings(); R3.rifts(); R3.dcMark();
   for (let i = R3.bi; i < R3.beams.length; i++) R3.beams[i].visible = false;
   if (R3.grass && R3.grassP) { let n = 0; for (const e of G.ents) { if (n >= 8) break; if (e.type !== 'b' || !e.alive || (e.z || 0) > 30 || Math.abs(e.x / T - tx) > 14 || Math.abs(e.y / T - tz) > 11) continue; if (me && e.team !== me.team && !visibleTo(e, me.team)) continue; R3.grassP[n++].set(e.x / T, e.y / T, 0, 1); } for (; n < 8; n++) R3.grassP[n].set(0, 0, 0, 0); }
   if (R3.shafts) for (const b of R3.shafts) { b.x += b.v * dt; if (b.x > m.W + 4) b.x = -4; b.m.position.set(b.x, 6, b.z); b.m.material.opacity = (0.11 + Math.sin(G.t * 0.5 + b.ph) * 0.05) * (1 + (R3.beatV || 0) * 0.5); b.m.visible = R3.q > 0; }
