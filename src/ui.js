@@ -174,6 +174,7 @@ const UI = {
         SAVE.save(); this.shop(); break; }
       case 'path': this.path(); break;
       case 'claimF': case 'claimP': this.claimPath(a, +v); break;
+      case 'claimAll': this.claimAllPath(); break;
       case 'unlockPrem': if (s.prisms >= 150) { s.prisms -= 150; s.prem = 1; SAVE.save(); AU.play('reveal', 4); this.path(); } else this.deny('Need 150 Prisms'); break;
       case 'road': this.road(); break;
       case 'claimRoad': this.claimRoad(+v); break;
@@ -638,10 +639,25 @@ const UI = {
     const prevX = cur > 0 ? tierOf[cur - 1] : 0, nextX = tierOf[cur] || acc, f = cur >= 30 ? 1 : (s.xp - prevX) / (nextX - prevX);
     this.set(`${this.bar()}<div class="page"><div class="phead"><button class="btn ghost sm" data-a="home">← Back</button><h1>Starpath <span class="mut">Season 1 · Neon Drift</span></h1></div>
       <div class="pathhead"><div class="tierbadge">${cur}</div><div class="xpbar"><i style="width:${Math.round(f * 100)}%"></i><span>${cur >= 30 ? 'Max tier' : `${s.xp - prevX} / ${nextX - prevX} XP to tier ${cur + 1}`}</span></div>
+      ${pathClaimable() ? `<button class="btn green claimall" data-a="claimAll">Claim all <i class="badge">${pathClaimable()}</i></button>` : ''}
       ${s.prem ? '<span class="chip gold">Prism track active</span>' : `<button class="btn gold" data-a="unlockPrem">Unlock Prism track · ${ico('prisms')}150</button>`}</div>
       <div class="pathrow scroll">${PATH.map((t, i) => `<div class="pt ${i < cur ? 'done' : ''}"><div class="pn">${i + 1}</div>${cell(t.f, 'claimF', i, i < cur)}${cell(t.p, 'claimP', i, i < cur)}</div>`).join('')}</div>
       <p class="mut small">Earn XP from every match: more for wins and takedowns.</p></div>`, 'path');
     const row = this.el.querySelector('.pathrow'); if (row) row.scrollLeft = Math.max(0, cur - 2) * 118;
+  },
+  claimAllPath() {
+    const s = SAVE.d; let acc = 0; const got = [];
+    PATH.forEach((t, i) => { acc += t.xp; if (s.xp < acc) return; if (!s.claimF.includes(i)) { s.claimF.push(i); got.push(t.f); } if (s.prem && !s.claimP.includes(i)) { s.claimP.push(i); got.push(t.p); } });
+    if (!got.length) return this.toast('Nothing to claim yet', 1);
+    const tot = {}; for (const r of got) { if (r.k === 'pod') s.pods[r.r] = (s.pods[r.r] || 0) + 1; else s[r.k] += r.v; const k = r.k === 'pod' ? 'pod' + r.r : r.k; tot[k] = (tot[k] || 0) + (r.k === 'pod' ? 1 : r.v); }
+    SAVE.save(); AU.play('coin'); AU.play('reveal', 3); hap([20, 30, 40]); this.path();
+    // every reward lands as its own card, staggered, then the totals count up
+    const cards = Object.entries(tot).map(([k, v], i) => { const pod = k.startsWith('pod'), r = pod ? +k.slice(3) : -1;
+      return `<div class="ca pan" style="--i:${i};--c:${pod ? POD[r].c : { flux: '#ffd23a', cores: '#4dff9a', signal: '#30f0ff', prisms: '#ff5ab4' }[k]}"><span class="bigico">${ico(pod ? 'pod' : k)}</span><b data-n="${v}">${pod ? '×' : '+'}0</b><span>${pod ? POD[r].n + ' Pod' + (v > 1 ? 's' : '') : { flux: 'Flux', cores: 'Power Cores', signal: 'Signal', prisms: 'Prisms' }[k]}</span></div>`; }).join('');
+    this.modal(`<div class="cahead"><h2>Starpath rewards</h2><span class="mut">${got.length} reward${got.length > 1 ? 's' : ''} claimed</span></div><div class="carow">${cards}</div><div class="cabtns">${Object.keys(tot).some(k => k.startsWith('pod')) ? '<button class="btn gold" data-a="pods">Open pods</button>' : ''}<button class="btn" data-a="closeModal">Awesome!</button></div>`);
+    const m = document.getElementById('modal'); if (m) { m.querySelector('.mbox').classList.add('camodal');
+      m.querySelectorAll('.ca b').forEach((b, i) => { const n = +b.dataset.n, pre = b.textContent[0], t0 = performance.now() + 250 + i * 140; const step = () => { const f = clamp((performance.now() - t0) / 700, 0, 1); b.textContent = pre + Math.round(n * (1 - Math.pow(1 - f, 3))); if (f < 1 && document.body.contains(b)) requestAnimationFrame(step); else if (f >= 1) AU.play('coin', 1 + i * 0.1); }; requestAnimationFrame(step); });
+      for (let i = 0; i < 40; i++) addP({ k: 'conf', x: Math.random() * VW, y: -20 - Math.random() * 200, vx: rnd(-60, 60), vy: rnd(120, 260), life: rnd(2.5, 4), c: ['#30f0ff', '#ff3df2', '#ffd23a', '#4dff9a', '#ffffff'][i % 5], s: rnd(6, 12), rot: rnd(0, 6), vr: rnd(-8, 8) }); }
   },
   claimPath(kind, i) { const s = SAVE.d, list = kind === 'claimF' ? s.claimF : s.claimP; if (list.includes(i)) return; list.push(i); grant(kind === 'claimF' ? PATH[i].f : PATH[i].p); SAVE.save(); this.path(); },
   road() {

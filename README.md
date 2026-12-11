@@ -159,6 +159,7 @@ A neon sci-fi arena brawler, 3v3 and battle royale, playable in the browser. It'
 - **Look:** bright cartoon arenas with cinematic lighting, lens streaks, glowing projectiles and broadcast-style callouts.
 - **Cinematics:** arena flyover intros, letterboxed supers and finales, a pod-opening cutscene and stadium floodlights.
 - **Elements:** every pilot's attacks and supers carry their element (fire, ice, lightning, void, light, toxic, kinetic) in flight, on impact and in a super pillar.
+- **Arenas:** energy falls pour off every edge, team spawn bays, neon rim posts, giant floating crystals and live jumbotrons showing the score. Starpath has a Claim All button with a reward summary.
 - **Settings:** graphics quality (Auto, Low, Medium or High), screen shake, damage numbers, weather and an FPS counter.
 - **Presentation:** VS intros, KO-streak popups, hit-stop and slow-mo finishers, Super cast banners with camera punch, spawn beams, KO ghosts, level-up celebrations, a synthwave music sequencer and WebAudio SFX. Plays on desktop and touch.
 
