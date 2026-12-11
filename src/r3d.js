@@ -468,6 +468,8 @@ R3.init = function () {
     const rt = new TH3.WebGLRenderTarget(16, 16, { type: TH3.HalfFloatType, samples: R3.gl2 ? 4 : 0 });
     R3.comp = new TH3.EffectComposer(r, rt); R3.rp = new TH3.RenderPass(sc, R3.cam); R3.comp.addPass(R3.rp);
     R3.bloom = new TH3.UnrealBloomPass(new TH3.Vector2(512, 512), 0.42, 0.35, 1.12); { const ss = R3.bloom.setSize.bind(R3.bloom); R3.bloom.setSize = (w, h) => ss(Math.max(64, Math.round(w * 0.5)), Math.max(64, Math.round(h * 0.5))); }
+    { const hp = R3.bloom.materialHighPassFilter; if (hp && hp.fragmentShader.includes('vec4 texel = texture2D( tDiffuse, vUv );')) { // one NaN/Inf pixel in the HDR scene would be smeared over the whole screen by the bloom blur: zero it here
+      hp.fragmentShader = hp.fragmentShader.replace('vec4 texel = texture2D( tDiffuse, vUv );', 'vec4 texel = texture2D( tDiffuse, vUv );\n#if __VERSION__ >= 300\n if (any(isnan(texel)) || any(isinf(texel))) texel = vec4(0.0);\n#endif\n texel = min(texel, vec4(64.0));'); hp.needsUpdate = true; } }
     R3.comp.addPass(R3.bloom); R3.out = new TH3.OutputPass(); gradePass(R3.out); R3.comp.addPass(R3.out);
     // pooled point lights so explosions and supers light up the floor and walls (count never changes: no shader recompiles)
     R3.pl = []; for (let i = 0; i < 3; i++) { const l = new TH3.PointLight(0xffffff, 0, 7, 1.6); l.position.set(0, -50, 0); sc.add(l); R3.pl.push(l); }
@@ -489,9 +491,9 @@ R3.init = function () {
 // gentle contrast and saturation, vignette, a red edge pulse on damage, desaturation while KO'd,
 // a white punch on Supers, and a touch of dither to stop gradient banding in the sky.
 function gradePass(P) {
-  const U = P.uniforms; Object.assign(U, { uSat: { value: 1.1 }, uCon: { value: 1.06 }, uVig: { value: 0.32 }, uAb: { value: 0.0012 }, uDmg: { value: 0 }, uDead: { value: 0 }, uPunch: { value: 0 }, uRes: { value: new TH3.Vector2(1, 1) }, uT: { value: 0 }, uTilt: { value: 0 }, uImp: { value: 0 }, uSurge: { value: 0 }, uW: { value: [0, 1, 2, 3].map(() => new TH3.Vector4(0, 0, 0, 0)) }, uAsp: { value: 1 } });
+  const U = P.uniforms; Object.assign(U, { uSat: { value: 1.1 }, uCon: { value: 1.06 }, uVig: { value: 0.32 }, uAb: { value: 0.0012 }, uDmg: { value: 0 }, uDead: { value: 0 }, uPunch: { value: 0 }, uRes: { value: new TH3.Vector2(1, 1) }, uT: { value: 0 }, uTilt: { value: 0 }, uImp: { value: 0 }, uSurge: { value: 0 }, uTint: { value: new TH3.Vector3(1, 1, 1) }, uW: { value: [0, 1, 2, 3].map(() => new TH3.Vector4(0, 0, 0, 0)) }, uAsp: { value: 1 } });
   let fs = P.material.fragmentShader;
-  fs = fs.replace('void main() {', `uniform float uSat, uCon, uVig, uAb, uDmg, uDead, uPunch, uT, uTilt, uImp, uSurge; uniform vec2 uRes;
+  fs = fs.replace('void main() {', `uniform float uSat, uCon, uVig, uAb, uDmg, uDead, uPunch, uT, uTilt, uImp, uSurge; uniform vec2 uRes; uniform vec3 uTint;
 float h12(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 uniform vec4 uW[4]; uniform float uAsp; float wBand = 0.0;
 // expanding shockwave rings (supers, big blasts, shattered walls) bend the image as they pass
@@ -513,7 +515,7 @@ void main() {`);
   fs = fs.replace('// color space', `{ vec3 c = clamp(gl_FragColor.rgb, 0.0, 1.0); float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
         c = mix(vec3(l), c, uSat * (1.0 - uDead * 0.75)); c = (c - 0.5) * uCon + 0.5;
         float v = smoothstep(0.85, 0.18, r2 * (1.0 + uDmg * 0.6)); c *= mix(1.0 - uVig, 1.0, v);
-        c = mix(c, vec3(0.75, 0.04, 0.12), uDmg * 0.45 * (1.0 - v)); c += vec3(1.0, 0.3, 0.1) * uSurge * (1.0 - v) * 0.55; c = mix(c, c * vec3(1.1, 0.94, 0.84), uSurge * 0.6); c = mix(c, vec3(1.0), uPunch * 0.35);
+        c *= uTint; c = mix(c, vec3(0.75, 0.04, 0.12), uDmg * 0.45 * (1.0 - v)); c += vec3(1.0, 0.3, 0.1) * uSurge * (1.0 - v) * 0.55; c = mix(c, c * vec3(1.1, 0.94, 0.84), uSurge * 0.6); c = mix(c, vec3(1.0), uPunch * 0.35);
         if (uImp > 0.01) { float l2 = dot(c, vec3(0.299, 0.587, 0.114)); c = mix(c, l2 > 0.13 ? vec3(1.0, 0.96, 0.88) : vec3(0.06, 0.0, 0.14), uImp); } // impact frame
         c += (h12(vUv * uRes + uT) - 0.5) / 255.0; gl_FragColor.rgb = clamp(c, 0.0, 1.0); }
       // color space`);
@@ -917,6 +919,10 @@ R3.buildWorld = function () {
   // pickups pool + light tint per biome
   R3.picks = new Map(); R3.ocM = null; R3.dcK = 0; R3.dcT = 0; R3.dcE = null; R3.dcX = null; if (ocOn()) R3.mkCache().visible = false; if (R3.beams && !R3.beams.length && R3._up) { R3.beam(0, 0, 0, 0, 1, 0, 0.1, '#ffffff', 1); R3.bi = 0; R3.beams[0].visible = false; } R3.hemi.color = new TH3.Color(mixHex('#dfe8ff', th.a, 0.15)); R3.hemi.groundColor = new TH3.Color(mixHex(th.dirt[1], '#2a1a5a', 0.4));
   if (R3.lb) { R3.key.color.copy(R3.lb.k); R3.fill.intensity = R3.lb.fi; } R3.lb = null; R3.lbOn = false; R3.fill.color = new TH3.Color(th.neon); G.mapDirty = false;
+  // time of day: some matches play at golden hour or under a neon night instead of the usual bright noon
+  { const td = [null, { k: '#ffb07a', ki: 1.05, h: '#ffc2a8', hi: 0.5, f: '#ff5f8a', fi: 0.75, r: '#ffa8e0' }, { k: '#9ab0ff', ki: 0.62, h: '#6f82ff', hi: 0.34, f: null, fi: 1.0, r: '#30f0ff' }][G.tod || 0];
+    R3.key.color.set(td ? td.k : 0xfff1e0); R3.key.intensity = td ? td.ki : 1.05; R3.hemi.intensity = td ? td.hi : 0.45; if (td) R3.hemi.color.lerp(new TH3.Color(td.h), 0.55);
+    R3.rim.color.set(td ? td.r : 0x8ad8ff); R3.fill.intensity = td ? td.fi : 0.5; if (td && td.f) R3.fill.color.set(td.f); }
   // compile every shader the arena needs now, rather than hitching on the first frame something new appears
   try { R3.cam.position.set(m.W / 2, 14, m.H / 2 + 8); R3.cam.lookAt(m.W / 2, 0, m.H / 2); R3.warming = R3.r.compileAsync ? R3.r.compileAsync(R3.scene, R3.cam).catch(() => { }) : (R3.r.compile(R3.scene, R3.cam), null); } catch (e) { R3.warming = null; }
 };
@@ -1507,7 +1513,7 @@ R3.frame = function (g, dt) {
   R3.sa.flush(); R3.sn.flush();
   R3.decals(); R3.aim3(dt); R3.ga.flush(); R3.gn.flush();
   if (R3.scarD && R3.scarTx && performance.now() - (R3.scarT || 0) > 250) { R3.scarD = false; R3.scarT = performance.now(); R3.scarTx.needsUpdate = true; }
-  R3.grade(dt); for (const l of R3.pl) if (l.intensity > 0.01) l.intensity *= Math.exp(-dt * 9); else l.intensity = 0;
+  R3.grade(dt); { const tv = G.tod === 1 ? [1.08, 0.95, 0.8] : G.tod === 2 ? [0.7, 0.76, 1.06] : null; R3.out.uniforms.uTint.value.set(tv ? tv[0] : 1, tv ? tv[1] : 1, tv ? tv[2] : 1); } for (const l of R3.pl) if (l.intensity > 0.01) l.intensity *= Math.exp(-dt * 9); else l.intensity = 0;
   const pg0 = PROF.on ? performance.now() : 0; R3.r.info.reset(); R3.comp.render(dt); if (PROF.on) { const pg1 = performance.now(); PROF.gpu += pg1 - pg0; PROF.scene += pg0 - PROF.t1; PROF.tg = pg1; PROF.calls = R3.r.info.render.calls; PROF.tris = R3.r.info.render.triangles; }
   // adaptive quality: step down if the device can't keep up
   R3.adapt(dt);
@@ -1660,7 +1666,7 @@ R3.menu = function (o) {
   cam.clearViewOffset(); cam.setViewOffset(w, hgt, w / 2 - o.cx, hgt / 2 - (o.cy - o.h * 0.5), w, hgt); cam.updateProjectionMatrix();
   M.space.position.copy(cam.position); if (M.space.userData.tick) M.space.userData.tick(t);
   { const dt = clamp(t - (R3._mt == null ? t : R3._mt), 0, 0.1); R3._mt = t; R3.adapt(o.half ? dt / 2 : dt); }
-  R3.grade(0.05); const rp = R3.rp, s0 = rp.scene, c0 = rp.camera; rp.scene = M.sc; rp.camera = cam; R3.comp.render(); rp.scene = s0; rp.camera = c0;
+  R3.grade(0.05); R3.out.uniforms.uTint.value.set(1, 1, 1); const rp = R3.rp, s0 = rp.scene, c0 = rp.camera; rp.scene = M.sc; rp.camera = cam; R3.comp.render(); rp.scene = s0; rp.camera = c0;
   // screen spots above each party slot, for the name tags
   if (o.slots) { const v = R3._v || (R3._v = new TH3.Vector3()); o.out = M.mslots.map(S => { S.g.getWorldPosition(v); v.y += S.cur ? 1.4 : 0.75; v.project(cam); return { x: (v.x + 1) / 2 * w, y: (1 - v.y) / 2 * hgt }; }); }
   return true;

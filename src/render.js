@@ -545,7 +545,7 @@ function drawVS(g) {
     g.fillStyle = '#ffd23a'; g.strokeStyle = '#0b0420'; g.lineWidth = 6; g.beginPath(); g.moveTo(-20, -120); g.lineTo(30, -20); g.lineTo(0, -14); g.lineTo(26, 110); g.lineTo(-30, 0); g.lineTo(0, -6); g.closePath(); g.stroke(); g.fill();
     otext(g, 'VS', 0, 0, 110, '#ffffff', 16); g.restore();
   }
-  otext(g, `${MODES[G.mode].n.toUpperCase()} · ${G.mapName.toUpperCase()}`, VW / 2, VH * 0.1 + (1 - ease) * -80, 26, MODES[G.mode].c, 7);
+  otext(g, `${MODES[G.mode].n.toUpperCase()} · ${G.mapName.toUpperCase()}`, VW / 2, VH * 0.1 + (1 - ease) * -80, 26, MODES[G.mode].c, 7); if (G.tod) otext(g, G.tod === 1 ? '☀ GOLDEN HOUR' : '☾ NEON NIGHT', VW / 2, VH * 0.1 + 34 + (1 - ease) * -80, 16, G.tod === 1 ? '#ffb07a' : '#9ab0ff', 5);
   g.restore();
 }
 const BTN = {}; // screen-space button rects for touch/click
