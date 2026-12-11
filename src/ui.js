@@ -90,7 +90,7 @@ function warmPortraits() {
   (window.requestIdleCallback || (f => setTimeout(f, 300)))(step, { timeout: 1500 });
 }
 // graphics options (kept in the save so they follow the account)
-function gfx() { const d = SAVE.d || {}; if (!d.gfx) d.gfx = {}; return Object.assign(d.gfx, Object.assign({ q: 'auto', shake: 1, dmg: 1, fps: 0, wx: 1 }, d.gfx)); }
+function gfx() { const d = SAVE.d || {}; if (!d.gfx) d.gfx = {}; return Object.assign(d.gfx, Object.assign({ q: 'auto', shake: 1, dmg: 1, fps: 0, wx: 1, vib: 1 }, d.gfx)); }
 function applyGfx() {
   const o = gfx(); document.body.classList.toggle('showfps', !!o.fps);
   if (!document.getElementById('fps')) { const f = document.createElement('div'); f.id = 'fps'; document.body.appendChild(f); }
@@ -524,7 +524,7 @@ const UI = {
       ${mode !== 'practice' && this.mx ? mastResult(this.mx) : ''}
       ${(mode !== 'practice' && this.qm ? this.qm : []).map(t => `<div class="quest-done pop">Mission complete: ${esc(t)}!</div>`).join('')}
       <div class="row"><button class="btn ghost" data-a="home">Base</button>${G.cfg && G.cfg.net && SOC.members().length > 1 ? (SOC.isLeader() ? `<button class="btn ghost" data-a="online">Party</button><button class="btn play sm2" data-a="play">Play again</button>` : `<button class="btn green sm2" data-a="readyHome">Ready for another</button>`) : G.cfg && G.cfg.net ? `<button class="btn ghost" data-a="online">Arenas</button><button class="btn play sm2" data-a="rejoin">Play again</button>` : `<button class="btn play sm2" data-a="again">Play again</button>`}</div></div>`, 'results');
-    AU.music('menu'); AU.ambient(null); this.confT = r.res === 'win' ? 4 : 0; this.countUp();
+    AU.music('menu'); AU.ambient(null); this.confT = r.res === 'win' ? 4 : 0; if (r.res === 'win') hap([30, 50, 30, 50, 90]); this.countUp();
     if (this.mx && this.mx.ups.length) { const mx = this.mx; setTimeout(() => { if (this.scr === 'results') { AU.play('upgrade'); this.celebrate(mx.id, MASTERY[mastTier(SAVE.pilot(mx.id).m)][1], 'Mastery tier reached!'); } }, 1900); }
   },
   countUp() {
@@ -664,6 +664,7 @@ const UI = {
       <label class="chk"><input type="checkbox" id="gdmg" ${gfx().dmg ? 'checked' : ''}> Show damage numbers</label>
       <label class="chk"><input type="checkbox" id="gfps" ${gfx().fps ? 'checked' : ''}> Show frame rate</label>
       <label class="chk"><input type="checkbox" id="gwx" ${gfx().wx ? 'checked' : ''}> Weather and ambient particles</label>
+      <label class="chk"><input type="checkbox" id="gvib" ${gfx().vib ? 'checked' : ''}> Vibration on phones</label>
       <h3>Social</h3>
       <label class="chk"><input type="checkbox" id="chatg" ${s.chatG !== 0 ? 'checked' : ''}> Show global chat from other pilots</label>
       <div class="statsum"><span class="pan">Matches <b>${s.games}</b></span><span class="pan">Wins <b>${s.wins}</b></span><span class="pan">Pilots <b>${BRAWLERS.filter(b => SAVE.own(b.id)).length}/${BRAWLERS.length}</b></span></div>
@@ -676,7 +677,7 @@ const UI = {
     document.getElementById('bd').addEventListener('click', e => { const b = e.target.closest('[data-d]'); if (!b) return; s.botD = +b.dataset.d; SAVE.save(); AU.play('click'); this.el.querySelectorAll('#bd .btn').forEach(x => x.classList.toggle('on', x === b)); document.getElementById('bdt').textContent = BOT_DIFF[s.botD].t; });
     document.getElementById('gq').addEventListener('click', e => { const b = e.target.closest('[data-q]'); if (!b) return; const v = b.dataset.q; gfx().q = v === 'auto' ? 'auto' : +v; SAVE.save(); applyGfx(); this.el.querySelectorAll('#gq .btn').forEach(x => x.classList.toggle('on', x === b)); });
     const gb = (id, k) => { const el = document.getElementById(id); el.addEventListener('change', () => { gfx()[k] = el.checked ? 1 : 0; SAVE.save(); applyGfx(); }); };
-    gb('gdmg', 'dmg'); gb('gfps', 'fps'); gb('gwx', 'wx');
+    gb('gdmg', 'dmg'); gb('gfps', 'fps'); gb('gwx', 'wx'); gb('gvib', 'vib');
     const gs = document.getElementById('gsh'); gs.addEventListener('input', () => { gfx().shake = +gs.value; SAVE.save(); });
     const cg = document.getElementById('chatg'); cg.addEventListener('change', () => { s.chatG = cg.checked ? 1 : 0; if (!s.chatG) SOC.unread.g = 0; SAVE.save(); SOC.badge(); });
   },

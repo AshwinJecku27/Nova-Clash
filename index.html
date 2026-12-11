@@ -5873,6 +5873,8 @@ function findWarps(m, mode) {
   return [{ x: x * T + T / 2, y: y * T + T / 2, o: 1, id: 0 }, { x: x2 * T + T / 2, y: y2 * T + T / 2, o: 0, id: 1 }];
 }
 function warpAt(e) { const ws = G.map && G.map.warps; if (!ws) return null; for (const w of ws) if (Math.abs(e.x - w.x) < 26 && Math.abs(e.y - w.y) < 26) return w; return null; }
+// phone haptics: short buzzes for hits, KOs, takedowns, Supers and warps (touch devices, can be turned off in Settings)
+function hap(p) { if (typeof navigator === 'undefined' || !navigator.vibrate || typeof INP === 'undefined' || !INP.touchOn) return; const g = SAVE.d && SAVE.d.gfx; if (g && g.vib === 0) return; const n = performance.now(); if (typeof p === 'number' && n - (hap.t || 0) < 90) return; hap.t = n; try { navigator.vibrate(p); } catch (e) { } }
 function padAt(e) { const ps = G.map && G.map.pads; if (!ps) return null; for (const p of ps) if (Math.abs(e.x - p.x) < 24 && Math.abs(e.y - p.y) < 24) return p; return null; }
 const M = () => G.map;
 function tileAt(px, py) { const m = G.map, x = Math.floor(px / T), y = Math.floor(py / T); if (x < 0 || y < 0 || x >= m.W || y >= m.H) return 1; return m.t[y * m.W + x]; }
@@ -5996,7 +5998,7 @@ function hurt(t, amt, src, o = {}) {
   if (src && src.local && G.mode === 'practice') { (G.dps = G.dps || []).push([G.t, d]); G.dpsTot = (G.dpsTot || 0) + d; }
   if (src && src.local) { G.hitN = G.t - (G.hitLT || -9) < 0.7 ? Math.min(8, (G.hitN || 0) + 1) : 0; G.hitLT = G.t; AU.play('hit', 1 + G.hitN * 0.035, 0.8); if (o.crit) AU.play('crit'); G.hitMk = { t: 0, crit: !!o.crit, big: d > 900 }; }
   if (d > 0 && (mine || Math.random() < 0.4)) for (let i = 0; i < (o.crit ? 4 : 2); i++) { const a = rnd(0, TAU), v = rnd(120, 260); addP({ k: 'hstar', x: t.x + rnd(-10, 10), y: t.y - 40 + rnd(-14, 14), vx: Math.cos(a) * v, vy: Math.sin(a) * v - 60, life: rnd(0.3, 0.5), c: o.crit ? '#ffd23a' : '#ffffff', s: rnd(6, 10) * (o.crit ? 1.4 : 1), drag: 5, rot: rnd(0, 3) }); }
-  if (t.local && d > 0) { AU.play('hurt'); G.shake = Math.max(G.shake, Math.min(12, 3 + d / 300)); G.dmgFlash = 0.35;
+  if (t.local && d > 0) { hap(d > 900 ? 24 : 12); AU.play('hurt'); G.shake = Math.max(G.shake, Math.min(12, 3 + d / 300)); G.dmgFlash = 0.35;
     // where did that come from? an arc on the HUD points at the shooter
     if (src && src !== t && src.x != null) { const dd = G.dmgDirs || (G.dmgDirs = []); const old = dd.find(q => q.src === src); if (old) { old.t = 0; old.x = src.x; old.y = src.y; old.k = Math.min(1.6, old.k + 0.3); } else { if (dd.length > 5) dd.shift(); dd.push({ src, x: src.x, y: src.y, t: 0, k: 1 }); } } }
   // hit stagger: the struck model gets shoved away from the source for a few frames (visual only)
@@ -6033,6 +6035,7 @@ function heal(e, v) { if (!e.alive || e.type !== 'b') return; const was = e.hp; 
 function kill(t, src) {
   if (t.type === 'boss') return bossDown(t, src);
   t.alive = false; t.hp = 0;
+  if (t.type === 'b') { if (t.local) hap([60, 40, 90]); else if (src && (src.local || (src.owner && src.owner.local))) hap([18, 30, 28]); }
   const col = t.type === 'b' ? palOf(t.def, t.skin).c1 : '#ffb020';
   if (t.type === 'b' && R3.scar) R3.scar(t.x, t.y, 30, 'ko', col);
   explosion(t.x, t.y - 20, col, 70); G.shake = Math.max(G.shake, t.local ? 16 : 6);
@@ -6293,6 +6296,7 @@ function doSuper(e, ang, dist, seed) {
   return true;
 }
 function castSuper(e, ang, dist, seed, od) {
+  if (e.local) hap(od ? [30, 30, 40] : 30);
   const S = e.def.sup, pal = palOf(e.def, e.skin), col = pal.c2, c1 = pal.c1, R = shotRng(seed);
   const m = (od ? 1.3 : 1) * e.dmgMul, k = S.k, rngS = supRange(e);
   const d = clamp(dist == null ? rngS : dist, T, rngS), tx = e.x + Math.cos(ang) * d, ty = e.y + Math.sin(ang) * d;
@@ -6531,9 +6535,9 @@ function updEnt(e, dt) {
     e.mv = 1; return;
   }
   e.padT = (e.padT || 0) - dt;
-  if (e.padT <= 0 && !e.dash) { const pd = padAt(e); if (pd) { e.leap = { sx: e.x, sy: e.y, tx: pd.tx, ty: pd.ty, t: 0, dur: 0.72, pad: 1 }; pd.hitT = G.t; e.vx = e.vy = 0; AU.play('pad', 1, e.local ? 1 : 0.5 * soundFalloff(e)); ring(pd.x, pd.y, '#7dffef', 80, 0.4, 6); burst(pd.x, pd.y, '#bfffe8', 10, 260, 0.4); return; } }
+  if (e.padT <= 0 && !e.dash) { const pd = padAt(e); if (pd) { if (e.local) hap(14); e.leap = { sx: e.x, sy: e.y, tx: pd.tx, ty: pd.ty, t: 0, dur: 0.72, pad: 1 }; pd.hitT = G.t; e.vx = e.vy = 0; AU.play('pad', 1, e.local ? 1 : 0.5 * soundFalloff(e)); ring(pd.x, pd.y, '#7dffef', 80, 0.4, 6); burst(pd.x, pd.y, '#bfffe8', 10, 260, 0.4); return; } }
   e.wpT = (e.wpT || 0) - dt;
-  if (!e.dash && !e.leap && G.map.warps && G.map.warps.length) { const w = warpAt(e); if (!w) e.wpIn = 0; else if (!e.wpIn && e.wpT <= 0) { const o = G.map.warps[w.o]; e.wpIn = 1; if (!solidAt(o.x, o.y)) { e.x = o.x; e.y = o.y; e.wpT = 1.2; e.hist = []; G.wpN = (G.wpN || 0) + 1; collideEnt(e); if (e.bot) { e.bot.path = []; e.bot.pathT = 0; } if (e.local && typeof CAM !== 'undefined') { CAM.x = e.x; CAM.y = e.y; if (typeof R3 !== 'undefined') R3.cvx = R3.cvy = 0; } } } }
+  if (!e.dash && !e.leap && G.map.warps && G.map.warps.length) { const w = warpAt(e); if (!w) e.wpIn = 0; else if (!e.wpIn && e.wpT <= 0) { const o = G.map.warps[w.o]; e.wpIn = 1; if (!solidAt(o.x, o.y)) { e.x = o.x; e.y = o.y; e.wpT = 1.2; e.hist = []; G.wpN = (G.wpN || 0) + 1; collideEnt(e); if (e.bot) { e.bot.path = []; e.bot.pathT = 0; } if (e.local && typeof CAM !== 'undefined') { hap(16); CAM.x = e.x; CAM.y = e.y; if (typeof R3 !== 'undefined') R3.cvx = R3.cvy = 0; } } } }
   const len = Math.hypot(mx, my); if (len > 1) { mx /= len; my /= len; }
   const sp = spdOf(e), ka = 1 - Math.exp(-dt * (mx || my ? 16 : 24)); // quick to start, quicker to stop
   e.vx += (mx * sp - e.vx) * ka; e.vy += (my * sp - e.vy) * ka;
@@ -11374,7 +11378,7 @@ function warmPortraits() {
   (window.requestIdleCallback || (f => setTimeout(f, 300)))(step, { timeout: 1500 });
 }
 // graphics options (kept in the save so they follow the account)
-function gfx() { const d = SAVE.d || {}; if (!d.gfx) d.gfx = {}; return Object.assign(d.gfx, Object.assign({ q: 'auto', shake: 1, dmg: 1, fps: 0, wx: 1 }, d.gfx)); }
+function gfx() { const d = SAVE.d || {}; if (!d.gfx) d.gfx = {}; return Object.assign(d.gfx, Object.assign({ q: 'auto', shake: 1, dmg: 1, fps: 0, wx: 1, vib: 1 }, d.gfx)); }
 function applyGfx() {
   const o = gfx(); document.body.classList.toggle('showfps', !!o.fps);
   if (!document.getElementById('fps')) { const f = document.createElement('div'); f.id = 'fps'; document.body.appendChild(f); }
@@ -11808,7 +11812,7 @@ const UI = {
       ${mode !== 'practice' && this.mx ? mastResult(this.mx) : ''}
       ${(mode !== 'practice' && this.qm ? this.qm : []).map(t => `<div class="quest-done pop">Mission complete: ${esc(t)}!</div>`).join('')}
       <div class="row"><button class="btn ghost" data-a="home">Base</button>${G.cfg && G.cfg.net && SOC.members().length > 1 ? (SOC.isLeader() ? `<button class="btn ghost" data-a="online">Party</button><button class="btn play sm2" data-a="play">Play again</button>` : `<button class="btn green sm2" data-a="readyHome">Ready for another</button>`) : G.cfg && G.cfg.net ? `<button class="btn ghost" data-a="online">Arenas</button><button class="btn play sm2" data-a="rejoin">Play again</button>` : `<button class="btn play sm2" data-a="again">Play again</button>`}</div></div>`, 'results');
-    AU.music('menu'); AU.ambient(null); this.confT = r.res === 'win' ? 4 : 0; this.countUp();
+    AU.music('menu'); AU.ambient(null); this.confT = r.res === 'win' ? 4 : 0; if (r.res === 'win') hap([30, 50, 30, 50, 90]); this.countUp();
     if (this.mx && this.mx.ups.length) { const mx = this.mx; setTimeout(() => { if (this.scr === 'results') { AU.play('upgrade'); this.celebrate(mx.id, MASTERY[mastTier(SAVE.pilot(mx.id).m)][1], 'Mastery tier reached!'); } }, 1900); }
   },
   countUp() {
@@ -11948,6 +11952,7 @@ const UI = {
       <label class="chk"><input type="checkbox" id="gdmg" ${gfx().dmg ? 'checked' : ''}> Show damage numbers</label>
       <label class="chk"><input type="checkbox" id="gfps" ${gfx().fps ? 'checked' : ''}> Show frame rate</label>
       <label class="chk"><input type="checkbox" id="gwx" ${gfx().wx ? 'checked' : ''}> Weather and ambient particles</label>
+      <label class="chk"><input type="checkbox" id="gvib" ${gfx().vib ? 'checked' : ''}> Vibration on phones</label>
       <h3>Social</h3>
       <label class="chk"><input type="checkbox" id="chatg" ${s.chatG !== 0 ? 'checked' : ''}> Show global chat from other pilots</label>
       <div class="statsum"><span class="pan">Matches <b>${s.games}</b></span><span class="pan">Wins <b>${s.wins}</b></span><span class="pan">Pilots <b>${BRAWLERS.filter(b => SAVE.own(b.id)).length}/${BRAWLERS.length}</b></span></div>
@@ -11960,7 +11965,7 @@ const UI = {
     document.getElementById('bd').addEventListener('click', e => { const b = e.target.closest('[data-d]'); if (!b) return; s.botD = +b.dataset.d; SAVE.save(); AU.play('click'); this.el.querySelectorAll('#bd .btn').forEach(x => x.classList.toggle('on', x === b)); document.getElementById('bdt').textContent = BOT_DIFF[s.botD].t; });
     document.getElementById('gq').addEventListener('click', e => { const b = e.target.closest('[data-q]'); if (!b) return; const v = b.dataset.q; gfx().q = v === 'auto' ? 'auto' : +v; SAVE.save(); applyGfx(); this.el.querySelectorAll('#gq .btn').forEach(x => x.classList.toggle('on', x === b)); });
     const gb = (id, k) => { const el = document.getElementById(id); el.addEventListener('change', () => { gfx()[k] = el.checked ? 1 : 0; SAVE.save(); applyGfx(); }); };
-    gb('gdmg', 'dmg'); gb('gfps', 'fps'); gb('gwx', 'wx');
+    gb('gdmg', 'dmg'); gb('gfps', 'fps'); gb('gwx', 'wx'); gb('gvib', 'vib');
     const gs = document.getElementById('gsh'); gs.addEventListener('input', () => { gfx().shake = +gs.value; SAVE.save(); });
     const cg = document.getElementById('chatg'); cg.addEventListener('change', () => { s.chatG = cg.checked ? 1 : 0; if (!s.chatG) SOC.unread.g = 0; SAVE.save(); SOC.badge(); });
   },
