@@ -9181,6 +9181,18 @@ R3.quality = function (q) {
   for (const t of [R3.comp.renderTarget1, R3.comp.renderTarget2]) if (t.samples !== ms) { t.samples = ms; t.dispose(); }
   if (R3.grass) R3.grass.visible = q > 0; R3.bloom.enabled = q > 0; if (R3.pl) for (const l of R3.pl) l.visible = q > 1; R3.resize();
 };
+// warm shaders for the variant the game really draws: the scene renders into the composer's target (linear, no tone
+// mapping), so compiling against the canvas would build different programs and leave the real ones to compile mid-play
+R3.compileA = function () { const r = R3.r, prev = r.getRenderTarget(); try { if (R3.comp) r.setRenderTarget(R3.comp.readBuffer); return r.compileAsync ? r.compileAsync(R3.scene, R3.cam) : (r.compile(R3.scene, R3.cam), null); } finally { r.setRenderTarget(prev); } };
+// stepping down mid-match: turning shadows off changes every lit material's shader, which used to freeze the game
+// while ~15 programs recompiled. Compile the shadowless variants in the background first, then flip once they are ready.
+R3.qDown = function (q) {
+  const r = R3.r; if (R3.qBusy) return; const fin = () => { R3.qBusy = 0; if (R3.q !== q + 1 && R3.q !== q) return; R3.quality(q); R3.rs = 0.85; R3.resize(); };
+  if (!(q === 0 && r.shadowMap.enabled && r.compileAsync && G.on)) return fin();
+  R3.qBusy = 1; R3.bloom.enabled = false; if (R3.pl) for (const l of R3.pl) l.visible = false; // the cheap savings start right away
+  let pr = null; try { r.shadowMap.enabled = false; R3.key.castShadow = false; pr = R3.compileA(); } catch (e) { pr = null; } finally { r.shadowMap.enabled = true; R3.key.castShadow = true; }
+  if (pr) { pr.then(fin, fin); setTimeout(() => { if (R3.qBusy) fin(); }, 6000); } else fin();
+};
 // pixel ratio: capped by quality, then scaled down/up on the fly to hold the frame rate
 R3.pr0 = function () { return Math.min(window.devicePixelRatio || 1, R3.q > 1 ? 1.5 : R3.q > 0 ? 1.25 : 1); };
 R3.resize = function () {
@@ -9199,7 +9211,7 @@ R3.adapt = function (dt) {
   if (fps < 50) {
     R3.good = 0; if (performance.now() - (R3.raiseT || -1e9) < 8000) R3.osc = Math.min(5, (R3.osc || 0) + 1); // we just stepped up and it didn't hold: wait longer next time
     if (R3.rs > 0.62) { R3.rs = Math.max(0.6, R3.rs * (fps < 35 ? 0.8 : 0.9)); R3.resize(); }
-    else if (R3.q > 0) { R3.quality(R3.q - 1); R3.rs = 0.85; R3.resize(); }
+    else if (R3.q > 0) R3.qDown(R3.q - 1);
   } else if (fps > 57) {
     if (++R3.good >= 3 + (R3.osc || 0) * 3 && R3.rs < 1) { R3.rs = Math.min(1, R3.rs * 1.08); R3.resize(); R3.good = 0; R3.raiseT = performance.now(); }
   } else R3.good = 0;
@@ -9503,7 +9515,7 @@ R3.buildWorld = function () {
     R3.key.color.set(td ? td.k : 0xfff1e0); R3.key.intensity = td ? td.ki : 1.05; R3.hemi.intensity = td ? td.hi : 0.45; if (td) R3.hemi.color.lerp(new TH3.Color(td.h), 0.55);
     R3.rim.color.set(td ? td.r : 0x8ad8ff); R3.fill.intensity = td ? td.fi : 0.5; if (td && td.f) R3.fill.color.set(td.f); }
   // compile every shader the arena needs now, rather than hitching on the first frame something new appears
-  try { R3.cam.position.set(m.W / 2, 14, m.H / 2 + 8); R3.cam.lookAt(m.W / 2, 0, m.H / 2); R3.warming = R3.r.compileAsync ? R3.r.compileAsync(R3.scene, R3.cam).catch(() => { }) : (R3.r.compile(R3.scene, R3.cam), null); } catch (e) { R3.warming = null; }
+  try { R3.cam.position.set(m.W / 2, 14, m.H / 2 + 8); R3.cam.lookAt(m.W / 2, 0, m.H / 2); R3.warming = (R3.compileA() || Promise.resolve()).catch(() => { }); } catch (e) { R3.warming = null; }
 };
 R3.buildTiles = function () {
   const grp = R3.tiles, m = G.map; while (grp.children.length) { const c = grp.children[0]; grp.remove(c); if (c.isInstancedMesh) c.dispose(); }
