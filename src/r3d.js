@@ -1153,6 +1153,16 @@ R3.cache = function () {
   o.visible = true; const iT = 1 / T, x = c.x * iT, z = c.y * iT, t = G.t, b = o.userData.b, core = o.userData.core, nose = o.userData.nose;
   R3.cacheUpd(c, o, x, z, t, b, core, nose);
 };
+// TESSERACT GATE portals: two standing rings of light, swirling, with a dashed warp path between them for allies
+R3.rifts = function () {
+  if (!G.areas.length) return; const t = G.t, iT = 1 / T, me = G.me;
+  for (const a of G.areas) { if (a.k !== 'rift') continue; const k = clamp(Math.min(a.t * 4, (a.life - a.t) * 3), 0, 1), ally = me && a.team === me.team;
+    for (const [px, py, ph] of [[a.x, a.y, 0], [a.x2, a.y2, 1]]) { const x = px * iT, z = py * iT;
+      R3.ga.circle(px, py, a.r * k, a.col, 0.3 * k, { grad: 0.6 }); R3.ga.circle(px, py, a.r + 4, a.col, 0.85 * k, { w: 3, dash: 8, off: (ph ? -t : t) * 2 });
+      const N = R3.q > 0 ? 18 : 10; for (let i = 0; i < N; i++) { const q = i / N * TAU + t * (ph ? -3 : 3); R3.sa.add(x + Math.cos(q) * 0.72 * k, 1.05 + Math.sin(q) * 0.95 * k, z, 0.42, 0.42, 0, i & 1 ? a.col : a.c1, 2, k, 0); }
+      R3.sa.add(x, 1.05, z, 1.7 * k, 2.3 * k, 0, a.col, 1.3, 0.6 * k, 0); R3.sa.add(x, 1.05, z, 0.8 * k, 1.2 * k, t * 2, '#ffffff', 1.7, 0.75 * k, 0); R3.sa.add(x, 1.05, z, 1.1 * k, 1.5 * k, -t * 3, a.c1, 1.5, 0.5 * k, 3); }
+    if (ally) { const L = Math.hypot(a.x2 - a.x, a.y2 - a.y), n = Math.floor(L / 44), off = (t * 1.5) % 1; for (let i = 1; i < n; i++) { const f = (i + off) / n; R3.ga.circle(a.x + (a.x2 - a.x) * f, a.y + (a.y2 - a.y) * f, 5, a.col, 0.45 * k, {}); } } }
+};
 // team pings: a pulsing ground target, a light pillar and a hovering diamond in the ping's colour
 R3.pings = function () {
   if (!G.pings || !G.pings.length || !G.me) return; const t = G.t, iT = 1 / T;
@@ -1247,7 +1257,7 @@ function sigilDraw(A, s, t) {
     case 'decoy': A.circle(x - 26, y, R * 0.6, c, al, o(['w', 'dash'], [3, 10])); A.circle(x + 26, y, R * 0.6, w, al, o(['w', 'dash'], [3, 10])); break;
     case 'buff': rays(x, y, 8, R * 0.4, R * 1.3, spin * 0.25, 5, c, al); A.circle(x, y, R * 1.3, w, al * 0.8, o(['w'], [3])); break;
     case 'stun': A.circle(x, y, R * 2.3, c, al * 0.28, o(['grad', 'arc'], [0.6, [s.a, 0.55]])); A.circle(x, y, R * 2.3, '#fffbe0', al, o(['w', 'arc'], [4, [s.a, 0.55]])); for (let i = -1; i <= 1; i++) { const q = s.a + i * 0.3; A.line(x + Math.cos(q) * R * 0.6, y + Math.sin(q) * R * 0.6, x + Math.cos(q) * R * 2.1, y + Math.sin(q) * R * 2.1, 3, w, al * 0.7); } break;
-    case 'blink': A.circle(x, y, R * 0.8, c, al, o(['w', 'dash'], [3, 8])); A.circle(s.tx, s.ty, R * 0.9, w, al, o(['w', 'glow'], [5, 10])); A.line(x, y, s.tx, s.ty, 3, '#ffffff', al * 0.5, o(['dash'], [18])); break;
+    case 'blink': case 'rift': A.circle(x, y, R * 0.8, c, al, o(['w', 'dash'], [3, 8])); A.circle(s.tx, s.ty, R * 0.9, w, al, o(['w', 'glow'], [5, 10])); A.line(x, y, s.tx, s.ty, 3, '#ffffff', al * 0.5, o(['dash'], [18])); break;
     case 'drones': for (let i = 0; i < 6; i++) { const q = spin * 2 + i / 6 * TAU; A.circle(x + Math.cos(q) * R, y + Math.sin(q) * R, 10, i % 2 ? c : w, al, NOO); } A.circle(x, y, R, c, al * 0.6, o(['w', 'dash'], [2, 6])); break;
     case 'cloak': A.circle(x, y, R * (1 + f * 0.6), c, al * 0.7, o(['w', 'dash', 'off'], [2, 5, spin])); A.circle(x, y, R * (0.6 + f * 0.6), w, al * 0.5, o(['w', 'dash'], [2, 5])); break;
     case 'wall': { const X = s.tx, Y = s.ty, px = -sa, py = ca, L = 120 * e2; A.line(X - px * L, Y - py * L, X + px * L, Y + py * L, 16, c, al * 0.4); A.line(X - px * L, Y - py * L, X + px * L, Y + py * L, 4, '#ffffff', al); break; }
@@ -1341,9 +1351,9 @@ R3.aim3 = function (dt) {
   let ang = INP.aimAng; if (INP.touchOn) { const c = R3.aimS != null ? R3.aimS : ang; R3.aimS = c + Math.atan2(Math.sin(ang - c), Math.cos(ang - c)) * (1 - Math.exp(-dt * 28)); ang = R3.aimS; } else R3.aimS = ang;
   const al = (INP.aimMode ? 0.34 : 0.16) * R3.aimF, col = sup ? '#ffd23a' : '#ffffff', k = sup ? me.def.sup.k : me.def.atk.k, rng = sup ? supRange(me) : atkRange(me);
   const dist = INP.aimDist != null ? clamp(INP.aimDist, T, rng) : rng, x = me.x, y = me.y, ca = Math.cos(ang), sa = Math.sin(ang), t = G.t;
-  const lobLike = ['lob', 'mine', 'leap', 'heal', 'blackhole', 'freeze', 'orbital', 'storm', 'blink'].includes(k);
+  const lobLike = ['lob', 'mine', 'leap', 'heal', 'blackhole', 'freeze', 'orbital', 'storm', 'blink', 'rift'].includes(k);
   if (lobLike) {
-    const area = { lob: me.def.atk.aoe, mine: 80, leap: 120, heal: 150, blackhole: 160, freeze: 150, orbital: 150, storm: 160, blink: 100 }[k] || 80, tx = x + ca * dist, ty = y + sa * dist;
+    const area = { lob: me.def.atk.aoe, mine: 80, leap: 120, heal: 150, blackhole: 160, freeze: 150, orbital: 150, storm: 160, blink: 100, rift: 115 }[k] || 80, tx = x + ca * dist, ty = y + sa * dist;
     A.circle(tx, ty, area, col, al * 0.9, { grad: 0.65 }); A.circle(tx, ty, area, col, Math.min(1, al * 2.8), { w: 3 }); A.circle(tx, ty, area * 0.55, col, al * 1.4, { w: 2, dash: 8, off: t * 0.4 }); A.circle(tx, ty, 5, col, Math.min(1, al * 3));
     const n = 12, L = dist / T; for (let i = 1; i < n; i++) { const f = i / n, px = x / T + ca * L * f, pz = y / T + sa * L * f, py = 0.3 + Math.sin(f * Math.PI) * Math.min(2.6, 0.6 + L * 0.22); R3.sa.add(px, py, pz, 0.2, 0.2, 0, col, 1.2, al * 2.2, 0); }
     return;
@@ -1434,7 +1444,7 @@ R3.frame = function (g, dt) {
   if (P3.pads) for (const q of P3.pads) { const b = Math.max(0, 1 - (G.t - (q.pd.hitT || -9)) * 3); q.ring.scale.setScalar(0.62 + Math.sin(G.t * 4 + q.pd.x) * 0.03 + b * 0.25); q.ring.position.y = 0.11 + b * 0.25; q.core.position.y = 0.11 + b * 0.12; }
   if (P3.storm && G.ring) { const r = G.ring.r / T; P3.storm.scale.set(r, 7, r); P3.storm.position.set(G.ring.x / T, 3.5, G.ring.y / T); }
   R3.bi = 0;
-  R3.syncEnts(dt); R3.syncPicks(); R3.syncProjs(); R3.syncParts(); R3.lasers(); R3.cache(); R3.pings();
+  R3.syncEnts(dt); R3.syncPicks(); R3.syncProjs(); R3.syncParts(); R3.lasers(); R3.cache(); R3.pings(); R3.rifts();
   for (let i = R3.bi; i < R3.beams.length; i++) R3.beams[i].visible = false;
   if (R3.grass && R3.grassP) { let n = 0; for (const e of G.ents) { if (n >= 8) break; if (e.type !== 'b' || !e.alive || (e.z || 0) > 30 || Math.abs(e.x / T - tx) > 14 || Math.abs(e.y / T - tz) > 11) continue; if (me && e.team !== me.team && !visibleTo(e, me.team)) continue; R3.grassP[n++].set(e.x / T, e.y / T, 0, 1); } for (; n < 8; n++) R3.grassP[n].set(0, 0, 0, 0); }
   if (R3.shafts) for (const b of R3.shafts) { b.x += b.v * dt; if (b.x > m.W + 4) b.x = -4; b.m.position.set(b.x, 6, b.z); b.m.material.opacity = (0.11 + Math.sin(G.t * 0.5 + b.ph) * 0.05) * (1 + (R3.beatV || 0) * 0.5); b.m.visible = R3.q > 0; }

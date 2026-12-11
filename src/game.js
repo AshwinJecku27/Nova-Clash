@@ -475,7 +475,7 @@ function chainZap(p, from) {
 }
 
 // ---------- supers ----------
-function supRange(e) { const k = e.def.sup.k; return T * ({ leap: 6, blink: 6, orbital: 8.5, blackhole: 7, heal: 6, freeze: 7, storm: 7, missile: 10, laser: 11, wall: 4, turret: 2, decoy: 2 }[k] || atkRange(e) / T * 1.1); }
+function supRange(e) { const k = e.def.sup.k; return T * ({ leap: 6, blink: 6, orbital: 8.5, blackhole: 7, heal: 6, freeze: 7, storm: 7, missile: 10, laser: 11, wall: 4, turret: 2, decoy: 2, rift: 6.5 }[k] || atkRange(e) / T * 1.1); }
 function doSuper(e, ang, dist, seed) {
   if (!e.alive || e.sup < 1 || e.st.stun > 0) return false;
   e.sup = 0; e.revealT = 1.5; e.regenT = 0;
@@ -538,6 +538,13 @@ function castSuper(e, ang, dist, seed, od) {
       else if (X.line) { beam(e, ang, 10 * T, 700 * m, od ? 30 : 22, col, { life: 0.5, fx: { shock: od ? 1.9 : 1.5 } }); AU.play('beam', 1.4, e.local ? 0.8 : 0.3); }
       else cone(e, ang, 6 * T, 0.9, 800 * m, col, { stun: od ? 1.6 : 1.2, kb: 200 });
       break;
+    case 'rift': { // TESSERACT GATE: a linked portal pair, the caster steps through with a blast, allies may follow
+      const ox = e.x, oy = e.y; let bx = e.x, by = e.y; for (let f = 1; f > 0.1; f -= 0.08) { const x = e.x + Math.cos(ang) * d * f, y = e.y + Math.sin(ang) * d * f; if (!solidAt(x, y) && !solidAt(x + 18, y) && !solidAt(x - 18, y) && !solidAt(x, y + 18) && !solidAt(x, y - 18)) { bx = x; by = y; break; } }
+      if (Math.hypot(bx - ox, by - oy) < T) break;
+      flash(ox, oy - 24, col, 90); burst(ox, oy - 24, col, 18, 320, 0.45); e.x = bx; e.y = by; e.riftT = G.t + 1.2; flash(bx, by - 24, '#ffffff', 110);
+      aoe(bx, by, od ? 140 : 115, 900 * m, e, e.team, col, { kb: 280 }); ring(bx, by, col, 150, 0.45, 9); ring(bx, by, c1, 110, 0.35, 6);
+      G.areas.push({ k: 'rift', x: ox, y: oy, x2: bx, y2: by, r: 46, life: od ? 8 : 6, t: 0, team: e.team, owner: e, col, c1 }); break;
+    }
     case 'blink': { const ox = e.x, oy = e.y; let bx = tx, by = ty; let ok = false; for (let f = 1; f > 0.1; f -= 0.1) { bx = e.x + Math.cos(ang) * d * f; by = e.y + Math.sin(ang) * d * f; if (!solidAt(bx, by)) { ok = true; break; } } if (!ok) { bx = e.x; by = e.y; } flash(e.x, e.y - 24, col, 70); burst(e.x, e.y - 24, col, 16, 300, 0.4); e.x = bx; e.y = by; flash(e.x, e.y - 24, '#ffffff', 90); aoe(e.x, e.y, od ? 130 : 100, 1100 * m, e, e.team, col, { kb: 260 }); addP({ k: 'arc', x: e.x, y: e.y - 20, a: ang, arc: TAU, r: 110, life: 0.3, c: col });
       if (X.after) Q(0.25, () => { explosion(ox, oy, col, 90); aoe(ox, oy, 120, 800 * m, e, e.team, col, { kb: 240 }); AU.play('explode', 1.2, e.local ? 0.8 : 0.3); });
       if (X.shards) for (let i = 0; i < 8; i++) { const a = ang + i / 8 * TAU; addProj(Object.assign({}, base, { x: e.x, y: e.y - 24, vx: Math.cos(a) * 1000, vy: Math.sin(a) * 1000, r: 10, dmg: 380 * m, life: 0.45, kind: 'shot', vs: sigOf(e.def).v })); }
@@ -641,6 +648,13 @@ function updAreas(dt) {
     if (a.k === 'zapline') { for (const e of targetsOf(a.team)) if (e.type === 'b' && !a.hit.has(e) && dist2(e.x, e.y, a.x, a.y) < (a.r + e.r) ** 2) { a.hit.add(e); hurt(e, a.v * 3, a.owner, { stun: 0.45 }); addP({ k: 'zap', x: a.x, y: a.y - 70, x2: e.x, y2: e.y - 24, life: 0.2, c: a.col }); } if (Math.random() < 0.08) addP({ k: 'zap', x: a.x - 24, y: a.y - 20, x2: a.x + 24, y2: a.y, life: 0.12, c: a.col }); }
     if (a.k === 'storm' && tk) { aoe(a.x, a.y, a.r, a.v * 0.25, a.owner, a.team, a.col, { fx: a.slowE ? { slow: 0.35, slowT: 0.5 } : null }); for (let j = 0; j < 2; j++) { const an = Math.random() * TAU, rr2 = Math.random() * a.r; addP({ k: 'zap', x: a.x + Math.cos(an) * rr2, y: a.y + Math.sin(an) * rr2 - 160, x2: a.x + Math.cos(an) * rr2, y2: a.y + Math.sin(an) * rr2, life: 0.15, c: a.col }); } }
     if (a.k === 'freeze') { for (const e of targetsOf(a.team)) if (e.type === 'b' && dist2(e.x, e.y, a.x, a.y) < a.r * a.r) { e.st.slow = Math.max(e.st.slow || 0, 0.3); e.st.slowV = 0.5; } if (tk) aoe(a.x, a.y, a.r, a.v * 0.25, a.owner, a.team, a.col); if (a.zap && tk && Math.random() < 0.7) { const vs = targetsOf(a.team).filter(e => e.type === 'b' && dist2(e.x, e.y, a.x, a.y) < a.r * a.r); if (vs.length) { const v = vs[(Math.random() * vs.length) | 0]; addP({ k: 'zap', x: a.x, y: a.y - 40, x2: v.x, y2: v.y - 24, life: 0.2, c: '#ffffff' }); hurt(v, a.v * 0.6, a.owner, { noCrit: 1 }); } } }
+    if (a.k === 'rift') { // allies (each machine moves the pilots it controls) warp from one mouth to the other
+      for (const e of G.ents) { if (e.type !== 'b' || !e.alive || !e.auth || e.team !== a.team || e.decoy || e.leap || (e.riftT || 0) > G.t) continue;
+        for (const [sx, sy, dx, dy] of [[a.x, a.y, a.x2, a.y2], [a.x2, a.y2, a.x, a.y]]) if (dist2(e.x, e.y, sx, sy) < a.r * a.r) {
+          flash(e.x, e.y - 24, a.col, 70); burst(e.x, e.y - 24, a.col, 12, 260, 0.35); e.x = dx; e.y = dy; e.riftT = G.t + 1.2; flash(dx, dy - 24, '#ffffff', 80); ring(dx, dy, a.col, 90, 0.35, 6);
+          AU.play('whoosh', 1.3, e.local ? 0.9 : 0.35 * soundFalloff(e)); if (e.local) { G.shake = Math.max(G.shake || 0, 4); if (typeof CAM !== 'undefined') { CAM.x = dx; CAM.y = dy - 30; } } break; } }
+      if (Math.random() < 0.5) for (const [px, py] of [[a.x, a.y], [a.x2, a.y2]]) { const an = Math.random() * TAU; addP({ k: 'dot', x: px + Math.cos(an) * a.r, y: py + Math.sin(an) * a.r * 0.6, vx: -Math.cos(an) * 60, vy: -Math.sin(an) * 40 - 30, life: 0.5, c: Math.random() < 0.5 ? a.col : a.c1, s: 7 }); }
+      if (a.t >= a.life) for (const [px, py] of [[a.x, a.y], [a.x2, a.y2]]) { burst(px, py, a.col, 14, 220, 0.4); ring(px, py, a.col, 70, 0.35, 5); } }
     if (a.k === 'hole') {
       for (const e of targetsOf(a.team)) { if (e.type !== 'b') continue; const d = Math.hypot(a.x - e.x, a.y - e.y); if (d < a.r * 1.5 && d > 10 && e.auth) { e.x += (a.x - e.x) / d * 260 * dt; e.y += (a.y - e.y) / d * 260 * dt; collideEnt(e); } }
       if (tk) aoe(a.x, a.y, a.r, 120, a.owner, a.team, a.col);

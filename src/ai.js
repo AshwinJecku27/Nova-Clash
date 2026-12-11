@@ -291,7 +291,7 @@ function botSuper(e, ai, t, aim) {
     case 'barrage': case 'stun': go = d < atkRange(e) * 0.85 && los(e.x, e.y, t.x, t.y); break;
     case 'laser': case 'missile': case 'drones': go = d < rng * 0.85; break;
     case 'dash': go = d < 4 * T && (t.hp < t.maxHp * 0.6 || e.def.role === 'Assassin'); break;
-    case 'leap': case 'blink': go = d < rng * 0.95 && (t.hp < t.maxHp * 0.55 || near === 0 || e.def.role === 'Tank'); break;
+    case 'leap': case 'blink': case 'rift': go = d < rng * 0.95 && (t.hp < t.maxHp * 0.55 || near === 0 || e.def.role === 'Tank'); break;
     case 'orbital': case 'blackhole': case 'storm': case 'freeze': go = d < rng; break;
     case 'heal': { const hurtAlly = G.ents.find(o => o.alive && o.type === 'b' && o.team === e.team && o.hp < o.maxHp * 0.6 && Math.hypot(o.x - e.x, o.y - e.y) < rng); if (hurtAlly) { go = true; a = Math.atan2(hurtAlly.y - e.y, hurtAlly.x - e.x); dist = Math.hypot(hurtAlly.y - e.y, hurtAlly.x - e.x); } break; }
     case 'buff': case 'bubble': case 'turret': case 'decoy': case 'wall': go = d < atkRange(e) * 1.1; break;

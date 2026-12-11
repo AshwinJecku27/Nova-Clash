@@ -53,12 +53,13 @@ const SUP = {
   storm:    'Summons a static storm that shreds anyone inside.',
   rewind:   'Rewinds 3 seconds of time, restoring health, then pulses.',
   bubble:   'Wraps nearby allies in an absorbing shield bubble.',
+  rift:     'Tears open a pair of linked portals and steps through with a blast. Allies can warp through for 6 s.',
 };
 const SUP_NAME = {
   barrage: 'Supernova Burst', dash: 'Overvolt Dash', leap: 'Meteor Drop', heal: 'Halo Field', turret: 'Sentry Pylon',
   laser: 'Railspike', blackhole: 'Singularity', shield: 'Hardlight Plating', decoy: 'Mirror Echo', buff: 'Overcharge',
   stun: 'Pulse Shock', blink: 'Phase Step', missile: 'Warhead', drones: 'Swarm', cloak: 'Ghost Protocol', wall: 'Bulwark',
-  freeze: 'Cryo Field', nova: 'Corona', orbital: 'Sunfall', storm: 'Ion Storm', rewind: 'Chrono Loop', bubble: 'Aegis Bubble'
+  freeze: 'Cryo Field', nova: 'Corona', orbital: 'Sunfall', storm: 'Ion Storm', rewind: 'Chrono Loop', bubble: 'Aegis Bubble', rift: 'Tesseract Gate'
 };
 const TECH = {
   heal:    { n: 'Nanopatch', d: 'Instantly restores 30% health.' },
@@ -174,6 +175,7 @@ const BRAWLERS = [
   B('glimmer','GLIMMER',6,4,'Controller',3300,1.02,'#ff9de0','#30f0ff','orb','twin','wings','orb',{k:'homing',n:3,dmg:420},{k:'rewind'},['blink','emp'],['quick','slow'],'A comet spirit that has been playing tag across centuries.'),
   B('zero','ZERO',6,4,'Assassin',3100,1.14,'#4a4a8a','#ff3df2','slim','mono','scarf','blade',{k:'cone',dmg:1200,rng:2.5},{k:'cloak'},['blink','haste'],['crit','swift'],'The quietest pilot in the galaxy. Statistically, the deadliest.'),
   B('orrery','ORRERY',6,4,'Artillery',3400,0.98,'#ffd23a','#c04dff','orb','crown','shards','launcher',{k:'lob',dmg:900,aoe:120},{k:'orbital'},['surge','mine'],['range','burn'],'A clockwork planetarium that calculates exactly where you will stand.'),
+  B('tesser','TESSER',4,3,'Controller',3500,1.06,'#2affc8','#b44dff','crystal','visor','shards','orb',{k:'ricochet',dmg:640},{k:'rift'},['blink','haste'],['swift','quick'],'Lives in four dimensions and keeps forgetting which one the fight is in. Opens doors nobody else can see.'),
 ];
 BRAWLERS.forEach((b, i) => { b.idx = i; b.sup.dmg = b.sup.dmg || 0; });
 const BY_ID = Object.fromEntries(BRAWLERS.map(b => [b.id, b]));

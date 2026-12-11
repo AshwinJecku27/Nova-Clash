@@ -370,8 +370,8 @@ function drawAim(g) {
   const dist = INP.aimDist != null ? clamp(INP.aimDist, T, rng) : rng;
   g.save(); g.translate(me.x, me.y); g.globalCompositeOperation = 'lighter';
   g.fillStyle = hexA(col, alpha); g.strokeStyle = hexA(col, alpha * 2);
-  const lobLike = ['lob', 'mine', 'leap', 'heal', 'blackhole', 'freeze', 'orbital', 'storm', 'blink'].includes(k);
-  const area = { lob: me.def.atk.aoe, mine: 80, leap: 120, heal: 150, blackhole: 160, freeze: 150, orbital: 150, storm: 160, blink: 100 }[k];
+  const lobLike = ['lob', 'mine', 'leap', 'heal', 'blackhole', 'freeze', 'orbital', 'storm', 'blink', 'rift'].includes(k);
+  const area = { lob: me.def.atk.aoe, mine: 80, leap: 120, heal: 150, blackhole: 160, freeze: 150, orbital: 150, storm: 160, blink: 100, rift: 115 }[k];
   if (lobLike) {
     const tx = Math.cos(a) * dist, ty = Math.sin(a) * dist;
     g.setLineDash([10, 10]); g.lineWidth = 3; g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(tx / 2, ty / 2 - 120, tx, ty); g.stroke(); g.setLineDash([]);
