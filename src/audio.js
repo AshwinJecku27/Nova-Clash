@@ -161,7 +161,6 @@ const AU = {
       case 'crack': this.noise({ f: 3000, f2: 500, t: 0.4, v: 0.3, rev: 1 }); this.tone({ f: 150, f2: 50, t: 0.4, v: 0.4 }); break;
       case 'reveal': [0, 4, 7, 12, 16].forEach((s, i) => this.tone({ f: 440 * Math.pow(2, (s + (p - 1) * 2) / 12), t: 0.6, type: 'triangle', v: 0.11, delay: i * 0.06, rev: 1 })); this.noise({ f: 6000, t: 1, v: 0.08, rev: 1 }); break;
       case 'upgrade': [0, 7, 12, 19].forEach((s, i) => this.tone({ f: 523 * Math.pow(2, s / 12), t: 0.35, type: 'square', v: 0.07, delay: i * 0.07, filt: 'lowpass', ff: 3000, rev: 1 })); break;
-      case 'step': break;
       case 'crate': this.noise({ f: 900, f2: 200, t: 0.3, v: 0.3, rev: 1 }); this.tone({ f: 300, f2: 80, t: 0.2, type: 'square', v: 0.1 }); break;
       case 'alarm': for (let i = 0; i < 3; i++) { this.tone({ f: 740, f2: 990, t: 0.16, type: 'square', v: 0.06, delay: i * 0.2, filt: 'lowpass', ff: 2600, rev: 1 }); } this.tone({ f: 2400, f2: 300, t: 1.2, type: 'sine', v: 0.05, delay: 0.6, rev: 1 }); break;
       case 'meteor': if (!this.can('met', 60)) return; this.noise({ f: 900, f2: 60, t: 0.9, v: 0.55 * vol, filt: 'lowpass', q: 0.8, rev: 1 }); this.tone({ f: 90, f2: 28, t: 0.7, v: 0.6 * vol }); this.noise({ f: 5000, f2: 1500, t: 0.18, v: 0.2 * vol, q: 1.5 }); if (vol > 0.5) this.duckIt(0.45, 0.5); break;
@@ -173,7 +172,11 @@ const AU = {
       case 'emote': { const n = [0, 4, 7, 9, 12, 16][p | 0] || 0; this.tone({ f: 523 * Math.pow(2, n / 12), f2: 523 * Math.pow(2, (n + 5) / 12), t: 0.18, type: 'triangle', v: 0.09 * vol, rev: 1 }); this.tone({ f: 1046 * Math.pow(2, n / 12), t: 0.12, type: 'sine', v: 0.05 * vol, delay: 0.09, rev: 1 }); break; }
       case 'whoosh': if (!this.can('wh', 90)) return; this.noise({ f: 400, f2: 2600, t: 0.22, v: 0.08, q: 1.2 }); break;
       case 'heart': this.tone({ f: 70, f2: 45, t: 0.14, type: 'sine', v: 0.35 }); this.tone({ f: 65, f2: 40, t: 0.16, type: 'sine', v: 0.28, delay: 0.17 }); break;
-      case 'step': if (!this.can('st', 120)) return; this.noise({ f: R(260, 420) * p, f2: 120, t: 0.07, v: 0.05 * vol, filt: 'lowpass', q: 0.7 }); break;
+      case 'step': { if (!this.can('st', 120)) return; const sf = this.surf || 0; // the arena floor decides the footstep
+        if (sf === 1) { this.noise({ f: R(1800, 2600) * p, f2: 900, t: 0.09, v: 0.05 * vol, q: 2.5 }); this.noise({ f: R(3000, 4200), t: 0.05, v: 0.025 * vol, q: 3, delay: 0.025 }); } // snow crunch
+        else if (sf === 2) { this.noise({ f: R(2600, 3400) * p, f2: 1500, t: 0.12, v: 0.03 * vol, q: 0.8 }); this.noise({ f: 300, f2: 120, t: 0.06, v: 0.035 * vol, filt: 'lowpass' }); } // sand
+        else if (sf === 3) { this.tone({ f: R(170, 220) * p, f2: 130, t: 0.08, type: 'triangle', v: 0.05 * vol }); this.noise({ f: R(2200, 2800), t: 0.04, v: 0.03 * vol, q: 6 }); } // metal deck
+        else this.noise({ f: R(260, 420) * p, f2: 120, t: 0.07, v: 0.06 * vol, filt: 'lowpass', q: 0.7 }); break; }
       case 'rustle': if (!this.can('ru', 180)) return; this.noise({ f: R(2500, 4000), f2: 1200, t: 0.28, v: 0.07 * vol, q: 0.9 }); break;
       case 'tick': this.tone({ f: 1320 * p, t: 0.06, type: 'square', v: 0.06, filt: 'lowpass', ff: 3200 }); this.tone({ f: 660 * p, t: 0.12, type: 'triangle', v: 0.06 }); break;
       case 'crit': if (!this.can('cr', 60)) return; this.tone({ f: 1760, f2: 2640, t: 0.09, type: 'square', v: 0.06, filt: 'lowpass', ff: 5000 }); this.tone({ f: 3520, t: 0.12, v: 0.05, delay: 0.04, rev: 1 }); break;
@@ -186,6 +189,7 @@ const AU = {
   },
   // ---------- ambience: a quiet procedural bed per biome (wind, embers, night insects, forge hum) ----------
   ambient(mode) {
+    this.surf = { uplink: 1, orbit: 2, raid: 3 }[mode] || 0;
     if (!this.on) return; const c = this.ctx;
     if (this.amb) { const A = this.amb; A.g.gain.setTargetAtTime(0.0001, c.currentTime, 0.3); setTimeout(() => { for (const n of A.nodes) try { n.stop ? n.stop() : 0; n.disconnect(); } catch (e) { } }, 1500); this.amb = null; }
     if (!mode) return;
