@@ -9474,7 +9474,7 @@ R3.buildWorld = function () {
   // jump pads: dark plate, glowing rim, bright core
   R3.props.pads = (m.pads || []).map(pd => { const p = new TH3.Group(); p.position.set(pd.x / T, 0, pd.y / T); part(p, G3.cyl, mToon('#2a2050'), 0.82, 0.1, 0.82, 0, 0.05, 0); const ring = part(p, G3.tor, mNeon('#7dffef', 1.3), 0.62, 0.62, 0.62, 0, 0.11, 0, false); ring.rotation.x = Math.PI / 2; const core = part(p, G3.cyl, mNeon('#3ab8b0', 0.55), 0.44, 0.04, 0.44, 0, 0.11, 0, false); W.add(p); return { ring, core, pd }; });
   // pickups pool + light tint per biome
-  R3.picks = new Map(); R3.ocM = null; R3.dcK = 0; R3.dcT = 0; R3.dcE = null; R3.dcX = null; if (ocOn()) R3.mkCache().visible = false; if (R3.beams && !R3.beams.length && R3._up) { R3.beam(0, 0, 0, 0, 1, 0, 0.1, '#ffffff', 1); R3.bi = 0; R3.beams[0].visible = false; } R3.hemi.color = new TH3.Color(mixHex('#dfe8ff', th.a, 0.15)); R3.hemi.groundColor = new TH3.Color(mixHex(th.dirt[1], '#2a1a5a', 0.4));
+  R3.picks = new Map(); R3.ocM = null; R3.dcK = 0; R3.dcT = 0; R3.dcE = null; R3.dcX = null; R3.stT = null; R3.stK = null; if (ocOn()) R3.mkCache().visible = false; if (R3.beams && !R3.beams.length && R3._up) { R3.beam(0, 0, 0, 0, 1, 0, 0.1, '#ffffff', 1); R3.bi = 0; R3.beams[0].visible = false; } R3.hemi.color = new TH3.Color(mixHex('#dfe8ff', th.a, 0.15)); R3.hemi.groundColor = new TH3.Color(mixHex(th.dirt[1], '#2a1a5a', 0.4));
   if (R3.lb) { R3.key.color.copy(R3.lb.k); R3.fill.intensity = R3.lb.fi; } R3.lb = null; R3.lbOn = false; R3.fill.color = new TH3.Color(th.neon); G.mapDirty = false;
   // time of day: some matches play at golden hour or under a neon night instead of the usual bright noon
   { const td = [null, { k: '#ffb07a', ki: 1.05, h: '#ffc2a8', hi: 0.5, f: '#ff5f8a', fi: 0.75, r: '#ffa8e0' }, { k: '#9ab0ff', ki: 0.62, h: '#6f82ff', hi: 0.34, f: null, fi: 1.0, r: '#30f0ff' }][G.tod || 0];
@@ -9770,6 +9770,24 @@ R3.pings = function () {
     R3.beam(x, 0, z, x, 3.2 * pop, z, 0.05, col, 0.55 * a); const hy = 2.1 + Math.sin(t * 4) * 0.12;
     R3.sa.add(x, hy, z, 0.75 * pop, 0.75 * pop, Math.PI / 4, col, 2, a, 2); R3.sa.add(x, hy, z, 1.6 * pop, 1.6 * pop, 0, col, 1, 0.35 * a, 0); }
 };
+// NEON NIGHT storm: now and then a lightning bolt forks down somewhere in the arena, lights it up and rolls thunder (cosmetic only)
+R3.storm = function (dt) {
+  if (G.tod !== 2 || !G.on || G.cd > 0 || G.over || !R3.ok) { R3.stK = null; return; } const o = SAVE.d && SAVE.d.gfx; if (o && o.wx === 0) return;
+  R3.stT = (R3.stT == null ? 7 : R3.stT) - dt;
+  if (R3.stT <= 0) { const m = G.map, me = G.me; R3.stT = 9 + Math.random() * 11; let x = 0, y = 0;
+    for (let i = 0; i < 8; i++) { const a = Math.random() * TAU, r = (3.5 + Math.random() * 4.5) * T; x = clamp(CAM.x + Math.cos(a) * r, 1.5 * T, (m.W - 1.5) * T); y = clamp(CAM.y + Math.sin(a) * r * 0.7, 1.5 * T, (m.H - 1.5) * T); if (!me || Math.hypot(x - me.x, y - me.y) > 3 * T) break; }
+    const pts = [], n = 7; for (let i = 0; i <= n; i++) { const f = i / n, j = i === 0 || i === n ? 0 : 0.9 * (1 - f * 0.5); pts.push([x / T + (Math.random() - 0.5) * j * 2, 16 * (1 - f), y / T + (Math.random() - 0.5) * j * 2]); }
+    const fk = i0 => { const a = pts[i0], q = [a]; for (let i = 1; i <= 3; i++) q.push([a[0] + (Math.random() - 0.5) * 1.6 * i, a[1] - i * 1.3, a[2] + (Math.random() - 0.5) * 1.6 * i]); return q; };
+    R3.stK = { x, y, t: 0, pts, fork: fk(3 + (Math.random() * 2 | 0)) }; const mid = G.mid, dd = me ? Math.hypot(x - me.x, y - me.y) / T : 8;
+    AU.play('explode', 2.2, 0.18); setTimeout(() => { if (G.mid === mid && G.on) AU.play('explode', 0.7, clamp(0.55 - dd * 0.02, 0.2, 0.5)); }, 250 + dd * 45);
+    if (R3.scar) R3.scar(x, y, 34, 'ko', '#9fd0ff'); }
+  const k = R3.stK; if (!k) return; k.t += dt; if (k.t > 0.55) { R3.stK = null; return; }
+  const fl = k.t < 0.07 ? 1 : k.t > 0.12 && k.t < 0.19 ? 0.85 : k.t > 0.26 && k.t < 0.3 ? 0.5 : 0.12 * (1 - k.t / 0.55);
+  const seg = (P, w) => { for (let i = 0; i < P.length - 1; i++) { const a = P[i], b = P[i + 1]; R3.beam(a[0], a[1], a[2], b[0], b[1], b[2], w * 2.6, '#6fb0ff', 0.5 * fl); R3.beam(a[0], a[1], a[2], b[0], b[1], b[2], w, '#ffffff', fl); } };
+  seg(k.pts, 0.07); seg(k.fork, 0.045);
+  R3.ga.circle(k.x, k.y, 60 + k.t * 120, '#bfe0ff', 0.5 * fl, { grad: 0.5 }); R3.sa.add(k.x / T, 0.4, k.y / T, 3.2, 3.2, 0, '#bfe0ff', 1.4, 0.6 * fl, 0);
+  if (fl > 0.4) { R3.flash(k.x, k.y, '#cfe4ff', 260, 1.6 * fl); if (R3.out) R3.out.uniforms.uPunch.value = Math.max(R3.out.uniforms.uPunch.value, 0.28 * fl); }
+};
 // death cam target: a crimson lock-on ring and chevrons over the pilot who took you down
 R3.dcMark = function () {
   const e = R3.dcE, k = R3.dcK || 0; if (!e || k < 0.05 || !e.alive) return; const t = G.t, a = Math.min(1, k * 1.4), col = '#ff3d6e';
@@ -10056,7 +10074,7 @@ R3.frame = function (g, dt) {
   if (P3.pads) for (const q of P3.pads) { const b = Math.max(0, 1 - (G.t - (q.pd.hitT || -9)) * 3); q.ring.scale.setScalar(0.62 + Math.sin(G.t * 4 + q.pd.x) * 0.03 + b * 0.25); q.ring.position.y = 0.11 + b * 0.25; q.core.position.y = 0.11 + b * 0.12; }
   if (P3.storm && G.ring) { const r = G.ring.r / T; P3.storm.scale.set(r, 7, r); P3.storm.position.set(G.ring.x / T, 3.5, G.ring.y / T); }
   R3.bi = 0;
-  R3.syncEnts(dt); R3.syncPicks(); R3.syncProjs(); R3.syncParts(); R3.lasers(); R3.cache(); R3.pings(); R3.rifts(); R3.dcMark();
+  R3.syncEnts(dt); R3.syncPicks(); R3.syncProjs(); R3.syncParts(); R3.lasers(); R3.cache(); R3.pings(); R3.rifts(); R3.dcMark(); R3.storm(dt);
   for (let i = R3.bi; i < R3.beams.length; i++) R3.beams[i].visible = false;
   if (R3.grass && R3.grassP) { let n = 0; for (const e of G.ents) { if (n >= 8) break; if (e.type !== 'b' || !e.alive || (e.z || 0) > 30 || Math.abs(e.x / T - tx) > 14 || Math.abs(e.y / T - tz) > 11) continue; if (me && e.team !== me.team && !visibleTo(e, me.team)) continue; R3.grassP[n++].set(e.x / T, e.y / T, 0, 1); } for (; n < 8; n++) R3.grassP[n].set(0, 0, 0, 0); }
   if (R3.grass && R3.grassB) { const L = R3.gbL; for (let i = L.length - 1; i >= 0; i--) { const b = L[i]; b.t += dt; if (b.t >= b.life) L.splice(i, 1); }
