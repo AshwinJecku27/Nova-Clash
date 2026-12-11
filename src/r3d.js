@@ -534,6 +534,21 @@ R3.grade = function (dt) {
 };
 // a screen-space shockwave from world point (x, y): strength s (~0.3 small blast .. 1 super), radius r1 in screen heights
 R3.waves = [];
+// paint a lasting mark on the battle-scar layer: 'blast' scorch, 'rubble' from a shattered wall, 'ko' small burn
+R3.scar = function (x, y, r, kind, col) {
+  const g = R3.scarG; if (!g || !G.on) return; const k = R3.scarK, X = x * k, Y = y * k, Rr = Math.max(2, r * k);
+  if (kind === 'rubble') {
+    const gr = g.createRadialGradient(X, Y, 0, X, Y, Rr); gr.addColorStop(0, 'rgba(40,24,52,0.62)'); gr.addColorStop(1, 'rgba(40,24,52,0)'); g.fillStyle = gr; g.beginPath(); g.arc(X, Y, Rr, 0, TAU); g.fill();
+    const cs = Array.isArray(col) ? col : [col || '#a48ad8']; for (let i = 0; i < 16; i++) { const a = Math.random() * TAU, d = Math.random() * Rr * 0.8, s = 0.6 + Math.random() * 1.6; g.fillStyle = hexA(cs[i % cs.length], 0.85); g.beginPath(); g.ellipse(X + Math.cos(a) * d, Y + Math.sin(a) * d, s * 1.3, s, a, 0, TAU); g.fill(); }
+  } else {
+    const dark = kind === 'ko' ? 0.55 : 0.78, gr = g.createRadialGradient(X, Y, 0, X, Y, Rr); gr.addColorStop(0, `rgba(18,6,30,${dark})`); gr.addColorStop(0.5, `rgba(26,10,34,${dark * 0.75})`); gr.addColorStop(1, 'rgba(18,6,30,0)');
+    g.fillStyle = gr; g.beginPath(); g.arc(X, Y, Rr, 0, TAU); g.fill();
+    g.strokeStyle = 'rgba(14,4,24,0.5)'; g.lineWidth = 1; g.beginPath(); const n = kind === 'ko' ? 5 : 10;
+    for (let i = 0; i < n; i++) { const a = Math.random() * TAU, a0 = Rr * (0.35 + Math.random() * 0.2), a1 = Rr * (0.9 + Math.random() * 0.6); g.moveTo(X + Math.cos(a) * a0, Y + Math.sin(a) * a0); g.lineTo(X + Math.cos(a) * a1, Y + Math.sin(a) * a1); } g.stroke();
+    if (col) { g.fillStyle = hexA(col, 0.55); for (let i = 0; i < 6; i++) { const a = Math.random() * TAU, d = Math.random() * Rr * 0.7; g.fillRect(X + Math.cos(a) * d, Y + Math.sin(a) * d, 1, 1); } }
+  }
+  R3.scarD = true;
+};
 R3.wave = function (x, y, s, r1, life) {
   if (!R3.ok || !R3.out || R3.q < 1 || !G.on || !(shakeK() > 0)) return; const p = R3.proj(x, 0.5, y); if (!p.ok) return;
   let k = 0; for (let i = 0; i < 4; i++) { const w = R3.waves[i]; if (!w || w.t >= w.life) { k = i; break; } if (w.s * (1 - w.t / w.life) < R3.waves[k].s * (1 - R3.waves[k].t / R3.waves[k].life)) k = i; }
@@ -792,6 +807,11 @@ R3.buildWorld = function () {
   const ftx = new TH3.CanvasTexture(fc); ftx.colorSpace = TH3.SRGBColorSpace; ftx.anisotropy = 8; const etx = new TH3.CanvasTexture(ec); etx.colorSpace = TH3.SRGBColorSpace;
   const floor = new TH3.Mesh(new TH3.PlaneGeometry(m.W, m.H).rotateX(-Math.PI / 2), mToon('#ffffff', { map: ftx, emissiveMap: etx, emissive: new TH3.Color('#ffffff'), emissiveIntensity: 1.2, alphaTest: 0.5 }));
   floor.position.set(m.W / 2, 0, m.H / 2); floor.receiveShadow = true; R3.floorMat = floor.material; W.add(floor);
+  // battle scars: a low-res transparent layer over the turf that keeps every scorch and rubble pile for the whole match
+  { const SP = 16, c = mkCanvas(m.W * SP, m.H * SP); R3.scarC = c; R3.scarG = c.getContext('2d'); R3.scarK = SP / T; R3.scarD = false;
+    R3.scarTx = new TH3.CanvasTexture(c); R3.scarTx.colorSpace = TH3.SRGBColorSpace;
+    const sm = new TH3.MeshBasicMaterial({ map: R3.scarTx, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    const sp = new TH3.Mesh(new TH3.PlaneGeometry(m.W, m.H).rotateX(-Math.PI / 2), sm); sp.position.set(m.W / 2, 0.004, m.H / 2); sp.renderOrder = 1; W.add(sp); }
   // the island underneath: earthy columns per tile, a grassy lip on the rim, rocks dangling below
   const cells = []; for (let i = 0; i < m.W * m.H; i++) if (m.t[i] !== 3) cells.push(i);
   const solid = (x, y) => x >= 0 && y >= 0 && x < m.W && y < m.H && m.t[y * m.W + x] !== 3;
@@ -1370,6 +1390,7 @@ R3.frame = function (g, dt) {
       R3.sa.add(x + ox, oy, z, 0.9 * k, 0.9 * k, u * 1.5, '#ffffff', 2.2, k, 11); R3.sa.add(x + ox, oy, z, 1.2 * k, 1.2 * k, 0, MG.th ? MG.th.crys : '#9ff', 1.2, k * 0.6, 0); } }
   R3.sa.flush(); R3.sn.flush();
   R3.decals(); R3.aim3(dt); R3.ga.flush(); R3.gn.flush();
+  if (R3.scarD && R3.scarTx && performance.now() - (R3.scarT || 0) > 250) { R3.scarD = false; R3.scarT = performance.now(); R3.scarTx.needsUpdate = true; }
   R3.grade(dt); for (const l of R3.pl) if (l.intensity > 0.01) l.intensity *= Math.exp(-dt * 9); else l.intensity = 0;
   const pg0 = PROF.on ? performance.now() : 0; R3.r.info.reset(); R3.comp.render(dt); if (PROF.on) { const pg1 = performance.now(); PROF.gpu += pg1 - pg0; PROF.scene += pg0 - PROF.t1; PROF.tg = pg1; PROF.calls = R3.r.info.render.calls; PROF.tris = R3.r.info.render.triangles; }
   // adaptive quality: step down if the device can't keep up

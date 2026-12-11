@@ -79,6 +79,7 @@ function tileAt(px, py) { const m = G.map, x = Math.floor(px / T), y = Math.floo
 function setTile(x, y, v) { const m = G.map; if (x < 0 || y < 0 || x >= m.W || y >= m.H) return; const was = m.t[y * m.W + x]; m.t[y * m.W + x] = v; G.mapDirty = true;
   if (v === 0 && (was === 1 || was === 4) && G.broken) G.broken.push(y * m.W + x);
   if (was === 1 && v === 0) { const px = x * T + T / 2, py = y * T + T / 2, th = MG.th || {}; // a wall gives way: rubble, dust and a thump
+    if (R3.scar) R3.scar(px, py, 44, 'rubble', [th.top || '#a6e872', th.front || '#a48ad8', th.side || '#6a55a8', '#ffffff']);
     if (R3.chunks) { R3.chunks(px, py, 0.7, [th.top || '#a6e872', th.front || '#a48ad8', th.side || '#6a55a8', (th.dirt && th.dirt[0]) || '#9a6e5c'], 16, 4.2, 0.34, 0); R3.chunks(px, py, 1.1, [th.top || '#a6e872', '#ffffff'], 5, 3, 0.18, 1); }
     for (let i = 0; i < 7; i++) addP({ k: 'puff', x: px + rnd(-30, 30), y: py + rnd(-20, 30), vx: rnd(-90, 90), vy: rnd(-90, 10), life: rnd(0.6, 1.1), c: i & 1 ? (th.side || '#6a55a8') : '#e8dcff', s: rnd(14, 26), drag: 2.5 });
     ring(px, py, th.top || '#ffffff', 70, 0.35, 5); if (G.me && Math.hypot(G.me.x - px, G.me.y - py) < 7 * T) G.shake = Math.max(G.shake, 7); if (R3.wave) R3.wave(px, py, 0.45, 0.22, 0.5);
@@ -233,6 +234,7 @@ function kill(t, src) {
   if (t.type === 'boss') return bossDown(t, src);
   t.alive = false; t.hp = 0;
   const col = t.type === 'b' ? palOf(t.def, t.skin).c1 : '#ffb020';
+  if (t.type === 'b' && R3.scar) R3.scar(t.x, t.y, 30, 'ko', col);
   explosion(t.x, t.y - 20, col, 70); G.shake = Math.max(G.shake, t.local ? 16 : 6);
   if (t.type === 'crate') { AU.play('crate'); dropCells(t); return; }
   if (t.type === 'd') { if (t.k === 'turret') AU.play('explode', 0.6, 0.6); return; }

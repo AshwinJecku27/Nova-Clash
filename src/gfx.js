@@ -368,6 +368,7 @@ function puff(x, y, col, s = 1) { for (let i = 0; i < 3; i++) { const a = rnd(0,
 function explosion(x, y, col, r) {
   if (r >= 70 && typeof R3 !== 'undefined' && R3.wave) R3.wave(x, y, clamp(r / 220, 0.25, 0.8), clamp(r / 500, 0.14, 0.4), 0.55);
   addP({ k: 'scorch', x, y, r: r * 0.75, life: 4, c: col });
+  if (typeof R3 !== 'undefined' && R3.scar) R3.scar(x, y, r * 0.62, 'blast', col);
   if (typeof R3 !== 'undefined' && R3.ok && G.on) R3.flash(x, y, col, r);
   flash(x, y, '#ffffff', r * 0.9, 0.12); flash(x, y, col, r * 1.6, 0.35); ring(x, y, col, r * 1.2, 0.4, 8); ring(x, y, '#ffffff', r * 0.8, 0.25, 3);
   burst(x, y, col, 22, r * 4, 0.6, 4); burst(x, y, '#ffffff', 8, r * 3, 0.35, 2.5);
