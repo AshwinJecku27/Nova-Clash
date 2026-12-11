@@ -448,6 +448,8 @@ function updProjs(dt) {
           if (p.boomAoe) { explosion(p.x, p.y + 24, p.col, p.boomAoe); aoe(p.x, p.y + 24, p.boomAoe, p.dmg, p.owner, p.team, p.col, { ch: p.ch, crystal: p.crystal }); AU.play('explode', 1, 0.6); }
         }
       } else { p.x = nx; p.y = ny; }
+      // a shot that flies into a warp gate comes out of its twin, same heading: trick shots across the map
+      if (!dead && !p.wp && p.kind !== 'boom' && p.kind !== 'flame' && p.kind !== 'hook' && G.map.warps && G.map.warps.length) { const gy = p.y + 24; for (const w of G.map.warps) if (Math.abs(p.x - w.x) < 22 && Math.abs(gy - w.y) < 22) { const o = G.map.warps[w.o], sp = Math.hypot(p.vx, p.vy) || 1; p.x = o.x + p.vx / sp * 30; p.y = o.y - 24 + p.vy / sp * 30; p.wp = 1; p.tr = null; p.hit.clear(); w.pT = o.pT = G.t; flash(w.x, w.y - 30, '#c04dff', 60, 0.25); flash(o.x, o.y - 30, '#c04dff', 80, 0.3); ring(o.x, o.y, '#c04dff', 60, 0.3, 4); AU.play('warp', 1.5, (p.owner && p.owner.local ? 0.45 : 0.25) * (p.owner ? soundFalloff(p.owner) : 1)); break; } }
       if (p.trail && Math.random() < 0.8) addP({ k: 'trail', x: p.x, y: p.y, life: 0.25, c: p.col, s: p.r * 1.4 });
       if (p.kind === 'flame' && Math.random() < 0.5) addP({ k: 'dot', x: p.x, y: p.y, vx: p.vx * 0.2, vy: p.vy * 0.2, life: 0.3, c: p.c1, s: 18 });
       if (!dead && p.kind !== 'boom') { p.life -= dt; if (p.life <= 0) { dead = true; if (p.sg && p.kind !== 'flame') sigLand(p, p.x, p.y + 24); if (p.split) splitProj(p); if (p.boomAoe) { explosion(p.x, p.y + 24, p.col, p.boomAoe); aoe(p.x, p.y + 24, p.boomAoe, p.dmg, p.owner, p.team, p.col, { ch: p.ch, crystal: p.crystal }); AU.play('explode', 1, 0.6); } } }
