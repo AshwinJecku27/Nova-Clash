@@ -489,13 +489,19 @@ R3.init = function () {
 // gentle contrast and saturation, vignette, a red edge pulse on damage, desaturation while KO'd,
 // a white punch on Supers, and a touch of dither to stop gradient banding in the sky.
 function gradePass(P) {
-  const U = P.uniforms; Object.assign(U, { uSat: { value: 1.1 }, uCon: { value: 1.06 }, uVig: { value: 0.32 }, uAb: { value: 0.0012 }, uDmg: { value: 0 }, uDead: { value: 0 }, uPunch: { value: 0 }, uRes: { value: new TH3.Vector2(1, 1) }, uT: { value: 0 }, uTilt: { value: 0 }, uImp: { value: 0 } });
+  const U = P.uniforms; Object.assign(U, { uSat: { value: 1.1 }, uCon: { value: 1.06 }, uVig: { value: 0.32 }, uAb: { value: 0.0012 }, uDmg: { value: 0 }, uDead: { value: 0 }, uPunch: { value: 0 }, uRes: { value: new TH3.Vector2(1, 1) }, uT: { value: 0 }, uTilt: { value: 0 }, uImp: { value: 0 }, uW: { value: [0, 1, 2, 3].map(() => new TH3.Vector4(0, 0, 0, 0)) }, uAsp: { value: 1 } });
   let fs = P.material.fragmentShader;
   fs = fs.replace('void main() {', `uniform float uSat, uCon, uVig, uAb, uDmg, uDead, uPunch, uT, uTilt, uImp; uniform vec2 uRes;
 float h12(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+uniform vec4 uW[4]; uniform float uAsp; float wBand = 0.0;
+// expanding shockwave rings (supers, big blasts, shattered walls) bend the image as they pass
+vec2 waveOff(vec2 p) { vec2 o = vec2(0.0); for (int i = 0; i < 4; i++) { vec4 w = uW[i]; if (w.w < 0.002) continue;
+  vec2 d = (p - w.xy) * vec2(uAsp, 1.0); float L = length(d); float b = (L - w.z) / (0.03 + w.z * 0.12); float band = exp(-b * b) * w.w;
+  wBand += band; o += d / max(L, 1e-4) * vec2(1.0 / uAsp, 1.0) * band * 0.028 * sign(-b + 0.0001); } return o; }
 void main() {`);
-  fs = fs.replace('gl_FragColor = texture2D( tDiffuse, vUv );', `vec2 dc = vUv - 0.5; float r2 = dot(dc, dc); vec2 off = dc * (uAb + uDmg * 0.006) * (0.4 + r2 * 4.0);
-      vec4 base = texture2D( tDiffuse, vUv ); gl_FragColor = vec4(texture2D( tDiffuse, vUv + off ).r, base.g, texture2D( tDiffuse, vUv - off ).b, base.a);
+  fs = fs.replace('gl_FragColor = texture2D( tDiffuse, vUv );', `vec2 wo = waveOff(vUv); vec2 uv = vUv + wo; vec2 dc = vUv - 0.5; float r2 = dot(dc, dc); vec2 off = dc * (uAb + uDmg * 0.006) * (0.4 + r2 * 4.0) + wo * 0.35;
+      vec4 base = texture2D( tDiffuse, uv ); gl_FragColor = vec4(texture2D( tDiffuse, uv + off ).r, base.g, texture2D( tDiffuse, uv - off ).b, base.a);
+      gl_FragColor.rgb += vec3(0.9, 0.95, 1.0) * wBand * 0.07;
       // tilt-shift: the far and near edges of the view go soft, so the arena reads like a toy diorama
       float tb = uTilt * smoothstep(0.3, 0.5, abs(vUv.y - 0.5));
       if (tb > 0.02) { vec2 px = tb * 2.4 / uRes; vec4 acc = gl_FragColor * 2.0;
@@ -522,6 +528,16 @@ R3.grade = function (dt) {
   U.uPunch.value = G.supCine && G.supCine.t < 0.25 ? (1 - G.supCine.t / 0.25) * 0.8 : Math.max(0, U.uPunch.value - dt * 4);
   G.impact = Math.max(0, (G.impact || 0) - dt * 7); U.uImp.value = G.on && shakeK() > 0 ? clamp(G.impact * 1.7 - 0.25, 0, 1) : 0;
   U.uAb.value = R3.q > 0 ? 0.0012 : 0; U.uTilt.value = R3.q > 1 ? 1 : 0;
+  U.uAsp.value = VW / Math.max(1, VH);
+  for (let i = 0; i < 4; i++) { const w = R3.waves[i], u = U.uW.value[i]; if (!w || w.t >= w.life) { u.w = 0; continue; }
+    w.t += dt; const f = Math.min(1, w.t / w.life); u.set(w.u, w.v, w.r0 + (w.r1 - w.r0) * (1 - (1 - f) * (1 - f)), w.s * (1 - f) * (1 - f)); }
+};
+// a screen-space shockwave from world point (x, y): strength s (~0.3 small blast .. 1 super), radius r1 in screen heights
+R3.waves = [];
+R3.wave = function (x, y, s, r1, life) {
+  if (!R3.ok || !R3.out || R3.q < 1 || !G.on || !(shakeK() > 0)) return; const p = R3.proj(x, 0.5, y); if (!p.ok) return;
+  let k = 0; for (let i = 0; i < 4; i++) { const w = R3.waves[i]; if (!w || w.t >= w.life) { k = i; break; } if (w.s * (1 - w.t / w.life) < R3.waves[k].s * (1 - R3.waves[k].t / R3.waves[k].life)) k = i; }
+  R3.waves[k] = { u: p.x / VW, v: 1 - p.y / VH, t: 0, life: life || 0.7, s: Math.min(1.2, s), r0: 0.01, r1: r1 || 0.35 };
 };
 // borrow the dimmest pooled light for a flash at (x, y) world px
 R3.flash = function (x, y, hex, r, k) {

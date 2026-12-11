@@ -122,6 +122,7 @@ A neon sci-fi arena brawler, 3v3 and battle royale, playable in the browser. It'
 - **Online bot fixes:** bots now appear for every player and fight properly in online matches (host updates could be silently rejected by the room, and online bots had a broken skill value that left them brain-dead); a backgrounded host tab no longer freezes the match.
 - **Bot AI polish:** Last Orbit bots break nearby crates instead of idling, bots with nothing to do head toward the last-seen foe, and short-range pilots close in from further out.
 - **Destructible walls:** supers (blasts, dashes, lasers, leaps) now shatter cover into flying 3D rubble with dust and a heavy crunch; online, the host owns which walls fall and everyone's map stays in sync (even through host hand-offs).
+- **Shockwaves:** supers, big explosions and shattered walls send a refractive ripple across the screen (folded into the final colour pass, so it costs no extra full-screen render).
 - **Settings:** graphics quality (Auto, Low, Medium or High), screen shake, damage numbers, weather and an FPS counter.
 - **Presentation:** VS intros, KO-streak popups, hit-stop and slow-mo finishers, Super cast banners with camera punch, spawn beams, KO ghosts, level-up celebrations, a synthwave music sequencer and WebAudio SFX. Plays on desktop and touch.
 

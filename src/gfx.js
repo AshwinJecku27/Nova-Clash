@@ -366,6 +366,7 @@ function dmgText(x, y, v, col, big, key) {
   addP({ k: 'text', key, v, x: x + rnd(-10, 10), y, vx: 0, vy: -110, drag: 2.5, life: 0.9, txt: String(v), c: col, s: big ? 30 : 22 }); }
 function puff(x, y, col, s = 1) { for (let i = 0; i < 3; i++) { const a = rnd(0, TAU); addP({ k: 'puff', x: x + Math.cos(a) * 6 * s, y: y + Math.sin(a) * 6 * s, vx: Math.cos(a) * 60 * s, vy: Math.sin(a) * 60 * s - 20, life: rnd(0.22, 0.32), c: col, s: rnd(9, 14) * s, drag: 6 }); } }
 function explosion(x, y, col, r) {
+  if (r >= 70 && typeof R3 !== 'undefined' && R3.wave) R3.wave(x, y, clamp(r / 220, 0.25, 0.8), clamp(r / 500, 0.14, 0.4), 0.55);
   addP({ k: 'scorch', x, y, r: r * 0.75, life: 4, c: col });
   if (typeof R3 !== 'undefined' && R3.ok && G.on) R3.flash(x, y, col, r);
   flash(x, y, '#ffffff', r * 0.9, 0.12); flash(x, y, col, r * 1.6, 0.35); ring(x, y, col, r * 1.2, 0.4, 8); ring(x, y, '#ffffff', r * 0.8, 0.25, 3);

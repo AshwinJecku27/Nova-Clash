@@ -81,7 +81,7 @@ function setTile(x, y, v) { const m = G.map; if (x < 0 || y < 0 || x >= m.W || y
   if (was === 1 && v === 0) { const px = x * T + T / 2, py = y * T + T / 2, th = MG.th || {}; // a wall gives way: rubble, dust and a thump
     if (R3.chunks) { R3.chunks(px, py, 0.7, [th.top || '#a6e872', th.front || '#a48ad8', th.side || '#6a55a8', (th.dirt && th.dirt[0]) || '#9a6e5c'], 16, 4.2, 0.34, 0); R3.chunks(px, py, 1.1, [th.top || '#a6e872', '#ffffff'], 5, 3, 0.18, 1); }
     for (let i = 0; i < 7; i++) addP({ k: 'puff', x: px + rnd(-30, 30), y: py + rnd(-20, 30), vx: rnd(-90, 90), vy: rnd(-90, 10), life: rnd(0.6, 1.1), c: i & 1 ? (th.side || '#6a55a8') : '#e8dcff', s: rnd(14, 26), drag: 2.5 });
-    ring(px, py, th.top || '#ffffff', 70, 0.35, 5); if (G.me && Math.hypot(G.me.x - px, G.me.y - py) < 7 * T) G.shake = Math.max(G.shake, 7);
+    ring(px, py, th.top || '#ffffff', 70, 0.35, 5); if (G.me && Math.hypot(G.me.x - px, G.me.y - py) < 7 * T) G.shake = Math.max(G.shake, 7); if (R3.wave) R3.wave(px, py, 0.45, 0.22, 0.5);
     AU.play('crack', 0.55, G.me ? soundFalloff({ x: px, y: py }) : 0.6); AU.play('explode', 0.35, 0.35 * (G.me ? soundFalloff({ x: px, y: py }) : 0.6)); return; }
   if (R3.chunks && was !== v) { const px = x * T + T / 2, py = y * T + T / 2, th = MG.th || {}; // shatter into real 3D bits
     if (was === 4) R3.chunks(px, py, 0.5, [th.crys || '#9ff6ff', mixHex(th.crys || '#9ff6ff', '#ffffff', 0.5), mixHex(th.crys || '#9ff6ff', '#1b1035', 0.3)], 9, 3, 0.3, 1);
@@ -489,6 +489,7 @@ function castSuper(e, ang, dist, seed, od) {
   const base = { owner: e, team: e.team, col, c1, ch: 0 };
   AU.play('super'); AU.sk = k; AU.play('supk', 1, e.local ? 1 : 0.4 * soundFalloff(e)); ring(e.x, e.y - 20, col, 90, 0.4, 5);
   { const sg = G.sigils || (G.sigils = []); if (sg.length > 8) sg.shift(); sg.push({ k, x: e.x, y: e.y, tx, ty, a: ang, c: col, c1, t: 0, life: 1.25 }); }
+  if (R3.wave) R3.wave(e.x, e.y, e.local ? 1 : 0.55, e.local ? 0.55 : 0.4, e.local ? 0.8 : 0.6);
   if (e.local) { G.shake = Math.max(G.shake, 6); e.supN = (e.supN || 0) + 1; G.supCine = { t: 0, n: supName(e.def), p: e.def.name, c: col, c1, d: e.def, sk: e.skin }; G.zoomP = 0.14; G.hitstop = Math.max(G.hitstop || 0, 0.06); for (let i = 0; i < 2; i++) ring(e.x, e.y - 20, i ? c1 : '#ffffff', 160 + i * 60, 0.45, 8); }
   e.supT = G.t; R3.flash(e.x, e.y, col, 130, 0.9);
   const X = sigOf(e.def).x || {}, Q = (dt2, fn) => e.q.push({ at: G.t + dt2, fn });
