@@ -636,6 +636,35 @@ body.showfps #fps{display:block}
 @media (max-height:500px) and (max-width:760px) and (min-aspect-ratio:4/3){ .mutchip b{display:none}.mutchip{padding:6px} .pname{font-size:30px} .netpill{top:60px} }
 /* portrait phones: the mutator chip sits above the nav row instead of on top of it */
 @media (max-width:640px) and (max-aspect-ratio:3/4){ .mutchip{bottom:calc(100% + 70px);right:auto;left:0;padding:5px 10px 5px 6px}.mutchip small{display:none}.mutchip b{font-size:13px}.netpill{position:absolute;top:96px;bottom:auto;right:12px;left:auto} }
+/* ---------- Arena Forge ---------- */
+.forgecard{background:linear-gradient(160deg,color-mix(in srgb,#ffb43a 40%,#1a0c44),#1a0838 65%)!important;border:2px dashed color-mix(in srgb,#ffb43a 70%,transparent)}
+.forgecard .mico svg{fill:none;stroke:#ffd23a;stroke-width:2.4;stroke-linecap:round}
+.forge{display:flex;flex-direction:column;height:100%;box-sizing:border-box}
+.forge .phead{flex-wrap:wrap}.forge .fsub{font-weight:700;font-size:13px}
+.fwrap{flex:1;min-height:0;display:grid;grid-template-columns:150px minmax(0,1fr) 250px;gap:14px;padding-bottom:10px}
+.fpal,.fside{display:flex;flex-direction:column;gap:6px;padding:10px;overflow:auto}
+.ftile{display:grid;grid-template-columns:30px 1fr;grid-template-rows:auto auto;align-items:center;column-gap:8px;text-align:left;padding:5px 8px;border-radius:12px;background:#1a0c44;border:2px solid transparent;color:#fff;cursor:pointer}
+.ftile i{grid-row:1/3;width:28px;height:28px;border-radius:8px;display:block}
+.ftile b{font:14px var(--disp)}.ftile small{color:var(--mut);font-weight:700;font-size:11px}
+.ftile.on{border-color:#ffd23a;background:#2a1660;box-shadow:0 0 18px rgba(255,210,58,.35)}
+.sw.t0{background:repeating-conic-gradient(#55c56a 0 25%,#4ab35e 0 50%) 0 0/14px 14px}.sw.t1{background:linear-gradient(#b4a6ff 60%,#6a5ac8 0)}.sw.t2{background:radial-gradient(circle at 50% 45%,#ff8ac8 55%,#c04d8a 57%,transparent 60%),#3a7a4a}
+.sw.t4{background:conic-gradient(from 45deg,#9ff6ff,#30c8ff,#9ff6ff,#30c8ff,#9ff6ff);clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}.sw.t3{background:radial-gradient(#3a2a7a 1px,transparent 1.5px) 0 0/7px 7px,#0b0420;border:1px solid #3a2a7a}
+.fsep{height:1px;background:rgba(255,255,255,.12);margin:4px 0}
+.fcan{position:relative;display:flex;align-items:center;justify-content:center;min-height:0;padding:8px}
+.fcan canvas{border-radius:10px;box-shadow:0 0 0 3px #0b0420,0 10px 30px rgba(0,0,0,.45);touch-action:none;cursor:crosshair}
+.fwarn{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);padding:5px 12px;border-radius:10px;background:#ff3d6e;color:#fff;font-weight:800;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none}.fwarn.on{opacity:1}
+.fname{display:flex;flex-direction:column;gap:5px;font-weight:800;color:var(--mut);font-size:12px}
+.fname input{font:16px var(--disp);padding:8px 10px;border-radius:10px;border:2px solid #3a2a78;background:#0f0630;color:#fff;outline:none}.fname input:focus{border-color:#ffd23a}
+.fmodes{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.fmode{padding:8px 6px;border-radius:10px;border:2px solid transparent;background:color-mix(in srgb,var(--c) 22%,#1a0c44);color:#fff;font:12px var(--disp);cursor:pointer}.fmode.on{border-color:var(--c);box-shadow:0 0 14px color-mix(in srgb,var(--c) 50%,transparent)}
+.frow{display:flex;gap:6px;flex-wrap:wrap}.frow .btn{flex:1}
+.fslots{display:flex;flex-direction:column;gap:5px}.fslot{display:flex;gap:5px}.fslot .btn{flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fx{width:30px;border-radius:9px;border:0;background:#3a1a4a;color:#ff8aa8;cursor:pointer;font-weight:900}
+.small{font-size:12px}
+@media (max-width:560px){.fwrap{grid-template-columns:1fr;grid-template-rows:auto minmax(260px,1fr) auto}.fpal{flex-direction:row;flex-wrap:wrap;overflow:visible}.ftile{grid-template-columns:24px auto}.ftile i{width:22px;height:22px}.ftile small{display:none}.fside{overflow:visible}}
+@media (max-height:520px) and (min-width:561px){.page.forge{padding-top:62px;padding-bottom:6px}.forge .fsub{display:none}.forge .phead{margin-bottom:6px}.forge h1{font-size:24px}
+.fwrap{grid-template-columns:112px minmax(0,1fr) 200px;gap:8px;padding-bottom:0}.ftile{grid-template-columns:22px 1fr;padding:4px 6px}.ftile i{width:20px;height:20px}.ftile small{display:none}.ftile b{font-size:12px}
+.fpal,.fside{padding:7px;gap:5px}.fside .btn.play{font-size:16px;padding:8px 10px;min-height:0;height:auto;white-space:nowrap;flex:none}.fname input{padding:5px 8px;font-size:14px}.fmode{padding:5px 4px;font-size:11px}.fside .small{display:none}}
 </style></head><body>
 <div id="boot"><div class="bplan"><i></i><b></b></div><div class="blogo">NOVA<span>CLASH</span></div><div class="bbar"><i></i></div><div class="btip">Warming up the arena…</div></div>
 <canvas id="cv"></canvas><div id="ui"></div>
@@ -6380,7 +6409,7 @@ function updEnt(e, dt) {
     return;
   }
   const st = e.st;
-  for (const k of ['slow', 'stun', 'shield', 'haste', 'cloak', 'buff', 'spawnProt', 'bubbleT', 'mark', 'giant']) if (st[k] > 0) st[k] -= dt;
+  for (const k of ['slow', 'stun', 'shield', 'haste', 'cloak', 'buff', 'spawnProt', 'bubbleT', 'mark', 'giant', 'ocT']) if (st[k] > 0) st[k] -= dt;
   if (st.bubbleT <= 0) st.bubble = 0;
   e.revealT -= dt; e.flashT -= dt; e.fire = Math.max(0, e.fire - dt * 5); e.techCD -= dt; e.cd -= dt;
   if (e.odT > 0) { e.odT -= dt; if (Math.random() < 0.5) addP({ k: 'dot', x: e.x + rnd(-20, 20), y: e.y - rnd(0, 60), vx: 0, vy: -120, life: 0.5, c: palOf(e.def, e.skin).c2, s: 10 }); }
@@ -6821,7 +6850,7 @@ function startMatch(cfg) {
   PARTS.length = 0;
   const mode = cfg.mode; const md = MODES[mode];
   const seed = cfg.seed != null ? cfg.seed : (cfg.mapIdx || 0) + 1 + Object.keys(MODES).indexOf(mode) * 10;
-  G.map = genMap(mode, seed); G.mapName = MAP_NAMES[mode][(cfg.mapIdx || 0) % MAP_NAMES[mode].length];
+  G.map = cfg.custom && Array.isArray(cfg.custom.t) && cfg.custom.t.length === FW * FH ? forgeMap(mode, cfg.custom.t) : genMap(mode, seed); G.mapName = cfg.custom ? String(cfg.custom.n || 'Custom Arena').slice(0, 20) : MAP_NAMES[mode][(cfg.mapIdx || 0) % MAP_NAMES[mode].length];
   G.time = md.t; buildMapGfx();
   const sp = spawnPts(mode);
   const glory = cfg.glory || 0;
@@ -8428,7 +8457,7 @@ function matchAudio(dt) {
 function surgeOn() { return G.mode !== 'practice' && G.mode !== 'orbit' && G.mode !== 'raid' && G.mode !== 'swarm'; }
 function surgeTick(dt) {
   if (!G.surge && surgeOn() && !G.over && G.time > 0 && G.time <= 30.05 && (MODES[G.mode] ? MODES[G.mode].t : 0) >= 60) {
-    G.surge = 1; (G.pops = G.pops || []).push({ txt: 'FINAL SURGE', sub: 'Supers charge 50% faster', c: '#ff8a2a', t: 0, life: 2.6, size: 46 });
+    G.surge = 1; if (G.ot) return; (G.pops = G.pops || []).push({ txt: 'FINAL SURGE', sub: 'Supers charge 50% faster', c: '#ff8a2a', t: 0, life: 2.6, size: 46 });
     AU.play('go'); AU.play('od'); G.shake = Math.max(G.shake || 0, 7); const me = G.me; if (me) { R3.wave(me.x, me.y, 1, 0.75, 1.1); ring(me.x, me.y, '#ff8a2a', 420, 0.8, 10); }
   }
   G.surgeV += ((G.surge && !G.over ? 1 : 0) - G.surgeV) * Math.min(1, dt * 1.6);
@@ -9465,6 +9494,10 @@ R3.syncEnts = function (dt) {
       if (e.st.mark > 0 && e.alive) { const hy = 2.45 + (e.z || 0) / T, pu = 1 + Math.sin(t * 9) * 0.08; R3.sa.add(e.x / T, hy, e.y / T, 0.55 * pu, 0.55 * pu, t * 2, '#ff3d6e', 2, 0.95, 3); R3.sa.add(e.x / T, hy, e.y / T, 0.32, 0.32, t * 2, '#ff3d6e', 2, 0.9, 15); }
       if (e.st.slow > 0 && e.alive) { R3.sa.add(e.x / T, 0.1, e.y / T, 1.4, 1.4, t, '#7ad8ff', 1.4, 0.5, 3); if (Math.random() < 0.15) addP({ k: 'dot', x: e.x + rnd(-16, 16), y: e.y - rnd(0, 40), vx: 0, vy: 40, life: 0.5, c: '#bff4ff', s: 6 }); }
       if (e.odT > 0) R3.sa.add(e.x / T, 0.7, e.y / T, 2.2, 2.2, 0, v.pal.c2, 1, 0.45, 0);
+      // OVERCHARGED from the Orbital Cache: a golden halo, a spinning ground sigil and sparks streaming upward
+      if (e.st.ocT > 0 && e.alive) { const k = Math.min(1, e.st.ocT / 1.5), hz = (e.z || 0) / T, pu = 0.5 + 0.5 * Math.sin(t * 8);
+        R3.sa.add(e.x / T, 0.9 + hz, e.y / T, 2.4 + pu * 0.4, 2.4 + pu * 0.4, 0, '#ffd23a', 1, 0.4 * k, 0); R3.sa.add(e.x / T, 0.06, e.y / T, 2.1, 2.1, t * 2, '#ffd23a', 1.6, 0.7 * k, 3);
+        for (let i = 0; i < 3; i++) { const hy = (t * 1.3 + i / 3) % 1, an = t * 3 + i * 2.1; R3.sa.add(e.x / T + Math.cos(an) * 0.4, 0.2 + hy * 2.2 + hz, e.y / T + Math.sin(an) * 0.32, 0.3 * (1 - hy), 0.3 * (1 - hy), 0, i ? '#ffd23a' : '#ffffff', 2, k * (1 - hy), 0); } }
       // jump-pad flight leaves a glowing comet tail
       { const lt = v.lt || (v.lt = []); if (e.leap && e.leap.pad && e.alive) { lt.unshift([e.x / T, 0.9 + (e.z || 0) / T, e.y / T]); if (lt.length > 14) lt.pop(); } else if (lt.length) lt.pop();
         for (let i = 0; i < lt.length; i++) { const f = 1 - i / 14, q = lt[i]; R3.sa.add(q[0], q[1], q[2], 1.1 * f, 1.1 * f, 0, i % 2 ? '#30f0ff' : v.pal.c2, 1.6, f * 0.75, 0); if (i % 3 === 0) R3.sa.add(q[0], q[1], q[2], 0.35 * f, 0.35 * f, t * 4 + i, '#ffffff', 2, f, 11); } }
@@ -11055,6 +11088,7 @@ const UI = {
     this.title();
   },
   act(a, v, b) {
+    if (typeof a === 'string' && a.startsWith('f:')) return this.forgeAct(a.slice(2), v, b);
     if (a !== 'noop') AU.play(a === 'back' || a === 'home' ? 'back' : 'click');
     const s = SAVE.d;
     switch (a) {
@@ -11127,7 +11161,7 @@ const UI = {
       case 'doReset': SAVE.d = SAVE.fresh(); SAVE.save(); this.closeModal(); this.home(); break;
       case 'closeModal': this.closeModal(); break;
       case 'exitMatch': this.closeModal(); this.leaveMatch(true); break;
-      case 'again': this.play(); break;
+      case 'again': if (G.cfg && G.cfg.custom && FORGE.lastCfg) this.launch(Object.assign({}, FORGE.lastCfg)); else this.play(); break;
       case 'tryP': { const d = BY_ID[v], p = SAVE.pilot(v); this.launch({ def: d, lvl: p ? p.lvl : 1, skin: p ? p.skin : 0, lo: p ? { tech: p.tech, trait: p.trait, mods: p.mods, od: p.od } : {}, name: s.name, glory: 0, mode: 'practice', mapIdx: 0 }); break; }
       case 'acctTab': this.atab = v; this.title(); break;
       case 'login': case 'register': this.doAcct(a); break;
@@ -11370,7 +11404,8 @@ const UI = {
   modes() {
     const s = SAVE.d;
     this.set(`${this.bar()}<div class="page"><div class="phead"><button class="btn ghost sm" data-a="home">← Back</button><h1>Choose a mode</h1></div>
-      <div class="modes">${Object.entries(MODES).map(([k, m], mi) => `<button class="mode pan pop tilt ${s.mode === k ? 'on' : ''}" data-a="mode" data-v="${k}" style="--c:${m.c};--i:${mi}"><span class="mico big">${modeIco(k)}</span><span class="mprev"><img src="${mapPreview(k, s.mapI[k] || 0)}" alt=""></span><b>${m.n}</b><p>${m.d}</p><small>${k === 'orbit' ? 'Solo · 10 pilots' : k === 'practice' ? 'Training' : k === 'raid' ? `Co-op · Titan Mk.${(s.raidTier || 0) + 1}` : k === 'duel' ? '1 vs 1 · bots only' : k === 'swarm' ? `Co-op · ${SWARM_WAVES} waves` : '3 vs 3'} · ${MAP_NAMES[k][(s.mapI[k] || 0) % MAP_NAMES[k].length]}</small></button>`).join('')}</div>
+      <div class="modes">${Object.entries(MODES).map(([k, m], mi) => `<button class="mode pan pop tilt ${s.mode === k ? 'on' : ''}" data-a="mode" data-v="${k}" style="--c:${m.c};--i:${mi}"><span class="mico big">${modeIco(k)}</span><span class="mprev"><img src="${mapPreview(k, s.mapI[k] || 0)}" alt=""></span><b>${m.n}</b><p>${m.d}</p><small>${k === 'orbit' ? 'Solo · 10 pilots' : k === 'practice' ? 'Training' : k === 'raid' ? `Co-op · Titan Mk.${(s.raidTier || 0) + 1}` : k === 'duel' ? '1 vs 1 · bots only' : k === 'swarm' ? `Co-op · ${SWARM_WAVES} waves` : '3 vs 3'} · ${MAP_NAMES[k][(s.mapI[k] || 0) % MAP_NAMES[k].length]}</small></button>`).join('')}
+      <button class="mode pan pop tilt forgecard" data-a="f:open" style="--c:#ffb43a;--i:${Object.keys(MODES).length}"><span class="mico big"><svg viewBox="0 0 24 24" class="svg"><path d="M3 21l8-8M13 3l8 8-3 3-8-8zM9 7l8 8"/></svg></span><b>Arena Forge</b><p>Paint your own arena (mirrored for fairness), save it, share the code, and battle bots on it.</p><small>Creative · Friendly</small></button></div>
       <p class="mut center">Want real players? Open <a href="#" data-a="online">Online arenas</a> for live 3v3 with friends (bots fill empty seats).</p></div>`, 'modes');
   },
   // ---------- PLAY ----------
@@ -11419,6 +11454,7 @@ const UI = {
       if (mode === 'orbit') { const pl = r.place || 10; dg = [0, 12, 9, 7, 5, 2, 0, -2, -4, -6, -8][pl]; if (g < 40) dg = Math.max(dg, 0); }
       else if (mode === 'raid') dg = r.res === 'win' ? 8 : 0;
       else dg = r.res === 'win' ? 10 + (g < 300 ? 3 : 0) : r.res === 'lose' ? -(g < 100 ? 0 : g < 400 ? 2 : 4) : 1;
+      if (G.cfg && G.cfg.custom) dg = 0; // Arena Forge: friendly
       const won = r.res === 'win' || (mode === 'orbit' && (r.place || 10) <= 4);
       const lost = r.res === 'lose' || (mode === 'orbit' && (r.place || 10) > 4); const cb = lost && (s.lossStreak || 0) >= 2; if (cb && dg < 0) dg = 0; s.lossStreak = lost ? (s.lossStreak || 0) + 1 : 0;
       s.winStreak = won ? (s.winStreak || 0) + 1 : 0; const stB = Math.min(5, Math.max(0, s.winStreak - 1)) * 2; if (won) dg += stB;
@@ -11915,6 +11951,129 @@ const POD_FX = {
   },
 };
 
+// ===================== ARENA FORGE: build, save, share and play your own arenas =====================
+// Players paint tiles on a 21x31 team arena. Every stroke is mirrored four ways (like the generated maps), so both
+// teams always get the same lanes. The spawn pads and the objective circle in the middle stay clear. An arena packs
+// into a short share code (only one quadrant is stored, run-length encoded). Forge matches are friendly: no Glory.
+const FW = 21, FH = 31, FQW = Math.ceil(FW / 2), FQH = Math.ceil(FH / 2), FORGE_MODES = ['hunt', 'skirmish', 'rush', 'uplink'], FORGE_KEY = 'nc-forge';
+const FTILES = [{ v: 0, n: 'Floor', k: 'Erase' }, { v: 1, n: 'Wall', k: 'Cover' }, { v: 2, n: 'Bush', k: 'Hide' }, { v: 4, n: 'Crystal', k: 'Breakable' }, { v: 3, n: 'Void', k: 'Pit' }];
+const FORGE = { t: null, tile: 1, mode: 'hunt', name: 'My Arena', paint: false, hover: -1, lastCfg: null, store: null };
+function forgeStore() {
+  if (FORGE.store) return FORGE.store; let s = null; try { s = JSON.parse(localStorage.getItem(FORGE_KEY) || 'null'); } catch (e) { }
+  if (!s || !Array.isArray(s.maps)) s = { maps: [], cur: '' }; s.maps = s.maps.filter(m => m && typeof m.c === 'string').slice(0, 8); return (FORGE.store = s);
+}
+function forgeSave() { try { localStorage.setItem(FORGE_KEY, JSON.stringify(forgeStore())); } catch (e) { } }
+function forgeProt(x, y, mode) {
+  if (x >= 6 && x <= 14 && (y <= 3 || y >= FH - 4)) return true; // spawn pads
+  return Math.hypot(x - (FW - 1) / 2, y - (FH - 1) / 2) <= ((mode || FORGE.mode) === 'uplink' ? 3.2 : 2.3); // objective circle
+}
+function forgeSet(x, y, v) {
+  let n = 0; for (const [a, b] of [[x, y], [FW - 1 - x, y], [x, FH - 1 - y], [FW - 1 - x, FH - 1 - y]]) { if (a < 0 || b < 0 || a >= FW || b >= FH || forgeProt(a, b)) continue; if (FORGE.t[b * FW + a] !== v) { FORGE.t[b * FW + a] = v; n++; } }
+  return n;
+}
+function forgeCode(t, name) {
+  let s = '', prev = -1, run = 0; const flush = () => { if (run) s += 'abcde'[prev] + (run > 1 ? run : ''); };
+  for (let y = 0; y < FQH; y++) for (let x = 0; x < FQW; x++) { const v = t[y * FW + x]; if (v === prev) run++; else { flush(); prev = v; run = 1; } } flush();
+  return 'NC1|' + encodeURIComponent(String(name || 'Arena').slice(0, 20)) + '|' + s;
+}
+function forgeDecode(code) {
+  const parts = String(code || '').trim().split('|'); if (parts.length !== 3 || parts[0] !== 'NC1') return null;
+  let name = 'Arena'; try { name = decodeURIComponent(parts[1]).slice(0, 20) || 'Arena'; } catch (e) { }
+  const q = []; const re = /([a-e])(\d*)/g; let m, used = 0;
+  while ((m = re.exec(parts[2]))) { used += m[0].length; const v = 'abcde'.indexOf(m[1]), n = m[2] ? Math.min(+m[2], FQW * FQH) : 1; for (let i = 0; i < n && q.length < FQW * FQH; i++) q.push(v); }
+  if (used !== parts[2].length || q.length !== FQW * FQH) return null;
+  const t = new Uint8Array(FW * FH); for (let y = 0; y < FQH; y++) for (let x = 0; x < FQW; x++) { const v = q[y * FQW + x]; for (const [a, b] of [[x, y], [FW - 1 - x, y], [x, FH - 1 - y], [FW - 1 - x, FH - 1 - y]]) t[b * FW + a] = v; }
+  return { n: name, t };
+}
+// the arena as a match would see it: clear zones applied, every walkable tile reachable from the spawn
+function forgeFinal(t, mode) { const o = Uint8Array.from(t); for (let y = 0; y < FH; y++) for (let x = 0; x < FW; x++) if (forgeProt(x, y, mode)) o[y * FW + x] = 0; return o; }
+function forgeUnreached(t) {
+  const pass = i => !SOLID[t[i]], start = (FH - 1) * FW + 10, seen = new Uint8Array(FW * FH), st = [start]; seen[start] = 1; let cnt = 0, total = 0;
+  while (st.length) { const i = st.pop(); cnt++; const x = i % FW, y = i / FW | 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= FW || ny >= FH) continue; const j = ny * FW + nx; if (!seen[j] && pass(j)) { seen[j] = 1; st.push(j); } } }
+  for (let i = 0; i < FW * FH; i++) if (pass(i)) total++; return total - cnt;
+}
+function forgeMap(mode, t) { const tl = forgeFinal(t, mode), seed = 9001 + (t.reduce((a, v, i) => (a * 31 + v * (i + 7)) % 100003, 7)); return { W: FW, H: FH, t: tl, seed, pads: findPads(FW, FH, tl, seed, mode), custom: 1 }; }
+function forgeRemix() { const m = genMap(FORGE.mode, 1 + Math.floor(Math.random() * 90000)); if (m.W === FW && m.H === FH) FORGE.t = Uint8Array.from(m.t); }
+
+// ---------- the editor screen ----------
+Object.assign(UI, {
+  forge(keep) {
+    const fs = forgeStore();
+    if (!FORGE.t) { const d = fs.cur && forgeDecode(fs.cur); if (d) { FORGE.t = d.t; FORGE.name = d.n; } else forgeRemix(); }
+    const pal = FTILES.map(f => `<button class="ftile ${FORGE.tile === f.v ? 'on' : ''}" data-a="f:tile" data-v="${f.v}"><i class="sw t${f.v}"></i><b>${f.n}</b><small>${f.k}</small></button>`).join('');
+    const slots = fs.maps.length ? fs.maps.map((m, i) => `<div class="fslot"><button class="btn ghost sm" data-a="f:load" data-v="${i}">${esc(m.n || 'Arena')}</button><button class="fx" data-a="f:del" data-v="${i}" aria-label="Delete">✕</button></div>`).join('') : '<p class="mut small">Saved arenas appear here.</p>';
+    this.set(`${this.bar()}<div class="page forge"><div class="phead"><button class="btn ghost sm" data-a="modes">← Back</button><h1>Arena Forge</h1><span class="mut fsub">Every stroke is mirrored four ways, so both teams get the same arena</span></div>
+      <div class="fwrap">
+        <div class="fpal pan">${pal}<div class="fsep"></div><button class="btn ghost sm" data-a="f:remix">Remix</button><button class="btn ghost sm" data-a="f:clear">Clear</button></div>
+        <div class="fcan pan"><canvas id="forgeC"></canvas><div class="fwarn" id="fwarn"></div></div>
+        <div class="fside pan">
+          <label class="fname">Arena name<input id="fName" maxlength="20" value="${esc(FORGE.name)}"></label>
+          <div class="fmodes">${FORGE_MODES.map(k => `<button class="fmode ${FORGE.mode === k ? 'on' : ''}" data-a="f:mode" data-v="${k}" style="--c:${MODES[k].c}">${MODES[k].n}</button>`).join('')}</div>
+          <button class="btn play" data-a="f:play">Play vs bots</button>
+          <div class="frow"><button class="btn ghost sm" data-a="f:save">Save</button><button class="btn ghost sm" data-a="f:share">Copy code</button><button class="btn ghost sm" data-a="f:import">Paste code</button></div>
+          <div class="fslots">${slots}</div>
+          <p class="mut small">Friendly match: no Glory won or lost.</p>
+        </div>
+      </div></div>`, 'forge');
+    const nm = document.getElementById('fName'); if (nm) nm.addEventListener('input', () => { FORGE.name = nm.value.slice(0, 20); forgeStore().cur = forgeCode(FORGE.t, FORGE.name); forgeSave(); });
+    forgeBind(); AU.music('menu');
+  },
+  forgeAct(a, v) {
+    const fs = forgeStore();
+    switch (a) {
+      case 'open': this.forge(); break;
+      case 'tile': FORGE.tile = +v | 0; AU.play('click'); document.querySelectorAll('.ftile').forEach(b => b.classList.toggle('on', +b.dataset.v === FORGE.tile)); break;
+      case 'mode': FORGE.mode = FORGE_MODES.includes(v) ? v : 'hunt'; AU.play('click'); document.querySelectorAll('.fmode').forEach(b => b.classList.toggle('on', b.dataset.v === FORGE.mode)); forgeDraw(); break;
+      case 'remix': forgeRemix(); AU.play('whoosh'); forgeChanged(); break;
+      case 'clear': FORGE.t = new Uint8Array(FW * FH); AU.play('click'); forgeChanged(); break;
+      case 'save': { const c = forgeCode(FORGE.t, FORGE.name), i = fs.maps.findIndex(m => m.n === FORGE.name); if (i >= 0) fs.maps[i] = { n: FORGE.name, c }; else { fs.maps.unshift({ n: FORGE.name, c }); fs.maps.length = Math.min(fs.maps.length, 8); } forgeSave(); AU.play('upgrade'); this.toast('Arena saved'); this.forge(); break; }
+      case 'load': { const m = fs.maps[+v | 0], d = m && forgeDecode(m.c); if (!d) return this.toast('That arena is damaged', true); FORGE.t = d.t; FORGE.name = d.n; AU.play('whoosh'); forgeChanged(); this.forge(); break; }
+      case 'del': fs.maps.splice(+v | 0, 1); forgeSave(); AU.play('click'); this.forge(); break;
+      case 'share': { const c = forgeCode(FORGE.t, FORGE.name); const done = () => this.toast('Code copied: send it to a friend'); try { navigator.clipboard.writeText(c).then(done, () => window.prompt('Copy this arena code', c)); } catch (e) { window.prompt('Copy this arena code', c); } break; }
+      case 'import': { const c = window.prompt('Paste an arena code (it starts with NC1|)'); if (!c) return; const d = forgeDecode(c); if (!d) return this.toast('That code is not a valid arena', true); FORGE.t = d.t; FORGE.name = d.n; AU.play('reveal'); forgeChanged(); this.forge(); break; }
+      case 'play': {
+        const fin = forgeFinal(FORGE.t, FORGE.mode), lost = forgeUnreached(fin); if (lost > 0) { forgeDraw(); return this.toast(`${lost} open tile${lost > 1 ? 's are' : ' is'} walled off: open a path first`, true); }
+        let open = 0; for (const v of fin) if (!SOLID[v]) open++; if (open < 120) return this.toast('Too cramped: clear some more floor', true);
+        fs.cur = forgeCode(FORGE.t, FORGE.name); forgeSave();
+        const cfg = Object.assign(this.cfgFor(), { mode: FORGE.mode, mapIdx: 0, seed: -1, mut: null, custom: { n: FORGE.name || 'Custom Arena', t: Array.from(FORGE.t) } }); FORGE.lastCfg = Object.assign({}, cfg);
+        this.launch(cfg); break;
+      }
+    }
+  },
+});
+function forgeChanged() { const fs = forgeStore(); fs.cur = forgeCode(FORGE.t, FORGE.name); forgeSave(); forgeDraw(); }
+function forgeBind() {
+  const c = document.getElementById('forgeC'); if (!c) return; const box = c.parentElement;
+  const fit = () => { const r = box.getBoundingClientRect(), cs = Math.max(6, Math.floor(Math.min((r.width - 16) / FW, (r.height - 16) / FH))); c.width = FW * cs * DPR; c.height = FH * cs * DPR; c.style.width = FW * cs + 'px'; c.style.height = FH * cs + 'px'; FORGE.cs = cs; forgeDraw(); };
+  const cell = ev => { const r = c.getBoundingClientRect(), x = Math.floor((ev.clientX - r.left) / FORGE.cs), y = Math.floor((ev.clientY - r.top) / FORGE.cs); return x >= 0 && y >= 0 && x < FW && y < FH ? [x, y] : null; };
+  const paint = ev => { const p = cell(ev); FORGE.hover = p ? p[1] * FW + p[0] : -1; if (FORGE.paint && p) { if (forgeSet(p[0], p[1], FORGE.tile)) { AU.play('step', 1.6 + Math.random() * 0.3, 0.6); forgeDraw(); clearTimeout(FORGE.svT); FORGE.svT = setTimeout(forgeChanged, 400); return; } } forgeDraw(); };
+  c.addEventListener('pointerdown', ev => { ev.preventDefault(); FORGE.paint = true; try { c.setPointerCapture(ev.pointerId); } catch (e) { } paint(ev); });
+  c.addEventListener('pointermove', paint); const up = () => { FORGE.paint = false; }; c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
+  c.addEventListener('pointerleave', () => { FORGE.hover = -1; forgeDraw(); });
+  requestAnimationFrame(fit); if (!FORGE.rs) { FORGE.rs = 1; addEventListener('resize', () => { if (UI.scr === 'forge') { const cc = document.getElementById('forgeC'); if (cc) forgeBind(); } }); }
+}
+function forgeDraw() {
+  const c = document.getElementById('forgeC'); if (!c || !FORGE.t || !FORGE.cs) return; const g = c.getContext('2d'), cs = FORGE.cs, th = THEMES[FORGE.mode] || THEMES.hunt, t = FORGE.t;
+  g.setTransform(DPR, 0, 0, DPR, 0, 0); g.clearRect(0, 0, FW * cs, FH * cs);
+  for (let y = 0; y < FH; y++) for (let x = 0; x < FW; x++) {
+    const X = x * cs, Y = y * cs, prot = forgeProt(x, y), v = prot ? 0 : t[y * FW + x];
+    if (v === 3) { g.fillStyle = '#0b0420'; g.fillRect(X, Y, cs, cs); g.fillStyle = 'rgba(160,140,255,0.25)'; if ((x * 7 + y * 13) % 5 === 0) g.fillRect(X + cs * 0.4, Y + cs * 0.4, 1.5, 1.5); continue; }
+    g.fillStyle = ((x >> 1) + (y >> 1)) & 1 ? th.a : th.b; g.fillRect(X, Y, cs, cs);
+    if (v === 1) { g.fillStyle = th.side; g.fillRect(X + 1, Y + cs * 0.3, cs - 2, cs * 0.7 - 1); g.fillStyle = th.top; g.fillRect(X + 1, Y + 1, cs - 2, cs * 0.66); }
+    else if (v === 2) { g.fillStyle = th.bush[1]; g.beginPath(); g.arc(X + cs / 2, Y + cs / 2 + 1, cs * 0.46, 0, TAU); g.fill(); g.fillStyle = th.bush[0]; g.beginPath(); g.arc(X + cs / 2, Y + cs / 2 - 1, cs * 0.4, 0, TAU); g.fill(); }
+    else if (v === 4) { g.fillStyle = th.crys; g.beginPath(); g.moveTo(X + cs / 2, Y + 1); g.lineTo(X + cs - 2, Y + cs / 2); g.lineTo(X + cs / 2, Y + cs - 1); g.lineTo(X + 2, Y + cs / 2); g.fill(); }
+    if (prot) { g.fillStyle = 'rgba(255,255,255,0.13)'; g.fillRect(X, Y, cs, cs); }
+  }
+  // grid, the mirror axes, spawn pads and the objective circle
+  g.strokeStyle = 'rgba(0,0,0,0.12)'; g.lineWidth = 1; g.beginPath(); for (let x = 1; x < FW; x++) { g.moveTo(x * cs + 0.5, 0); g.lineTo(x * cs + 0.5, FH * cs); } for (let y = 1; y < FH; y++) { g.moveTo(0, y * cs + 0.5); g.lineTo(FW * cs, y * cs + 0.5); } g.stroke();
+  g.setLineDash([4, 4]); g.strokeStyle = 'rgba(255,255,255,0.35)'; g.beginPath(); g.moveTo(FW * cs / 2, 0); g.lineTo(FW * cs / 2, FH * cs); g.moveTo(0, FH * cs / 2); g.lineTo(FW * cs, FH * cs / 2); g.stroke(); g.setLineDash([]);
+  for (const [y, col] of [[0, '#ff3d6e'], [FH - 4, '#3aa0ff']]) { g.fillStyle = hexA(col, 0.22); g.fillRect(6 * cs, y * cs, 9 * cs, 4 * cs); g.strokeStyle = col; g.lineWidth = 2; g.strokeRect(6 * cs + 1, y * cs + 1, 9 * cs - 2, 4 * cs - 2); }
+  const R = (FORGE.mode === 'uplink' ? 3.2 : 2.3) + 0.5; g.strokeStyle = hexA(MODES[FORGE.mode].c, 0.9); g.lineWidth = 2; g.beginPath(); g.arc(FW * cs / 2, FH * cs / 2, R * cs, 0, TAU); g.stroke();
+  // hover: the four mirrored cells this stroke will paint
+  if (FORGE.hover >= 0) { const hx = FORGE.hover % FW, hy = FORGE.hover / FW | 0; g.strokeStyle = '#ffffff'; g.lineWidth = 2; for (const [a, b] of [[hx, hy], [FW - 1 - hx, hy], [hx, FH - 1 - hy], [FW - 1 - hx, FH - 1 - hy]]) { g.globalAlpha = a === hx && b === hy ? 1 : 0.45; g.strokeRect(a * cs + 1, b * cs + 1, cs - 2, cs - 2); } g.globalAlpha = 1; }
+  const w = document.getElementById('fwarn'); if (w) { const lost = forgeUnreached(forgeFinal(t, FORGE.mode)); w.textContent = lost ? `${lost} tile${lost > 1 ? 's' : ''} can't be reached` : ''; w.classList.toggle('on', lost > 0); }
+}
+
 // ===================== MISSIONS · MASTERY · TROPHIES =====================
 const CUR_N = { flux: 'Flux', cores: 'Power Cores', signal: 'Signal', prisms: 'Prisms', xp: 'XP' };
 function give(r) { const s = SAVE.d; if (r.k === 'pod') s.pods[r.r] = (s.pods[r.r] || 0) + 1; else s[r.k] = (s[r.k] || 0) + r.v; }
@@ -12174,7 +12333,7 @@ requestAnimationFrame(frame); performance.mark('b5');
 // the CSS splash covers shader warm-up; it fades once the title has drawn a couple of real frames
 { let n = 0; const bt = document.getElementById('boot'); const f = () => { if (++n < 3) return requestAnimationFrame(f); if (bt) { bt.classList.add('out'); setTimeout(() => bt.remove(), 500); } }; requestAnimationFrame(f); setTimeout(() => { n = 9; f(); }, 4000); }
 document.addEventListener('visibilitychange', () => { if (document.hidden) ACCT.flush(); if (document.hidden && AU.ctx) AU.ctx.suspend(); else if (AU.ctx) AU.ctx.resume(); });
-window.NC = { PROF, PARTS, ACCT, G, SAVE, UI, NET, SOC, BRAWLERS, startMatch, R3, INP, SIG, AU, dbg: { doAttack, doSuper, mkBrawler, breakCrystal } };
+window.NC = { PROF, PARTS, ACCT, G, SAVE, UI, NET, SOC, BRAWLERS, startMatch, R3, INP, SIG, AU, FORGE, dbg: { doAttack, doSuper, mkBrawler, breakCrystal, forgeCode, forgeDecode } };
 addEventListener('pagehide', () => ACCT.flush());
 
 }

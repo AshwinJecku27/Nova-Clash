@@ -126,6 +126,7 @@ A neon sci-fi arena brawler, 3v3 and battle royale, playable in the browser. It'
 - **Battle scars:** blasts, takedowns and shattered walls leave lasting scorch marks and rubble on the arena floor for the rest of the match.
 - **Final Surge:** the last 30 seconds of every timed match turn the arena to sunset fire, with embers rising off the turf, edges pulsing to the beat, and Supers charging 50% faster for a big finish (works online too).
 - **Orbital Cache:** past the midpoint of every timed match a supply pod streaks down from orbit on a targeting laser, smashes cover where it lands, and opens on a golden beacon. The first pilot to reach it is OVERCHARGED: full Super, a big heal, and 10 s of bonus damage and speed. Bots race for it and dodge the impact; there's a minimap star and an edge arrow; it's fully synced online.
+- **Arena Forge:** a map editor (on the mode screen). Paint walls, bushes, crystals and pits on a team arena; every stroke is mirrored four ways so both sides stay fair, and the spawns and objective circle stay clear. Save up to 8 arenas, share them as a short code, paste a friend's code, and play them vs bots in Star Hunt, Skirmish, Core Rush or Uplink (friendly: no Glory).
 - **Settings:** graphics quality (Auto, Low, Medium or High), screen shake, damage numbers, weather and an FPS counter.
 - **Presentation:** VS intros, KO-streak popups, hit-stop and slow-mo finishers, Super cast banners with camera punch, spawn beams, KO ghosts, level-up celebrations, a synthwave music sequencer and WebAudio SFX. Plays on desktop and touch.
 

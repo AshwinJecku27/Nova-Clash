@@ -665,7 +665,7 @@ function updEnt(e, dt) {
     return;
   }
   const st = e.st;
-  for (const k of ['slow', 'stun', 'shield', 'haste', 'cloak', 'buff', 'spawnProt', 'bubbleT', 'mark', 'giant']) if (st[k] > 0) st[k] -= dt;
+  for (const k of ['slow', 'stun', 'shield', 'haste', 'cloak', 'buff', 'spawnProt', 'bubbleT', 'mark', 'giant', 'ocT']) if (st[k] > 0) st[k] -= dt;
   if (st.bubbleT <= 0) st.bubble = 0;
   e.revealT -= dt; e.flashT -= dt; e.fire = Math.max(0, e.fire - dt * 5); e.techCD -= dt; e.cd -= dt;
   if (e.odT > 0) { e.odT -= dt; if (Math.random() < 0.5) addP({ k: 'dot', x: e.x + rnd(-20, 20), y: e.y - rnd(0, 60), vx: 0, vy: -120, life: 0.5, c: palOf(e.def, e.skin).c2, s: 10 }); }

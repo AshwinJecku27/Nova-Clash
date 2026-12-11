@@ -103,6 +103,7 @@ const UI = {
     this.title();
   },
   act(a, v, b) {
+    if (typeof a === 'string' && a.startsWith('f:')) return this.forgeAct(a.slice(2), v, b);
     if (a !== 'noop') AU.play(a === 'back' || a === 'home' ? 'back' : 'click');
     const s = SAVE.d;
     switch (a) {
@@ -175,7 +176,7 @@ const UI = {
       case 'doReset': SAVE.d = SAVE.fresh(); SAVE.save(); this.closeModal(); this.home(); break;
       case 'closeModal': this.closeModal(); break;
       case 'exitMatch': this.closeModal(); this.leaveMatch(true); break;
-      case 'again': this.play(); break;
+      case 'again': if (G.cfg && G.cfg.custom && FORGE.lastCfg) this.launch(Object.assign({}, FORGE.lastCfg)); else this.play(); break;
       case 'tryP': { const d = BY_ID[v], p = SAVE.pilot(v); this.launch({ def: d, lvl: p ? p.lvl : 1, skin: p ? p.skin : 0, lo: p ? { tech: p.tech, trait: p.trait, mods: p.mods, od: p.od } : {}, name: s.name, glory: 0, mode: 'practice', mapIdx: 0 }); break; }
       case 'acctTab': this.atab = v; this.title(); break;
       case 'login': case 'register': this.doAcct(a); break;
@@ -418,7 +419,8 @@ const UI = {
   modes() {
     const s = SAVE.d;
     this.set(`${this.bar()}<div class="page"><div class="phead"><button class="btn ghost sm" data-a="home">← Back</button><h1>Choose a mode</h1></div>
-      <div class="modes">${Object.entries(MODES).map(([k, m], mi) => `<button class="mode pan pop tilt ${s.mode === k ? 'on' : ''}" data-a="mode" data-v="${k}" style="--c:${m.c};--i:${mi}"><span class="mico big">${modeIco(k)}</span><span class="mprev"><img src="${mapPreview(k, s.mapI[k] || 0)}" alt=""></span><b>${m.n}</b><p>${m.d}</p><small>${k === 'orbit' ? 'Solo · 10 pilots' : k === 'practice' ? 'Training' : k === 'raid' ? `Co-op · Titan Mk.${(s.raidTier || 0) + 1}` : k === 'duel' ? '1 vs 1 · bots only' : k === 'swarm' ? `Co-op · ${SWARM_WAVES} waves` : '3 vs 3'} · ${MAP_NAMES[k][(s.mapI[k] || 0) % MAP_NAMES[k].length]}</small></button>`).join('')}</div>
+      <div class="modes">${Object.entries(MODES).map(([k, m], mi) => `<button class="mode pan pop tilt ${s.mode === k ? 'on' : ''}" data-a="mode" data-v="${k}" style="--c:${m.c};--i:${mi}"><span class="mico big">${modeIco(k)}</span><span class="mprev"><img src="${mapPreview(k, s.mapI[k] || 0)}" alt=""></span><b>${m.n}</b><p>${m.d}</p><small>${k === 'orbit' ? 'Solo · 10 pilots' : k === 'practice' ? 'Training' : k === 'raid' ? `Co-op · Titan Mk.${(s.raidTier || 0) + 1}` : k === 'duel' ? '1 vs 1 · bots only' : k === 'swarm' ? `Co-op · ${SWARM_WAVES} waves` : '3 vs 3'} · ${MAP_NAMES[k][(s.mapI[k] || 0) % MAP_NAMES[k].length]}</small></button>`).join('')}
+      <button class="mode pan pop tilt forgecard" data-a="f:open" style="--c:#ffb43a;--i:${Object.keys(MODES).length}"><span class="mico big"><svg viewBox="0 0 24 24" class="svg"><path d="M3 21l8-8M13 3l8 8-3 3-8-8zM9 7l8 8"/></svg></span><b>Arena Forge</b><p>Paint your own arena (mirrored for fairness), save it, share the code, and battle bots on it.</p><small>Creative · Friendly</small></button></div>
       <p class="mut center">Want real players? Open <a href="#" data-a="online">Online arenas</a> for live 3v3 with friends (bots fill empty seats).</p></div>`, 'modes');
   },
   // ---------- PLAY ----------
@@ -467,6 +469,7 @@ const UI = {
       if (mode === 'orbit') { const pl = r.place || 10; dg = [0, 12, 9, 7, 5, 2, 0, -2, -4, -6, -8][pl]; if (g < 40) dg = Math.max(dg, 0); }
       else if (mode === 'raid') dg = r.res === 'win' ? 8 : 0;
       else dg = r.res === 'win' ? 10 + (g < 300 ? 3 : 0) : r.res === 'lose' ? -(g < 100 ? 0 : g < 400 ? 2 : 4) : 1;
+      if (G.cfg && G.cfg.custom) dg = 0; // Arena Forge: friendly
       const won = r.res === 'win' || (mode === 'orbit' && (r.place || 10) <= 4);
       const lost = r.res === 'lose' || (mode === 'orbit' && (r.place || 10) > 4); const cb = lost && (s.lossStreak || 0) >= 2; if (cb && dg < 0) dg = 0; s.lossStreak = lost ? (s.lossStreak || 0) + 1 : 0;
       s.winStreak = won ? (s.winStreak || 0) + 1 : 0; const stB = Math.min(5, Math.max(0, s.winStreak - 1)) * 2; if (won) dg += stB;

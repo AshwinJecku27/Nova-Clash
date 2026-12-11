@@ -987,6 +987,10 @@ R3.syncEnts = function (dt) {
       if (e.st.mark > 0 && e.alive) { const hy = 2.45 + (e.z || 0) / T, pu = 1 + Math.sin(t * 9) * 0.08; R3.sa.add(e.x / T, hy, e.y / T, 0.55 * pu, 0.55 * pu, t * 2, '#ff3d6e', 2, 0.95, 3); R3.sa.add(e.x / T, hy, e.y / T, 0.32, 0.32, t * 2, '#ff3d6e', 2, 0.9, 15); }
       if (e.st.slow > 0 && e.alive) { R3.sa.add(e.x / T, 0.1, e.y / T, 1.4, 1.4, t, '#7ad8ff', 1.4, 0.5, 3); if (Math.random() < 0.15) addP({ k: 'dot', x: e.x + rnd(-16, 16), y: e.y - rnd(0, 40), vx: 0, vy: 40, life: 0.5, c: '#bff4ff', s: 6 }); }
       if (e.odT > 0) R3.sa.add(e.x / T, 0.7, e.y / T, 2.2, 2.2, 0, v.pal.c2, 1, 0.45, 0);
+      // OVERCHARGED from the Orbital Cache: a golden halo, a spinning ground sigil and sparks streaming upward
+      if (e.st.ocT > 0 && e.alive) { const k = Math.min(1, e.st.ocT / 1.5), hz = (e.z || 0) / T, pu = 0.5 + 0.5 * Math.sin(t * 8);
+        R3.sa.add(e.x / T, 0.9 + hz, e.y / T, 2.4 + pu * 0.4, 2.4 + pu * 0.4, 0, '#ffd23a', 1, 0.4 * k, 0); R3.sa.add(e.x / T, 0.06, e.y / T, 2.1, 2.1, t * 2, '#ffd23a', 1.6, 0.7 * k, 3);
+        for (let i = 0; i < 3; i++) { const hy = (t * 1.3 + i / 3) % 1, an = t * 3 + i * 2.1; R3.sa.add(e.x / T + Math.cos(an) * 0.4, 0.2 + hy * 2.2 + hz, e.y / T + Math.sin(an) * 0.32, 0.3 * (1 - hy), 0.3 * (1 - hy), 0, i ? '#ffd23a' : '#ffffff', 2, k * (1 - hy), 0); } }
       // jump-pad flight leaves a glowing comet tail
       { const lt = v.lt || (v.lt = []); if (e.leap && e.leap.pad && e.alive) { lt.unshift([e.x / T, 0.9 + (e.z || 0) / T, e.y / T]); if (lt.length > 14) lt.pop(); } else if (lt.length) lt.pop();
         for (let i = 0; i < lt.length; i++) { const f = 1 - i / 14, q = lt[i]; R3.sa.add(q[0], q[1], q[2], 1.1 * f, 1.1 * f, 0, i % 2 ? '#30f0ff' : v.pal.c2, 1.6, f * 0.75, 0); if (i % 3 === 0) R3.sa.add(q[0], q[1], q[2], 0.35 * f, 0.35 * f, t * 4 + i, '#ffffff', 2, f, 11); } }

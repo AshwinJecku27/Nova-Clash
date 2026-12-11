@@ -24,7 +24,7 @@ function startMatch(cfg) {
   PARTS.length = 0;
   const mode = cfg.mode; const md = MODES[mode];
   const seed = cfg.seed != null ? cfg.seed : (cfg.mapIdx || 0) + 1 + Object.keys(MODES).indexOf(mode) * 10;
-  G.map = genMap(mode, seed); G.mapName = MAP_NAMES[mode][(cfg.mapIdx || 0) % MAP_NAMES[mode].length];
+  G.map = cfg.custom && Array.isArray(cfg.custom.t) && cfg.custom.t.length === FW * FH ? forgeMap(mode, cfg.custom.t) : genMap(mode, seed); G.mapName = cfg.custom ? String(cfg.custom.n || 'Custom Arena').slice(0, 20) : MAP_NAMES[mode][(cfg.mapIdx || 0) % MAP_NAMES[mode].length];
   G.time = md.t; buildMapGfx();
   const sp = spawnPts(mode);
   const glory = cfg.glory || 0;

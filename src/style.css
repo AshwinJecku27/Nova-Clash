@@ -602,3 +602,32 @@ body.showfps #fps{display:block}
 @media (max-height:500px) and (max-width:760px) and (min-aspect-ratio:4/3){ .mutchip b{display:none}.mutchip{padding:6px} .pname{font-size:30px} .netpill{top:60px} }
 /* portrait phones: the mutator chip sits above the nav row instead of on top of it */
 @media (max-width:640px) and (max-aspect-ratio:3/4){ .mutchip{bottom:calc(100% + 70px);right:auto;left:0;padding:5px 10px 5px 6px}.mutchip small{display:none}.mutchip b{font-size:13px}.netpill{position:absolute;top:96px;bottom:auto;right:12px;left:auto} }
+/* ---------- Arena Forge ---------- */
+.forgecard{background:linear-gradient(160deg,color-mix(in srgb,#ffb43a 40%,#1a0c44),#1a0838 65%)!important;border:2px dashed color-mix(in srgb,#ffb43a 70%,transparent)}
+.forgecard .mico svg{fill:none;stroke:#ffd23a;stroke-width:2.4;stroke-linecap:round}
+.forge{display:flex;flex-direction:column;height:100%;box-sizing:border-box}
+.forge .phead{flex-wrap:wrap}.forge .fsub{font-weight:700;font-size:13px}
+.fwrap{flex:1;min-height:0;display:grid;grid-template-columns:150px minmax(0,1fr) 250px;gap:14px;padding-bottom:10px}
+.fpal,.fside{display:flex;flex-direction:column;gap:6px;padding:10px;overflow:auto}
+.ftile{display:grid;grid-template-columns:30px 1fr;grid-template-rows:auto auto;align-items:center;column-gap:8px;text-align:left;padding:5px 8px;border-radius:12px;background:#1a0c44;border:2px solid transparent;color:#fff;cursor:pointer}
+.ftile i{grid-row:1/3;width:28px;height:28px;border-radius:8px;display:block}
+.ftile b{font:14px var(--disp)}.ftile small{color:var(--mut);font-weight:700;font-size:11px}
+.ftile.on{border-color:#ffd23a;background:#2a1660;box-shadow:0 0 18px rgba(255,210,58,.35)}
+.sw.t0{background:repeating-conic-gradient(#55c56a 0 25%,#4ab35e 0 50%) 0 0/14px 14px}.sw.t1{background:linear-gradient(#b4a6ff 60%,#6a5ac8 0)}.sw.t2{background:radial-gradient(circle at 50% 45%,#ff8ac8 55%,#c04d8a 57%,transparent 60%),#3a7a4a}
+.sw.t4{background:conic-gradient(from 45deg,#9ff6ff,#30c8ff,#9ff6ff,#30c8ff,#9ff6ff);clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}.sw.t3{background:radial-gradient(#3a2a7a 1px,transparent 1.5px) 0 0/7px 7px,#0b0420;border:1px solid #3a2a7a}
+.fsep{height:1px;background:rgba(255,255,255,.12);margin:4px 0}
+.fcan{position:relative;display:flex;align-items:center;justify-content:center;min-height:0;padding:8px}
+.fcan canvas{border-radius:10px;box-shadow:0 0 0 3px #0b0420,0 10px 30px rgba(0,0,0,.45);touch-action:none;cursor:crosshair}
+.fwarn{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);padding:5px 12px;border-radius:10px;background:#ff3d6e;color:#fff;font-weight:800;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none}.fwarn.on{opacity:1}
+.fname{display:flex;flex-direction:column;gap:5px;font-weight:800;color:var(--mut);font-size:12px}
+.fname input{font:16px var(--disp);padding:8px 10px;border-radius:10px;border:2px solid #3a2a78;background:#0f0630;color:#fff;outline:none}.fname input:focus{border-color:#ffd23a}
+.fmodes{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.fmode{padding:8px 6px;border-radius:10px;border:2px solid transparent;background:color-mix(in srgb,var(--c) 22%,#1a0c44);color:#fff;font:12px var(--disp);cursor:pointer}.fmode.on{border-color:var(--c);box-shadow:0 0 14px color-mix(in srgb,var(--c) 50%,transparent)}
+.frow{display:flex;gap:6px;flex-wrap:wrap}.frow .btn{flex:1}
+.fslots{display:flex;flex-direction:column;gap:5px}.fslot{display:flex;gap:5px}.fslot .btn{flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fx{width:30px;border-radius:9px;border:0;background:#3a1a4a;color:#ff8aa8;cursor:pointer;font-weight:900}
+.small{font-size:12px}
+@media (max-width:560px){.fwrap{grid-template-columns:1fr;grid-template-rows:auto minmax(260px,1fr) auto}.fpal{flex-direction:row;flex-wrap:wrap;overflow:visible}.ftile{grid-template-columns:24px auto}.ftile i{width:22px;height:22px}.ftile small{display:none}.fside{overflow:visible}}
+@media (max-height:520px) and (min-width:561px){.page.forge{padding-top:62px;padding-bottom:6px}.forge .fsub{display:none}.forge .phead{margin-bottom:6px}.forge h1{font-size:24px}
+.fwrap{grid-template-columns:112px minmax(0,1fr) 200px;gap:8px;padding-bottom:0}.ftile{grid-template-columns:22px 1fr;padding:4px 6px}.ftile i{width:20px;height:20px}.ftile small{display:none}.ftile b{font-size:12px}
+.fpal,.fside{padding:7px;gap:5px}.fside .btn.play{font-size:16px;padding:8px 10px;min-height:0;height:auto;white-space:nowrap;flex:none}.fname input{padding:5px 8px;font-size:14px}.fmode{padding:5px 4px;font-size:11px}.fside .small{display:none}}
