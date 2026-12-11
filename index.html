@@ -5187,6 +5187,12 @@ const AU = {
         }
         break; }
       case 'hurt': if (!this.can('hurt', 80)) return; this.tone({ f: 220, f2: 80, t: 0.15, type: 'sawtooth', v: 0.16, filt: 'lowpass', ff: 900 }); break;
+      case 'thunder': { // p: 0 = sharp nearby crack, 1 = distant rumble
+        if (!this.can('th', 120)) return; const far = p >= 1;
+        if (!far) { this.noise({ f: 2500, f2: 600, t: 0.18, v: 0.35 * vol, filt: 'highpass', q: 0.5 }); this.noise({ f: 900, f2: 120, t: 0.5, v: 0.4 * vol, filt: 'lowpass', q: 0.8, rev: 1 }); }
+        this.noise({ f: 260, f2: 45, t: 2.6, at: 0.12, v: 0.45 * vol, filt: 'lowpass', q: 0.9, rev: 1, delay: far ? 0 : 0.08 });
+        this.noise({ f: 140, f2: 60, t: 1.4, at: 0.3, v: 0.3 * vol, filt: 'lowpass', q: 1.4, delay: 0.5 });
+        this.tone({ f: 48, f2: 30, t: 2.2, at: 0.2, v: 0.22 * vol }); if (vol > 0.3) this.duckIt(0.2, 0.9); break; }
       case 'explode': if (!this.can('ex', 50)) return; if (vol > 0.6) this.duckIt(0.35, 0.45); this.noise({ f: 1200, f2: 80, t: 0.6 * p, v: 0.5 * vol, filt: 'lowpass', q: 0.7, rev: 1 }); this.tone({ f: 110, f2: 30, t: 0.5 * p, v: 0.5 * vol }); break;
       case 'super': this.tone({ f: 220, f2: 880, t: 0.35, type: 'sawtooth', v: 0.16, filt: 'lowpass', ff: 3000, rev: 1 }); this.tone({ f: 330, f2: 1320, t: 0.35, type: 'square', v: 0.07, rev: 1 }); this.noise({ f: 3000, f2: 600, t: 0.5, v: 0.2, rev: 1 }); break;
       case 'superReady': this.tone({ f: 660, t: 0.12, type: 'triangle', v: 0.12, rev: 1 }); this.tone({ f: 990, t: 0.18, type: 'triangle', v: 0.12, delay: 0.08, rev: 1 }); this.tone({ f: 1320, t: 0.3, type: 'triangle', v: 0.1, delay: 0.16, rev: 1 }); break;
@@ -5241,12 +5247,18 @@ const AU = {
     if (k === 'forge') { bed('lowpass', 140, 1, 0.06, 0.08, 30); const o = c.createOscillator(); o.type = 'sine'; o.frequency.value = 55; const og = c.createGain(); og.gain.value = 0.02; o.connect(og); og.connect(g); o.start(); nodes.push(o, og); }
     if (k === 'night') bed('lowpass', 700, 0.5, 0.015);
     if (k === 'cosmic') { const v = bed('bandpass', 1200, 2, 0.02, 0.05, 700); lfo(0.13, 0.012, v.gain); }
-    this.amb = { g, nodes, k, t: 0 };
+    const tod = typeof G !== 'undefined' && G.on !== undefined ? G.tod || 0 : 0;
+    if (tod === 2) { bed('highpass', 4200, 0.4, 0.014); const r = bed('bandpass', 1100, 0.6, 0.01); lfo(0.09, 0.004, r.gain); } // soft rain hiss for the night storms
+    if (tod === 1) bed('bandpass', 380, 0.6, 0.02, 0.06, 120); // warm evening breeze
+    this.amb = { g, nodes, k, t: 0, tod, t2: 1 };
   },
   // sparse one-shots layered on the bed: crackles, chirps, distant twinkles
   ambTick(dt) {
-    const A = this.amb; if (!A || !this.on) return; A.t -= dt; if (A.t > 0) return;
-    const R = (a, b) => a + Math.random() * (b - a), v = 0.6;
+    const A = this.amb; if (!A || !this.on) return; const R = (a, b) => a + Math.random() * (b - a), v = 0.6;
+    if (A.tod) { A.t2 -= dt; if (A.t2 <= 0) { // golden hour: little birdsong; neon night: a chorus of crickets
+      if (A.tod === 1) { A.t2 = R(2.5, 6); const f = R(2400, 3400), n = 2 + (Math.random() * 3 | 0); for (let i = 0; i < n; i++) this.tone({ f: f * (1 + (i % 2) * 0.12), f2: f * R(1.2, 1.45), t: 0.09, type: 'sine', v: 0.014 * v, delay: i * R(0.1, 0.16), dest: A.g, rev: 1 }); }
+      else { A.t2 = R(0.35, 1.1); const f = R(4200, 5200); for (let i = 0; i < 2 + (Math.random() * 3 | 0); i++) this.tone({ f, t: 0.025, type: 'triangle', v: 0.009 * v, delay: i * 0.05, dest: A.g }); } } }
+    A.t -= dt; if (A.t > 0) return;
     if (A.k === 'ember' || A.k === 'forge') { A.t = R(0.05, 0.4); this.noise({ f: R(2000, 6000), t: R(0.01, 0.03), v: R(0.01, 0.04) * v, q: 3, dest: A.g }); }
     else if (A.k === 'night') { A.t = R(0.6, 2.2); const f = R(3800, 4800); for (let i = 0; i < 3 + (Math.random() * 3 | 0); i++) this.tone({ f, t: 0.03, type: 'sine', v: 0.012 * v, delay: i * 0.07, dest: A.g }); }
     else if (A.k === 'cosmic') { A.t = R(1.2, 3.5); this.tone({ f: R(1500, 3200), t: 0.8, type: 'sine', v: 0.012 * v, rev: 1, dest: A.g }); }
@@ -9779,7 +9791,7 @@ R3.storm = function (dt) {
     const pts = [], n = 7; for (let i = 0; i <= n; i++) { const f = i / n, j = i === 0 || i === n ? 0 : 0.9 * (1 - f * 0.5); pts.push([x / T + (Math.random() - 0.5) * j * 2, 16 * (1 - f), y / T + (Math.random() - 0.5) * j * 2]); }
     const fk = i0 => { const a = pts[i0], q = [a]; for (let i = 1; i <= 3; i++) q.push([a[0] + (Math.random() - 0.5) * 1.6 * i, a[1] - i * 1.3, a[2] + (Math.random() - 0.5) * 1.6 * i]); return q; };
     R3.stK = { x, y, t: 0, pts, fork: fk(3 + (Math.random() * 2 | 0)) }; const mid = G.mid, dd = me ? Math.hypot(x - me.x, y - me.y) / T : 8;
-    AU.play('explode', 2.2, 0.18); setTimeout(() => { if (G.mid === mid && G.on) AU.play('explode', 0.7, clamp(0.55 - dd * 0.02, 0.2, 0.5)); }, 250 + dd * 45);
+    AU.play('thunder', dd < 6 ? 0 : 1, clamp(0.75 - dd * 0.03, 0.3, 0.7));
     if (R3.scar) R3.scar(x, y, 34, 'ko', '#9fd0ff'); }
   const k = R3.stK; if (!k) return; k.t += dt; if (k.t > 0.55) { R3.stK = null; return; }
   const fl = k.t < 0.07 ? 1 : k.t > 0.12 && k.t < 0.19 ? 0.85 : k.t > 0.26 && k.t < 0.3 ? 0.5 : 0.12 * (1 - k.t / 0.55);

@@ -1222,7 +1222,7 @@ R3.storm = function (dt) {
     const pts = [], n = 7; for (let i = 0; i <= n; i++) { const f = i / n, j = i === 0 || i === n ? 0 : 0.9 * (1 - f * 0.5); pts.push([x / T + (Math.random() - 0.5) * j * 2, 16 * (1 - f), y / T + (Math.random() - 0.5) * j * 2]); }
     const fk = i0 => { const a = pts[i0], q = [a]; for (let i = 1; i <= 3; i++) q.push([a[0] + (Math.random() - 0.5) * 1.6 * i, a[1] - i * 1.3, a[2] + (Math.random() - 0.5) * 1.6 * i]); return q; };
     R3.stK = { x, y, t: 0, pts, fork: fk(3 + (Math.random() * 2 | 0)) }; const mid = G.mid, dd = me ? Math.hypot(x - me.x, y - me.y) / T : 8;
-    AU.play('explode', 2.2, 0.18); setTimeout(() => { if (G.mid === mid && G.on) AU.play('explode', 0.7, clamp(0.55 - dd * 0.02, 0.2, 0.5)); }, 250 + dd * 45);
+    AU.play('thunder', dd < 6 ? 0 : 1, clamp(0.75 - dd * 0.03, 0.3, 0.7));
     if (R3.scar) R3.scar(x, y, 34, 'ko', '#9fd0ff'); }
   const k = R3.stK; if (!k) return; k.t += dt; if (k.t > 0.55) { R3.stK = null; return; }
   const fl = k.t < 0.07 ? 1 : k.t > 0.12 && k.t < 0.19 ? 0.85 : k.t > 0.26 && k.t < 0.3 ? 0.5 : 0.12 * (1 - k.t / 0.55);
