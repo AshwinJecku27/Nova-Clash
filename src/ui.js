@@ -63,6 +63,10 @@ function newsTicker() {
   return `<div class="news"><div class="ntrack">${items}${items}</div></div>`;
 }
 // Pilot of the Day: one locked pilot anyone can take into a bot match for free, rotating daily
+const SEARCH_IC = '<svg class="ico" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="#30f0ff" stroke-width="3"/><path d="M15.5 15.5l5 5" stroke="#30f0ff" stroke-width="3.4" stroke-linecap="round"/></svg>';
+const ROLES = ['Striker', 'Tank', 'Sniper', 'Assassin', 'Support', 'Controller', 'Artillery'];
+const ROLE_IC = { Striker: '✦', Tank: '⛨', Sniper: '◎', Assassin: '⚔', Support: '✚', Controller: '❄', Artillery: '☄' };
+const EL_N = { fire: 'Fire', ice: 'Frost', shock: 'Shock', void: 'Void', light: 'Light', toxic: 'Toxic', kin: 'Kinetic' };
 function trialPilot() {
   if (BY_ID.corsair && !SAVE.own('corsair')) return BY_ID.corsair;
   if (BY_ID.tesser && !SAVE.own('tesser')) return BY_ID.tesser; // the newest pilot is free to try until you own it
@@ -120,6 +124,11 @@ const UI = {
       case 'home': this.home(); break;
       case 'pilots': this.pilots(); break;
       case 'pilot': this.pilot(v); break;
+      case 'pf': { const f = this.pf(), [k, x] = v.split(':'), val = k === 'rar' ? +x : x, none = k === 'own' ? 'all' : k === 'rar' ? -1 : ''; f[k] = f[k] === val ? none : val; SAVE.save(); AU.play('click'); this.el.querySelectorAll(`.fchip[data-v^="${k}:"]`).forEach(c => c.classList.toggle('on', c.dataset.v === k + ':' + f[k])); this.pilotGrid(); break; }
+      case 'pdir': { const f = this.pf(); f.dir = -f.dir; SAVE.save(); b.textContent = f.dir > 0 ? '↑' : '↓'; AU.play('click'); this.pilotGrid(); break; }
+      case 'pqx': { this.pq = ''; const q = document.getElementById('pq'); if (q) { q.value = ''; q.focus(); } this.pilotGrid(); break; }
+      case 'pfclear': SAVE.d.pf = null; this.pq = ''; SAVE.save(); this.pilots(); break;
+      case 'fav': { const s2 = SAVE.d, fv = s2.fav || (s2.fav = []), i = fv.indexOf(v); if (i < 0) fv.push(v); else fv.splice(i, 1); SAVE.save(); AU.play(i < 0 ? 'pickup' : 'back'); hap(12); b.classList.toggle('on', i < 0); if (this.pf().own === 'fav') this.pilotGrid(); break; }
       case 'tab': this.tab = v; this.pilot(this.sel); break;
       case 'select': s.sel = v; SAVE.save(); NET.lobbyPresence(); this.home(); break;
       case 'unlockP': { const d = BY_ID[v], c = RARITIES[d.rar].cost; if (s.signal >= c) { s.signal -= c; SAVE.unlock(v); SAVE.save(); AU.play('reveal', 3); this.pilot(v); this.celebrate(v, 'New pilot!', `${d.name} joins your crew`); } else this.deny('Not enough Signal'); break; }
@@ -179,6 +188,7 @@ const UI = {
       case 'road': this.road(); break;
       case 'claimRoad': this.claimRoad(+v); break;
       case 'pods': this.openPods(); break;
+      case 'podSkip': if (POD_FX.state === 'reveal') this.podSkipFlips(); else POD_FX.skip(); break;
       case 'settings': this.settings(); break;
       case 'setCode': { const inp = document.getElementById('pcode'); NET.code = (inp.value || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 12); this.toast(NET.code ? 'Private squad code set' : 'Back to public arenas'); this.online(); break; }
       case 'saveName': { const inp = document.getElementById('nm'); const n = (inp.value || '').replace(/[^\w\- .]/g, '').trim().slice(0, 16); if (n) { s.name = n; SAVE.save(); NET.lobbyPresence(); this.toast('Callsign updated'); } break; }
@@ -197,7 +207,7 @@ const UI = {
       case 'claimAch': this.claimAch(v); break;
       case 'claimStreak': this.claimStreak(); break;
       case 'drop': this.claimDrop(); break;
-      case 'celebOk': { const c = document.getElementById('celeb'); if (c) c.remove(); break; }
+      case 'celebOk': { const c = document.getElementById('celeb'); if (c) c.remove(); const cb = this.celebCb; this.celebCb = null; if (cb) cb(); break; }
       case 'noop': break;
     }
   },
@@ -209,6 +219,7 @@ const UI = {
   modal(html) { let m = document.getElementById('modal'); if (!m) { m = document.createElement('div'); m.id = 'modal'; this.el.appendChild(m); } m.innerHTML = `<div class="mbox pan">${html}</div>`; m.style.display = 'flex'; },
   closeModal() { const m = document.getElementById('modal'); if (m) m.style.display = 'none'; },
   set(html, scr) {
+    if (this.scr === 'pod' && scr !== 'pod' && POD_FX.owed) { POD_FX.owed = 0; const rw = podRewards(POD_FX.r); this.toast('Pod rewards: ' + rw.map(x => x.t).join(' · ')); }
     if (scr !== this.scr && scr !== 'loading' && this.scr !== 'title') AU.play('whoosh');
     this.scr = scr; this.el.innerHTML = html; this.el.className = 'scr-' + scr; this.paintPortraits(); this.showT = 0; navI = 0; SOC.ui();
     const s = SAVE.d, prev = this.prevCur || {};
@@ -291,8 +302,8 @@ const UI = {
     const s = SAVE.d; if (Date.now() - (s.lastDrop || 0) < DROP_MS) return this.deny('Supply drop is recharging');
     s.lastDrop = Date.now(); s.pods[0] = (s.pods[0] || 0) + 1; s.flux += 60; SAVE.save(); AU.play('reveal', 3); this.toast('Supply drop: Nova Pod + 60 Flux'); this.home();
   },
-  celebrate(id, txt, sub) {
-    const d = BY_ID[id], old = document.getElementById('celeb'); if (old) old.remove();
+  celebrate(id, txt, sub, cb) {
+    const d = BY_ID[id], old = document.getElementById('celeb'); if (old) old.remove(); this.celebCb = cb || null;
     const c = document.createElement('div'); c.id = 'celeb'; c.dataset.a = 'celebOk'; c.style.setProperty('--c', d.c1); c.style.setProperty('--c2', d.c2);
     c.innerHTML = `<div class="rays"></div><canvas data-p="${d.id}" data-s="${(SAVE.pilot(id) || {}).skin || 0}" data-nb="1" width="320" height="320"></canvas><h1>${esc(txt)}</h1><p>${esc(sub || '')}</p><small>Tap to continue</small>`;
     this.el.appendChild(c); this.paintPortraits(); AU.play('reveal', 5); this.confT = 2.5;
@@ -355,21 +366,63 @@ const UI = {
     this.paintPortraits();
   },
   // ---------- PILOTS ----------
+  // the roster: search, filter chips, sort and group-by; only the grid re-renders so typing keeps focus
   pilots() {
-    const s = SAVE.d;
-    const owned = BRAWLERS.filter(b => SAVE.own(b.id)).length;
-    const tp = trialPilot(); let ci = 0; const cards = UNLOCK_ORDER.map(b => {
-      const own = SAVE.own(b.id), p = SAVE.pilot(b.id), tr = tp === b;
-      return `<button class="card pop tilt ${own ? '' : 'locked'}${tr ? ' trialc' : ''} ${s.sel === b.id ? 'sel' : ''}" data-a="pilot" data-v="${b.id}" style="--c:${RARITIES[b.rar].c};--i:${Math.min(ci++, 24)}"><span class="rib">${tr ? 'FREE TODAY' : RARITIES[b.rar].n}</span>
+    const s = SAVE.d, owned = BRAWLERS.filter(b => SAVE.own(b.id)).length, tp = trialPilot(), f = this.pf();
+    const chip = (k, v, label, c) => `<button class="fchip${f[k] === v ? ' on' : ''}" data-a="pf" data-v="${k}:${v}"${c ? ` style="--c:${c}"` : ''}>${label}</button>`;
+    const opt = (cur, list) => list.map(([v, n]) => `<option value="${v}"${cur === v ? ' selected' : ''}>${n}</option>`).join('');
+    this.set(`${this.bar()}<div class="page"><div class="phead"><button class="btn ghost sm" data-a="home">← Back</button><h1>Pilots <span class="mut">${owned}/${BRAWLERS.length}</span></h1>${tp ? `<button class="trialbar pop" data-a="trial" data-v="${tp.id}" style="--c:${RARITIES[tp.rar].c}"><canvas data-p="${tp.id}" data-s="0" data-nb="1" width="64" height="64"></canvas><span><small>Pilot of the Day · free trial</small><b>${tp.name}</b></span><em>Play a bot match ▶</em></button>` : ''}</div>
+      <div class="pfbar pan">
+        <div class="pfrow"><label class="psearch">${SEARCH_IC}<input id="pq" type="text" placeholder="Search pilots, roles, attacks…" value="${esc(this.pq || '')}" autocomplete="off" spellcheck="false"><button class="pqx" data-a="pqx" aria-label="Clear search">×</button></label>
+          <label class="psel"><small>Sort</small><select id="psort">${opt(f.sort, [['rar', 'Rarity'], ['name', 'Name'], ['lvl', 'Power level'], ['g', 'Glory'], ['diff', 'Difficulty'], ['hp', 'Health'], ['spd', 'Speed'], ['rng', 'Range']])}</select></label>
+          <button class="pdir" data-a="pdir" title="Reverse order">${f.dir > 0 ? '↑' : '↓'}</button>
+          <label class="psel"><small>Group</small><select id="pgrp">${opt(f.grp, [['none', 'None'], ['rar', 'Rarity'], ['role', 'Role'], ['el', 'Element'], ['diff', 'Difficulty'], ['own', 'Owned']])}</select></label></div>
+        <div class="pfrow chips">${chip('own', 'all', 'All')}${chip('own', 'own', 'Owned')}${chip('own', 'lock', 'Locked')}${chip('own', 'up', '▲ Upgradable', '#4dff9a')}${chip('own', 'fav', '★ Favourites', '#ffd23a')}<i class="fsep"></i>${ROLES.map(r => chip('role', r, ROLE_IC[r] + ' ' + r)).join('')}</div>
+        <div class="pfrow chips">${RARITIES.map((r, i) => chip('rar', i, `<b class="rd"></b>${r.n}`, r.c)).join('')}<i class="fsep"></i>${Object.keys(ELEM).map(e => chip('el', e, `<b class="rd"></b>${EL_N[e]}`, ELEM[e].c2)).join('')}</div>
+      </div>
+      <div class="pcount" id="pcount"></div><div class="grid" id="pgrid"></div></div>`, 'pilots');
+    const q = document.getElementById('pq'); q.addEventListener('input', () => { this.pq = q.value; this.pilotGrid(); });
+    q.addEventListener('keydown', e => { if (e.key === 'Escape') { q.value = this.pq = ''; this.pilotGrid(); } });
+    document.getElementById('psort').addEventListener('change', e => { f.sort = e.target.value; f.dir = ['lvl', 'g', 'hp', 'spd', 'rng', 'rar'].includes(f.sort) ? -1 : 1; SAVE.save(); this.pilots(); });
+    document.getElementById('pgrp').addEventListener('change', e => { f.grp = e.target.value; SAVE.save(); this.pilotGrid(); });
+    this.pilotGrid();
+  },
+  pf() { const s = SAVE.d; return s.pf || (s.pf = { own: 'all', role: '', rar: -1, el: '', sort: 'rar', dir: 1, grp: 'none' }); },
+  pilotList() {
+    const s = SAVE.d, f = this.pf(), q = (this.pq || '').trim().toLowerCase(), fav = s.fav || [];
+    const canUp = b => { const p = SAVE.own(b.id) && SAVE.pilot(b.id), c = p && UPG[p.lvl - 1]; return !!(c && s.cores >= c[0] && s.flux >= c[1]); };
+    const L = BRAWLERS.filter(b => {
+      const own = SAVE.own(b.id);
+      if (f.own === 'own' && !own || f.own === 'lock' && own || f.own === 'up' && !canUp(b) || f.own === 'fav' && !fav.includes(b.id)) return false;
+      if (f.role && b.role !== f.role || f.rar >= 0 && b.rar !== f.rar || f.el && elemOf(b) !== f.el) return false;
+      if (q) { const sg = sigOf(b), hay = [b.name, b.role, RARITIES[b.rar].n, EL_N[elemOf(b)], atkName(b), sg.s || '', b.bio || '', DIFFS[b.diff]].join(' ').toLowerCase(); if (!q.split(/\s+/).every(w => hay.includes(w))) return false; }
+      return true; });
+    const P = b => SAVE.own(b.id) ? SAVE.pilot(b.id) : null, key = {
+      rar: b => b.rar * 100 + b.diff, name: b => b.name, lvl: b => P(b) ? P(b).lvl * 1e5 + P(b).g : -1, g: b => P(b) ? P(b).g : -1, diff: b => b.diff * 10 + b.rar, hp: b => b.hp, spd: b => b.spd, rng: b => b.atk.rng || 0 }[f.sort] || (b => b.rar);
+    L.sort((a, b) => { const x = key(a), y = key(b); return x === y ? (a.name < b.name ? -1 : 1) : (x < y ? -1 : 1) * f.dir; });
+    return { L, canUp };
+  },
+  pilotGrid() {
+    const g = document.getElementById('pgrid'); if (!g) return; const s = SAVE.d, f = this.pf(), tp = trialPilot(), { L, canUp } = this.pilotList(), fav = s.fav || [];
+    const card = (b, i) => { const own = SAVE.own(b.id), p = SAVE.pilot(b.id), tr = tp === b, up = canUp(b), fv = fav.includes(b.id);
+      return `<button class="card pop tilt ${own ? '' : 'locked'}${tr ? ' trialc' : ''} ${s.sel === b.id ? 'sel' : ''}" data-a="pilot" data-v="${b.id}" style="--c:${RARITIES[b.rar].c};--i:${Math.min(i, 14)}"><span class="rib">${tr ? 'FREE TODAY' : RARITIES[b.rar].n}</span>
         <canvas data-p="${b.id}" data-s="${own ? p.skin : 0}" data-l="${own || tr ? 0 : 1}" width="150" height="150"></canvas>
+        <span class="fav${fv ? ' on' : ''}" data-a="fav" data-v="${b.id}" title="Favourite">★</span>${up ? '<span class="upb" title="Upgrade ready">▲</span>' : ''}<span class="rolei" title="${b.role}">${ROLE_IC[b.role]}</span>
         <div class="cn">${b.name}</div>
         <div class="cm">${own ? `<span class="lv">P${p.lvl}</span><span>◆ ${p.g}</span>` : `<span>${ico('signal')}${RARITIES[b.rar].cost}</span>`}</div>
         <div class="dpip" style="--c:${DIFF_C[b.diff]}">${'●'.repeat(b.diff)}${'○'.repeat(4 - b.diff)}</div>
-      </button>`;
-    }).join('');
-    this.set(`${this.bar()}<div class="page"><div class="phead"><button class="btn ghost sm" data-a="home">← Back</button><h1>Pilots <span class="mut">${owned}/${BRAWLERS.length}</span></h1>${tp ? `<button class="trialbar pop" data-a="trial" data-v="${tp.id}" style="--c:${RARITIES[tp.rar].c}"><canvas data-p="${tp.id}" data-s="0" data-nb="1" width="64" height="64"></canvas><span><small>Pilot of the Day · free trial</small><b>${tp.name}</b></span><em>Play a bot match ▶</em></button>` : ''}</div>
-      <p class="mut legend">Difficulty: <span style="color:${DIFF_C[1]}">●</span> Easy <span style="color:${DIFF_C[2]}">●●</span> Medium <span style="color:${DIFF_C[3]}">●●●</span> Hard <span style="color:${DIFF_C[4]}">●●●●</span> Expert</p>
-      <div class="grid">${cards}</div></div>`, 'pilots');
+      </button>`; };
+    const gk = { rar: b => b.rar, role: b => b.role, el: b => elemOf(b), diff: b => b.diff, own: b => SAVE.own(b.id) ? 0 : 1 }[f.grp];
+    const gname = { rar: k => [RARITIES[k].n, RARITIES[k].c], role: k => [ROLE_IC[k] + ' ' + k, '#30f0ff'], el: k => [EL_N[k], ELEM[k].c2], diff: k => [DIFFS[k], DIFF_C[k]], own: k => [k ? 'Locked' : 'Owned', k ? '#9a8fc0' : '#4dff9a'] }[f.grp];
+    let html = '';
+    if (!L.length) html = `<div class="pempty pan">${SEARCH_IC}<b>No pilots match</b><span class="mut">Try a different search or clear the filters.</span><button class="btn sm" data-a="pfclear">Clear filters</button></div>`;
+    else if (!gk) html = L.map(card).join('');
+    else { const groups = new Map(); L.forEach(b => { const k = gk(b); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(b); });
+      const keys = [...groups.keys()]; if (f.grp === 'role') keys.sort((a, b) => ROLES.indexOf(a) - ROLES.indexOf(b)); else if (f.grp !== 'el') keys.sort((a, b) => a - b); let i = 0;
+      html = keys.map(k => { const [n, c] = gname(k), list = groups.get(k), ow = list.filter(b => SAVE.own(b.id)).length; return `<h3 class="ghead" style="--c:${c}"><span>${n}</span><small>${ow}/${list.length} owned</small></h3>` + list.map(b => card(b, i++)).join(''); }).join(''); }
+    g.innerHTML = html; queuePortraits(g.querySelectorAll('canvas[data-p]'));
+    const act = (f.own !== 'all') + !!f.role + (f.rar >= 0) + !!f.el + !!(this.pq || '').trim();
+    document.getElementById('pcount').innerHTML = `Showing <b>${L.length}</b> of ${BRAWLERS.length}${act ? ` · <button class="lnk" data-a="pfclear">Clear ${act} filter${act > 1 ? 's' : ''}</button>` : ''}`;
   },
   pilot(id) {
     this.sel = id; const s = SAVE.d, d = BY_ID[id], own = SAVE.own(id), p = SAVE.pilot(id) || { lvl: 1, g: 0, skins: [0], skin: 0, techs: [], traits: [], modsOwn: [], mods: [] };
@@ -700,22 +753,54 @@ const UI = {
   },
   // ---------- NOVA PODS ----------
   openPods() {
-    const s = SAVE.d; let tier = -1; for (let i = 5; i >= 0; i--) if (s.pods[i] > 0) { tier = Math.max(tier, -1); }
-    const idx = s.pods.findIndex(n => n > 0); if (idx < 0) return this.toast('No Nova Pods — win matches to earn them', 1);
-    s.pods[idx]--; SAVE.save();
-    // roll starting rarity: pods from wins (index 0) roll from table; others start at given tier
-    let r = idx === 0 ? rollPod() : idx;
-    POD_FX.start(r);
-    this.set(`<div class="podscr"><div class="podtxt"><b id="podr" style="color:${POD[r].c}">${POD[r].n} Pod</b><span class="mut" id="podh">Tap the pod to charge it · it may evolve</span></div><div id="podrew"></div><button class="btn ghost sm podskip" data-a="home">Done</button></div>`, 'pod');
-    const scr = this.el.querySelector('.podscr');
-    scr.addEventListener('pointerdown', e => { if (e.target.closest('button')) return; POD_FX.tap(); });
+    const s = SAVE.d, idx = s.pods.findIndex(n => n > 0); if (idx < 0) return this.toast('No Nova Pods — win matches to earn them', 1);
+    s.pods[idx]--; SAVE.save(); if (this.podQ) clearTimeout(this.podQ.tm); this.podQ = null;
+    // pods from wins (index 0) roll their starting rarity; bought or earned ones start at their tier
+    const r = idx === 0 ? rollPod() : idx; POD_FX.start(r);
+    this.set(`<div class="podscr"><div class="podtxt in"><b id="podr" style="color:${POD[r].c}">${POD[r].n} Pod</b><span class="mut" id="podh">Tap the pod to crack it open · it may evolve!</span></div><div class="podsp"></div><div id="podrew"></div><div class="podbtns" id="podbtns"></div><button class="btn ghost sm podskip" data-a="podSkip">Skip ››</button></div>`, 'pod');
+    this.el.querySelector('.podscr').addEventListener('pointerdown', e => { if (e.target.closest('button')) return; POD_FX.tap(e.clientX, e.clientY); });
   },
   podReveal(r) {
-    const rew = podRewards(r); const box = document.getElementById('podrew'); if (!box) return;
-    document.getElementById('podr').textContent = POD[r].n + ' Pod'; document.getElementById('podr').style.color = POD[r].c;
-    document.getElementById('podh').textContent = (podCount() ? `${podCount()} more waiting` : 'All pods opened') + (pityLeft() ? ` · new pilot guaranteed within ${pityLeft()} pod${pityLeft() > 1 ? 's' : ''}` : '');
-    box.innerHTML = rew.map((x, i) => `<div class="rw pan" style="animation-delay:${i * 0.12}s">${x.p ? `<canvas data-p="${x.p}" data-s="${x.s || 0}" width="120" height="120"></canvas>` : `<span class="bigico">${ico(x.k)}</span>`}<b>${esc(x.t)}</b></div>`).join('') + (podCount() ? `<button class="btn" data-a="pods">Open next</button>` : '');
-    this.paintPortraits();
+    const rew = podRewards(r).reverse(), box = document.getElementById('podrew'); if (!box) return; // best reward flips last
+    const h = document.getElementById('podh'); if (h) h.textContent = 'Tap to reveal faster';
+    const CUR = { flux: ['#ffd23a', 'Flux'], cores: ['#4dff9a', 'Power Cores'], signal: ['#30f0ff', 'Signal'], prisms: ['#ff5fd2', 'Prisms'] };
+    box.innerHTML = rew.map((x, i) => { const d = x.p && BY_ID[x.p], c = x.nw ? RARITIES[d.rar].c : x.p ? '#ff3df2' : CUR[x.k][0];
+      const face = x.p ? `${x.nw ? '<em class="rnew">NEW!</em>' : '<em class="rnew sk">SKIN</em>'}<canvas data-p="${x.p}" data-s="${x.s || 0}" data-nb="1" width="180" height="180"></canvas><b>${esc(d.name)}</b><small>${esc(x.nw ? RARITIES[d.rar].n + ' pilot' : SKINS[x.s].n + ' skin')}</small>`
+        : `<span class="bigico">${ico(x.k)}</span><b data-v="${x.v}">+0</b><small>${CUR[x.k][1]}</small>`;
+      return `<div class="rw2${x.p ? ' big' : ''}" style="--c:${c};--i:${i}" data-i="${i}"><div class="rwin"><div class="rwf rwback"><span>${ico('pod')}</span><i>?</i></div><div class="rwf rwfront">${face}</div></div></div>`; }).join('');
+    const P = POD_FX.pos(); box.querySelectorAll('.rw2').forEach(el => { const b = el.getBoundingClientRect(); el.style.setProperty('--dx', (P.cx - b.left - b.width / 2) + 'px'); el.style.setProperty('--dy', (P.cy - b.top - b.height / 2) + 'px'); });
+    this.paintPortraits(); AU.play('whoosh');
+    const q = this.podQ = { rew, i: 0, tm: 0 }; q.tm = setTimeout(() => POD_FX.skipRev ? this.podSkipFlips() : this.podFlip(), 520 + rew.length * 120);
+  },
+  // flip the next card: an orb flies from the core, the card turns over where it lands
+  podFlip() {
+    const q = this.podQ; if (!q || this.scr !== 'pod' || q.done) return; clearTimeout(q.tm);
+    if (q.i >= q.rew.length) return this.podDone();
+    const i = q.i++, x = q.rew[i], el = this.el.querySelector(`.rw2[data-i="${i}"]`); if (!el) return;
+    const b = el.getBoundingClientRect(), tx = b.left + b.width / 2, ty = b.top + b.height / 2, col = el.style.getPropertyValue('--c');
+    const go = () => { if (this.podQ !== q || q.done) return; this.podCard(i, false); q.tm = setTimeout(() => x.nw ? this.celebrate(x.p, 'NEW PILOT!', `${BY_ID[x.p].name} · ${RARITIES[BY_ID[x.p].rar].n}`, () => { q.cel = 0; this.podFlip(); }) : this.podFlip(), x.nw ? 650 : x.p ? 900 : 560); };
+    // suspense before anything big: the card shakes and hums before the orb arrives
+    if (x.p) { el.classList.add('tease'); AU.play('charge', 1.6); AU.play('charge', 2.4); hap(25); q.tm = setTimeout(() => POD_FX.orb(tx, ty, col, go), 900); }
+    else POD_FX.orb(tx, ty, col, go);
+  },
+  podCard(i, fast) {
+    const q = this.podQ, x = q.rew[i], el = this.el.querySelector(`.rw2[data-i="${i}"]`); if (!el || el.classList.contains('on')) return;
+    const b = el.getBoundingClientRect(), col = el.style.getPropertyValue('--c');
+    el.classList.remove('tease'); el.classList.add('on'); if (x.nw) q.cel = x.p;
+    POD_FX.cardFx(b.left + b.width / 2, b.top + b.height / 2, col, x.nw ? 2 : x.p || x.k === 'prisms' ? 1.4 : 1);
+    if (!fast || i === q.rew.length - 1) { AU.play(x.p ? 'reveal' : 'pickup', x.p ? 5 : 1); AU.play(x.p ? 'upgrade' : 'coin'); hap(x.p ? [30, 30, 70] : 14); }
+    const v = el.querySelector('b[data-v]'); if (v) countTo(v, +v.dataset.v, fast ? 0.25 : 0.7);
+  },
+  podSkipFlips() {
+    const q = this.podQ; if (!q || q.done) return; clearTimeout(q.tm); POD_FX.orbs.length = 0;
+    q.rew.forEach((_, i) => this.podCard(i, true)); q.i = q.rew.length; this.podDone();
+  },
+  podDone() {
+    const q = this.podQ; if (!q || q.done) return; q.done = 1; POD_FX.fin = 0.01;
+    const n = podCount(), h = document.getElementById('podh'), btns = document.getElementById('podbtns'), sk = this.el.querySelector('.podskip'); if (sk) sk.remove();
+    if (h) h.textContent = (n ? `${n} more pod${n > 1 ? 's' : ''} waiting` : 'All pods opened') + (pityLeft() ? ` · new pilot guaranteed within ${pityLeft()} pod${pityLeft() > 1 ? 's' : ''}` : '');
+    if (btns) btns.innerHTML = (n ? `<button class="btn play" data-a="pods">Open next <i class="badge">${n}</i></button>` : '') + `<button class="btn ${n ? '' : 'play'}" data-a="home">Done</button>`;
+    if (q.cel) { const id = q.cel; q.cel = 0; setTimeout(() => { if (this.scr === 'pod') this.celebrate(id, 'NEW PILOT!', `${BY_ID[id].name} · ${RARITIES[BY_ID[id].rar].n}`); }, 450); }
   },
   // ---------- menu background frame ----------
   menuFrame(dt, t) {
@@ -851,20 +936,22 @@ function podRewards(r) {
   if (locked.length && Math.random() < pChance) {
     s.podPity = 0;
     const pick = locked.sort((a, b) => b.rar - a.rar)[Math.floor(Math.random() * Math.min(3, locked.length))];
-    SAVE.unlock(pick.id); out.push({ p: pick.id, t: `New pilot: ${pick.name}` }); AU.play('reveal', 4);
+    SAVE.unlock(pick.id); out.push({ p: pick.id, nw: 1, t: `New pilot: ${pick.name}` }); AU.play('reveal', 4);
   } else {
     if (locked.length) s.podPity = pity + 1;
     const roll = Math.random();
-    if (roll < 0.38) { const v = [90, 180, 340, 650, 1200, 2400][r]; s.cores += v; out.push({ k: 'cores', t: `+${v} Power Cores` }); }
-    else if (roll < 0.66) { const v = [100, 200, 380, 700, 1300, 2600][r]; s.signal += v; out.push({ k: 'signal', t: `+${v} Signal` }); }
-    else if (roll < 0.8 && r >= 1) { const v = [0, 10, 20, 40, 80, 150][r]; s.prisms += v; out.push({ k: 'prisms', t: `+${v} Prisms` }); }
+    if (roll < 0.38) { const v = [90, 180, 340, 650, 1200, 2400][r]; s.cores += v; out.push({ k: 'cores', v, t: `+${v} Power Cores` }); }
+    else if (roll < 0.66) { const v = [100, 200, 380, 700, 1300, 2600][r]; s.signal += v; out.push({ k: 'signal', v, t: `+${v} Signal` }); }
+    else if (roll < 0.8 && r >= 1) { const v = [0, 10, 20, 40, 80, 150][r]; s.prisms += v; out.push({ k: 'prisms', v, t: `+${v} Prisms` }); }
     else { const owned = BRAWLERS.filter(b => SAVE.own(b.id)); const b = owned[(Math.random() * owned.length) | 0]; const p = SAVE.pilot(b.id); const free = SKINS.map((_, i) => i).slice(1).filter(i => !p.skins.includes(i));
       if (free.length && r >= 2) { const sk = free[(Math.random() * free.length) | 0]; p.skins.push(sk); out.push({ p: b.id, s: sk, t: `${SKINS[sk].n} ${b.name} skin` }); }
-      else { const v = [120, 240, 480, 900, 1800, 3500][r]; s.flux += v; out.push({ k: 'flux', t: `+${v} Flux` }); } }
+      else { const v = [120, 240, 480, 900, 1800, 3500][r]; s.flux += v; out.push({ k: 'flux', v, t: `+${v} Flux` }); } }
   }
-  const bonus = [60, 100, 170, 280, 450, 800][r]; s.flux += bonus; out.push({ k: 'flux', t: `+${bonus} Flux` });
+  const bonus = [60, 100, 170, 280, 450, 800][r]; s.flux += bonus; out.push({ k: 'flux', v: bonus, t: `+${bonus} Flux` });
   SAVE.save(); return out;
 }
+// numbers roll up to their value with a coin tick, easing out
+function countTo(el, v, d) { const t0 = performance.now(); const f = () => { const k = d ? Math.min(1, (performance.now() - t0) / (d * 1000)) : 1, e = 1 - Math.pow(1 - k, 3); el.textContent = '+' + Math.round(v * e); if (k < 1) { AU.play('coin', 1 + e * 0.6); requestAnimationFrame(f); } }; f(); }
 function grant(r) {
   const s = SAVE.d;
   if (r.k === 'pod') { s.pods[r.r] = (s.pods[r.r] || 0) + 1; UI.toast(`${POD[r.r].n} Nova Pod added`); }
@@ -952,72 +1039,181 @@ function ico(k) {
 }
 
 // ===================== POD OPENING FX =====================
+// drop (warps in through a portal, slams down) → idle (hovers; every tap cracks it, may evolve a rarity) →
+// charge (rises, drinks in light, beams leak through the cracks) → burst (the shell shatters) →
+// reveal (reward orbs fly out to face-down cards that flip one by one, best last)
 const POD_FX = {
-  r: 0, charge: 0, taps: 0, state: 'drop', t: 0, maxTaps: 4,
-  start(r) { Object.assign(this, { r, charge: 0, taps: 0, state: 'drop', t: 0, shake: 0, cracks: [], evo: null, split: 0, wf: 0 }); PARTS.length = 0; AU.play('charge', 0.6); },
-  pos() { return { cx: VW / 2, cy: VH * 0.5, s: Math.min(VW, VH) / 560 }; },
-  tap() {
+  r: 0, state: 'drop', t: 0, maxTaps: 4, orbs: [],
+  start(r) { Object.assign(this, { r, charge: 0, taps: 0, state: 'drop', t: 0, pt: 0, shake: 0, cracks: [], evo: null, wf: 0, skipRev: 0, sq: 0, tilt: 0, punch: 0, rip: [], shards: [], suck: [], orbs: [], bolts: [], beat: 0, fin: 0, pop: 0, owed: 1 }); PARTS.length = 0; AU.play('warp', 0.7, 0.9); },
+  pos() { return { cx: VW / 2, cy: VH * 0.46, s: Math.min(VW * 1.25, VH * 1.1) / 560 }; },
+  colNow() { const e = this.evo; return e && e.t < 0.55 ? mixHex(e.from, POD[this.r].c, e.t / 0.55) : POD[this.r].c; },
+  tap(x, y) {
+    if (this.state === 'reveal') return UI.podSkipFlips();
     if (this.state !== 'idle') return;
-    this.taps++; this.charge = 1; this.shake = 14; AU.play('charge', 1 + this.taps * 0.25);
-    const { cx, cy, s } = this.pos(); burst(cx, cy, POD[this.r].c, 22, 520, 0.6, 3); ring(cx, cy, POD[this.r].c, 150 * s, 0.4, 6);
-    // every tap splits a new glowing crack across the shell
-    const a0 = Math.random() * TAU, pts = [[0, 0]]; let x = 0, y = 0; for (let i = 0; i < 6; i++) { const a = a0 + (Math.random() - 0.5) * 1.3; x += Math.cos(a) * 20; y += Math.sin(a) * 24; pts.push([x, y]); } this.cracks.push(pts);
-    if (this.r < 5 && Math.random() < [0.42, 0.32, 0.24, 0.16, 0.1][this.r]) { this.r++; AU.play('reveal', this.r); ring(cx, cy, '#ffffff', 280 * s, 0.6, 10); flash(cx, cy, POD[this.r].c, 320, 0.5); this.evo = { t: 0, n: 'UPGRADE · ' + POD[this.r].n.toUpperCase() + '!' }; this.shake = 24; const el = document.getElementById('podr'); if (el) { el.textContent = POD[this.r].n + ' Pod'; el.style.color = POD[this.r].c; } }
-    if (this.taps >= this.maxTaps) { this.state = 'opening'; this.t = 0; }
+    const { cx, cy, s } = this.pos(), col = POD[this.r].c;
+    this.taps++; this.charge = 1; this.shake = 10 + this.taps * 4; this.sq = 1; this.punch = 1; this.tilt = clamp(((x == null ? cx : x) - cx) / (120 * s), -1, 1) * 0.24;
+    AU.play('charge', 1 + this.taps * 0.3); AU.play('crate'); hap(16 + this.taps * 8);
+    if (x != null) this.rip.push({ x, y, t: 0 });
+    burst(cx, cy, col, 16 + this.taps * 5, 560, 0.6, 3); burst(cx, cy, '#ffffff', 6 + this.taps * 2, 700, 0.35, 2); ring(cx, cy, col, (150 + this.taps * 22) * s, 0.4, 6);
+    // a fresh crack runs in from the rim, with a side branch
+    const a0 = Math.random() * TAU; let px = Math.cos(a0) * 78, py = Math.sin(a0) * 100; const pts = [[px, py]], ain = Math.atan2(-py, -px);
+    for (let i = 0; i < 6; i++) { const a = ain + rnd(-0.7, 0.7); px += Math.cos(a) * 17; py += Math.sin(a) * 20; pts.push([px, py]); }
+    const bi = 2 + (Math.random() * 2 | 0), br = [pts[bi].slice()]; let bx = pts[bi][0], by = pts[bi][1]; for (let i = 0; i < 3; i++) { const a = ain + (Math.random() < 0.5 ? 1 : -1) * rnd(0.8, 1.4); bx += Math.cos(a) * 14; by += Math.sin(a) * 16; br.push([bx, by]); }
+    this.cracks.push({ pts, br, a: a0 });
+    for (let i = 0; i < 8; i++) { const a = a0 + rnd(-0.5, 0.5), v = rnd(200, 420); addP({ k: 'spark', x: cx + Math.cos(a0) * 78 * s, y: cy + Math.sin(a0) * 100 * s, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.4, c: '#ffffff', s: 2.5, drag: 3 }); }
+    if (this.r < 5 && Math.random() < [0.42, 0.32, 0.24, 0.16, 0.1][this.r]) this.evolve();
+    if (this.taps >= this.maxTaps) { this.state = 'charge'; this.t = 0; AU.play('od'); }
+  },
+  evolve() {
+    const { cx, cy, s } = this.pos(), from = POD[this.r].c; this.r++; const col = POD[this.r].c;
+    this.evo = { t: 0, from, n: 'UPGRADE!' }; this.shake = 28; this.pop = 1; this.punch = 1.6;
+    AU.play('upgrade'); AU.play('reveal', this.r); AU.play('thunder', 0); hap([40, 30, 90]);
+    ring(cx, cy, '#ffffff', 300 * s, 0.6, 12); ring(cx, cy, col, 440 * s, 0.8, 8); flash(cx, cy, col, 380 * s, 0.5);
+    for (let i = 0; i < 8; i++) this.bolt(cx, cy, i / 8 * TAU + rnd(-0.3, 0.3), rnd(220, 340) * s, col);
+    for (let i = 0; i < 16; i++) { const a = Math.random() * TAU, v = rnd(260, 620); addP({ k: 'hstar', x: cx, y: cy, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rnd(0.5, 0.9), c: i % 2 ? col : '#ffffff', s: rnd(8, 15), drag: 4, rot: rnd(0, 6) }); }
+    const el = document.getElementById('podr'); if (el) { el.textContent = POD[this.r].n + ' Pod'; el.style.color = col; el.classList.remove('slam'); void el.offsetWidth; el.classList.add('slam'); }
+  },
+  bolt(x, y, a, len, col) { const pts = [[x, y]], n = 8; for (let i = 1; i <= n; i++) { const d = len * i / n, j = i < n ? rnd(-1, 1) * len * 0.09 : 0; pts.push([x + Math.cos(a) * d - Math.sin(a) * j, y + Math.sin(a) * d + Math.cos(a) * j]); } this.bolts.push({ pts, t: 0, life: rnd(0.2, 0.32), col }); },
+  skip() { this.skipRev = 1; if (this.state === 'drop' || this.state === 'idle') { this.state = 'charge'; this.t = 0.75; AU.play('od'); } else if (this.state === 'charge') this.t = 9; },
+  boom() {
+    const { cx, cy, s } = this.pos(), col = POD[this.r].c; this.state = 'burst'; this.t = 0; this.wf = 1; this.punch = 2.4; this.shake = 32; this.suck.length = 0;
+    AU.play('crack'); AU.play('explode', 1.2, 0.85); AU.play('reveal', this.r + 1); hap([60, 40, 140]);
+    burst(cx, cy, col, 54, 1050, 0.9, 5); burst(cx, cy, '#ffffff', 30, 1250, 0.6, 3);
+    flash(cx, cy, '#ffffff', 600 * s, 0.6); for (let i = 0; i < 4; i++) ring(cx, cy, i % 2 ? col : '#ffffff', (220 + i * 140) * s, 0.5 + i * 0.15, 12 - i * 2);
+    // the shell breaks into chunky outlined shards that tumble away under gravity
+    for (let i = 0; i < 20; i++) { const a = i / 20 * TAU + rnd(-0.15, 0.15), v = rnd(420, 950) * s, n = 3 + (Math.random() * 3 | 0), R = rnd(14, 32), pts = []; for (let k = 0; k < n; k++) { const q = k / n * TAU + rnd(-0.4, 0.4); pts.push([Math.cos(q) * R * rnd(0.6, 1), Math.sin(q) * R * rnd(0.6, 1)]); }
+      this.shards.push({ x: cx + Math.cos(a) * 50 * s, y: cy + Math.sin(a) * 70 * s, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 260 * s, r: rnd(0, 6), vr: rnd(-12, 12), pts, t: 0, life: rnd(1.1, 1.7), c: i % 4 ? col : '#2a1878' }); }
+    for (let i = 0; i < 12; i++) { const a = Math.random() * TAU, v = rnd(300, 760); addP({ k: 'hstar', x: cx, y: cy, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rnd(0.6, 1), c: i % 2 ? col : '#ffffff', s: rnd(10, 18), drag: 3, rot: rnd(0, 6) }); }
+    if (this.r >= 2) this.confetti(cx, cy, 40 + this.r * 20, col);
+  },
+  confetti(x, y, n, col) { for (let i = 0; i < n; i++) { const a = Math.random() * TAU, v = rnd(200, 720); addP({ k: 'conf', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 220, life: rnd(2, 3.4), c: [col, '#ffffff', '#ffd23a', '#30f0ff', '#ff3df2'][i % 5], s: rnd(7, 13), rot: rnd(0, 6), vr: rnd(-8, 8), drag: 1.6 }); } },
+  // a reward orb arcs from the core to a card, which flips when it lands
+  orb(x1, y1, col, cb) { const { cx, cy } = this.pos(); this.orbs.push({ x0: cx, y0: cy, x1, y1, t: 0, d: 0.34, col, cb }); AU.play('homing', 1.4); },
+  cardFx(x, y, col, k) {
+    burst(x, y, col, Math.round(18 * k), 460 * k, 0.6, 3); burst(x, y, '#ffffff', Math.round(8 * k), 560 * k, 0.4, 2); ring(x, y, col, 110 * k, 0.45, 7); ring(x, y, '#ffffff', 70 * k, 0.3, 3); flash(x, y, col, 150 * k, 0.35);
+    for (let i = 0; i < 4 * k; i++) { const a = Math.random() * TAU, v = rnd(200, 420) * k; addP({ k: 'hstar', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rnd(0.4, 0.7), c: i % 2 ? col : '#ffffff', s: rnd(7, 12), drag: 4, rot: rnd(0, 6) }); }
+    if (k >= 2) { this.confetti(x, y, 70, col); this.wf = 0.5; this.punch = 1.4; }
   },
   body(g, col) {
     const shape = () => rr(g, -80, -104, 160, 208, 74);
     shape(); g.lineJoin = 'round'; g.lineWidth = 12; g.strokeStyle = '#0b0420'; g.stroke();
     const gr = g.createLinearGradient(-70, -100, 70, 104); gr.addColorStop(0, mixHex(col, '#ffffff', 0.55)); gr.addColorStop(0.45, col); gr.addColorStop(1, mixHex(col, '#1a0a40', 0.6)); g.fillStyle = gr; shape(); g.fill();
     g.save(); shape(); g.clip();
-    g.fillStyle = 'rgba(255,255,255,0.32)'; g.beginPath(); g.ellipse(-38, -52, 16, 42, -0.35, 0, TAU); g.fill();
-    g.fillStyle = 'rgba(11,4,32,0.18)'; g.beginPath(); g.ellipse(40, 40, 60, 90, 0.3, 0, TAU); g.fill();
+    // hex plating etched into the shell
+    g.strokeStyle = 'rgba(11,4,32,0.16)'; g.lineWidth = 2; for (let yy = -110; yy < 120; yy += 26) for (let xx = -90 + ((yy / 26) & 1) * 15; xx < 100; xx += 30) { g.beginPath(); for (let k = 0; k < 6; k++) { const a = k / 6 * TAU + Math.PI / 6; k ? g.lineTo(xx + Math.cos(a) * 13, yy + Math.sin(a) * 13) : g.moveTo(xx + Math.cos(a) * 13, yy + Math.sin(a) * 13); } g.closePath(); g.stroke(); }
+    g.fillStyle = 'rgba(255,255,255,0.34)'; g.beginPath(); g.ellipse(-38, -52, 16, 42, -0.35, 0, TAU); g.fill(); g.fillStyle = 'rgba(255,255,255,0.5)'; g.beginPath(); g.arc(-30, -84, 6, 0, TAU); g.fill();
+    g.fillStyle = 'rgba(11,4,32,0.2)'; g.beginPath(); g.ellipse(44, 40, 60, 92, 0.3, 0, TAU); g.fill();
     // cracks leaking light from the core
-    if (this.cracks.length) { g.globalCompositeOperation = 'lighter'; drawGlow(g, col, 0, 0, 70 + this.cracks.length * 18 + this.charge * 40, 0.9); g.globalCompositeOperation = 'source-over';
-      g.lineCap = 'round'; g.lineJoin = 'round'; for (const c of this.cracks) { g.beginPath(); c.forEach(([x, y], k) => k ? g.lineTo(x, y) : g.moveTo(x, y)); g.strokeStyle = '#0b0420'; g.lineWidth = 9; g.stroke(); g.strokeStyle = mixHex(col, '#ffffff', 0.7); g.lineWidth = 4; g.stroke(); } }
+    const n = this.cracks.length; if (n) { g.globalCompositeOperation = 'lighter'; drawGlow(g, col, 0, 0, 70 + n * 20 + this.charge * 40, 0.9); g.globalCompositeOperation = 'source-over';
+      g.lineCap = 'round'; g.lineJoin = 'round'; const hot = mixHex(col, '#ffffff', 0.75);
+      for (const c of this.cracks) for (const L of [c.pts, c.br]) { g.beginPath(); L.forEach(([x, y], k) => k ? g.lineTo(x, y) : g.moveTo(x, y)); g.strokeStyle = '#0b0420'; g.lineWidth = L === c.pts ? 9 : 6; g.stroke(); g.strokeStyle = hot; g.lineWidth = L === c.pts ? 4 : 2.5; g.stroke(); } }
     g.restore();
     // armour band with glowing studs and a cap gem
     g.fillStyle = '#2a1878'; g.beginPath(); g.rect(-86, -15, 172, 30); g.fill(); g.lineWidth = 6; g.strokeStyle = '#0b0420'; g.stroke(); g.fillStyle = 'rgba(255,255,255,0.18)'; g.fillRect(-83, -12, 166, 5);
-    for (const x of [-50, 0, 50]) { g.globalCompositeOperation = 'lighter'; drawGlow(g, col, x, 0, 24 + this.charge * 14, 0.9); g.globalCompositeOperation = 'source-over'; g.fillStyle = mixHex(col, '#ffffff', 0.35); g.beginPath(); g.arc(x, 0, 7, 0, TAU); g.fill(); g.lineWidth = 3; g.stroke(); }
-    rr(g, -26, -122, 52, 20, 8); g.fillStyle = '#2a1878'; g.fill(); g.lineWidth = 5; g.stroke(); g.globalCompositeOperation = 'lighter'; drawGlow(g, col, 0, -128, 30, 0.9); g.globalCompositeOperation = 'source-over'; g.fillStyle = mixHex(col, '#ffffff', 0.5); g.beginPath(); g.arc(0, -128, 9, 0, TAU); g.fill(); g.lineWidth = 4; g.stroke();
+    for (const x of [-50, 0, 50]) { g.globalCompositeOperation = 'lighter'; drawGlow(g, col, x, 0, 24 + this.charge * 16, 0.9); g.globalCompositeOperation = 'source-over'; g.fillStyle = mixHex(col, '#ffffff', 0.35); g.beginPath(); g.arc(x, 0, 7, 0, TAU); g.fill(); g.lineWidth = 3; g.stroke(); }
+    rr(g, -26, -122, 52, 20, 8); g.fillStyle = '#2a1878'; g.fill(); g.lineWidth = 5; g.stroke(); g.globalCompositeOperation = 'lighter'; drawGlow(g, col, 0, -128, 30 + this.charge * 14, 0.9); g.globalCompositeOperation = 'source-over';
+    g.beginPath(); for (let k = 0; k < 4; k++) { const a = k / 4 * TAU; g.lineTo(Math.cos(a) * 9, -128 + Math.sin(a) * 12); } g.closePath(); g.fillStyle = mixHex(col, '#ffffff', 0.5); g.fill(); g.lineWidth = 4; g.stroke();
+    // feet thrusters
+    for (const x of [-46, 46]) { rr(g, x - 14, 94, 28, 16, 6); g.fillStyle = '#2a1878'; g.fill(); g.lineWidth = 5; g.stroke(); }
+  },
+  // the rarity ladder: every tier the pod could still become, the current one lit
+  ladder(g, t) {
+    const n = POD.length, gap = Math.min(88, VW * 0.14), y = VH - Math.min(54, VH * 0.08), x0 = VW / 2 - gap * (n - 1) / 2, col = this.colNow();
+    g.lineCap = 'round'; g.strokeStyle = '#0b0420'; g.lineWidth = 10; g.beginPath(); g.moveTo(x0, y); g.lineTo(x0 + gap * (n - 1), y); g.stroke();
+    g.strokeStyle = col; g.lineWidth = 4; g.beginPath(); g.moveTo(x0, y); g.lineTo(x0 + gap * this.r, y); g.stroke();
+    for (let i = 0; i < n; i++) { const x = x0 + i * gap, cur = i === this.r, on = i <= this.r, rad = cur ? 12 + this.pop * 10 + Math.sin(t * 5) * 1.5 : 7;
+      if (cur) { g.globalCompositeOperation = 'lighter'; drawGlow(g, col, x, y, 46 + this.pop * 40, 0.8); g.globalCompositeOperation = 'source-over'; }
+      g.beginPath(); for (let k = 0; k < 4; k++) { const a = k / 4 * TAU; g.lineTo(x + Math.cos(a) * rad, y + Math.sin(a) * rad); } g.closePath();
+      g.fillStyle = on ? (cur ? col : mixHex(POD[i].c, '#2a1a5a', 0.45)) : '#241650'; g.fill(); g.lineJoin = 'round'; g.lineWidth = 3.5; g.strokeStyle = '#0b0420'; g.stroke();
+      if (!on) { g.fillStyle = hexA(POD[i].c, 0.5); g.beginPath(); g.arc(x, y, 2.5, 0, TAU); g.fill(); }
+      if (cur) otext(g, POD[i].n.toUpperCase(), x, y - 26 - this.pop * 6, 13, col, 4); }
   },
   draw(g, dt, t) {
-    this.t += dt; this.charge = Math.max(0, this.charge - dt * 3); this.shake = Math.max(0, this.shake - dt * 40);
+    this.t += dt; this.pt += dt; this.charge = Math.max(0, this.charge - dt * 3); this.shake = Math.max(0, this.shake - dt * 40);
+    this.sq = Math.max(0, this.sq - dt * 2.6); this.tilt *= Math.exp(-dt * 5); this.punch = Math.max(0, this.punch - dt * 5); this.pop = Math.max(0, this.pop - dt * 2.5);
     updParts(dt);
-    const col = POD[this.r].c, P = this.pos(), s = P.s, done = this.state === 'done', fy = P.cy + 128 * s;
-    const cx = P.cx + (Math.random() - 0.5) * this.shake, cy = P.cy + (Math.random() - 0.5) * this.shake;
-    let dy = 0, sq = 1;
-    if (this.state === 'drop') { const f = Math.min(1, this.t / 0.5); dy = -(1 - f * f) * VH; if (f >= 1) { this.state = 'idle'; this.t = 0; this.shake = 26; AU.play('explode', 0.7, 0.6); ring(P.cx, fy, col, 300 * s, 0.7, 12); ring(P.cx, fy, '#ffffff', 180 * s, 0.4, 6); burst(P.cx, fy, '#ffffff', 34, 650, 0.7, 4); burst(P.cx, fy, col, 20, 420, 0.9, 5); flash(P.cx, P.cy, col, 340 * s, 0.4); } }
-    else if (this.state === 'idle' && this.t < 0.4) sq = 1 - Math.sin(this.t / 0.4 * Math.PI) * 0.14 * (1 - this.t / 0.4);
-    // stage: dim, slow god rays, a floor spotlight
-    g.fillStyle = 'rgba(5,1,15,0.55)'; g.fillRect(0, 0, VW, VH);
+    if (this.evo) { this.evo.t += dt; if (this.evo.t > 1.4) this.evo = null; }
+    const col = this.colNow(), P = this.pos(), s = P.s, st = this.state, rev = st === 'reveal' || st === 'burst', fy = P.cy + 128 * s;
+    // ----- stage logic -----
+    const portY = Math.max(60, VH * 0.1); let py = P.cy, psc = 1, stretch = 1, lift = 0, shown = !rev;
+    if (st === 'drop') { const f = clamp((this.t - 0.2) / 0.42, 0, 1); py = portY + (P.cy - portY) * f * f; psc = 0.3 + 0.7 * f; stretch = 1 + 0.35 * f; shown = this.t > 0.2;
+      if (shown && f < 1) addP({ k: 'trail', x: P.cx + rnd(-30, 30) * s, y: py - 60 * s, life: 0.35, c: col, s: 26 * s * psc });
+      if (f >= 1) { this.state = 'idle'; this.t = 0; this.shake = 26; this.sq = 1; this.punch = 1.4; AU.play('explode', 0.7, 0.6); AU.play('land', 1, 1); hap(50);
+        ring(P.cx, fy, col, 320 * s, 0.7, 12); ring(P.cx, fy, '#ffffff', 190 * s, 0.4, 6); burst(P.cx, fy, '#ffffff', 34, 650, 0.7, 4); burst(P.cx, fy, col, 22, 440, 0.9, 5); flash(P.cx, P.cy, col, 360 * s, 0.4);
+        for (const d of [-1, 1]) for (let i = 0; i < 5; i++) addP({ k: 'puff', x: P.cx + d * (60 + i * 18) * s, y: fy, vx: d * rnd(120, 300), vy: rnd(-60, -10), life: rnd(0.35, 0.6), c: col, s: rnd(10, 16) * s, drag: 4 }); } }
+    else if (st === 'idle') py = P.cy + Math.sin(t * 2.2) * 6 * s - 6 * s;
+    else if (st === 'charge') { const f = Math.min(1, this.t / 1.3), e = f * f * (3 - 2 * f); lift = -e * 46 * s; py = P.cy + lift; this.shake = Math.max(this.shake, 3 + f * 22);
+      if (f > 0.85) psc = 1 - (f - 0.85) / 0.15 * 0.22; else psc = 1 + e * 0.12;
+      const n = Math.random() < 0.5 + f ? 2 : 1; for (let i = 0; i < n; i++) { const a = Math.random() * TAU, d = rnd(240, 400) * s; this.suck.push({ a, d, d0: d, c: Math.random() < 0.3 ? '#ffffff' : col }); }
+      if ((this.beat -= dt) <= 0) { this.beat = 0.2 - f * 0.13; AU.play('charge', 1 + f * 3.5); hap(8 + f * 20 | 0); }
+      if (f >= 1) this.boom(); }
+    else if (st === 'burst' && this.t > 0.45) { this.state = 'reveal'; this.t = 0; this.owed = 0; UI.podReveal(this.r); }
+    // ----- backdrop -----
+    g.fillStyle = `rgba(5,1,15,${0.5 + (st === 'charge' ? Math.min(1, this.t / 1.3) * 0.3 : 0)})`; g.fillRect(0, 0, VW, VH);
+    const sx = (Math.random() - 0.5) * this.shake, sy = (Math.random() - 0.5) * this.shake, z = 1 + this.punch * 0.03;
+    g.save(); g.translate(P.cx + sx, P.cy + sy); g.scale(z, z); g.translate(-P.cx, -P.cy);
     g.globalCompositeOperation = 'lighter';
-    const R = Math.hypot(VW, VH); for (let i = 0; i < 16; i++) { const a = i / 16 * TAU + t * 0.25; g.fillStyle = hexA(col, done ? 0.09 : 0.05); g.beginPath(); g.moveTo(P.cx, P.cy); g.arc(P.cx, P.cy, R, a, a + 0.13); g.closePath(); g.fill(); }
-    drawGlow(g, col, P.cx, P.cy, (220 + this.charge * 90 + Math.sin(t * 3) * 12) * s * (done ? 1.6 : 1), 0.7);
-    if (done) { const bw = 150 * s * (1 + Math.sin(t * 4) * 0.05), bg = g.createLinearGradient(P.cx - bw, 0, P.cx + bw, 0); bg.addColorStop(0, hexA(col, 0)); bg.addColorStop(0.5, hexA(mixHex(col, '#ffffff', 0.5), 0.45)); bg.addColorStop(1, hexA(col, 0)); g.fillStyle = bg; g.fillRect(P.cx - bw, 0, bw * 2, fy);
-      for (let i = 0; i < 26; i++) { const yy = fy - ((t * 90 + i * 61) % fy), xx = P.cx + Math.sin(i * 7.3 + t) * bw * 0.8; drawGlow(g, i % 3 ? col : '#ffffff', xx, yy, 6 + (i % 4) * 2, 0.8 * (yy / fy)); } }
+    const R = Math.hypot(VW, VH), rays = rev ? 20 : 14; for (let i = 0; i < rays; i++) { const a = i / rays * TAU + t * (rev ? 0.18 : 0.3); g.fillStyle = hexA(col, rev ? 0.08 : 0.045); g.beginPath(); g.moveTo(P.cx, P.cy); g.arc(P.cx, P.cy, R, a, a + (rev ? 0.11 : 0.13)); g.closePath(); g.fill(); }
+    drawGlow(g, col, P.cx, P.cy, (220 + this.charge * 90 + Math.sin(t * 3) * 12) * s * (rev ? 1.7 : 1), 0.7);
+    // portal the pod warps in through
+    if (this.pt < 1.15) { const o = this.pt < 0.22 ? this.pt / 0.22 : this.pt > 0.8 ? Math.max(0, (1.15 - this.pt) / 0.35) : 1, w = 150 * s * o;
+      drawGlow(g, col, P.cx, portY, w * 1.8, 0.8 * o); g.lineWidth = 6; for (let i = 0; i < 3; i++) { g.strokeStyle = hexA(i ? col : '#ffffff', 0.9 * o); g.beginPath(); g.ellipse(P.cx, portY, w * (1 - i * 0.18), w * 0.22 * (1 - i * 0.18), 0, t * (3 + i) , t * (3 + i) + Math.PI * 1.4); g.stroke(); } }
+    // light leaking through the cracks
+    const beamK = st === 'charge' ? Math.min(1, this.t / 1.3) : st === 'idle' ? this.cracks.length * 0.05 + this.charge * 0.12 : 0;
+    if (beamK > 0 && shown) for (const c of this.cracks) { const a = c.a + this.tilt, L = (180 + beamK * 700) * s, wd = 0.05 + beamK * 0.07; const bg = g.createRadialGradient(P.cx, py, 0, P.cx, py, L); bg.addColorStop(0, hexA('#ffffff', 0.6 * beamK + 0.1)); bg.addColorStop(0.3, hexA(col, 0.4 * beamK + 0.08)); bg.addColorStop(1, hexA(col, 0));
+      g.fillStyle = bg; g.beginPath(); g.moveTo(P.cx, py); g.arc(P.cx, py, L, a - wd, a + wd); g.closePath(); g.fill(); }
+    // beam column + rising motes once it has burst
+    if (rev) { const k = Math.min(1, this.t / 0.4) * (1 - this.fin * 0.5), bw = 150 * s * (1 + Math.sin(t * 4) * 0.05), bg = g.createLinearGradient(P.cx - bw, 0, P.cx + bw, 0); bg.addColorStop(0, hexA(col, 0)); bg.addColorStop(0.5, hexA(mixHex(col, '#ffffff', 0.5), 0.45 * k)); bg.addColorStop(1, hexA(col, 0)); g.fillStyle = bg; g.fillRect(P.cx - bw, 0, bw * 2, fy);
+      for (let i = 0; i < 26; i++) { const yy = fy - ((t * 90 + i * 61) % fy), xx = P.cx + Math.sin(i * 7.3 + t) * bw * 0.8; drawGlow(g, i % 3 ? col : '#ffffff', xx, yy, 6 + (i % 4) * 2, 0.8 * (yy / fy) * k); } }
     g.globalCompositeOperation = 'source-over';
-    g.fillStyle = 'rgba(11,4,32,0.55)'; g.beginPath(); g.ellipse(P.cx, fy, 150 * s, 34 * s, 0, 0, TAU); g.fill();
-    g.strokeStyle = hexA(col, 0.8); g.lineWidth = 3; g.beginPath(); g.ellipse(P.cx, fy, 150 * s, 34 * s, 0, t * 0.8, t * 0.8 + Math.PI * 1.5); g.stroke(); g.beginPath(); g.ellipse(P.cx, fy, 118 * s, 26 * s, 0, -t * 1.2, -t * 1.2 + Math.PI); g.stroke();
-    if (this.state !== 'drop') { const sh = 1 - Math.max(0, -dy) / VH; g.fillStyle = `rgba(0,0,0,${0.35 * sh})`; g.beginPath(); g.ellipse(P.cx, fy, 90 * s, 18 * s, 0, 0, TAU); g.fill(); }
-    if (this.state === 'opening') { const f = Math.min(1, this.t / 0.9); this.shake = Math.max(this.shake, 6 + f * 18); if (Math.random() < f * 0.6) burst(P.cx, P.cy, col, 3, 400, 0.4, 3);
-      if (f >= 1) { this.state = 'done'; this.t = 0; this.wf = 1; AU.play('crack'); AU.play('reveal', this.r + 1); burst(P.cx, P.cy, col, 44, 900, 0.9, 5); burst(P.cx, P.cy, '#ffffff', 26, 1100, 0.6, 3); flash(P.cx, P.cy, '#ffffff', 520, 0.6); for (let i = 0; i < 3; i++) ring(P.cx, P.cy, i ? col : '#ffffff', (200 + i * 120) * s, 0.5 + i * 0.15, 10 - i * 2); UI.podReveal(this.r); } }
-    if (done) this.split = Math.min(1, this.split + dt / 0.7);
-    // the pod itself (two halves fly apart when it bursts)
-    if (this.split < 1) {
-      const pulse = 1 + this.charge * 0.12 + (this.state === 'opening' ? Math.min(1, this.t / 0.9) * 0.25 : 0), k = this.split, ke = 1 - Math.pow(1 - k, 3);
-      const wob = this.state === 'opening' ? (Math.random() - 0.5) * 0.18 : Math.sin(t * 2) * 0.05;
-      for (const half of done ? [-1, 1] : [0]) {
-        g.save(); g.globalAlpha = 1 - k; g.translate(cx + half * ke * 60 * s, cy + dy + (half < 0 ? -ke * VH * 0.45 : half > 0 ? ke * 80 * s : 0)); g.rotate(wob + half * ke * 0.9); g.scale(s * pulse * (2 - sq), s * pulse * sq);
-        if (half) { g.beginPath(); g.rect(-200, half < 0 ? -300 : 0, 400, 300); g.clip(); }
-        this.body(g, col); g.restore();
-      }
-      g.globalAlpha = 1;
-      if (this.state === 'idle') { const k2 = this.maxTaps - this.taps; g.save(); g.translate(P.cx, fy + 46 * s); g.scale(1 + this.charge * 0.15, 1 + this.charge * 0.15); otext(g, `TAP ×${k2}`, 0, 0, 22, '#ffffff', 6); g.restore(); }
-    }
-    // upgrade callout
-    if (this.evo) { const e = this.evo; e.t += dt; if (e.t > 1.3) this.evo = null; else { g.save(); g.translate(P.cx, P.cy - 175 * s); const k = e.t < 0.12 ? 1.6 - e.t / 0.12 * 0.6 : 1; g.scale(k, k); g.globalAlpha = Math.min(1, (1.3 - e.t) / 0.25); hype(g, e.n, Math.min(40, VW * 0.05), col, e.t); g.restore(); } }
+    // floor pad: one lit segment per tap
+    g.fillStyle = 'rgba(11,4,32,0.6)'; g.beginPath(); g.ellipse(P.cx, fy, 160 * s, 36 * s, 0, 0, TAU); g.fill();
+    if (!rev) { const segs = this.maxTaps, gp = 0.12; for (let i = 0; i < segs; i++) { const a0 = -Math.PI / 2 + i / segs * TAU + gp, a1 = a0 + TAU / segs - gp * 2, on = i < this.taps;
+        g.lineCap = 'round'; g.strokeStyle = '#0b0420'; g.lineWidth = 11; g.beginPath(); g.ellipse(P.cx, fy, 146 * s, 32 * s, 0, a0, a1); g.stroke();
+        g.strokeStyle = on ? col : 'rgba(120,100,200,0.35)'; g.lineWidth = 6; g.beginPath(); g.ellipse(P.cx, fy, 146 * s, 32 * s, 0, a0, a1); g.stroke();
+        if (on) { g.globalCompositeOperation = 'lighter'; g.strokeStyle = hexA(col, 0.4); g.lineWidth = 16; g.stroke(); g.globalCompositeOperation = 'source-over'; } } }
+    g.strokeStyle = hexA(col, 0.7); g.lineWidth = 2.5; g.beginPath(); g.ellipse(P.cx, fy, 112 * s, 25 * s, 0, -t * 1.2, -t * 1.2 + Math.PI); g.stroke();
+    if (shown) { const hgt = Math.max(0, P.cy - py) / VH; g.fillStyle = `rgba(0,0,0,${0.38 * (1 - hgt * 2)})`; g.beginPath(); g.ellipse(P.cx, fy, 92 * s * (1 - hgt), 18 * s * (1 - hgt), 0, 0, TAU); g.fill(); }
+    // light being drawn into the pod as it charges
+    g.globalCompositeOperation = 'lighter';
+    for (let i = this.suck.length - 1; i >= 0; i--) { const m = this.suck[i]; m.d -= dt * (260 + (m.d0 - m.d) * 5) * s; if (m.d < 24 * s) { this.suck.splice(i, 1); continue; }
+      const x = P.cx + Math.cos(m.a) * m.d, y = py + Math.sin(m.a) * m.d * 0.8, x2 = P.cx + Math.cos(m.a) * (m.d + 30 * s), y2 = py + Math.sin(m.a) * (m.d + 30 * s) * 0.8;
+      g.strokeStyle = hexA(m.c, 0.8); g.lineWidth = 3; g.beginPath(); g.moveTo(x, y); g.lineTo(x2, y2); g.stroke(); }
+    g.globalCompositeOperation = 'source-over';
+    // orbiting motes, split around the pod by depth
+    const om = (front) => { if (!shown) return; const w = 1.2 + this.taps * 0.8 + (st === 'charge' ? this.t * 6 : 0), rk = st === 'charge' ? 1 - Math.min(1, this.t / 1.3) * 0.5 : 1;
+      g.globalCompositeOperation = 'lighter'; for (let i = 0; i < 9; i++) { const a = t * w + i / 9 * TAU, sn = Math.sin(a); if ((sn > 0) !== front) continue; const x = P.cx + Math.cos(a) * 130 * s * rk, y = py + sn * 34 * s * rk - Math.cos(a) * 12 * s; drawGlow(g, col, x, y, (12 + sn * 4) * s, 0.9); drawGlow(g, '#ffffff', x, y, 4 * s, 1); } g.globalCompositeOperation = 'source-over'; };
+    om(false);
+    // the pod
+    if (shown) { const sqk = this.sq * Math.cos((1 - this.sq) * 14), wob = st === 'charge' ? (Math.random() - 0.5) * 0.2 * Math.min(1, this.t) : Math.sin(t * 2) * 0.04 + this.tilt;
+      let spin = 1; if (this.evo && this.evo.t < 0.55) spin = Math.cos(this.evo.t / 0.55 * TAU * 2);
+      g.save(); g.translate(P.cx, py); g.rotate(wob); g.scale(s * psc * (1 + sqk * 0.16) * spin / stretch * (stretch > 1 ? 1.15 : 1), s * psc * (1 - sqk * 0.14) * stretch);
+      if (Math.abs(spin) < 0.3) { g.globalCompositeOperation = 'lighter'; drawGlow(g, '#ffffff', 0, 0, 160, 0.9); g.globalCompositeOperation = 'source-over'; }
+      this.body(g, col); g.restore();
+      if (st === 'idle') { g.save(); g.translate(P.cx, fy + 54 * s); const b = 1 + this.charge * 0.18 + Math.abs(Math.sin(t * 4)) * 0.06; g.scale(b, b); otext(g, this.taps ? `TAP ×${this.maxTaps - this.taps}` : 'TAP!', 0, 0, 22, '#ffffff', 6); g.restore(); } }
+    om(true);
+    // lightning from an evolve
+    for (let i = this.bolts.length - 1; i >= 0; i--) { const b = this.bolts[i]; b.t += dt; if (b.t > b.life) { this.bolts.splice(i, 1); continue; } const a = 1 - b.t / b.life;
+      g.lineJoin = 'round'; g.lineCap = 'round'; for (const [w, c, op] of [[7, '#0b0420', 'source-over'], [4, b.col, 'lighter'], [1.6, '#ffffff', 'lighter']]) { g.globalCompositeOperation = op; g.globalAlpha = a; g.strokeStyle = c; g.lineWidth = w; g.beginPath(); b.pts.forEach(([x, y], k) => k ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke(); } g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
+    // shell shards
+    for (let i = this.shards.length - 1; i >= 0; i--) { const h = this.shards[i]; h.t += dt; if (h.t > h.life) { this.shards.splice(i, 1); continue; }
+      h.vy += 1500 * s * dt; h.vx *= Math.exp(-dt * 0.8); h.x += h.vx * dt; h.y += h.vy * dt; h.r += h.vr * dt;
+      g.save(); g.translate(h.x, h.y); g.rotate(h.r); g.scale(s, s); g.globalAlpha = Math.min(1, (h.life - h.t) * 3); g.beginPath(); h.pts.forEach(([x, y], k) => k ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath();
+      g.lineJoin = 'round'; g.lineWidth = 5; g.strokeStyle = '#0b0420'; g.stroke(); g.fillStyle = h.c; g.fill(); g.strokeStyle = 'rgba(255,255,255,0.5)'; g.lineWidth = 2; g.beginPath(); g.moveTo(h.pts[0][0], h.pts[0][1]); g.lineTo(h.pts[1][0], h.pts[1][1]); g.stroke(); g.restore(); }
+    g.globalAlpha = 1;
+    // the reward core and the orbs it throws to each card
+    if (rev) { const k = Math.min(1, this.t / 0.3) * (1 - this.fin), pr = (34 + Math.sin(t * 6) * 4) * s * k; if (k > 0.01) { g.globalCompositeOperation = 'lighter'; drawGlow(g, col, P.cx, P.cy, pr * 4, 0.9); drawGlow(g, '#ffffff', P.cx, P.cy, pr * 1.6, 1); g.globalCompositeOperation = 'source-over'; }
+      if (this.fin) this.fin = Math.min(1, this.fin + dt * 1.5); }
+    for (let i = this.orbs.length - 1; i >= 0; i--) { const o = this.orbs[i]; o.t += dt; const f = Math.min(1, o.t / o.d), e = f * f, x = o.x0 + (o.x1 - o.x0) * e, y = o.y0 + (o.y1 - o.y0) * e - Math.sin(f * Math.PI) * 90 * s;
+      addP({ k: 'trail', x, y, life: 0.3, c: o.col, s: 18 }); g.globalCompositeOperation = 'lighter'; drawGlow(g, o.col, x, y, 34, 1); drawGlow(g, '#ffffff', x, y, 12, 1); g.globalCompositeOperation = 'source-over';
+      if (f >= 1) { this.orbs.splice(i, 1); o.cb(); } }
     drawParts(g, 0); drawParts(g, 1);
+    // tap ripples
+    for (let i = this.rip.length - 1; i >= 0; i--) { const r = this.rip[i]; r.t += dt; if (r.t > 0.4) { this.rip.splice(i, 1); continue; } const f = r.t / 0.4; g.strokeStyle = hexA('#ffffff', 1 - f); g.lineWidth = 4 * (1 - f) + 1; g.beginPath(); g.arc(r.x, r.y, 10 + f * 60, 0, TAU); g.stroke(); }
+    // upgrade callout
+    if (this.evo) { const e = this.evo; g.save(); g.translate(P.cx, P.cy + 20 * s); g.rotate(-0.06); const k = e.t < 0.12 ? 1.8 - e.t / 0.12 * 0.8 : 1; g.scale(k, k); g.globalAlpha = Math.min(1, (1.4 - e.t) / 0.25); hype(g, e.n, Math.min(54, VW * 0.075), POD[this.r].c, e.t); g.restore(); }
+    g.restore();
+    if (!rev) this.ladder(g, t);
     if (this.wf > 0) { g.fillStyle = `rgba(255,255,255,${this.wf * 0.85})`; g.fillRect(0, 0, VW, VH); this.wf = Math.max(0, this.wf - dt * 3.2); }
   },
 };

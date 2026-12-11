@@ -160,6 +160,7 @@ A neon sci-fi arena brawler, 3v3 and battle royale, playable in the browser. It'
 - **Cinematics:** arena flyover intros, letterboxed supers and finales, a pod-opening cutscene and stadium floodlights.
 - **Elements:** every pilot's attacks and supers carry their element (fire, ice, lightning, void, light, toxic, kinetic) in flight, on impact and in a super pillar.
 - **Arenas:** energy falls pour off every edge, team spawn bays, neon rim posts, giant floating crystals and live jumbotrons showing the score. Starpath has a Claim All button with a reward summary.
+- **Nova Pods:** the pod warps in through a portal and slams down. Each tap cracks it with squash, tilt and a floor segment lighting up, and it can evolve with lightning and a rarity ladder. It then charges up, drinking in light while beams leak through the cracks, and shatters into tumbling shards. Reward orbs fly to face-down cards that flip one by one, best last, with a NEW PILOT spotlight, count-up numbers, Skip, and Open next. **Pilots:** search, filters by owned/locked/upgradable/favourites/role/rarity/element, 8 sort orders and group-by sections.
 - **Settings:** graphics quality (Auto, Low, Medium or High), screen shake, damage numbers, weather and an FPS counter.
 - **Presentation:** VS intros, KO-streak popups, hit-stop and slow-mo finishers, Super cast banners with camera punch, spawn beams, KO ghosts, level-up celebrations, a synthwave music sequencer and WebAudio SFX. Plays on desktop and touch.
 
