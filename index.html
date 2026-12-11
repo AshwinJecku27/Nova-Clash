@@ -5918,7 +5918,7 @@ function hurt(t, amt, src, o = {}) {
   if (d > 0 && t.type === 'b' && src && src !== t && src.x != null) { const hx = t.x - src.x, hy = t.y - src.y, hl = Math.hypot(hx, hy) || 1, k = Math.min(1, 0.35 + d / 1400) * (o.crit ? 1.4 : 1); t.hkx = (t.hkx || 0) * 0.5 + hx / hl * k; t.hky = (t.hky || 0) * 0.5 + hy / hl * k; }
   // super / overdrive charge for attacker that this machine controls
   if (src && src.type === 'b' && src.auth && src !== t) {
-    if (o.ch) { let c = o.ch * (src.trait === 'quick' ? 1.25 : 1) * (src.mods.includes('capacitor') ? 1.12 : 1) * (G.mut === 'super' ? 2.5 : G.mut === 'tank' ? 1.5 : 1); const was = src.sup; src.sup = Math.min(1, src.sup + c); if (was < 1 && src.sup >= 1 && src.local) { AU.play('superReady'); (G.pops = G.pops || []).push({ txt: 'SUPER READY!', c: '#ffd23a', t: 0, life: 1.2, size: 30, small: 1 }); } }
+    if (o.ch) { let c = o.ch * (src.trait === 'quick' ? 1.25 : 1) * (src.mods.includes('capacitor') ? 1.12 : 1) * (G.mut === 'super' ? 2.5 : G.mut === 'tank' ? 1.5 : 1) * (G.surge ? 1.5 : 1); const was = src.sup; src.sup = Math.min(1, src.sup + c); if (was < 1 && src.sup >= 1 && src.local) { AU.play('superReady'); (G.pops = G.pops || []).push({ txt: 'SUPER READY!', c: '#ffd23a', t: 0, life: 1.2, size: 30, small: 1 }); } }
     if (src.hasOD && src.odT <= 0) src.od = Math.min(1, src.od + d / 16000);
     src.dmgDone += d;
     if (src.trait === 'vamp' && d > 0) heal(src, d * 0.12);
@@ -6813,7 +6813,7 @@ function botSkill(glory, diff) { return clamp(0.35 + (+glory || 0) / 900 + (+dif
 
 function startMatch(cfg) {
   // cfg: {mode, mapIdx, def, lvl, skin, lo, name, glory, net:{...} }
-  Object.assign(G, { ot: 0, hitMk: null, broken: [], brokenK: '', sigils: [], dmgDirs: [], kick: null, ammoShk: 0, hitN: 0, orbT: null, mut: !cfg.net && cfg.mut && cfg.mode !== 'practice' && cfg.mode !== 'raid' ? cfg.mut : null, tip: cfg.tip != null ? cfg.tip : -1, tipT: 0, tele: [], metW: null, mid: Math.random(), boss: null, on: true, mode: cfg.mode, ents: [], projs: [], areas: [], picks: [], twalls: [], feed: [], t: 0, score: [0, 0], prog: [0, 0], over: false, result: null, shake: 0, cd: 3.2, coreT: 3, hold: null, ring: null, uid: 1, myKillFlash: 0, dmgFlash: 0, hitstop: 0, slowT: 0, pops: [], streak: 0, lastKo: -99, vs: !cfg.net && cfg.mode !== 'orbit' && cfg.mode !== 'practice' && cfg.mode !== 'swarm', killedBy: null, netDeath: 0, net: !!cfg.net, host: !cfg.net || cfg.host, stats: null, mapDirty: true, cfg });
+  Object.assign(G, { ot: 0, hitMk: null, broken: [], brokenK: '', surge: 0, surgeV: 0, sigils: [], dmgDirs: [], kick: null, ammoShk: 0, hitN: 0, orbT: null, mut: !cfg.net && cfg.mut && cfg.mode !== 'practice' && cfg.mode !== 'raid' ? cfg.mut : null, tip: cfg.tip != null ? cfg.tip : -1, tipT: 0, tele: [], metW: null, mid: Math.random(), boss: null, on: true, mode: cfg.mode, ents: [], projs: [], areas: [], picks: [], twalls: [], feed: [], t: 0, score: [0, 0], prog: [0, 0], over: false, result: null, shake: 0, cd: 3.2, coreT: 3, hold: null, ring: null, uid: 1, myKillFlash: 0, dmgFlash: 0, hitstop: 0, slowT: 0, pops: [], streak: 0, lastKo: -99, vs: !cfg.net && cfg.mode !== 'orbit' && cfg.mode !== 'practice' && cfg.mode !== 'swarm', killedBy: null, netDeath: 0, net: !!cfg.net, host: !cfg.net || cfg.host, stats: null, mapDirty: true, cfg });
   PARTS.length = 0;
   const mode = cfg.mode; const md = MODES[mode];
   const seed = cfg.seed != null ? cfg.seed : (cfg.mapIdx || 0) + 1 + Object.keys(MODES).indexOf(mode) * 10;
@@ -7866,7 +7866,7 @@ function drawPops(g, dt) {
     const f = p.t / p.life, s = f < 0.12 ? 0.3 + f / 0.12 * 0.9 : f < 0.2 ? 1.2 - (f - 0.12) / 0.08 * 0.2 : 1;
     g.save(); g.globalAlpha = f > 0.75 ? 1 - (f - 0.75) / 0.25 : 1; g.translate(VW / 2, VH * (p.y || (p.small ? 0.7 : 0.24)) - i * 10 - (f > 0.75 ? (f - 0.75) * 120 : 0)); g.scale(s, s); g.rotate(-0.05);
     if (!p.small) { g.globalCompositeOperation = 'lighter'; for (let k = 0; k < 12; k++) { const a = k / 12 * TAU + p.t * 2; g.fillStyle = hexA(p.c, 0.18); g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, 160, a, a + 0.13); g.closePath(); g.fill(); } g.globalCompositeOperation = 'source-over'; }
-    otext(g, p.txt, 0, 0, p.size, p.c, p.small ? 8 : 12); g.restore();
+    otext(g, p.txt, 0, 0, p.size, p.c, p.small ? 8 : 12); if (p.sub) otext(g, p.sub, 0, p.size * 0.78, p.size * 0.4, '#ffffff', 6); g.restore();
   });
 }
 // a pilot rendered once into a small bitmap (3D renders cost a GPU readback, so never do them per frame)
@@ -8085,7 +8085,7 @@ function drawTopBar(g, sc) {
   // centre: clock + mode
   glass(g, cx - pw / 2, y, pw, ph, 16, mode.c);
   if (G.mode === 'orbit') { const alive = G.ents.filter(e => e.type === 'b' && e.alive && !e.decoy).length; otext(g, String(alive), cx, y + ph * 0.42, 24 * sc, '#ff3d6e', 5); g.font = `800 ${9.5 * sc}px "Russo One"`; g.fillStyle = 'rgba(255,255,255,0.8)'; g.fillText('PILOTS LEFT', cx, y + ph * 0.8); }
-  else { const hurry = G.time < 20 && G.mode !== 'practice'; const pulse = hurry ? 1 + Math.max(0, Math.sin(G.t * 8)) * 0.08 : 1; g.save(); g.translate(cx, y + ph * 0.4); g.scale(pulse, pulse); otext(g, timeTxt, 0, 0, 22 * sc, hurry ? '#ff3d6e' : '#ffffff', 5); g.restore(); g.font = `800 ${9.5 * sc}px "Russo One"`; g.fillStyle = hexA(mode.c, 0.95); g.fillText((G.mode === 'practice' ? 'PRACTICE BAY' : mode.n).toUpperCase(), cx, y + ph * 0.8); }
+  else { const hurry = G.time < 20 && G.mode !== 'practice'; const pulse = hurry ? 1 + Math.max(0, Math.sin(G.t * 8)) * 0.08 : 1; g.save(); g.translate(cx, y + ph * 0.4); g.scale(pulse, pulse); otext(g, timeTxt, 0, 0, 22 * sc, hurry ? '#ff3d6e' : '#ffffff', 5); g.restore(); g.font = `800 ${9.5 * sc}px "Russo One"`; g.fillStyle = hexA(mode.c, 0.95); if (G.surge && !G.over) g.fillStyle = `hsl(${20 + Math.sin(G.t * 6) * 12},100%,62%)`; g.fillText(G.surge && !G.over ? (G.ot ? 'OVERTIME SURGE' : 'FINAL SURGE') : (G.mode === 'practice' ? 'PRACTICE BAY' : mode.n).toUpperCase(), cx, y + ph * 0.8); }
   // scores + rosters
   const roster = t => G.ents.filter(e => e.type === 'b' && e.team === t && !e.decoy && !e.minion && !e.pending).slice(0, 5);
   const wide = VW >= 620, R = 13 * sc;
@@ -8340,6 +8340,16 @@ function matchAudio(dt) {
   }
   if (G.mode !== 'practice' && G.mode !== 'orbit' && !G.over) { const s = Math.ceil(G.time); if (s !== A.sec) { A.sec = s; if (s <= 10 && s > 0) AU.play('tick', s <= 3 ? 1.5 : 1); } }
 }
+// FINAL SURGE: the last 30 seconds of a timed match. The light turns to sunset fire, embers rise off the turf, the
+// edges of the screen pulse with the kick drum, and every pilot's Super charges 50% faster to force a big finish
+function surgeOn() { return G.mode !== 'practice' && G.mode !== 'orbit' && G.mode !== 'raid' && G.mode !== 'swarm'; }
+function surgeTick(dt) {
+  if (!G.surge && surgeOn() && !G.over && G.time > 0 && G.time <= 30.05 && (MODES[G.mode] ? MODES[G.mode].t : 0) >= 60) {
+    G.surge = 1; (G.pops = G.pops || []).push({ txt: 'FINAL SURGE', sub: 'Supers charge 50% faster', c: '#ff8a2a', t: 0, life: 2.6, size: 46 });
+    AU.play('go'); AU.play('od'); G.shake = Math.max(G.shake || 0, 7); const me = G.me; if (me) { R3.wave(me.x, me.y, 1, 0.75, 1.1); ring(me.x, me.y, '#ff8a2a', 420, 0.8, 10); }
+  }
+  G.surgeV += ((G.surge && !G.over ? 1 : 0) - G.surgeV) * Math.min(1, dt * 1.6);
+}
 function shakeK() { const o = SAVE.d && SAVE.d.gfx; return o && o.shake != null ? o.shake : 1; }
 const FPSC = { t: 0, n: 0 };
 // lightweight profiler (enable with NC.PROF.on = true): splits each frame into sim / scene build / GPU submit / HUD
@@ -8371,7 +8381,7 @@ function frame(now, bg) {
         for (let i = G.ents.length - 1; i >= 0; i--) { const e = G.ents[i]; updEnt(e, dt); if (!e.alive && (e.type === 'd' || e.decoy || e.minion)) G.ents.splice(i, 1); }
         updTele(dt);
         for (let i = G.ents.length - 1; i >= 0; i--) if (G.ents[i].type === 'crate' && !G.ents[i].alive) G.ents.splice(i, 1);
-        updProjs(dt); updAreas(dt); updPicks(dt); updMode(dt); matchAudio(dt);
+        updProjs(dt); updAreas(dt); updPicks(dt); updMode(dt); matchAudio(dt); surgeTick(dt);
       } else { for (const e of G.ents) if (e.type === 'b') { e.st.spawnProt = Math.max(e.st.spawnProt || 0, 0.5); } }
       if (G.net) NET.tick(dt);
     }
@@ -8874,9 +8884,9 @@ R3.init = function () {
 // gentle contrast and saturation, vignette, a red edge pulse on damage, desaturation while KO'd,
 // a white punch on Supers, and a touch of dither to stop gradient banding in the sky.
 function gradePass(P) {
-  const U = P.uniforms; Object.assign(U, { uSat: { value: 1.1 }, uCon: { value: 1.06 }, uVig: { value: 0.32 }, uAb: { value: 0.0012 }, uDmg: { value: 0 }, uDead: { value: 0 }, uPunch: { value: 0 }, uRes: { value: new TH3.Vector2(1, 1) }, uT: { value: 0 }, uTilt: { value: 0 }, uImp: { value: 0 }, uW: { value: [0, 1, 2, 3].map(() => new TH3.Vector4(0, 0, 0, 0)) }, uAsp: { value: 1 } });
+  const U = P.uniforms; Object.assign(U, { uSat: { value: 1.1 }, uCon: { value: 1.06 }, uVig: { value: 0.32 }, uAb: { value: 0.0012 }, uDmg: { value: 0 }, uDead: { value: 0 }, uPunch: { value: 0 }, uRes: { value: new TH3.Vector2(1, 1) }, uT: { value: 0 }, uTilt: { value: 0 }, uImp: { value: 0 }, uSurge: { value: 0 }, uW: { value: [0, 1, 2, 3].map(() => new TH3.Vector4(0, 0, 0, 0)) }, uAsp: { value: 1 } });
   let fs = P.material.fragmentShader;
-  fs = fs.replace('void main() {', `uniform float uSat, uCon, uVig, uAb, uDmg, uDead, uPunch, uT, uTilt, uImp; uniform vec2 uRes;
+  fs = fs.replace('void main() {', `uniform float uSat, uCon, uVig, uAb, uDmg, uDead, uPunch, uT, uTilt, uImp, uSurge; uniform vec2 uRes;
 float h12(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 uniform vec4 uW[4]; uniform float uAsp; float wBand = 0.0;
 // expanding shockwave rings (supers, big blasts, shattered walls) bend the image as they pass
@@ -8898,7 +8908,7 @@ void main() {`);
   fs = fs.replace('// color space', `{ vec3 c = clamp(gl_FragColor.rgb, 0.0, 1.0); float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
         c = mix(vec3(l), c, uSat * (1.0 - uDead * 0.75)); c = (c - 0.5) * uCon + 0.5;
         float v = smoothstep(0.85, 0.18, r2 * (1.0 + uDmg * 0.6)); c *= mix(1.0 - uVig, 1.0, v);
-        c = mix(c, vec3(0.75, 0.04, 0.12), uDmg * 0.45 * (1.0 - v)); c = mix(c, vec3(1.0), uPunch * 0.35);
+        c = mix(c, vec3(0.75, 0.04, 0.12), uDmg * 0.45 * (1.0 - v)); c += vec3(1.0, 0.3, 0.1) * uSurge * (1.0 - v) * 0.55; c = mix(c, c * vec3(1.1, 0.94, 0.84), uSurge * 0.6); c = mix(c, vec3(1.0), uPunch * 0.35);
         if (uImp > 0.01) { float l2 = dot(c, vec3(0.299, 0.587, 0.114)); c = mix(c, l2 > 0.13 ? vec3(1.0, 0.96, 0.88) : vec3(0.06, 0.0, 0.14), uImp); } // impact frame
         c += (h12(vUv * uRes + uT) - 0.5) / 255.0; gl_FragColor.rgb = clamp(c, 0.0, 1.0); }
       // color space`);
@@ -8913,7 +8923,7 @@ R3.grade = function (dt) {
   U.uPunch.value = G.supCine && G.supCine.t < 0.25 ? (1 - G.supCine.t / 0.25) * 0.8 : Math.max(0, U.uPunch.value - dt * 4);
   G.impact = Math.max(0, (G.impact || 0) - dt * 7); U.uImp.value = G.on && shakeK() > 0 ? clamp(G.impact * 1.7 - 0.25, 0, 1) : 0;
   U.uAb.value = R3.q > 0 ? 0.0012 : 0; U.uTilt.value = R3.q > 1 ? 1 : 0;
-  U.uAsp.value = VW / Math.max(1, VH);
+  U.uAsp.value = VW / Math.max(1, VH); { const sv = G.on ? G.surgeV || 0 : 0; U.uSurge.value = sv * (0.6 + 0.4 * Math.max(R3.beatV || 0, 0.5 + 0.5 * Math.sin(G.t * 7.2)) ); }
   for (let i = 0; i < 4; i++) { const w = R3.waves[i], u = U.uW.value[i]; if (!w || w.t >= w.life) { u.w = 0; continue; }
     w.t += dt; const f = Math.min(1, w.t / w.life); u.set(w.u, w.v, w.r0 + (w.r1 - w.r0) * (1 - (1 - f) * (1 - f)), w.s * (1 - f) * (1 - f)); }
 };
@@ -9275,7 +9285,7 @@ R3.buildWorld = function () {
   R3.props.pads = (m.pads || []).map(pd => { const p = new TH3.Group(); p.position.set(pd.x / T, 0, pd.y / T); part(p, G3.cyl, mToon('#2a2050'), 0.82, 0.1, 0.82, 0, 0.05, 0); const ring = part(p, G3.tor, mNeon('#7dffef', 1.3), 0.62, 0.62, 0.62, 0, 0.11, 0, false); ring.rotation.x = Math.PI / 2; const core = part(p, G3.cyl, mNeon('#3ab8b0', 0.55), 0.44, 0.04, 0.44, 0, 0.11, 0, false); W.add(p); return { ring, core, pd }; });
   // pickups pool + light tint per biome
   R3.picks = new Map(); R3.hemi.color = new TH3.Color(mixHex('#dfe8ff', th.a, 0.15)); R3.hemi.groundColor = new TH3.Color(mixHex(th.dirt[1], '#2a1a5a', 0.4));
-  R3.fill.color = new TH3.Color(th.neon); G.mapDirty = false;
+  if (R3.lb) { R3.key.color.copy(R3.lb.k); R3.fill.intensity = R3.lb.fi; } R3.lb = null; R3.lbOn = false; R3.fill.color = new TH3.Color(th.neon); G.mapDirty = false;
   // compile every shader the arena needs now, rather than hitching on the first frame something new appears
   try { R3.cam.position.set(m.W / 2, 14, m.H / 2 + 8); R3.cam.lookAt(m.W / 2, 0, m.H / 2); R3.warming = R3.r.compileAsync ? R3.r.compileAsync(R3.scene, R3.cam).catch(() => { }) : (R3.r.compile(R3.scene, R3.cam), null); } catch (e) { R3.warming = null; }
 };
@@ -9526,6 +9536,16 @@ R3.weather = function (cx, cz, opt) {
   // Twilight Moon: the occasional shooting star high over the arena
   if (mode === 'skirmish' && !opt) for (let k = 0; k < 2; k++) { const ph = (t * 0.23 + k * 0.5) % 1; if (ph > 0.18) continue; const u = ph / 0.18, sx = cx - 10 + fract(Math.floor(t * 0.23 + k * 0.5) * 0.618 + k * 0.3) * 20 + u * 9, sy = 7 - u * 2.5, sz2 = cz - 6 - u * 2; for (let j = 0; j < 6; j++) R3.sa.add(sx - j * 0.35, sy + j * 0.1, sz2 - j * 0.08, 0.35 - j * 0.04, 0.35 - j * 0.04, 0, j ? '#b4a8ff' : '#ffffff', 1.5, (1 - u) * (1 - j / 6), 0); }
 };
+// FINAL SURGE: hot embers boil up off the turf and swirl around the camera
+R3.embers = function (cx, cz, k) {
+  const n = R3.q > 0 ? 110 : 45, t = G.t, B = R3.sa, BX = 24, BZ = 18, BY = 6;
+  for (let i = 0; i < n; i++) {
+    const h1 = fract(Math.sin(i * 91.17) * 43758.5453), h2 = fract(Math.sin(i * 17.31) * 24634.6345), h3 = fract(Math.sin(i * 53.9) * 11975.137), sp = 0.7 + h3 * 0.9;
+    const x = cx - BX / 2 + fract(h1 + (Math.sin(t * 0.9 + i) * 0.6 + t * 0.2 * sp) / BX - cx / BX) * BX, z = cz - BZ / 2 + fract(h2 - cz / BZ + Math.cos(t * 0.7 + i * 1.3) * 0.02) * BZ;
+    const y = fract(h3 + t * 0.55 * sp / BY) * BY, a = Math.min(1, y * 1.5, (BY - y) * 0.6) * k * (0.6 + 0.4 * Math.sin(t * 9 + i * 2.3)), s = 0.09 + h2 * 0.1;
+    B.add(x, y, z, s * 3.2, s * 3.2, 0, i & 1 ? '#ff6a2a' : '#ffb03a', 1.3, a * 0.55, 0); B.add(x, y, z, s, s, 0, '#fff2c8', 1.8, a, 0);
+  }
+};
 R3.beam = function (x1, y1, z1, x2, y2, z2, r, hex, a) {
   if (a <= 0.01) return; let b = R3.beams[R3.bi];
   if (!b) { b = new TH3.Mesh(geo().beam, mAdd('#ffffff', { side: TH3.DoubleSide })); b.renderOrder = 21; b.frustumCulled = false; R3.scene.add(b); R3.beams.push(b); }
@@ -9766,8 +9786,12 @@ R3.frame = function (g, dt) {
   R3.updChunks(dt); R3.weather(tx, tz);
   // the arena's neon breathes with the kick drum
   const bt = AU.beat ? AU.beat() : 0; R3.beatV = bt;
-  if (R3.floorMat) R3.floorMat.emissiveIntensity = 1.2 + bt * 0.7;
-  if (R3.bloom) R3.bloom.strength = 0.42 + bt * 0.07;
+  if (R3.floorMat) { R3.floorMat.emissiveIntensity = 1.2 + bt * 0.7; const fs = G.surgeV || 0; if (fs > 0.001 || R3.fmOn) { R3.fmOn = fs > 0.001; R3.floorMat.emissive.setRGB(1, 1 - fs * 0.14, 1 - fs * 0.3); } }
+  const sv = G.surgeV || 0;
+  if (R3.bloom) R3.bloom.strength = 0.42 + bt * 0.07 + sv * 0.1;
+  if (R3.fill && R3.key) { if (!R3.lb) R3.lb = { f: R3.fill.color.clone(), fi: R3.fill.intensity, k: R3.key.color.clone(), sc: new TH3.Color('#ff6a1a'), sk: new TH3.Color('#ffc49a') };
+    if (sv > 0.001 || R3.lbOn) { R3.lbOn = sv > 0.001; R3.fill.color.copy(R3.lb.f).lerp(R3.lb.sc, sv); R3.fill.intensity = R3.lb.fi + sv * (0.75 + bt * 0.35); R3.key.color.copy(R3.lb.k).lerp(R3.lb.sk, sv * 0.7); } }
+  if (sv > 0.02) R3.embers(tx, tz, sv);
   if (P3.pads) for (const q of P3.pads) { const mt = q.ring.material; if (mt.userData.e0 == null) mt.userData.e0 = mt.emissiveIntensity; mt.emissiveIntensity = mt.userData.e0 * (1 + bt * 0.6); }
   if (R3.crysMat) { R3.crysMat.emissiveIntensity = 0.32 + 0.16 * (0.5 + 0.5 * Math.sin(G.t * 2.1)) + bt * 0.18; // crystals breathe and glint
     if (R3.crysL) for (const i of R3.crysL) { if (m.t[i] !== 4) continue; const x = i % m.W + 0.5, z = ((i / m.W) | 0) + 0.5; if (Math.abs(x - tx) > 13 || Math.abs(z - tz) > 10) continue;

@@ -489,9 +489,9 @@ R3.init = function () {
 // gentle contrast and saturation, vignette, a red edge pulse on damage, desaturation while KO'd,
 // a white punch on Supers, and a touch of dither to stop gradient banding in the sky.
 function gradePass(P) {
-  const U = P.uniforms; Object.assign(U, { uSat: { value: 1.1 }, uCon: { value: 1.06 }, uVig: { value: 0.32 }, uAb: { value: 0.0012 }, uDmg: { value: 0 }, uDead: { value: 0 }, uPunch: { value: 0 }, uRes: { value: new TH3.Vector2(1, 1) }, uT: { value: 0 }, uTilt: { value: 0 }, uImp: { value: 0 }, uW: { value: [0, 1, 2, 3].map(() => new TH3.Vector4(0, 0, 0, 0)) }, uAsp: { value: 1 } });
+  const U = P.uniforms; Object.assign(U, { uSat: { value: 1.1 }, uCon: { value: 1.06 }, uVig: { value: 0.32 }, uAb: { value: 0.0012 }, uDmg: { value: 0 }, uDead: { value: 0 }, uPunch: { value: 0 }, uRes: { value: new TH3.Vector2(1, 1) }, uT: { value: 0 }, uTilt: { value: 0 }, uImp: { value: 0 }, uSurge: { value: 0 }, uW: { value: [0, 1, 2, 3].map(() => new TH3.Vector4(0, 0, 0, 0)) }, uAsp: { value: 1 } });
   let fs = P.material.fragmentShader;
-  fs = fs.replace('void main() {', `uniform float uSat, uCon, uVig, uAb, uDmg, uDead, uPunch, uT, uTilt, uImp; uniform vec2 uRes;
+  fs = fs.replace('void main() {', `uniform float uSat, uCon, uVig, uAb, uDmg, uDead, uPunch, uT, uTilt, uImp, uSurge; uniform vec2 uRes;
 float h12(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 uniform vec4 uW[4]; uniform float uAsp; float wBand = 0.0;
 // expanding shockwave rings (supers, big blasts, shattered walls) bend the image as they pass
@@ -513,7 +513,7 @@ void main() {`);
   fs = fs.replace('// color space', `{ vec3 c = clamp(gl_FragColor.rgb, 0.0, 1.0); float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
         c = mix(vec3(l), c, uSat * (1.0 - uDead * 0.75)); c = (c - 0.5) * uCon + 0.5;
         float v = smoothstep(0.85, 0.18, r2 * (1.0 + uDmg * 0.6)); c *= mix(1.0 - uVig, 1.0, v);
-        c = mix(c, vec3(0.75, 0.04, 0.12), uDmg * 0.45 * (1.0 - v)); c = mix(c, vec3(1.0), uPunch * 0.35);
+        c = mix(c, vec3(0.75, 0.04, 0.12), uDmg * 0.45 * (1.0 - v)); c += vec3(1.0, 0.3, 0.1) * uSurge * (1.0 - v) * 0.55; c = mix(c, c * vec3(1.1, 0.94, 0.84), uSurge * 0.6); c = mix(c, vec3(1.0), uPunch * 0.35);
         if (uImp > 0.01) { float l2 = dot(c, vec3(0.299, 0.587, 0.114)); c = mix(c, l2 > 0.13 ? vec3(1.0, 0.96, 0.88) : vec3(0.06, 0.0, 0.14), uImp); } // impact frame
         c += (h12(vUv * uRes + uT) - 0.5) / 255.0; gl_FragColor.rgb = clamp(c, 0.0, 1.0); }
       // color space`);
@@ -528,7 +528,7 @@ R3.grade = function (dt) {
   U.uPunch.value = G.supCine && G.supCine.t < 0.25 ? (1 - G.supCine.t / 0.25) * 0.8 : Math.max(0, U.uPunch.value - dt * 4);
   G.impact = Math.max(0, (G.impact || 0) - dt * 7); U.uImp.value = G.on && shakeK() > 0 ? clamp(G.impact * 1.7 - 0.25, 0, 1) : 0;
   U.uAb.value = R3.q > 0 ? 0.0012 : 0; U.uTilt.value = R3.q > 1 ? 1 : 0;
-  U.uAsp.value = VW / Math.max(1, VH);
+  U.uAsp.value = VW / Math.max(1, VH); { const sv = G.on ? G.surgeV || 0 : 0; U.uSurge.value = sv * (0.6 + 0.4 * Math.max(R3.beatV || 0, 0.5 + 0.5 * Math.sin(G.t * 7.2)) ); }
   for (let i = 0; i < 4; i++) { const w = R3.waves[i], u = U.uW.value[i]; if (!w || w.t >= w.life) { u.w = 0; continue; }
     w.t += dt; const f = Math.min(1, w.t / w.life); u.set(w.u, w.v, w.r0 + (w.r1 - w.r0) * (1 - (1 - f) * (1 - f)), w.s * (1 - f) * (1 - f)); }
 };
@@ -890,7 +890,7 @@ R3.buildWorld = function () {
   R3.props.pads = (m.pads || []).map(pd => { const p = new TH3.Group(); p.position.set(pd.x / T, 0, pd.y / T); part(p, G3.cyl, mToon('#2a2050'), 0.82, 0.1, 0.82, 0, 0.05, 0); const ring = part(p, G3.tor, mNeon('#7dffef', 1.3), 0.62, 0.62, 0.62, 0, 0.11, 0, false); ring.rotation.x = Math.PI / 2; const core = part(p, G3.cyl, mNeon('#3ab8b0', 0.55), 0.44, 0.04, 0.44, 0, 0.11, 0, false); W.add(p); return { ring, core, pd }; });
   // pickups pool + light tint per biome
   R3.picks = new Map(); R3.hemi.color = new TH3.Color(mixHex('#dfe8ff', th.a, 0.15)); R3.hemi.groundColor = new TH3.Color(mixHex(th.dirt[1], '#2a1a5a', 0.4));
-  R3.fill.color = new TH3.Color(th.neon); G.mapDirty = false;
+  if (R3.lb) { R3.key.color.copy(R3.lb.k); R3.fill.intensity = R3.lb.fi; } R3.lb = null; R3.lbOn = false; R3.fill.color = new TH3.Color(th.neon); G.mapDirty = false;
   // compile every shader the arena needs now, rather than hitching on the first frame something new appears
   try { R3.cam.position.set(m.W / 2, 14, m.H / 2 + 8); R3.cam.lookAt(m.W / 2, 0, m.H / 2); R3.warming = R3.r.compileAsync ? R3.r.compileAsync(R3.scene, R3.cam).catch(() => { }) : (R3.r.compile(R3.scene, R3.cam), null); } catch (e) { R3.warming = null; }
 };
@@ -1141,6 +1141,16 @@ R3.weather = function (cx, cz, opt) {
   // Twilight Moon: the occasional shooting star high over the arena
   if (mode === 'skirmish' && !opt) for (let k = 0; k < 2; k++) { const ph = (t * 0.23 + k * 0.5) % 1; if (ph > 0.18) continue; const u = ph / 0.18, sx = cx - 10 + fract(Math.floor(t * 0.23 + k * 0.5) * 0.618 + k * 0.3) * 20 + u * 9, sy = 7 - u * 2.5, sz2 = cz - 6 - u * 2; for (let j = 0; j < 6; j++) R3.sa.add(sx - j * 0.35, sy + j * 0.1, sz2 - j * 0.08, 0.35 - j * 0.04, 0.35 - j * 0.04, 0, j ? '#b4a8ff' : '#ffffff', 1.5, (1 - u) * (1 - j / 6), 0); }
 };
+// FINAL SURGE: hot embers boil up off the turf and swirl around the camera
+R3.embers = function (cx, cz, k) {
+  const n = R3.q > 0 ? 110 : 45, t = G.t, B = R3.sa, BX = 24, BZ = 18, BY = 6;
+  for (let i = 0; i < n; i++) {
+    const h1 = fract(Math.sin(i * 91.17) * 43758.5453), h2 = fract(Math.sin(i * 17.31) * 24634.6345), h3 = fract(Math.sin(i * 53.9) * 11975.137), sp = 0.7 + h3 * 0.9;
+    const x = cx - BX / 2 + fract(h1 + (Math.sin(t * 0.9 + i) * 0.6 + t * 0.2 * sp) / BX - cx / BX) * BX, z = cz - BZ / 2 + fract(h2 - cz / BZ + Math.cos(t * 0.7 + i * 1.3) * 0.02) * BZ;
+    const y = fract(h3 + t * 0.55 * sp / BY) * BY, a = Math.min(1, y * 1.5, (BY - y) * 0.6) * k * (0.6 + 0.4 * Math.sin(t * 9 + i * 2.3)), s = 0.09 + h2 * 0.1;
+    B.add(x, y, z, s * 3.2, s * 3.2, 0, i & 1 ? '#ff6a2a' : '#ffb03a', 1.3, a * 0.55, 0); B.add(x, y, z, s, s, 0, '#fff2c8', 1.8, a, 0);
+  }
+};
 R3.beam = function (x1, y1, z1, x2, y2, z2, r, hex, a) {
   if (a <= 0.01) return; let b = R3.beams[R3.bi];
   if (!b) { b = new TH3.Mesh(geo().beam, mAdd('#ffffff', { side: TH3.DoubleSide })); b.renderOrder = 21; b.frustumCulled = false; R3.scene.add(b); R3.beams.push(b); }
@@ -1381,8 +1391,12 @@ R3.frame = function (g, dt) {
   R3.updChunks(dt); R3.weather(tx, tz);
   // the arena's neon breathes with the kick drum
   const bt = AU.beat ? AU.beat() : 0; R3.beatV = bt;
-  if (R3.floorMat) R3.floorMat.emissiveIntensity = 1.2 + bt * 0.7;
-  if (R3.bloom) R3.bloom.strength = 0.42 + bt * 0.07;
+  if (R3.floorMat) { R3.floorMat.emissiveIntensity = 1.2 + bt * 0.7; const fs = G.surgeV || 0; if (fs > 0.001 || R3.fmOn) { R3.fmOn = fs > 0.001; R3.floorMat.emissive.setRGB(1, 1 - fs * 0.14, 1 - fs * 0.3); } }
+  const sv = G.surgeV || 0;
+  if (R3.bloom) R3.bloom.strength = 0.42 + bt * 0.07 + sv * 0.1;
+  if (R3.fill && R3.key) { if (!R3.lb) R3.lb = { f: R3.fill.color.clone(), fi: R3.fill.intensity, k: R3.key.color.clone(), sc: new TH3.Color('#ff6a1a'), sk: new TH3.Color('#ffc49a') };
+    if (sv > 0.001 || R3.lbOn) { R3.lbOn = sv > 0.001; R3.fill.color.copy(R3.lb.f).lerp(R3.lb.sc, sv); R3.fill.intensity = R3.lb.fi + sv * (0.75 + bt * 0.35); R3.key.color.copy(R3.lb.k).lerp(R3.lb.sk, sv * 0.7); } }
+  if (sv > 0.02) R3.embers(tx, tz, sv);
   if (P3.pads) for (const q of P3.pads) { const mt = q.ring.material; if (mt.userData.e0 == null) mt.userData.e0 = mt.emissiveIntensity; mt.emissiveIntensity = mt.userData.e0 * (1 + bt * 0.6); }
   if (R3.crysMat) { R3.crysMat.emissiveIntensity = 0.32 + 0.16 * (0.5 + 0.5 * Math.sin(G.t * 2.1)) + bt * 0.18; // crystals breathe and glint
     if (R3.crysL) for (const i of R3.crysL) { if (m.t[i] !== 4) continue; const x = i % m.W + 0.5, z = ((i / m.W) | 0) + 0.5; if (Math.abs(x - tx) > 13 || Math.abs(z - tz) > 10) continue;

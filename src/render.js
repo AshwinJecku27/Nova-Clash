@@ -455,7 +455,7 @@ function drawPops(g, dt) {
     const f = p.t / p.life, s = f < 0.12 ? 0.3 + f / 0.12 * 0.9 : f < 0.2 ? 1.2 - (f - 0.12) / 0.08 * 0.2 : 1;
     g.save(); g.globalAlpha = f > 0.75 ? 1 - (f - 0.75) / 0.25 : 1; g.translate(VW / 2, VH * (p.y || (p.small ? 0.7 : 0.24)) - i * 10 - (f > 0.75 ? (f - 0.75) * 120 : 0)); g.scale(s, s); g.rotate(-0.05);
     if (!p.small) { g.globalCompositeOperation = 'lighter'; for (let k = 0; k < 12; k++) { const a = k / 12 * TAU + p.t * 2; g.fillStyle = hexA(p.c, 0.18); g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, 160, a, a + 0.13); g.closePath(); g.fill(); } g.globalCompositeOperation = 'source-over'; }
-    otext(g, p.txt, 0, 0, p.size, p.c, p.small ? 8 : 12); g.restore();
+    otext(g, p.txt, 0, 0, p.size, p.c, p.small ? 8 : 12); if (p.sub) otext(g, p.sub, 0, p.size * 0.78, p.size * 0.4, '#ffffff', 6); g.restore();
   });
 }
 // a pilot rendered once into a small bitmap (3D renders cost a GPU readback, so never do them per frame)
@@ -674,7 +674,7 @@ function drawTopBar(g, sc) {
   // centre: clock + mode
   glass(g, cx - pw / 2, y, pw, ph, 16, mode.c);
   if (G.mode === 'orbit') { const alive = G.ents.filter(e => e.type === 'b' && e.alive && !e.decoy).length; otext(g, String(alive), cx, y + ph * 0.42, 24 * sc, '#ff3d6e', 5); g.font = `800 ${9.5 * sc}px "Russo One"`; g.fillStyle = 'rgba(255,255,255,0.8)'; g.fillText('PILOTS LEFT', cx, y + ph * 0.8); }
-  else { const hurry = G.time < 20 && G.mode !== 'practice'; const pulse = hurry ? 1 + Math.max(0, Math.sin(G.t * 8)) * 0.08 : 1; g.save(); g.translate(cx, y + ph * 0.4); g.scale(pulse, pulse); otext(g, timeTxt, 0, 0, 22 * sc, hurry ? '#ff3d6e' : '#ffffff', 5); g.restore(); g.font = `800 ${9.5 * sc}px "Russo One"`; g.fillStyle = hexA(mode.c, 0.95); g.fillText((G.mode === 'practice' ? 'PRACTICE BAY' : mode.n).toUpperCase(), cx, y + ph * 0.8); }
+  else { const hurry = G.time < 20 && G.mode !== 'practice'; const pulse = hurry ? 1 + Math.max(0, Math.sin(G.t * 8)) * 0.08 : 1; g.save(); g.translate(cx, y + ph * 0.4); g.scale(pulse, pulse); otext(g, timeTxt, 0, 0, 22 * sc, hurry ? '#ff3d6e' : '#ffffff', 5); g.restore(); g.font = `800 ${9.5 * sc}px "Russo One"`; g.fillStyle = hexA(mode.c, 0.95); if (G.surge && !G.over) g.fillStyle = `hsl(${20 + Math.sin(G.t * 6) * 12},100%,62%)`; g.fillText(G.surge && !G.over ? (G.ot ? 'OVERTIME SURGE' : 'FINAL SURGE') : (G.mode === 'practice' ? 'PRACTICE BAY' : mode.n).toUpperCase(), cx, y + ph * 0.8); }
   // scores + rosters
   const roster = t => G.ents.filter(e => e.type === 'b' && e.team === t && !e.decoy && !e.minion && !e.pending).slice(0, 5);
   const wide = VW >= 620, R = 13 * sc;
@@ -929,6 +929,16 @@ function matchAudio(dt) {
   }
   if (G.mode !== 'practice' && G.mode !== 'orbit' && !G.over) { const s = Math.ceil(G.time); if (s !== A.sec) { A.sec = s; if (s <= 10 && s > 0) AU.play('tick', s <= 3 ? 1.5 : 1); } }
 }
+// FINAL SURGE: the last 30 seconds of a timed match. The light turns to sunset fire, embers rise off the turf, the
+// edges of the screen pulse with the kick drum, and every pilot's Super charges 50% faster to force a big finish
+function surgeOn() { return G.mode !== 'practice' && G.mode !== 'orbit' && G.mode !== 'raid' && G.mode !== 'swarm'; }
+function surgeTick(dt) {
+  if (!G.surge && surgeOn() && !G.over && G.time > 0 && G.time <= 30.05 && (MODES[G.mode] ? MODES[G.mode].t : 0) >= 60) {
+    G.surge = 1; (G.pops = G.pops || []).push({ txt: 'FINAL SURGE', sub: 'Supers charge 50% faster', c: '#ff8a2a', t: 0, life: 2.6, size: 46 });
+    AU.play('go'); AU.play('od'); G.shake = Math.max(G.shake || 0, 7); const me = G.me; if (me) { R3.wave(me.x, me.y, 1, 0.75, 1.1); ring(me.x, me.y, '#ff8a2a', 420, 0.8, 10); }
+  }
+  G.surgeV += ((G.surge && !G.over ? 1 : 0) - G.surgeV) * Math.min(1, dt * 1.6);
+}
 function shakeK() { const o = SAVE.d && SAVE.d.gfx; return o && o.shake != null ? o.shake : 1; }
 const FPSC = { t: 0, n: 0 };
 // lightweight profiler (enable with NC.PROF.on = true): splits each frame into sim / scene build / GPU submit / HUD
@@ -960,7 +970,7 @@ function frame(now, bg) {
         for (let i = G.ents.length - 1; i >= 0; i--) { const e = G.ents[i]; updEnt(e, dt); if (!e.alive && (e.type === 'd' || e.decoy || e.minion)) G.ents.splice(i, 1); }
         updTele(dt);
         for (let i = G.ents.length - 1; i >= 0; i--) if (G.ents[i].type === 'crate' && !G.ents[i].alive) G.ents.splice(i, 1);
-        updProjs(dt); updAreas(dt); updPicks(dt); updMode(dt); matchAudio(dt);
+        updProjs(dt); updAreas(dt); updPicks(dt); updMode(dt); matchAudio(dt); surgeTick(dt);
       } else { for (const e of G.ents) if (e.type === 'b') { e.st.spawnProt = Math.max(e.st.spawnProt || 0, 0.5); } }
       if (G.net) NET.tick(dt);
     }
