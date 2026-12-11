@@ -83,7 +83,7 @@ function startMatch(cfg) {
   for (const e of G.ents) if (e.type === 'b') e.st.spawnProt = G.cd;
   CAM.x = G.me ? G.me.x : G.map.W * T / 2; CAM.y = G.me ? G.me.y : G.map.H * T / 2;
   MODE_HOOK.onKill = onKillMode;
-  AU.music('battle', { hunt: 0, rush: 2, uplink: -3, orbit: -5, raid: -7, skirmish: 3, duel: 4, swarm: 1, practice: 5 }[mode] || 0); AU.play('beep'); AU.ambient(mode); G.aud = { step: 0, heart: 0, sec: 99, bush: 0 };
+  AU.music('battle', { hunt: 0, rush: 2, uplink: -3, orbit: -5, raid: -7, skirmish: 3, duel: 4, swarm: 1, practice: 5 }[mode] || 0, G.tod === 1 ? 3 : G.tod === 2 ? 4 : { rush: 1, skirmish: 1, swarm: 1, uplink: 2, orbit: 2, duel: 2 }[mode] || 0); AU.play('beep'); AU.ambient(mode); G.aud = { step: 0, heart: 0, sec: 99, bush: 0 };
 }
 // Swarm Siege: waves pour in from the far edge; every 4th wave brings a Champion
 const SWARM_WAVES = 8;

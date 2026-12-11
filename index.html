@@ -5068,6 +5068,20 @@ function sigLand(p, x, y) {
 }
 
 // ===================== AUDIO (procedural synth) =====================
+// battle music styles: each mode (and the Golden Hour / Neon Night variants) gets its own progression, groove and arp
+// q: chord quality per bar ('M' major, 'm' minor); arp/pad thirds and sevenths follow it
+const MSTY = [
+  // 0 Pulse: the original driving minor four-on-the-floor (A F C G)
+  { roots: [45, 41, 48, 43], q: 'mMMM', arp: [0, 7, 12, 15, 19, 15, 12, 7], bpm: 0, af: 2600, pf: 900, bass: st => st % 2 === 0, arpOn: () => true, kick: st => st % 4 === 0, snare: st => st % 8 === 4 },
+  // 1 Breakbeat: Andalusian cadence (Am G F E), broken kick pattern, syncopated bass
+  { roots: [45, 43, 41, 40], q: 'mMMM', arp: [0, 12, 7, 12, 15, 12, 7, 3], bpm: 6, af: 3000, pf: 1100, wave: 'sawtooth', arpV: 0.8, bass: st => [0, 3, 6, 8, 10, 14].includes(st), arpOn: st => st % 2 === 0 || st % 8 === 3, kick: (st, bar) => st === 0 || st === 6 || st === 10 || (bar === 3 && st === 14), snare: st => st === 4 || st === 12 },
+  // 2 Anthem: heroic VI-VII-i rise (F G Am Am), driving eighth bass, open fifths in the arp
+  { roots: [41, 43, 45, 45], q: 'MMmm', arp: [0, 7, 12, 19, 12, 7, 12, 7], bpm: -2, af: 2200, pf: 1300, wave: 'triangle', arpV: 1.6, arpLen: 1.6, lead: 0, bass: st => st % 2 === 0, arpOn: () => true, kick: (st, bar) => st % 4 === 0 || (bar % 2 === 1 && st === 14), snare: st => st % 8 === 4 },
+  // 3 Golden Hour: warm major I-V-vi-IV (A E F#m D) with lush sevenths and a lilting shuffle
+  { roots: [45, 40, 42, 38], q: 'MMmM', lush: 1, arp: [0, 3, 7, 10, 12, 10, 7, 3], bpm: -6, af: 2000, pf: 1500, wave: 'triangle', arpV: 1.7, arpLen: 1.3, lead: -3, bass: st => st % 4 === 0 || st === 7 || st === 11, arpOn: st => st % 2 === 0 || st === 15, kick: st => st === 0 || st === 7 || st === 8, snare: st => st % 8 === 4 },
+  // 4 Neon Night: moody synthwave, half-time snare, rolling octave bass, wet gated arps (Am F Dm E)
+  { roots: [45, 41, 38, 40], q: 'mMmM', arp: [0, 12, 3, 12, 7, 12, 10, 12], bpm: 0, af: 1500, pf: 700, wave: 'sawtooth', arpV: 0.9, arpLen: 0.6, wet: 1, lead: 0, bass: () => true, arpOn: () => true, kick: st => st === 0 || st === 10, snare: st => st === 8 },
+];
 const AU = {
   ctx: null, master: null, sfx: null, mus: null, rev: null, noiseBuf: null, on: false,
   vol: { sfx: 0.7, mus: 0.45 }, musicMode: null, seqT: 0, step: 0, last: {},
@@ -5272,13 +5286,13 @@ const AU = {
   },
   // ---------- music: lookahead step sequencer ----------
   // key: semitone shift so each mode's battle theme sits in its own key; int (0..1): intensity, raised by the match
-  music(mode, key) { if (this.musicMode === mode && (key || 0) === this.key) return; this.musicMode = mode; this.key = key || 0; this.int = 0; if (this.musF) this.muffle(false); if (this.ctx) { this.seqT = this.ctx.currentTime + 0.1; this.step = 0; } },
+  music(mode, key, sty) { if (this.musicMode === mode && (key || 0) === this.key && (sty || 0) === this.styI) return; this.musicMode = mode; this.key = key || 0; this.styI = sty || 0; this.sty = MSTY[this.styI] || MSTY[0]; this.int = 0; if (this.musF) this.muffle(false); if (this.ctx) { this.seqT = this.ctx.currentTime + 0.1; this.step = 0; } },
   // 0..1 envelope that spikes on each kick drum, so visuals can pulse with the music
   beat() { if (!this.ctx || !this.on || !this.kicks || this.ctx.state !== 'running') return 0; const now = this.ctx.currentTime - (this.ctx.outputLatency || this.ctx.baseLatency || 0); let k = -1; for (const t of this.kicks) if (t <= now) k = t; return k < 0 ? 0 : Math.exp(-(now - k) * 7); },
   musTick() {
     if (!this.on || !this.musicMode || this.ctx.state !== 'running') return;
     const c = this.ctx; const battle = this.musicMode === 'battle';
-    const bpm = battle ? 124 + (this.int > 0.5 ? 8 : 0) : 100, sd = 60 / bpm / 4;
+    const bpm = battle ? 124 + (this.sty ? this.sty.bpm : 0) + (this.int > 0.5 ? 8 : 0) : 100, sd = 60 / bpm / 4;
     if (this.seqT < c.currentTime) this.seqT = c.currentTime + 0.05;
     while (this.seqT < c.currentTime + 0.25) {
       this.schedStep(this.step, this.seqT, battle, sd); this.seqT += sd; this.step++;
@@ -5287,35 +5301,36 @@ const AU = {
   schedStep(s, t, battle, sd) {
     const c = this.ctx, d = this.mus, bar = Math.floor(s / 16) % 4, st = s % 16;
     // chord progression (minor, spacey): i - VI - III - VII
-    const roots = [45, 41, 48, 43]; // A, F, C, G (midi)
-    const r = roots[bar] + (this.key || 0), hot = battle && this.int > 0.5; const mf = m => 440 * Math.pow(2, (m - 69) / 12);
+    const S = battle && this.sty || MSTY[0], roots = S.roots, maj = S.q[bar] === 'M';
+    const r = roots[bar] + (this.key || 0), hot = battle && this.int > 0.5;
+    const third = n => { const m = ((n % 12) + 12) % 12; return maj && m === 3 ? n + 1 : maj && m === 10 && !S.lush ? n + 2 : maj && m === 10 ? n + 1 : n; }; const mf = m => 440 * Math.pow(2, (m - 69) / 12);
     const env = (node, a, dur, v) => { const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); node.connect(g); return g; };
     // bass
-    if (battle ? st % 2 === 0 : (st % 4 === 0 || st === 10)) {
+    if (battle ? S.bass(st) : (st % 4 === 0 || st === 10)) {
       const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = mf(r - 12 + (st === 14 ? 12 : 0));
       const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(battle ? 900 : 500, t); f.frequency.exponentialRampToValueAtTime(150, t + sd * 1.8); f.Q.value = 6;
       o.connect(f); env(f, 0.005, sd * 1.9, battle ? 0.22 : 0.16).connect(d); o.start(t); o.stop(t + sd * 2);
     }
     // arp
-    const arp = [0, 7, 12, 15, 19, 15, 12, 7];
-    if (battle || st % 2 === 0) {
-      const n = r + 12 + arp[(st) % 8] + (bar === 1 || bar === 3 ? -2 + 2 : 0);
-      const o = c.createOscillator(); o.type = 'square'; o.frequency.value = mf(n);
-      const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = battle ? 2600 : 1800;
-      o.connect(f); const g = env(f, 0.003, sd * 0.9, battle ? 0.035 : 0.03); g.connect(d); g.connect(this.rev); o.start(t); o.stop(t + sd);
+    const arp = S.arp;
+    if (battle ? S.arpOn(st) : st % 2 === 0) {
+      const n = r + 12 + third(arp[st % arp.length]);
+      const o = c.createOscillator(); o.type = S.wave || 'square'; o.frequency.value = mf(n);
+      const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = battle ? S.af : 1800;
+      o.connect(f); const g = env(f, 0.003, sd * (S.arpLen || 0.9), battle ? 0.035 * (S.arpV || 1) : 0.03); g.connect(d); g.connect(this.rev); if (S.wet) g.connect(this.rev); o.start(t); o.stop(t + sd * Math.max(1, S.arpLen || 0.9));
     }
     // pad on bar start
     if (st === 0) {
       [0, 3, 7, 10].forEach((iv, i) => {
-        const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = mf(r + 12 + iv + (iv === 3 && bar === 2 ? 1 : 0)); o.detune.value = (i - 1.5) * 9;
-        const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 900;
+        const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = mf(r + 12 + (battle ? third(iv) : iv + (iv === 3 && bar === 2 ? 1 : 0))); o.detune.value = (i - 1.5) * 9;
+        const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = battle ? S.pf : 900;
         o.connect(f); const g = env(f, 0.6, sd * 16, 0.022); g.connect(d); g.connect(this.rev); o.start(t); o.stop(t + sd * 16 + 0.1);
       });
     }
     // lead: a pentatonic hook that comes in when the match heats up (last 30s, close score, Titan low)
     if (hot && st % 2 === 0) {
       const ph = [[12, 15, 17, 19, 22, 19, 17, 15], [24, 22, 19, 17, 19, 17, 15, 12], [12, 12, 15, 17, 19, 19, 22, 24], [22, 19, 17, 15, 17, 15, 12, 10]][bar], n = ph[(st / 2) | 0];
-      if (st % 4 === 0 || (s * 7 + bar) % 3) { const o = c.createOscillator(); o.type = 'square'; o.frequency.value = mf(r + 12 + n); const o2 = c.createOscillator(); o2.type = 'sawtooth'; o2.frequency.value = mf(r + 12 + n); o2.detune.value = 12;
+      if (st % 4 === 0 || (s * 7 + bar) % 3) { const o = c.createOscillator(); const lr = S.lead == null ? r : roots[0] + (this.key || 0) + S.lead; o.type = 'square'; o.frequency.value = mf(lr + 12 + n); const o2 = c.createOscillator(); o2.type = 'sawtooth'; o2.frequency.value = mf(lr + 12 + n); o2.detune.value = 12;
         const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(3400, t); f.frequency.exponentialRampToValueAtTime(900, t + sd * 1.8);
         o.connect(f); o2.connect(f); const g = env(f, 0.004, sd * 1.9, 0.03); g.connect(d); g.connect(this.rev); o.start(t); o2.start(t); o.stop(t + sd * 2); o2.stop(t + sd * 2); }
     }
@@ -5327,8 +5342,8 @@ const AU = {
     }
     // drums
     if (battle || s >= 64) {
-      if (st % 4 === 0) { (this.kicks || (this.kicks = [])).push(t); if (this.kicks.length > 8) this.kicks.shift(); const o = c.createOscillator(); o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(40, t + 0.15); env(o, 0.002, 0.22, battle ? 0.5 : 0.3).connect(d); o.start(t); o.stop(t + 0.25); }
-      if (st % 8 === 4) { const s2 = c.createBufferSource(); s2.buffer = this.noiseBuf; const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1800; s2.connect(f); const g = env(f, 0.002, 0.18, battle ? 0.2 : 0.1); g.connect(d); g.connect(this.rev); s2.start(t, Math.random()); s2.stop(t + 0.2); }
+      if (battle ? S.kick(st, bar) : st % 4 === 0) { (this.kicks || (this.kicks = [])).push(t); if (this.kicks.length > 8) this.kicks.shift(); const o = c.createOscillator(); o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(40, t + 0.15); env(o, 0.002, 0.22, battle ? 0.5 : 0.3).connect(d); o.start(t); o.stop(t + 0.25); }
+      if (battle ? S.snare(st, bar) : st % 8 === 4) { const s2 = c.createBufferSource(); s2.buffer = this.noiseBuf; const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1800; s2.connect(f); const g = env(f, 0.002, 0.18, battle ? 0.2 : 0.1); g.connect(d); g.connect(this.rev); s2.start(t, Math.random()); s2.stop(t + 0.2); }
       if (hot && st % 4 === 2) { const s4 = c.createBufferSource(); s4.buffer = this.noiseBuf; const f = c.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 5500; s4.connect(f); env(f, 0.002, 0.16, 0.05).connect(d); s4.start(t, Math.random()); s4.stop(t + 0.18); }
       if (hot && st === 15 && bar === 3) { const s5 = c.createBufferSource(); s5.buffer = this.noiseBuf; const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.setValueAtTime(600, t - sd * 6); f.frequency.exponentialRampToValueAtTime(7000, t); s5.connect(f); const g = c.createGain(); g.gain.setValueAtTime(0.0001, t - sd * 6); g.gain.exponentialRampToValueAtTime(0.08, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05); f.connect(g); g.connect(d); s5.start(Math.max(c.currentTime, t - sd * 6), Math.random()); s5.stop(t + 0.1); }
       if (st % 2 === 1 || battle) { const s3 = c.createBufferSource(); s3.buffer = this.noiseBuf; const f = c.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 7000; s3.connect(f); env(f, 0.001, 0.04, st % 4 === 2 ? 0.06 : 0.03).connect(d); s3.start(t, Math.random()); s3.stop(t + 0.05); }
@@ -6959,7 +6974,7 @@ function startMatch(cfg) {
   for (const e of G.ents) if (e.type === 'b') e.st.spawnProt = G.cd;
   CAM.x = G.me ? G.me.x : G.map.W * T / 2; CAM.y = G.me ? G.me.y : G.map.H * T / 2;
   MODE_HOOK.onKill = onKillMode;
-  AU.music('battle', { hunt: 0, rush: 2, uplink: -3, orbit: -5, raid: -7, skirmish: 3, duel: 4, swarm: 1, practice: 5 }[mode] || 0); AU.play('beep'); AU.ambient(mode); G.aud = { step: 0, heart: 0, sec: 99, bush: 0 };
+  AU.music('battle', { hunt: 0, rush: 2, uplink: -3, orbit: -5, raid: -7, skirmish: 3, duel: 4, swarm: 1, practice: 5 }[mode] || 0, G.tod === 1 ? 3 : G.tod === 2 ? 4 : { rush: 1, skirmish: 1, swarm: 1, uplink: 2, orbit: 2, duel: 2 }[mode] || 0); AU.play('beep'); AU.ambient(mode); G.aud = { step: 0, heart: 0, sec: 99, bush: 0 };
 }
 // Swarm Siege: waves pour in from the far edge; every 4th wave brings a Champion
 const SWARM_WAVES = 8;

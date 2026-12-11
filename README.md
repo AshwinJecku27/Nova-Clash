@@ -143,6 +143,7 @@ A neon sci-fi arena brawler, 3v3 and battle royale, playable in the browser. It'
 - **Smoother starts:** shaders are pre-warmed for the exact variants the game draws, and the auto-quality step-down compiles in the background instead of freezing the match.
 - **New pilot, CORSAIR:** an Assassin whose Super, Comet Grapple, fires a glowing chain that stuns the first foe it catches and reels them right in.
 - **Scoreboard:** hold Tab, or tap the score bar on touch, to see every pilot's takedowns, downs, damage and who has a Super ready.
+- **Music styles** — each mode has its own groove and chord progression, and Golden Hour / Neon Night matches get their own warm or synthwave themes.
 - **Settings:** graphics quality (Auto, Low, Medium or High), screen shake, damage numbers, weather and an FPS counter.
 - **Presentation:** VS intros, KO-streak popups, hit-stop and slow-mo finishers, Super cast banners with camera punch, spawn beams, KO ghosts, level-up celebrations, a synthwave music sequencer and WebAudio SFX. Plays on desktop and touch.
 
