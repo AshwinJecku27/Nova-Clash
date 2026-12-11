@@ -260,6 +260,7 @@ const NET = {
       P.H = {
         ep: this.epoch, hn: this.hn, so: this.solo ? 1 : 0, m: G.mode, tl: Math.round(G.time * 10) / 10, sc: G.score, pr: G.prog.map(v => Math.round(v * 10) / 10), ph: G.over ? 'end' : 'play', w: G.over ? this.endWin : null,
         ho: G.hold ? [G.hold.team, Math.round(G.hold.t * 10) / 10] : null, zs: G.zoneState, tm: Object.keys(this.tm).map(k => [k, this.tm[k], this.slot[k] == null ? -1 : this.slot[k]]),
+        wb: G.broken && G.broken.length ? G.broken.slice(-160) : null,
         bt: this.hostedBots().map(b => [b.id, b.def.idx, Math.round(b.x), Math.round(b.y), Math.round(b.aim * 100), Math.ceil(b.hp), b.maxHp, b.alive ? 1 : 0, b.team, b.lvl, b.skin, b.cores, b.bounty, b.name, b.lastKiller || '', Math.round(b.vx), Math.round(b.vy), Math.round(b.z || 0), b.minion ? 1 : 0]),
         bs: this.botShots.map(x => [x.id].concat(x.r)),
         co: G.mode === 'rush' ? G.picks.filter(p => p.k === 'core').slice(0, 30).map(p => [p.id, Math.round(p.x), Math.round(p.y)]) : null,
@@ -390,6 +391,7 @@ const NET = {
     if (this.raid()) { H._t = fin(hp.presence.t, 0); if (!this.waiting) this.applyBoss(H, hp.peer); }
     if (H.ph === 'end' && !G.over) { if (this.waiting) return; G.score = Array.isArray(H.sc) ? H.sc : G.score; endMatch(H.w == null ? -1 : H.w); return; }
     G.time = fin(H.tl, G.time); G.score = Array.isArray(H.sc) ? H.sc.slice(0, 2).map(v => fin(v)) : G.score; G.prog = Array.isArray(H.pr) ? H.pr.slice(0, 2).map(v => fin(v)) : G.prog;
+    if (Array.isArray(H.wb)) { const k = H.wb.length + ':' + H.wb[H.wb.length - 1]; if (k !== G.brokenK) { G.brokenK = k; applyBroken(H.wb.slice(0, 160)); } }
     G.hold = Array.isArray(H.ho) ? { team: H.ho[0] | 0, t: fin(H.ho[1]) } : null; G.zoneState = H.zs;
     this.applyMyTeam();
     // bots

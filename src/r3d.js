@@ -867,8 +867,11 @@ R3.buildTiles = function () {
     if (ink) { const o = new TH3.InstancedMesh(g, ink, list.length); o.instanceMatrix = im.instanceMatrix; grp.add(o); } return im; };
   // pick a wall style per tile: lone blocks become giant mushrooms, some run tiles become crates
   const isW = (x, y) => x >= 0 && y >= 0 && x < m.W && y < m.H && m.t[y * m.W + x] === 1, V = [[], [], [], [], []];
-  for (const i of L[1]) { const x = i % m.W, y = (i / m.W) | 0, cnt = [isW(x, y - 1), isW(x + 1, y), isW(x, y + 1), isW(x - 1, y)].filter(Boolean).length, h = ((x * 73856093) ^ (y * 19349663)) >>> 0;
-    V[cnt === 0 ? 4 : (h % 13 < 2 && cnt < 3) ? 3 : h % 3].push(i); }
+  // styles are fixed when the map is first built, so a shattered wall never reshapes the walls around it
+  if (R3.wsMap !== m) { R3.wsMap = m; R3.wStyle = new Uint8Array(m.W * m.H);
+    for (const i of L[1]) { const x = i % m.W, y = (i / m.W) | 0, cnt = [isW(x, y - 1), isW(x + 1, y), isW(x, y + 1), isW(x - 1, y)].filter(Boolean).length, h = ((x * 73856093) ^ (y * 19349663)) >>> 0;
+      R3.wStyle[i] = cnt === 0 ? 4 : (h % 13 < 2 && cnt < 3) ? 3 : h % 3; } }
+  for (const i of L[1]) V[R3.wStyle[i]].push(i);
   [0, 1, 2].forEach(k => inst(R3.wallG[0][k], R3.wallMat, V[k], (x, y) => { q.setFromAxisAngle(up, (((x * 7 + y * 3) & 3)) * Math.PI / 2); pv.set(x + 0.5, 0, y + 0.5); sv.set(1, 0.92 + hash3(x, y, 9) * 0.16, 1); mx.compose(pv, q, sv); }, true, R3.inkW));
   inst(R3.wallG[1], R3.wallMat, V[3], (x, y) => { q.setFromAxisAngle(up, ((x + y) & 1) * Math.PI / 2); pv.set(x + 0.5, 0, y + 0.5); sv.setScalar(1); mx.compose(pv, q, sv); }, true, R3.inkW);
   inst(R3.wallG[2], R3.wallMat, V[4], (x, y) => { q.setFromAxisAngle(up, hash3(x, y, 4) * TAU); pv.set(x + 0.5, 0, y + 0.5); sv.setScalar(1.05 + hash3(x, y, 3) * 0.15); mx.compose(pv, q, sv); }, true, R3.inkW);

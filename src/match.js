@@ -20,7 +20,7 @@ function botSkill(glory, diff) { return clamp(0.35 + (+glory || 0) / 900 + (+dif
 
 function startMatch(cfg) {
   // cfg: {mode, mapIdx, def, lvl, skin, lo, name, glory, net:{...} }
-  Object.assign(G, { ot: 0, hitMk: null, sigils: [], dmgDirs: [], kick: null, ammoShk: 0, hitN: 0, orbT: null, mut: !cfg.net && cfg.mut && cfg.mode !== 'practice' && cfg.mode !== 'raid' ? cfg.mut : null, tip: cfg.tip != null ? cfg.tip : -1, tipT: 0, tele: [], metW: null, mid: Math.random(), boss: null, on: true, mode: cfg.mode, ents: [], projs: [], areas: [], picks: [], twalls: [], feed: [], t: 0, score: [0, 0], prog: [0, 0], over: false, result: null, shake: 0, cd: 3.2, coreT: 3, hold: null, ring: null, uid: 1, myKillFlash: 0, dmgFlash: 0, hitstop: 0, slowT: 0, pops: [], streak: 0, lastKo: -99, vs: !cfg.net && cfg.mode !== 'orbit' && cfg.mode !== 'practice' && cfg.mode !== 'swarm', killedBy: null, netDeath: 0, net: !!cfg.net, host: !cfg.net || cfg.host, stats: null, mapDirty: true, cfg });
+  Object.assign(G, { ot: 0, hitMk: null, broken: [], brokenK: '', sigils: [], dmgDirs: [], kick: null, ammoShk: 0, hitN: 0, orbT: null, mut: !cfg.net && cfg.mut && cfg.mode !== 'practice' && cfg.mode !== 'raid' ? cfg.mut : null, tip: cfg.tip != null ? cfg.tip : -1, tipT: 0, tele: [], metW: null, mid: Math.random(), boss: null, on: true, mode: cfg.mode, ents: [], projs: [], areas: [], picks: [], twalls: [], feed: [], t: 0, score: [0, 0], prog: [0, 0], over: false, result: null, shake: 0, cd: 3.2, coreT: 3, hold: null, ring: null, uid: 1, myKillFlash: 0, dmgFlash: 0, hitstop: 0, slowT: 0, pops: [], streak: 0, lastKo: -99, vs: !cfg.net && cfg.mode !== 'orbit' && cfg.mode !== 'practice' && cfg.mode !== 'swarm', killedBy: null, netDeath: 0, net: !!cfg.net, host: !cfg.net || cfg.host, stats: null, mapDirty: true, cfg });
   PARTS.length = 0;
   const mode = cfg.mode; const md = MODES[mode];
   const seed = cfg.seed != null ? cfg.seed : (cfg.mapIdx || 0) + 1 + Object.keys(MODES).indexOf(mode) * 10;
@@ -215,7 +215,7 @@ function starfall(dt) {
     setTimeout(() => { if (!G.on || G.over || G.mid !== mid) return;
       explosion(p.x, p.y, '#b4a8ff', r); explosion(p.x, p.y, '#ffd23a', r * 0.6); addP({ k: 'beam', x: p.x, y: p.y - 900, x2: p.x, y2: p.y, life: 0.28, c: '#d8d0ff', w: 46 });
       for (const e of G.ents) if (e.alive && e.type === 'b' && Math.hypot(e.x - p.x, e.y - p.y) < r + e.r * 0.5) hurt(e, 1300, null, { noCrit: 1, kb: { x: (e.x - p.x) * 3, y: (e.y - p.y) * 3 } });
-      breakCrystal(p.x, p.y, r); AU.play('meteor', 1, soundFalloff(p)); if (G.me && Math.hypot(G.me.x - p.x, G.me.y - p.y) < 6 * T) G.shake = Math.max(G.shake, 12);
+      breakCrystal(p.x, p.y, r, { w: Math.random() < 0.5 ? 1 : 0 }); AU.play('meteor', 1, soundFalloff(p)); if (G.me && Math.hypot(G.me.x - p.x, G.me.y - p.y) < 6 * T) G.shake = Math.max(G.shake, 12);
       for (let j = 0; j < 5; j++) addP({ k: 'dot', x: p.x + rnd(-30, 30), y: p.y - rnd(0, 20), vx: rnd(-60, 60), vy: -rnd(60, 160), life: rnd(0.6, 1.1), c: j % 2 ? '#ffd23a' : '#b4a8ff', s: rnd(6, 10) });
     }, dur * 1000);
   });
