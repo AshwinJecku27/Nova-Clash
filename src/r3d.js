@@ -1169,6 +1169,7 @@ R3.syncProjs = function () {
     const x = p.x * iT;
     // a pool of light on the ground under every shot, and the closest ones get a real light
     if (p.kind !== 'hook') { const gy = p.kind === 'lob' ? p.y : p.y + PZ, pr = Math.min(70, Math.max(26, (p.r || 8) * 3.2)) * (p.emp ? 1.3 : 1); GA.circle(p.x, gy, pr, p.col, p.kind === 'flame' ? 0.16 : 0.3, { grad: 0.85 }); if (LC.length < 24) LC.push(p, Math.abs(p.x - mx) + Math.abs(p.y - my) - (p.r || 8) * 4); }
+    const el = p.el || (p.el = elemOf(p.owner && p.owner.def)); if (p.kind !== 'hook') elemTrail(p, el, p.x, p.kind === 'lob' ? p.y - (p.z || 0) : p.y, p.r || 8);
     if (p.kind === 'lob') { const h = (p.z || 0) * iT + 0.3, z = p.y * iT, V = p.vs; A.add(x, h, z, 0.9, 0.9, 0, p.col, 1.4, 1, 0); if (V && V.sh) { const s = 0.62 * (V.s || 1) * (p.sub ? 0.6 : 1), rr = p.t * (V.sp || 4); N.add(x, h, z, s * 1.28, s * 1.28, rr, '#1a0b33', 1, 0.95, V.sh); N.add(x, h + 0.01, z, s, s, rr, p.col, 1.15, 1, V.sh); A.add(x, h, z, s * 0.4, s * 0.4, 0, '#ffffff', 2, 1, 1); } else A.add(x, h, z, 0.22, 0.22, 0, '#ffffff', 2, 1, 1); if (Math.random() < 0.6) addP({ k: 'trail', x: p.x, y: p.y - (p.z || 0), life: 0.3, c: p.col, s: 14 }); continue; }
     const z = (p.y + PZ) * iT, a = vrot(p.vx, p.vy), sp = Math.hypot(p.vx, p.vy);
     // light trail: the last few positions, drawn as shrinking additive puffs (no extra meshes or draw calls)
@@ -1177,6 +1178,17 @@ R3.syncProjs = function () {
       const w0 = Math.max(0.16, Math.min(0.5, (p.r || 8) * 2.4 * iT)), n = tr.length >> 1;
       for (let k = 1; k < n; k++) { const u = 1 - k / n; A.add(tr[k * 2], PH, tr[k * 2 + 1], w0 * (0.35 + u * 0.75), w0 * (0.35 + u * 0.75), 0, p.col, 1.8, 0.6 * u * u, 0); if (n > 3) A.add(tr[2], PH, tr[3], w0 * 0.5, w0 * 0.5, 0, '#ffffff', 2.2, 0.7, 0); }
     }
+    // elemental aura around the core
+    if (p.kind !== 'hook' && p.kind !== 'flame') { const w1 = Math.max(0.2, Math.min(0.6, (p.r || 8) * 2.6 * iT)), fl = 0.85 + Math.random() * 0.3;
+      switch (el) {
+        case 'fire': A.add(x, PH, z, w1 * 3.2 * fl, w1 * 3.2 * fl, 0, '#ff6a1a', 1.3, 0.45, 0); A.add(x, PH + 0.01, z, w1 * 2.2, w1 * 1.3, a, '#ffb43a', 1.8, 0.7, 6); break;
+        case 'ice': A.add(x, PH + 0.04, z, w1 * 2.4, w1 * 2.4, p.t * 4, '#d8f8ff', 1.4, 0.75, 12); break;
+        case 'shock': A.add(x, PH + 0.04, z, w1 * (2 + Math.random() * 1.6), w1 * (2 + Math.random() * 1.6), Math.random() * 3, '#ffffff', 2.2, 0.9, 2); break;
+        case 'void': A.add(x, PH + 0.03, z, w1 * 3, w1 * 3, p.t * 10, p.col, 1.6, 0.85, 13); A.add(x, PH + 0.03, z, w1 * 3, w1 * 3, p.t * 10 + Math.PI, '#e0a8ff', 1.6, 0.85, 13); break;
+        case 'light': A.add(x, PH + 0.04, z, w1 * 3.6, w1 * 3.6, p.t * 2, '#ffffff', 2, 0.8, 2); A.add(x, PH, z, w1 * 6, w1 * 0.5, 0, '#fff6c8', 1.6, 0.5, 6); break;
+        case 'toxic': A.add(x, PH + 0.03, z, w1 * 2.2 * (1 + Math.sin(p.t * 14) * 0.18), w1 * 2.2 * (1 + Math.sin(p.t * 14) * 0.18), 0, '#c6ff6a', 1.4, 0.55, 3); break;
+        default: if (sp > 300) A.add(x, PH, z, w1 * 4.5, w1 * 0.45, a, '#ffffff', 2, 0.55, 6);
+      } }
     switch (p.kind) {
       case 'flame': A.add(x, PH, z, p.r * (1.2 + p.t * 3) * 2 * iT, p.r * (1.2 + p.t * 3) * 2 * iT, 0, p.c1 || p.col, 1.2, 0.7, 4); A.add(x, PH, z, p.r * 1.6 * iT, p.r * 1.6 * iT, 0, p.col, 1.6, 0.8, 0); break;
       case 'wave': A.add(x, PH, z, (p.r + 6) * 2.6 * iT, (p.r + 6) * 2.6 * iT, a, p.col, 2, 0.95, 13); A.add(x, PH, z, p.r * 2.8 * iT, p.r * 2.8 * iT, 0, p.col, 1, 0.4, 0); break;
@@ -1209,7 +1221,7 @@ R3.projLights = function () {
   const L = R3.pp, C = R3.lc; if (!L || !L[0].visible) return; const used = R3.lcU || (R3.lcU = [0, 0, 0, 0]);
   for (let i = 0; i < L.length; i++) { let b = -1, bs = 1e9; for (let j = 0; j < C.length; j += 2) if (C[j] && C[j + 1] < bs) { bs = C[j + 1]; b = j; }
     const l = L[i]; if (b < 0 || bs > 1400) { l.intensity = 0; continue; } const p = C[b]; C[b] = null;
-    const big = p.kind === 'lob' || p.kind === 'missile' || p.emp || (p.r || 8) > 14; l.color.set(p.col); l.intensity = big ? 5 : 3.2; l.distance = big ? 4.6 : 3.4;
+    const fl = p.kind === 'flame', big = !fl && (p.kind === 'lob' || p.kind === 'missile' || p.emp || (p.r || 8) > 14); l.color.set(p.col); l.intensity = fl ? 1.6 : big ? 5 : 3.2; l.distance = fl ? 2.8 : big ? 4.6 : 3.4;
     l.position.set(p.x / T, p.kind === 'lob' ? ((p.z || 0) / T + 0.5) : 0.75, (p.kind === 'lob' ? p.y : p.y + PZ) / T); }
 };
 R3.syncParts = function () {
@@ -1585,6 +1597,7 @@ R3.proj = function (xpx, h, ypx) {
   return { x: (v.x + 1) / 2 * VW, y: (1 - v.y) / 2 * VH, ok: v.z < 1 && v.z > -1, s: VH / (2 * d * Math.tan(R3.cam.fov * Math.PI / 360)) / T };
 };
 R3.frame = function (g, dt) {
+  R3.fdt = dt;
   R3.dt = dt;
   const me = G.me, m = G.map;
   if (G.mapDirty && R3.tiles) { R3.buildTiles(); G.mapDirty = false; }

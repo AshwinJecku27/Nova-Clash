@@ -315,7 +315,8 @@ function burst(x, y, col, n = 12, spd = 300, life = 0.5, size = 3) {
   for (let i = 0; i < n; i++) { const a = Math.random() * TAU, s = spd * (0.3 + Math.random() * 0.9); addP({ k: 'spark', x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: life * (0.5 + Math.random() * 0.8), c: col, s: size * (0.6 + Math.random() * 0.8), drag: 3 }); }
 }
 // ...and leaves the barrel differently, so a glance at the muzzle says what's coming
-function muzzleFx(k, x, y, a, c, emp) {
+function muzzleFx(k, x, y, a, c, emp, el) {
+  if (el) elemHit(x, y, el, c, emp ? 0.6 : 0.35);
   gglow(x, y, c, emp ? 80 : 54, 0.14, 0.75); addP({ k: 'flash', x, y, r: emp ? 34 : 22, life: 0.07, c: '#ffffff' });
   const m = emp ? 1.5 : 1, sp = (n, cone, v0, v1, life, size, col, kind) => { for (let i = 0; i < n; i++) { const q = a + rnd(-cone, cone), v = rnd(v0, v1) * m; addP({ k: kind || 'spark', x, y, vx: Math.cos(q) * v, vy: Math.sin(q) * v, life, c: col, s: size, drag: kind === 'shard' ? 6 : 0 }); } };
   switch (k) {
@@ -356,8 +357,42 @@ function impactFx(p, t) {
     default: burst(x, y, c, 7, 260, 0.3, 3); flash(x, y, c, 30, 0.1); puff(x, y, c, 1);
   }
   if (big) ring(x, y, '#ffffff', 60, 0.2, 2);
+  elemHit(x, y, elemOf(p.owner && p.owner.def), c, p.kind === 'shot' ? 0.55 : p.kind === 'flame' ? 0.35 : 1);
   // every hit lights the floor, kicks white-hot streaks and briefly borrows a real light
   gglow(x, y, c, p.kind === 'shot' ? 46 : 70, 0.28, 0.7); if (p.kind !== 'flame') { spray(2, a, 0.5, 500, 800, 0.14, 2.2, '#ffffff'); if (typeof R3 !== 'undefined' && R3.flash && (p.owner === G.me || (t && t === G.me))) R3.flash(x, y + 22, c, 50, 0.45); }
+}
+// elemental flavour, in flight: called per projectile per frame with its world position and radius
+function elemTrail(p, el, x, y, s) {
+  // spawn rates are tuned for 60 fps: scale by the real frame time so slow devices and slow-mo look the same
+  const E = ELEM[el] || ELEM.kin, k60 = Math.min(3, ((typeof R3 !== 'undefined' && R3.fdt) || 1 / 60) * 60) * (p.kind === 'flame' ? 0.3 : 1), r = Math.random() / k60;
+  switch (el) {
+    case 'fire': if (r < 0.55) addP({ k: 'dot', x: x + rnd(-s, s) * 0.5, y: y + rnd(-s, s) * 0.5, vx: rnd(-30, 30) - (p.vx || 0) * 0.05, vy: rnd(-90, -40) - (p.vy || 0) * 0.05, life: rnd(0.25, 0.45), c: r < 0.2 ? '#fff36a' : r < 0.4 ? E.c : E.c2, s: rnd(4, 8) }); break;
+    case 'ice': if (r < 0.35) addP({ k: 'shard', x, y, vx: rnd(-80, 80), vy: rnd(-80, 80), life: 0.35, c: r < 0.15 ? '#ffffff' : E.c, s: rnd(4, 7), drag: 4 }); break;
+    case 'shock': if (r < 0.4) { const q = rnd(0, TAU), l = rnd(18, 34) + s * 0.6; addP({ k: 'zap', x, y, x2: x + Math.cos(q) * l, y2: y + Math.sin(q) * l, life: 0.06, c: r < 0.2 ? '#ffffff' : p.col }); } break;
+    case 'void': if (r < 0.45) { const q = rnd(0, TAU), d = s * 2.2 + 18; addP({ k: 'spark', x: x + Math.cos(q) * d, y: y + Math.sin(q) * d, vx: -Math.cos(q) * d * 6 + (p.vx || 0), vy: -Math.sin(q) * d * 6 + (p.vy || 0), life: 0.16, c: r < 0.2 ? E.c : p.col, s: 2.4 }); } break;
+    case 'light': if (r < 0.3) addP({ k: 'hstar', x: x + rnd(-8, 8), y: y + rnd(-8, 8), vx: 0, vy: 0, life: 0.35, c: r < 0.12 ? '#ffffff' : E.c, s: rnd(5, 9), rot: rnd(0, 6) }); break;
+    case 'toxic': if (r < 0.35) addP({ k: 'dot', x: x + rnd(-6, 6), y: y + rnd(-6, 6), vx: rnd(-20, 20), vy: rnd(-50, -20), life: rnd(0.35, 0.6), c: r < 0.15 ? '#eaffb0' : E.c, s: rnd(4, 7) }); break;
+    default: if (r < 0.12) addP({ k: 'spark', x, y, vx: -(p.vx || 0) * 0.25 + rnd(-60, 60), vy: -(p.vy || 0) * 0.25 + rnd(-60, 60), life: 0.12, c: '#fff2c8', s: 1.8 });
+  }
+}
+// ...and when it lands (k scales it: pellets are small, supers are huge)
+function elemHit(x, y, el, col, k = 1) {
+  const E = ELEM[el] || ELEM.kin, n = Math.max(1, Math.round(6 * k));
+  switch (el) {
+    case 'fire': for (let i = 0; i < n; i++) addP({ k: 'dot', x: x + rnd(-12, 12) * k, y: y + rnd(-8, 8) * k, vx: rnd(-90, 90) * k, vy: rnd(-220, -80), life: rnd(0.35, 0.6), c: i % 3 ? E.c : '#fff36a', s: rnd(6, 11) }); gglow(x, y, E.c2, 70 * k, 0.35, 0.8); flash(x, y, E.c, 40 * k, 0.12); if (k > 0.8) smoke(x, y, 1, '#3a2030'); break;
+    case 'ice': for (let i = 0; i < n + 2; i++) { const q = rnd(0, TAU), v = rnd(220, 420) * k; addP({ k: 'shard', x, y, vx: Math.cos(q) * v, vy: Math.sin(q) * v, life: rnd(0.3, 0.5), c: i % 3 ? E.c : '#ffffff', s: rnd(7, 12), drag: 5 }); } ring(x, y, E.c, 50 * k, 0.3, 3); flash(x, y, '#ffffff', 34 * k, 0.1); break;
+    case 'shock': for (let i = 0; i < 2 + Math.round(k * 2); i++) { const q = rnd(0, TAU), l = rnd(40, 80) * k; addP({ k: 'zap', x, y, x2: x + Math.cos(q) * l, y2: y + Math.sin(q) * l, life: 0.14, c: i % 2 ? col : '#ffffff' }); } flash(x, y, E.c, 50 * k, 0.1); break;
+    case 'void': for (let i = 0; i < n + 4; i++) { const q = i / (n + 4) * TAU, d = 70 * k; addP({ k: 'spark', x: x + Math.cos(q) * d, y: y + Math.sin(q) * d, vx: -Math.cos(q) * d * 5, vy: -Math.sin(q) * d * 5, life: 0.18, c: i % 2 ? col : E.c, s: 3 }); } ring(x, y, col, 40 * k, 0.3, 4); gglow(x, y, E.c2, 60 * k, 0.3, 0.6); break;
+    case 'light': for (let i = 0; i < n; i++) { const q = rnd(0, TAU), v = rnd(120, 260) * k; addP({ k: 'hstar', x, y, vx: Math.cos(q) * v, vy: Math.sin(q) * v, life: 0.45, c: i % 2 ? E.c : '#ffffff', s: rnd(7, 12), rot: rnd(0, 6), drag: 5 }); } ring(x, y, E.c2, 46 * k, 0.28, 3); flash(x, y, '#ffffff', 46 * k, 0.12); break;
+    case 'toxic': if (k > 0.8) puff(x, y, '#b6ff5a', k); for (let i = 0; i < n; i++) addP({ k: 'dot', x: x + rnd(-14, 14) * k, y: y + rnd(-10, 10) * k, vx: rnd(-40, 40) * k, vy: rnd(-90, -30), life: rnd(0.4, 0.7), c: i % 2 ? E.c : '#eaffb0', s: rnd(5, 9) }); gglow(x, y, E.c2, 50 * k, 0.3, 0.5); break;
+    default: for (let i = 0; i < Math.max(2, n - 2); i++) { const a2 = rnd(0, TAU), s = rnd(150, 330) * k; addP({ k: 'debris', x, y, vx: Math.cos(a2) * s, vy: Math.sin(a2) * s, z: 0, vz: rnd(150, 300), life: rnd(0.4, 0.7), c: col, s: rnd(2.5, 4), rot: rnd(0, 6) }); }
+  }
+}
+// a super erupts as a pillar of the pilot's element
+function elemSuper(x, y, el, col) {
+  const E = ELEM[el] || ELEM.kin;
+  addP({ k: 'pillar', x, y, life: 0.7, c: el === 'kin' ? col : mixHex(col, E.c2, 0.45) });
+  elemHit(x, y - 20, el, col, 2.2); ring(x, y, E.c2, 150, 0.5, 7); ring(x, y, col, 220, 0.65, 4); gglow(x, y, E.c2, 160, 0.5, 0.45);
 }
 function gglow(x, y, col, r = 60, life = 0.3, k = 0.6) { addP({ k: 'glow', x, y, r, life, c: col, w: k }); }
 function ring(x, y, col, r = 100, life = 0.4, w = 6) { addP({ k: 'ring', x, y, r, life, c: col, w }); }

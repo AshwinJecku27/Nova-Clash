@@ -66,6 +66,15 @@ const SIG = {
   orrery: { a: 'Planet Drop', ad: 'Planets pull enemies to the impact.', h: { pull: -140 }, v: { sh: 3, sp: 0, s: 1.2 }, s: 'Grand Orrery', sd: 'Five strikes in a planetary ring.', x: { ring: 1 } },
 };
 const NOSIG = { m: {}, h: null, v: {}, x: {} };
+// elements: every pilot's shots carry a flavour you can read at a glance (fire, ice, lightning, void, light, toxic, kinetic)
+const ELEM_ID = { cinder: 'fire', sol: 'fire', comet: 'fire', havoc: 'fire', magna: 'fire', oberon: 'fire', corsair: 'fire', rivet: 'fire', razor: 'fire',
+  flux: 'ice', zero: 'ice', marlin: 'ice', nimbus: 'ice', iona: 'ice',
+  pulsar: 'shock', tempest: 'shock', ion: 'shock', bolt9: 'shock', quark: 'shock', sprocket: 'shock', pixel: 'shock',
+  voida: 'void', omega: 'void', nyx: 'void', orrery: 'void', quasar: 'void', tesser: 'void', echo: 'void', zeph: 'void',
+  luma: 'light', halcyon: 'light', lumen: 'light', aegis: 'light', glimmer: 'light', astra: 'light', prisma: 'light', spectra: 'light', zenith: 'light', chrono: 'light', warden: 'light', nova: 'light', vesper: 'light', pip: 'light',
+  bramble: 'toxic', helix: 'toxic', moth: 'toxic', nebula: 'toxic', fizz: 'toxic', glitch: 'toxic', kip: 'toxic' };
+const ELEM = { fire: { c: '#ffb43a', c2: '#ff4d1a' }, ice: { c: '#d8f8ff', c2: '#5ad0ff' }, shock: { c: '#fffbe0', c2: '#9ad8ff' }, void: { c: '#e0a8ff', c2: '#7a2aff' }, light: { c: '#fff6c8', c2: '#ffd23a' }, toxic: { c: '#c6ff6a', c2: '#3dd16a' }, kin: { c: '#ffffff', c2: '#ffe08a' } };
+function elemOf(def) { if (!def) return 'kin'; if (def._el) return def._el; const h = (SIG[def.id] || NOSIG).h || {}; return (def._el = ELEM_ID[def.id] || (h.burn ? 'fire' : h.shock ? 'shock' : h.pull ? 'void' : h.slow ? 'ice' : h.leech || h.shieldMe ? 'light' : 'kin')); }
 function sigOf(def) { return (def && SIG[def.id]) || NOSIG; }
 function atkName(def) { const s = SIG[def.id]; return s ? s.a : def.atk.name; }
 function supName(def) { const s = SIG[def.id]; return s ? s.s : SUP_NAME[def.sup.k]; }

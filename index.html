@@ -5031,6 +5031,15 @@ const SIG = {
   orrery: { a: 'Planet Drop', ad: 'Planets pull enemies to the impact.', h: { pull: -140 }, v: { sh: 3, sp: 0, s: 1.2 }, s: 'Grand Orrery', sd: 'Five strikes in a planetary ring.', x: { ring: 1 } },
 };
 const NOSIG = { m: {}, h: null, v: {}, x: {} };
+// elements: every pilot's shots carry a flavour you can read at a glance (fire, ice, lightning, void, light, toxic, kinetic)
+const ELEM_ID = { cinder: 'fire', sol: 'fire', comet: 'fire', havoc: 'fire', magna: 'fire', oberon: 'fire', corsair: 'fire', rivet: 'fire', razor: 'fire',
+  flux: 'ice', zero: 'ice', marlin: 'ice', nimbus: 'ice', iona: 'ice',
+  pulsar: 'shock', tempest: 'shock', ion: 'shock', bolt9: 'shock', quark: 'shock', sprocket: 'shock', pixel: 'shock',
+  voida: 'void', omega: 'void', nyx: 'void', orrery: 'void', quasar: 'void', tesser: 'void', echo: 'void', zeph: 'void',
+  luma: 'light', halcyon: 'light', lumen: 'light', aegis: 'light', glimmer: 'light', astra: 'light', prisma: 'light', spectra: 'light', zenith: 'light', chrono: 'light', warden: 'light', nova: 'light', vesper: 'light', pip: 'light',
+  bramble: 'toxic', helix: 'toxic', moth: 'toxic', nebula: 'toxic', fizz: 'toxic', glitch: 'toxic', kip: 'toxic' };
+const ELEM = { fire: { c: '#ffb43a', c2: '#ff4d1a' }, ice: { c: '#d8f8ff', c2: '#5ad0ff' }, shock: { c: '#fffbe0', c2: '#9ad8ff' }, void: { c: '#e0a8ff', c2: '#7a2aff' }, light: { c: '#fff6c8', c2: '#ffd23a' }, toxic: { c: '#c6ff6a', c2: '#3dd16a' }, kin: { c: '#ffffff', c2: '#ffe08a' } };
+function elemOf(def) { if (!def) return 'kin'; if (def._el) return def._el; const h = (SIG[def.id] || NOSIG).h || {}; return (def._el = ELEM_ID[def.id] || (h.burn ? 'fire' : h.shock ? 'shock' : h.pull ? 'void' : h.slow ? 'ice' : h.leech || h.shieldMe ? 'light' : 'kin')); }
 function sigOf(def) { return (def && SIG[def.id]) || NOSIG; }
 function atkName(def) { const s = SIG[def.id]; return s ? s.a : def.atk.name; }
 function supName(def) { const s = SIG[def.id]; return s ? s.s : SUP_NAME[def.sup.k]; }
@@ -5689,7 +5698,8 @@ function burst(x, y, col, n = 12, spd = 300, life = 0.5, size = 3) {
   for (let i = 0; i < n; i++) { const a = Math.random() * TAU, s = spd * (0.3 + Math.random() * 0.9); addP({ k: 'spark', x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: life * (0.5 + Math.random() * 0.8), c: col, s: size * (0.6 + Math.random() * 0.8), drag: 3 }); }
 }
 // ...and leaves the barrel differently, so a glance at the muzzle says what's coming
-function muzzleFx(k, x, y, a, c, emp) {
+function muzzleFx(k, x, y, a, c, emp, el) {
+  if (el) elemHit(x, y, el, c, emp ? 0.6 : 0.35);
   gglow(x, y, c, emp ? 80 : 54, 0.14, 0.75); addP({ k: 'flash', x, y, r: emp ? 34 : 22, life: 0.07, c: '#ffffff' });
   const m = emp ? 1.5 : 1, sp = (n, cone, v0, v1, life, size, col, kind) => { for (let i = 0; i < n; i++) { const q = a + rnd(-cone, cone), v = rnd(v0, v1) * m; addP({ k: kind || 'spark', x, y, vx: Math.cos(q) * v, vy: Math.sin(q) * v, life, c: col, s: size, drag: kind === 'shard' ? 6 : 0 }); } };
   switch (k) {
@@ -5730,8 +5740,42 @@ function impactFx(p, t) {
     default: burst(x, y, c, 7, 260, 0.3, 3); flash(x, y, c, 30, 0.1); puff(x, y, c, 1);
   }
   if (big) ring(x, y, '#ffffff', 60, 0.2, 2);
+  elemHit(x, y, elemOf(p.owner && p.owner.def), c, p.kind === 'shot' ? 0.55 : p.kind === 'flame' ? 0.35 : 1);
   // every hit lights the floor, kicks white-hot streaks and briefly borrows a real light
   gglow(x, y, c, p.kind === 'shot' ? 46 : 70, 0.28, 0.7); if (p.kind !== 'flame') { spray(2, a, 0.5, 500, 800, 0.14, 2.2, '#ffffff'); if (typeof R3 !== 'undefined' && R3.flash && (p.owner === G.me || (t && t === G.me))) R3.flash(x, y + 22, c, 50, 0.45); }
+}
+// elemental flavour, in flight: called per projectile per frame with its world position and radius
+function elemTrail(p, el, x, y, s) {
+  // spawn rates are tuned for 60 fps: scale by the real frame time so slow devices and slow-mo look the same
+  const E = ELEM[el] || ELEM.kin, k60 = Math.min(3, ((typeof R3 !== 'undefined' && R3.fdt) || 1 / 60) * 60) * (p.kind === 'flame' ? 0.3 : 1), r = Math.random() / k60;
+  switch (el) {
+    case 'fire': if (r < 0.55) addP({ k: 'dot', x: x + rnd(-s, s) * 0.5, y: y + rnd(-s, s) * 0.5, vx: rnd(-30, 30) - (p.vx || 0) * 0.05, vy: rnd(-90, -40) - (p.vy || 0) * 0.05, life: rnd(0.25, 0.45), c: r < 0.2 ? '#fff36a' : r < 0.4 ? E.c : E.c2, s: rnd(4, 8) }); break;
+    case 'ice': if (r < 0.35) addP({ k: 'shard', x, y, vx: rnd(-80, 80), vy: rnd(-80, 80), life: 0.35, c: r < 0.15 ? '#ffffff' : E.c, s: rnd(4, 7), drag: 4 }); break;
+    case 'shock': if (r < 0.4) { const q = rnd(0, TAU), l = rnd(18, 34) + s * 0.6; addP({ k: 'zap', x, y, x2: x + Math.cos(q) * l, y2: y + Math.sin(q) * l, life: 0.06, c: r < 0.2 ? '#ffffff' : p.col }); } break;
+    case 'void': if (r < 0.45) { const q = rnd(0, TAU), d = s * 2.2 + 18; addP({ k: 'spark', x: x + Math.cos(q) * d, y: y + Math.sin(q) * d, vx: -Math.cos(q) * d * 6 + (p.vx || 0), vy: -Math.sin(q) * d * 6 + (p.vy || 0), life: 0.16, c: r < 0.2 ? E.c : p.col, s: 2.4 }); } break;
+    case 'light': if (r < 0.3) addP({ k: 'hstar', x: x + rnd(-8, 8), y: y + rnd(-8, 8), vx: 0, vy: 0, life: 0.35, c: r < 0.12 ? '#ffffff' : E.c, s: rnd(5, 9), rot: rnd(0, 6) }); break;
+    case 'toxic': if (r < 0.35) addP({ k: 'dot', x: x + rnd(-6, 6), y: y + rnd(-6, 6), vx: rnd(-20, 20), vy: rnd(-50, -20), life: rnd(0.35, 0.6), c: r < 0.15 ? '#eaffb0' : E.c, s: rnd(4, 7) }); break;
+    default: if (r < 0.12) addP({ k: 'spark', x, y, vx: -(p.vx || 0) * 0.25 + rnd(-60, 60), vy: -(p.vy || 0) * 0.25 + rnd(-60, 60), life: 0.12, c: '#fff2c8', s: 1.8 });
+  }
+}
+// ...and when it lands (k scales it: pellets are small, supers are huge)
+function elemHit(x, y, el, col, k = 1) {
+  const E = ELEM[el] || ELEM.kin, n = Math.max(1, Math.round(6 * k));
+  switch (el) {
+    case 'fire': for (let i = 0; i < n; i++) addP({ k: 'dot', x: x + rnd(-12, 12) * k, y: y + rnd(-8, 8) * k, vx: rnd(-90, 90) * k, vy: rnd(-220, -80), life: rnd(0.35, 0.6), c: i % 3 ? E.c : '#fff36a', s: rnd(6, 11) }); gglow(x, y, E.c2, 70 * k, 0.35, 0.8); flash(x, y, E.c, 40 * k, 0.12); if (k > 0.8) smoke(x, y, 1, '#3a2030'); break;
+    case 'ice': for (let i = 0; i < n + 2; i++) { const q = rnd(0, TAU), v = rnd(220, 420) * k; addP({ k: 'shard', x, y, vx: Math.cos(q) * v, vy: Math.sin(q) * v, life: rnd(0.3, 0.5), c: i % 3 ? E.c : '#ffffff', s: rnd(7, 12), drag: 5 }); } ring(x, y, E.c, 50 * k, 0.3, 3); flash(x, y, '#ffffff', 34 * k, 0.1); break;
+    case 'shock': for (let i = 0; i < 2 + Math.round(k * 2); i++) { const q = rnd(0, TAU), l = rnd(40, 80) * k; addP({ k: 'zap', x, y, x2: x + Math.cos(q) * l, y2: y + Math.sin(q) * l, life: 0.14, c: i % 2 ? col : '#ffffff' }); } flash(x, y, E.c, 50 * k, 0.1); break;
+    case 'void': for (let i = 0; i < n + 4; i++) { const q = i / (n + 4) * TAU, d = 70 * k; addP({ k: 'spark', x: x + Math.cos(q) * d, y: y + Math.sin(q) * d, vx: -Math.cos(q) * d * 5, vy: -Math.sin(q) * d * 5, life: 0.18, c: i % 2 ? col : E.c, s: 3 }); } ring(x, y, col, 40 * k, 0.3, 4); gglow(x, y, E.c2, 60 * k, 0.3, 0.6); break;
+    case 'light': for (let i = 0; i < n; i++) { const q = rnd(0, TAU), v = rnd(120, 260) * k; addP({ k: 'hstar', x, y, vx: Math.cos(q) * v, vy: Math.sin(q) * v, life: 0.45, c: i % 2 ? E.c : '#ffffff', s: rnd(7, 12), rot: rnd(0, 6), drag: 5 }); } ring(x, y, E.c2, 46 * k, 0.28, 3); flash(x, y, '#ffffff', 46 * k, 0.12); break;
+    case 'toxic': if (k > 0.8) puff(x, y, '#b6ff5a', k); for (let i = 0; i < n; i++) addP({ k: 'dot', x: x + rnd(-14, 14) * k, y: y + rnd(-10, 10) * k, vx: rnd(-40, 40) * k, vy: rnd(-90, -30), life: rnd(0.4, 0.7), c: i % 2 ? E.c : '#eaffb0', s: rnd(5, 9) }); gglow(x, y, E.c2, 50 * k, 0.3, 0.5); break;
+    default: for (let i = 0; i < Math.max(2, n - 2); i++) { const a2 = rnd(0, TAU), s = rnd(150, 330) * k; addP({ k: 'debris', x, y, vx: Math.cos(a2) * s, vy: Math.sin(a2) * s, z: 0, vz: rnd(150, 300), life: rnd(0.4, 0.7), c: col, s: rnd(2.5, 4), rot: rnd(0, 6) }); }
+  }
+}
+// a super erupts as a pillar of the pilot's element
+function elemSuper(x, y, el, col) {
+  const E = ELEM[el] || ELEM.kin;
+  addP({ k: 'pillar', x, y, life: 0.7, c: el === 'kin' ? col : mixHex(col, E.c2, 0.45) });
+  elemHit(x, y - 20, el, col, 2.2); ring(x, y, E.c2, 150, 0.5, 7); ring(x, y, col, 220, 0.65, 4); gglow(x, y, E.c2, 160, 0.5, 0.45);
 }
 function gglow(x, y, col, r = 60, life = 0.3, k = 0.6) { addP({ k: 'glow', x, y, r, life, c: col, w: k }); }
 function ring(x, y, col, r = 100, life = 0.4, w = 6) { addP({ k: 'ring', x, y, r, life, c: col, w }); }
@@ -6129,7 +6173,7 @@ function fireAtk(e, ang, dist, seed, echo) {
   if (!echo && vol > 0.15) { if (!e.local) soundFalloff(e); else AU._px = sx; AU.play('voice', e.def.idx, vol * (emp ? 1.4 : 1)); }
   if (emp && e.local) AU.play('emp');
   flash(mx, my, col, 34 * (emp ? 1.8 : 1), 0.1); addP({ k: 'mflash', x: mx, y: my, a: ang, life: 0.08, c: col, s: (18 + (A.r || 8)) * (emp ? 1.6 : 1) });
-  muzzleFx(A.k, mx, my, ang, col, emp);
+  muzzleFx(A.k, mx, my, ang, col, emp, elemOf(e.def));
   if (emp) { ring(e.x, e.y - 24, col, 70, 0.3, 5); if (e.local) G.shake = Math.max(G.shake, 4); }
   if (M.echo && !echo) e.q.push({ at: G.t + 0.24, fn: () => fireAtk(e, ang, dist, seed + 7, M.echo) });
   const v = A.v * (emp ? 1.25 : 1), r0 = A.r * (emp ? 1.5 : 1);
@@ -6192,13 +6236,15 @@ function beam(e, ang, len, dmg, w, col, o = {}) {
     if (perp < w + t.r) { hurt(t, dmg, e, { ch: o.ch, fx: o.fx, stun: o.stun, kb: o.kb ? { x: Math.cos(ang) * o.kb, y: Math.sin(ang) * o.kb } : null }); burst(t.x, t.y - 24, col, 8, 260, 0.35); }
   }
   burst(ex, ey, col, 10, 240, 0.3);
+  { const el = elemOf(e.def); for (let i = 1; i <= 3; i++) elemHit(sx + (ex - sx) * i / 3, sy + (ey - sy) * i / 3, el, col, 0.45); }
 }
 function cone(e, ang, rng, arc, dmg, col, o = {}) {
   addP({ k: 'arc', x: e.x, y: e.y - 20, a: ang, arc, r: rng, life: o.emp ? 0.32 : 0.22, c: col });
+  { const el = elemOf(e.def); for (let i = 0; i < 3; i++) { const q = ang + (i - 1) * arc * 0.35; elemHit(e.x + Math.cos(q) * rng * 0.75, e.y - 20 + Math.sin(q) * rng * 0.75, el, col, 0.4); } }
   for (const t of targetsOf(e.team)) {
     const dx = t.x - e.x, dy = t.y - e.y, d = Math.hypot(dx, dy); if (d > rng + t.r) continue;
     let da = Math.atan2(dy, dx) - ang; da = Math.atan2(Math.sin(da), Math.cos(da));
-    if (Math.abs(da) < arc / 2 + 0.15 && los(e.x, e.y, t.x, t.y)) { hurt(t, dmg, e, { ch: o.ch, stun: o.stun, fx: o.fx, kb: o.kb ? { x: dx / d * o.kb, y: dy / d * o.kb } : null }); burst(t.x, t.y - 24, col, 10, 300, 0.4); }
+    if (Math.abs(da) < arc / 2 + 0.15 && los(e.x, e.y, t.x, t.y)) { hurt(t, dmg, e, { ch: o.ch, stun: o.stun, fx: o.fx, kb: o.kb ? { x: dx / d * o.kb, y: dy / d * o.kb } : null }); burst(t.x, t.y - 24, col, 10, 300, 0.4); elemHit(t.x, t.y - 24, elemOf(e.def), col, 1.1); }
   }
 }
 function aoe(x, y, r, dmg, src, team, col, o = {}) {
@@ -6340,7 +6386,7 @@ function castSuper(e, ang, dist, seed, od) {
   { const sg = G.sigils || (G.sigils = []); if (sg.length > 8) sg.shift(); sg.push({ k, x: e.x, y: e.y, tx, ty, a: ang, c: col, c1, t: 0, life: 1.25 }); }
   if (R3.wave) R3.wave(e.x, e.y, e.local ? 1 : 0.55, e.local ? 0.55 : 0.4, e.local ? 0.8 : 0.6);
   if (e.local) { G.shake = Math.max(G.shake, 6); e.supN = (e.supN || 0) + 1; G.supCine = { t: 0, n: supName(e.def), p: e.def.name, c: col, c1, d: e.def, sk: e.skin }; G.zoomP = 0.14; G.hitstop = Math.max(G.hitstop || 0, 0.06); for (let i = 0; i < 2; i++) ring(e.x, e.y - 20, i ? c1 : '#ffffff', 160 + i * 60, 0.45, 8); }
-  e.supT = G.t; R3.flash(e.x, e.y, col, 130, 0.9);
+  e.supT = G.t; R3.flash(e.x, e.y, col, 130, 0.9); elemSuper(e.x, e.y, elemOf(e.def), col);
   const X = sigOf(e.def).x || {}, Q = (dt2, fn) => e.q.push({ at: G.t + dt2, fn });
   switch (k) {
     case 'barrage': {
@@ -9959,6 +10005,7 @@ R3.syncProjs = function () {
     const x = p.x * iT;
     // a pool of light on the ground under every shot, and the closest ones get a real light
     if (p.kind !== 'hook') { const gy = p.kind === 'lob' ? p.y : p.y + PZ, pr = Math.min(70, Math.max(26, (p.r || 8) * 3.2)) * (p.emp ? 1.3 : 1); GA.circle(p.x, gy, pr, p.col, p.kind === 'flame' ? 0.16 : 0.3, { grad: 0.85 }); if (LC.length < 24) LC.push(p, Math.abs(p.x - mx) + Math.abs(p.y - my) - (p.r || 8) * 4); }
+    const el = p.el || (p.el = elemOf(p.owner && p.owner.def)); if (p.kind !== 'hook') elemTrail(p, el, p.x, p.kind === 'lob' ? p.y - (p.z || 0) : p.y, p.r || 8);
     if (p.kind === 'lob') { const h = (p.z || 0) * iT + 0.3, z = p.y * iT, V = p.vs; A.add(x, h, z, 0.9, 0.9, 0, p.col, 1.4, 1, 0); if (V && V.sh) { const s = 0.62 * (V.s || 1) * (p.sub ? 0.6 : 1), rr = p.t * (V.sp || 4); N.add(x, h, z, s * 1.28, s * 1.28, rr, '#1a0b33', 1, 0.95, V.sh); N.add(x, h + 0.01, z, s, s, rr, p.col, 1.15, 1, V.sh); A.add(x, h, z, s * 0.4, s * 0.4, 0, '#ffffff', 2, 1, 1); } else A.add(x, h, z, 0.22, 0.22, 0, '#ffffff', 2, 1, 1); if (Math.random() < 0.6) addP({ k: 'trail', x: p.x, y: p.y - (p.z || 0), life: 0.3, c: p.col, s: 14 }); continue; }
     const z = (p.y + PZ) * iT, a = vrot(p.vx, p.vy), sp = Math.hypot(p.vx, p.vy);
     // light trail: the last few positions, drawn as shrinking additive puffs (no extra meshes or draw calls)
@@ -9967,6 +10014,17 @@ R3.syncProjs = function () {
       const w0 = Math.max(0.16, Math.min(0.5, (p.r || 8) * 2.4 * iT)), n = tr.length >> 1;
       for (let k = 1; k < n; k++) { const u = 1 - k / n; A.add(tr[k * 2], PH, tr[k * 2 + 1], w0 * (0.35 + u * 0.75), w0 * (0.35 + u * 0.75), 0, p.col, 1.8, 0.6 * u * u, 0); if (n > 3) A.add(tr[2], PH, tr[3], w0 * 0.5, w0 * 0.5, 0, '#ffffff', 2.2, 0.7, 0); }
     }
+    // elemental aura around the core
+    if (p.kind !== 'hook' && p.kind !== 'flame') { const w1 = Math.max(0.2, Math.min(0.6, (p.r || 8) * 2.6 * iT)), fl = 0.85 + Math.random() * 0.3;
+      switch (el) {
+        case 'fire': A.add(x, PH, z, w1 * 3.2 * fl, w1 * 3.2 * fl, 0, '#ff6a1a', 1.3, 0.45, 0); A.add(x, PH + 0.01, z, w1 * 2.2, w1 * 1.3, a, '#ffb43a', 1.8, 0.7, 6); break;
+        case 'ice': A.add(x, PH + 0.04, z, w1 * 2.4, w1 * 2.4, p.t * 4, '#d8f8ff', 1.4, 0.75, 12); break;
+        case 'shock': A.add(x, PH + 0.04, z, w1 * (2 + Math.random() * 1.6), w1 * (2 + Math.random() * 1.6), Math.random() * 3, '#ffffff', 2.2, 0.9, 2); break;
+        case 'void': A.add(x, PH + 0.03, z, w1 * 3, w1 * 3, p.t * 10, p.col, 1.6, 0.85, 13); A.add(x, PH + 0.03, z, w1 * 3, w1 * 3, p.t * 10 + Math.PI, '#e0a8ff', 1.6, 0.85, 13); break;
+        case 'light': A.add(x, PH + 0.04, z, w1 * 3.6, w1 * 3.6, p.t * 2, '#ffffff', 2, 0.8, 2); A.add(x, PH, z, w1 * 6, w1 * 0.5, 0, '#fff6c8', 1.6, 0.5, 6); break;
+        case 'toxic': A.add(x, PH + 0.03, z, w1 * 2.2 * (1 + Math.sin(p.t * 14) * 0.18), w1 * 2.2 * (1 + Math.sin(p.t * 14) * 0.18), 0, '#c6ff6a', 1.4, 0.55, 3); break;
+        default: if (sp > 300) A.add(x, PH, z, w1 * 4.5, w1 * 0.45, a, '#ffffff', 2, 0.55, 6);
+      } }
     switch (p.kind) {
       case 'flame': A.add(x, PH, z, p.r * (1.2 + p.t * 3) * 2 * iT, p.r * (1.2 + p.t * 3) * 2 * iT, 0, p.c1 || p.col, 1.2, 0.7, 4); A.add(x, PH, z, p.r * 1.6 * iT, p.r * 1.6 * iT, 0, p.col, 1.6, 0.8, 0); break;
       case 'wave': A.add(x, PH, z, (p.r + 6) * 2.6 * iT, (p.r + 6) * 2.6 * iT, a, p.col, 2, 0.95, 13); A.add(x, PH, z, p.r * 2.8 * iT, p.r * 2.8 * iT, 0, p.col, 1, 0.4, 0); break;
@@ -9999,7 +10057,7 @@ R3.projLights = function () {
   const L = R3.pp, C = R3.lc; if (!L || !L[0].visible) return; const used = R3.lcU || (R3.lcU = [0, 0, 0, 0]);
   for (let i = 0; i < L.length; i++) { let b = -1, bs = 1e9; for (let j = 0; j < C.length; j += 2) if (C[j] && C[j + 1] < bs) { bs = C[j + 1]; b = j; }
     const l = L[i]; if (b < 0 || bs > 1400) { l.intensity = 0; continue; } const p = C[b]; C[b] = null;
-    const big = p.kind === 'lob' || p.kind === 'missile' || p.emp || (p.r || 8) > 14; l.color.set(p.col); l.intensity = big ? 5 : 3.2; l.distance = big ? 4.6 : 3.4;
+    const fl = p.kind === 'flame', big = !fl && (p.kind === 'lob' || p.kind === 'missile' || p.emp || (p.r || 8) > 14); l.color.set(p.col); l.intensity = fl ? 1.6 : big ? 5 : 3.2; l.distance = fl ? 2.8 : big ? 4.6 : 3.4;
     l.position.set(p.x / T, p.kind === 'lob' ? ((p.z || 0) / T + 0.5) : 0.75, (p.kind === 'lob' ? p.y : p.y + PZ) / T); }
 };
 R3.syncParts = function () {
@@ -10375,6 +10433,7 @@ R3.proj = function (xpx, h, ypx) {
   return { x: (v.x + 1) / 2 * VW, y: (1 - v.y) / 2 * VH, ok: v.z < 1 && v.z > -1, s: VH / (2 * d * Math.tan(R3.cam.fov * Math.PI / 360)) / T };
 };
 R3.frame = function (g, dt) {
+  R3.fdt = dt;
   R3.dt = dt;
   const me = G.me, m = G.map;
   if (G.mapDirty && R3.tiles) { R3.buildTiles(); G.mapDirty = false; }

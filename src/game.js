@@ -321,7 +321,7 @@ function fireAtk(e, ang, dist, seed, echo) {
   if (!echo && vol > 0.15) { if (!e.local) soundFalloff(e); else AU._px = sx; AU.play('voice', e.def.idx, vol * (emp ? 1.4 : 1)); }
   if (emp && e.local) AU.play('emp');
   flash(mx, my, col, 34 * (emp ? 1.8 : 1), 0.1); addP({ k: 'mflash', x: mx, y: my, a: ang, life: 0.08, c: col, s: (18 + (A.r || 8)) * (emp ? 1.6 : 1) });
-  muzzleFx(A.k, mx, my, ang, col, emp);
+  muzzleFx(A.k, mx, my, ang, col, emp, elemOf(e.def));
   if (emp) { ring(e.x, e.y - 24, col, 70, 0.3, 5); if (e.local) G.shake = Math.max(G.shake, 4); }
   if (M.echo && !echo) e.q.push({ at: G.t + 0.24, fn: () => fireAtk(e, ang, dist, seed + 7, M.echo) });
   const v = A.v * (emp ? 1.25 : 1), r0 = A.r * (emp ? 1.5 : 1);
@@ -384,13 +384,15 @@ function beam(e, ang, len, dmg, w, col, o = {}) {
     if (perp < w + t.r) { hurt(t, dmg, e, { ch: o.ch, fx: o.fx, stun: o.stun, kb: o.kb ? { x: Math.cos(ang) * o.kb, y: Math.sin(ang) * o.kb } : null }); burst(t.x, t.y - 24, col, 8, 260, 0.35); }
   }
   burst(ex, ey, col, 10, 240, 0.3);
+  { const el = elemOf(e.def); for (let i = 1; i <= 3; i++) elemHit(sx + (ex - sx) * i / 3, sy + (ey - sy) * i / 3, el, col, 0.45); }
 }
 function cone(e, ang, rng, arc, dmg, col, o = {}) {
   addP({ k: 'arc', x: e.x, y: e.y - 20, a: ang, arc, r: rng, life: o.emp ? 0.32 : 0.22, c: col });
+  { const el = elemOf(e.def); for (let i = 0; i < 3; i++) { const q = ang + (i - 1) * arc * 0.35; elemHit(e.x + Math.cos(q) * rng * 0.75, e.y - 20 + Math.sin(q) * rng * 0.75, el, col, 0.4); } }
   for (const t of targetsOf(e.team)) {
     const dx = t.x - e.x, dy = t.y - e.y, d = Math.hypot(dx, dy); if (d > rng + t.r) continue;
     let da = Math.atan2(dy, dx) - ang; da = Math.atan2(Math.sin(da), Math.cos(da));
-    if (Math.abs(da) < arc / 2 + 0.15 && los(e.x, e.y, t.x, t.y)) { hurt(t, dmg, e, { ch: o.ch, stun: o.stun, fx: o.fx, kb: o.kb ? { x: dx / d * o.kb, y: dy / d * o.kb } : null }); burst(t.x, t.y - 24, col, 10, 300, 0.4); }
+    if (Math.abs(da) < arc / 2 + 0.15 && los(e.x, e.y, t.x, t.y)) { hurt(t, dmg, e, { ch: o.ch, stun: o.stun, fx: o.fx, kb: o.kb ? { x: dx / d * o.kb, y: dy / d * o.kb } : null }); burst(t.x, t.y - 24, col, 10, 300, 0.4); elemHit(t.x, t.y - 24, elemOf(e.def), col, 1.1); }
   }
 }
 function aoe(x, y, r, dmg, src, team, col, o = {}) {
@@ -532,7 +534,7 @@ function castSuper(e, ang, dist, seed, od) {
   { const sg = G.sigils || (G.sigils = []); if (sg.length > 8) sg.shift(); sg.push({ k, x: e.x, y: e.y, tx, ty, a: ang, c: col, c1, t: 0, life: 1.25 }); }
   if (R3.wave) R3.wave(e.x, e.y, e.local ? 1 : 0.55, e.local ? 0.55 : 0.4, e.local ? 0.8 : 0.6);
   if (e.local) { G.shake = Math.max(G.shake, 6); e.supN = (e.supN || 0) + 1; G.supCine = { t: 0, n: supName(e.def), p: e.def.name, c: col, c1, d: e.def, sk: e.skin }; G.zoomP = 0.14; G.hitstop = Math.max(G.hitstop || 0, 0.06); for (let i = 0; i < 2; i++) ring(e.x, e.y - 20, i ? c1 : '#ffffff', 160 + i * 60, 0.45, 8); }
-  e.supT = G.t; R3.flash(e.x, e.y, col, 130, 0.9);
+  e.supT = G.t; R3.flash(e.x, e.y, col, 130, 0.9); elemSuper(e.x, e.y, elemOf(e.def), col);
   const X = sigOf(e.def).x || {}, Q = (dt2, fn) => e.q.push({ at: G.t + dt2, fn });
   switch (k) {
     case 'barrage': {
