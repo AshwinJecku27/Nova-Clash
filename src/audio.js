@@ -214,6 +214,8 @@ const AU = {
     if (A.tod) { A.t2 -= dt; if (A.t2 <= 0) { // golden hour: little birdsong; neon night: a chorus of crickets
       if (A.tod === 1) { A.t2 = R(2.5, 6); const f = R(2400, 3400), n = 2 + (Math.random() * 3 | 0); for (let i = 0; i < n; i++) this.tone({ f: f * (1 + (i % 2) * 0.12), f2: f * R(1.2, 1.45), t: 0.09, type: 'sine', v: 0.014 * v, delay: i * R(0.1, 0.16), dest: A.g, rev: 1 }); }
       else { A.t2 = R(0.35, 1.1); const f = R(4200, 5200); for (let i = 0; i < 2 + (Math.random() * 3 | 0); i++) this.tone({ f, t: 0.025, type: 'triangle', v: 0.009 * v, delay: i * 0.05, dest: A.g }); } } }
+    // warp gates: a soft shimmering hum when you stand near one
+    if (typeof G !== 'undefined' && G.on && G.me && G.map && G.map.warps && G.map.warps.length) { A.t3 = (A.t3 || 0) - dt; if (A.t3 <= 0) { A.t3 = R(0.9, 1.4); let d = 1e9; for (const w of G.map.warps) d = Math.min(d, Math.hypot(w.x - G.me.x, w.y - G.me.y)); if (d < 260) { const k = 1 - d / 260; this.tone({ f: 220, f2: 233, t: 1.2, at: 0.4, type: 'sine', v: 0.03 * k, dest: A.g }); this.tone({ f: R(1300, 1700), f2: R(1700, 2100), t: 0.5, at: 0.2, type: 'sine', v: 0.012 * k, dest: A.g, rev: 1 }); } } }
     A.t -= dt; if (A.t > 0) return;
     if (A.k === 'ember' || A.k === 'forge') { A.t = R(0.05, 0.4); this.noise({ f: R(2000, 6000), t: R(0.01, 0.03), v: R(0.01, 0.04) * v, q: 3, dest: A.g }); }
     else if (A.k === 'night') { A.t = R(0.6, 2.2); const f = R(3800, 4800); for (let i = 0; i < 3 + (Math.random() * 3 | 0); i++) this.tone({ f, t: 0.03, type: 'sine', v: 0.012 * v, delay: i * 0.07, dest: A.g }); }

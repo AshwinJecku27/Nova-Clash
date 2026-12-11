@@ -355,7 +355,7 @@ const FP_O = null, WARP_C = '#c04dff', FOOT = { uplink: '#4a5c9a', orbit: '#7a44
 // a pilot just came out of a warp gate (spotted from the jump in position, so it works the same for remote pilots)
 function warpFx(e, fx, fy) {
   const ws = G.map.warps, near = (x, y) => ws.find(w => Math.abs(x - w.x) < 60 && Math.abs(y - w.y) < 60), a = near(fx, fy), b = near(e.x, e.y); if (!a || !b || a === b) return;
-  a.hitT = b.hitT = G.t; const loud = e.local ? 1 : 0.55 * soundFalloff(e); AU.play('warp', 1, loud);
+  a.hitT = b.hitT = G.t; { const v = R3.ents.get(e); if (v && v.st) v.st.spawn = 0.75; } const loud = e.local ? 1 : 0.55 * soundFalloff(e); AU.play('warp', 1, loud);
   for (const [x, y, k] of [[a.x, a.y, 0.7], [b.x, b.y, 1]]) { flash(x, y - 40, WARP_C, 130 * k, 0.45); ring(x, y, WARP_C, 110 * k, 0.45, 6); burst(x, y - 40, '#e8c8ff', 12, 300 * k, 0.5); if (R3.ok) R3.chunks(x, y, 1, [WARP_C, '#ffffff', '#7a2ad0'], 8, 2.6, 0.12, 1); }
   if (e.local) { G.shake = Math.max(G.shake || 0, 3); if (R3.out) R3.out.uniforms.uPunch.value = Math.max(R3.out.uniforms.uPunch.value, 0.3); }
 }
