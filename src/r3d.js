@@ -351,6 +351,14 @@ function buildTitan(b) {
 }
 
 // ---------- billboard particle batches ----------
+const WARP_C = '#c04dff';
+// a pilot just came out of a warp gate (spotted from the jump in position, so it works the same for remote pilots)
+function warpFx(e, fx, fy) {
+  const ws = G.map.warps, near = (x, y) => ws.find(w => Math.abs(x - w.x) < 60 && Math.abs(y - w.y) < 60), a = near(fx, fy), b = near(e.x, e.y); if (!a || !b || a === b) return;
+  a.hitT = b.hitT = G.t; const loud = e.local ? 1 : 0.55 * soundFalloff(e); AU.play('warp', 1, loud);
+  for (const [x, y, k] of [[a.x, a.y, 0.7], [b.x, b.y, 1]]) { flash(x, y - 40, WARP_C, 130 * k, 0.45); ring(x, y, WARP_C, 110 * k, 0.45, 6); burst(x, y - 40, '#e8c8ff', 12, 300 * k, 0.5); if (R3.ok) R3.chunks(x, y, 1, [WARP_C, '#ffffff', '#7a2ad0'], 8, 2.6, 0.12, 1); }
+  if (e.local) { G.shake = Math.max(G.shake || 0, 3); if (R3.out) R3.out.uniforms.uPunch.value = Math.max(R3.out.uniforms.uPunch.value, 0.3); }
+}
 function mkAtlas() {
   const S = 128, c = mkCanvas(S * 4, S * 4), g = c.getContext('2d');
   const cell = (i, fn) => { g.save(); g.translate((i % 4) * S + S / 2, Math.floor(i / 4) * S + S / 2); fn(g, S / 2); g.restore(); };
@@ -935,6 +943,11 @@ R3.buildWorld = function () {
   if (G.mode === 'orbit') { R3.props.storm = part(W, G3.beam, mAdd('#ff3d6e', { opacity: 0.16, side: TH3.DoubleSide }), 1, 7, 1, m.W / 2, 3.5, m.H / 2, false); }
   // jump pads: dark plate, glowing rim, bright core
   R3.props.pads = (m.pads || []).map(pd => { const p = new TH3.Group(); p.position.set(pd.x / T, 0, pd.y / T); part(p, G3.cyl, mToon('#2a2050'), 0.82, 0.1, 0.82, 0, 0.05, 0); const ring = part(p, G3.tor, mNeon('#7dffef', 1.3), 0.62, 0.62, 0.62, 0, 0.11, 0, false); ring.rotation.x = Math.PI / 2; const core = part(p, G3.cyl, mNeon('#3ab8b0', 0.55), 0.44, 0.04, 0.44, 0, 0.11, 0, false); W.add(p); return { ring, core, pd }; });
+  // warp gates: a plinth, a standing neon ring on two pylons, and a glowing portal membrane
+  R3.props.warps = (m.warps || []).map(w => { const p = new TH3.Group(); p.position.set(w.x / T, 0, w.y / T); part(p, G3.cyl, mToon('#241a48'), 0.9, 0.12, 0.9, 0, 0.06, 0); const base = part(p, G3.tor, mNeon(WARP_C, 1.2), 0.74, 0.74, 0.74, 0, 0.13, 0, false); base.rotation.x = Math.PI / 2;
+    const gt = new TH3.Group(); p.add(gt); for (const sx of [-1, 1]) { part(gt, G3.box, mToon('#3a2a6a'), 0.18, 1.5, 0.24, sx * 0.66, 0.75, 0); part(gt, G3.box, mNeon(WARP_C, 0.9), 0.07, 1.1, 0.26, sx * 0.66, 0.78, 0, false); part(gt, G3.oct, mNeon('#ffffff', 1.4), 0.11, 0.16, 0.11, sx * 0.66, 1.62, 0, false); }
+    const arch = part(gt, G3.tor, mNeon(WARP_C, 1.7), 0.56, 0.7, 1.6, 0, 1.12, 0); const mem = part(gt, G3.disc, mAdd(WARP_C, { opacity: 0.32, side: TH3.DoubleSide }), 0.52, 1, 0.66, 0, 1.12, 0, false); mem.rotation.x = Math.PI / 2;
+    W.add(p); return { p, gt, base, arch, mem, w }; });
   // pickups pool + light tint per biome
   R3.picks = new Map(); R3.ocM = null; R3.dcK = 0; R3.dcT = 0; R3.dcE = null; R3.dcX = null; R3.stT = null; R3.stK = null; if (ocOn()) R3.mkCache().visible = false; if (R3.beams && !R3.beams.length && R3._up) { R3.beam(0, 0, 0, 0, 1, 0, 0.1, '#ffffff', 1); R3.bi = 0; R3.beams[0].visible = false; } R3.hemi.color = new TH3.Color(mixHex('#dfe8ff', th.a, 0.15)); R3.hemi.groundColor = new TH3.Color(mixHex(th.dirt[1], '#2a1a5a', 0.4));
   if (R3.lb) { R3.key.color.copy(R3.lb.k); R3.fill.intensity = R3.lb.fi; } R3.lb = null; R3.lbOn = false; R3.fill.color = new TH3.Color(th.neon); G.mapDirty = false;
@@ -1005,6 +1018,7 @@ R3.syncEnts = function (dt) {
     let v = R3.ents.get(e);
     if (!v) { if (!e.alive) continue; v = mkView(e); R3.ents.set(e, v); v.was = true; }
     v.fno = fno;
+    if (e.type === 'b' && G.map.warps && G.map.warps.length) { if (v.wx != null && e.alive && Math.abs(e.x - v.wx) + Math.abs(e.y - v.wy) > 4 * T) warpFx(e, v.wx, v.wy); v.wx = e.x; v.wy = e.y; }
     // pilots pop out of existence when they fall and spring back in on respawn
     if (v.st) { if (v.was && !e.alive && !e.pending) { v.st.die = 0.001; if (e.type === 'b' && v.pal) { const pc = [v.pal.c1, v.pal.c2, mixHex(v.pal.c1, '#ffffff', 0.5), mixHex(v.pal.c2, '#2a2050', 0.45)]; R3.chunks(e.x, e.y, 0.9 + (e.z || 0) / T, pc, 14, 3.4, 0.2, 0); R3.chunks(e.x, e.y, 1.1, ['#ffd23a', '#ffffff'], 4, 2.6, 0.16, 1); } } else if (!v.was && e.alive) { v.st.spawn = 1; v.st.die = 0; if (e.type === 'b' && v.pal && G.on && G.cd <= 0) { R3.chunks(e.x, e.y, 0.15, [v.pal.c1, v.pal.c2, '#ffffff'], 12, 3, 0.11, 1); R3.flash(e.x, e.y, v.pal.c2, 150, 1.1); ring(e.x, e.y, v.pal.c2, 130, 0.5, 8); ring(e.x, e.y, '#ffffff', 80, 0.35, 5); } } v.was = e.alive; if (v.st.die > 0) v.st.die += dt / 0.55; if (v.st.die >= 1) v.st.die = 0; v.st.spawn = Math.max(0, v.st.spawn - dt / 0.45); }
     const vis = (e.alive || (v.st && v.st.die > 0)) && (e.type !== 'b' || visibleTo(e, G.me.team) || !e.alive) && !(e.type === 'b' && e.pending);
@@ -1402,6 +1416,8 @@ R3.decals = function () {
   }
   // Last Orbit storm: dim everything outside, bright rim, dashed inner ring
   if (G.ring) { const R2 = G.ring; N.outside(R2.x, R2.y, R2.r, '#4a0026', 0.34); A.circle(R2.x, R2.y, R2.r, '#ff3d6e', 0.95, { w: 6, glow: 14 }); A.circle(R2.x, R2.y, R2.r - 14, '#ff9de0', 0.5, { w: 2, dash: Math.max(12, Math.round(R2.r / 50)), off: t * 0.2 }); }
+  // warp gates: a soft pool of light and a slowly turning dashed ring
+  if (m.warps) for (const w of m.warps) { A.circle(w.x, w.y, 46, WARP_C, 0.2, { grad: 0.6 }); A.circle(w.x, w.y, 36, WARP_C, 0.55, { w: 2, dash: 7, off: -t * 0.5 }); }
   // jump pads: chevrons streaming toward the landing spot, and a faint landing marker
   if (m.pads) for (const p of m.pads) {
     const c = Math.cos(p.a), s = Math.sin(p.a);
@@ -1546,6 +1562,11 @@ R3.frame = function (g, dt) {
   if (P3.up) { const st = G.zoneState, col = st === 0 ? (me.team === 0 ? '#3aa0ff' : '#ff3d6e') : st === 1 ? (me.team === 1 ? '#3aa0ff' : '#ff3d6e') : st === 2 ? '#ffd23a' : '#30f0ff'; P3.up.ring.rotation.z += dt * 2; P3.up.core.rotation.y += dt * 3; for (const o of [P3.up.ring, P3.up.core]) { o.material.color.set(col); o.material.emissive.set(col); } P3.up.beam.material.color.set(col); }
   if (P3.rush) P3.rush.ring.scale.setScalar(0.75 + Math.sin(G.t * 3) * 0.05);
   if (P3.pads) for (const q of P3.pads) { const b = Math.max(0, 1 - (G.t - (q.pd.hitT || -9)) * 3); q.ring.scale.setScalar(0.62 + Math.sin(G.t * 4 + q.pd.x) * 0.03 + b * 0.25); q.ring.position.y = 0.11 + b * 0.25; q.core.position.y = 0.11 + b * 0.12; }
+  if (P3.warps) for (const q of P3.warps) { const w = q.w, b = Math.max(0, 1 - (G.t - (w.hitT || -9)) * 2.2), X = w.x / T, Z = w.y / T, ready = !(G.me && G.me.wpT > 0);
+    q.gt.rotation.y = Math.atan2(R3.cam.position.x - X, R3.cam.position.z - Z); q.arch.scale.set(0.56 + b * 0.1, 0.7 + b * 0.1 + Math.sin(G.t * 3 + w.id) * 0.015, 1.6); q.mem.material.opacity = (ready ? 0.55 : 0.22) + b * 0.4; q.base.scale.setScalar(0.74 + b * 0.25);
+    for (let k = 0; k < 3; k++) R3.sa.add(X, 1.12, Z, 0.98 - k * 0.2, 1.2 - k * 0.24, -G.t * (2.4 + k) + k * 2.1, k === 2 ? '#ffffff' : WARP_C, 1.8, (ready ? 0.85 : 0.35) + b * 0.3, 13);
+    R3.sa.add(X, 1.12, Z, 1.7 + b, 2 + b, 0, WARP_C, 1.4, 0.45 + b * 0.5, 0); R3.sa.add(X, 1.12, Z, 0.7, 0.9, 0, '#f0d8ff', 1.6, ready ? 0.5 : 0.2, 0);
+    if (Math.random() < dt * 5) addP({ k: 'spark', x: w.x + rnd(-26, 26), y: w.y - rnd(0, 20), vx: rnd(-10, 10), vy: rnd(-90, -50), life: rnd(0.5, 0.9), c: Math.random() < 0.3 ? '#ffffff' : WARP_C, s: rnd(2, 3.5) }); }
   if (P3.storm && G.ring) { const r = G.ring.r / T; P3.storm.scale.set(r, 7, r); P3.storm.position.set(G.ring.x / T, 3.5, G.ring.y / T); }
   R3.bi = 0;
   R3.syncEnts(dt); R3.syncPicks(); R3.syncProjs(); R3.syncParts(); R3.lasers(); R3.cache(); R3.pings(); R3.rifts(); R3.dcMark(); R3.storm(dt); R3.hooks(dt);

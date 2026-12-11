@@ -73,6 +73,18 @@ function findPads(W, H, tl, seed, mode) {
   }
   return out.filter(p => !out.some(q => Math.hypot(q.x - p.tx, q.y - p.ty) < T * 1.5));
 }
+// Warp Gates: one linked pair per arena (on most maps), point-mirrored so both teams get the same shortcut.
+// One sits on the left flank around midfield and its twin on the right flank; step in to come out of the other.
+const WARP_MODES = { hunt: 1, rush: 1, uplink: 1, skirmish: 1, duel: 1, orbit: 1 };
+function findWarps(m, mode) {
+  if (!m || !WARP_MODES[mode]) return []; const R = mulberry(m.seed * 733 + 17), W = m.W, H = m.H, at = (x, y) => x < 0 || y < 0 || x >= W || y >= H ? 1 : m.t[y * W + x];
+  if (R() > 0.7 && !(typeof window !== 'undefined' && window.NC_WARP)) return [];
+  const ok = (x, y) => { if (at(x, y) !== 0) return false; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const v = at(x + dx, y + dy); if (SOLID[v] || v === 3) return false; } return !(m.pads || []).some(p => Math.hypot(p.x - (x * T + 32), p.y - (y * T + 32)) < T * 2.5 || Math.hypot(p.tx - (x * T + 32), p.ty - (y * T + 32)) < T * 2); };
+  const cand = []; for (let y = Math.floor(H * 0.3); y <= Math.ceil(H * 0.62); y++) for (let x = 1; x <= Math.floor(W * 0.3); x++) if (ok(x, y) && ok(W - 1 - x, H - 1 - y) && Math.abs(y - (H - 1) / 2) > 0.6) cand.push([x, y]);
+  if (!cand.length) return []; const [x, y] = cand[(R() * cand.length) | 0], x2 = W - 1 - x, y2 = H - 1 - y;
+  return [{ x: x * T + T / 2, y: y * T + T / 2, o: 1, id: 0 }, { x: x2 * T + T / 2, y: y2 * T + T / 2, o: 0, id: 1 }];
+}
+function warpAt(e) { const ws = G.map && G.map.warps; if (!ws) return null; for (const w of ws) if (Math.abs(e.x - w.x) < 26 && Math.abs(e.y - w.y) < 26) return w; return null; }
 function padAt(e) { const ps = G.map && G.map.pads; if (!ps) return null; for (const p of ps) if (Math.abs(e.x - p.x) < 24 && Math.abs(e.y - p.y) < 24) return p; return null; }
 const M = () => G.map;
 function tileAt(px, py) { const m = G.map, x = Math.floor(px / T), y = Math.floor(py / T); if (x < 0 || y < 0 || x >= m.W || y >= m.H) return 1; return m.t[y * m.W + x]; }
@@ -732,6 +744,8 @@ function updEnt(e, dt) {
   }
   e.padT = (e.padT || 0) - dt;
   if (e.padT <= 0 && !e.dash) { const pd = padAt(e); if (pd) { e.leap = { sx: e.x, sy: e.y, tx: pd.tx, ty: pd.ty, t: 0, dur: 0.72, pad: 1 }; pd.hitT = G.t; e.vx = e.vy = 0; AU.play('pad', 1, e.local ? 1 : 0.5 * soundFalloff(e)); ring(pd.x, pd.y, '#7dffef', 80, 0.4, 6); burst(pd.x, pd.y, '#bfffe8', 10, 260, 0.4); return; } }
+  e.wpT = (e.wpT || 0) - dt;
+  if (!e.dash && !e.leap && G.map.warps && G.map.warps.length) { const w = warpAt(e); if (!w) e.wpIn = 0; else if (!e.wpIn && e.wpT <= 0) { const o = G.map.warps[w.o]; e.wpIn = 1; if (!solidAt(o.x, o.y)) { e.x = o.x; e.y = o.y; e.wpT = 1.2; e.hist = []; G.wpN = (G.wpN || 0) + 1; collideEnt(e); if (e.bot) { e.bot.path = []; e.bot.pathT = 0; } if (e.local && typeof CAM !== 'undefined') { CAM.x = e.x; CAM.y = e.y; if (typeof R3 !== 'undefined') R3.cvx = R3.cvy = 0; } } } }
   const len = Math.hypot(mx, my); if (len > 1) { mx /= len; my /= len; }
   const sp = spdOf(e), ka = 1 - Math.exp(-dt * (mx || my ? 16 : 24)); // quick to start, quicker to stop
   e.vx += (mx * sp - e.vx) * ka; e.vy += (my * sp - e.vy) * ka;

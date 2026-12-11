@@ -247,7 +247,11 @@ function botDecide(e, ai) {
   ai.goal = goal;
   if (gChanged || ai.pathT <= 0 || !ai.path.length) {
     ai.pathT = rnd(0.5, 0.9);
-    if (walkLine(e.x, e.y, goal.x, goal.y, 18)) ai.path = [goal];
+    // a far-off goal that a warp gate shortcuts: head for the gate instead
+    const ws = G.map.warps, dg = Math.hypot(goal.x - e.x, goal.y - e.y); let via = null;
+    if (ws && ws.length && dg > 9 * T && !(e.wpT > 0)) for (const w of ws) { const o = ws[w.o], c = Math.hypot(w.x - e.x, w.y - e.y) + Math.hypot(goal.x - o.x, goal.y - o.y) + 2 * T; if (c < dg * 0.7 && (!via || c < via.c)) via = { w, c }; }
+    if (via) ai.path = walkLine(e.x, e.y, via.w.x, via.w.y, 18) ? [{ x: via.w.x, y: via.w.y }] : astar(Math.floor(e.x / T), Math.floor(e.y / T), Math.floor(via.w.x / T), Math.floor(via.w.y / T));
+    else if (walkLine(e.x, e.y, goal.x, goal.y, 18)) ai.path = [goal];
     else ai.path = astar(Math.floor(e.x / T), Math.floor(e.y / T), Math.floor(goal.x / T), Math.floor(goal.y / T));
   }
 }

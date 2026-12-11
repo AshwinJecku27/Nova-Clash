@@ -804,6 +804,7 @@ function drawMinimap(g, sc) {
   g.save(); rr(g, x0, y0, w, h, 6); g.clip(); g.globalAlpha = 0.9;
   if (G.flip) { g.translate(x0 + w, y0 + h); g.rotate(Math.PI); g.translate(-x0, -y0); }
   g.drawImage(G.miniC, x0, y0, w, h); g.globalAlpha = 1;
+  if (m.warps && m.warps.length === 2) { const [a, b] = m.warps, ax = x0 + a.x / T * s, ay = y0 + a.y / T * s, bx = x0 + b.x / T * s, by = y0 + b.y / T * s; g.strokeStyle = 'rgba(192,77,255,0.55)'; g.lineWidth = 1.5; g.setLineDash([3, 4]); g.lineDashOffset = -G.t * 8; g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.stroke(); g.setLineDash([]); for (const [px, py] of [[ax, ay], [bx, by]]) { g.fillStyle = '#c04dff'; g.strokeStyle = '#fff'; g.lineWidth = 1; g.beginPath(); g.arc(px, py, 3.2, 0, TAU); g.fill(); g.stroke(); } }
   // what the camera sees
   { const tanH = Math.tan(R3.ok ? R3.cam.fov * Math.PI / 360 : 0.35), cd = R3.cd || 14, hw = R3.ok ? cd * tanH * VW / VH : VW / CAM.z / T / 2, hh = R3.ok ? cd * tanH / Math.sin(R3.PITCH) : VH / CAM.z / T / 2; g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = 1; g.strokeRect(x0 + (CAM.x / T - hw) * s, y0 + (CAM.y / T - hh) * s, hw * 2 * s, hh * 2 * s); }
   for (const e of G.ents) { if (!e.alive || e.type !== 'b' || !visibleTo(e, G.me.team) || e === G.me) continue; g.fillStyle = teamCol(e); g.strokeStyle = '#0b0420'; g.lineWidth = 1.5; g.beginPath(); g.arc(x0 + e.x / T * s, y0 + e.y / T * s, 2.8, 0, TAU); g.fill(); g.stroke(); }
