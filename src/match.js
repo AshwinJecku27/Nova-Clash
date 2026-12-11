@@ -450,7 +450,7 @@ function ocClaimed(c) {
   const e = ocTarget(c), me = G.me, mine = e && e === me, ally = me && c.tm === me.team;
   if (e) { e.st.ocT = 10; ring(e.x, e.y, '#ffd23a', 160, 0.6, 10); burst(e.x, e.y, '#ffd23a', 26, 360, 0.7);
     if (e.auth) { e.sup = 1; heal(e, e.maxHp * 0.6); e.st.buff = Math.max(e.st.buff || 0, 10); e.st.haste = Math.max(e.st.haste || 0, 6); } }
-  ring(c.x, c.y, '#ffffff', 260, 0.7, 14); burst(c.x, c.y, '#ffd23a', 30, 420, 0.8); if (R3.wave) R3.wave(c.x, c.y, 0.6, 0.4, 0.7);
+  ring(c.x, c.y, '#ffffff', 260, 0.7, 14); burst(c.x, c.y, '#ffd23a', 30, 420, 0.8); if (R3.wave) R3.wave(c.x, c.y, 0.6, 0.4, 0.7); if (R3.gblast) R3.gblast(c.x, c.y, 320, 1.1);
   (G.pops = G.pops || []).push(mine ? { txt: 'OVERCHARGED!', sub: 'Super ready · +damage · +speed', c: '#ffd23a', t: 0, life: 2, size: 44 } : { txt: (c.n || 'A pilot') + ' OVERCHARGED', c: ally ? '#3aa0ff' : '#ff3d6e', t: 0, life: 1.6, size: 24, small: 1 });
   AU.play(mine ? 'od' : 'reveal', mine ? 1 : 1.4); if (mine) G.shake = Math.max(G.shake || 0, 8);
 }

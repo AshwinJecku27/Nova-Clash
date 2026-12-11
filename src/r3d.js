@@ -556,6 +556,11 @@ R3.wave = function (x, y, s, r1, life) {
   let k = 0; for (let i = 0; i < 4; i++) { const w = R3.waves[i]; if (!w || w.t >= w.life) { k = i; break; } if (w.s * (1 - w.t / w.life) < R3.waves[k].s * (1 - R3.waves[k].t / R3.waves[k].life)) k = i; }
   R3.waves[k] = { u: p.x / VW, v: 1 - p.y / VH, t: 0, life: life || 0.7, s: Math.min(1.2, s), r0: 0.01, r1: r1 || 0.35 };
 };
+// blast ripple through the turf: a ring that flattens the tufts as it rolls outward
+R3.gblast = function (x, y, r, s) {
+  if (!R3.grass || !R3.gbL || !Number.isFinite(x) || !Number.isFinite(y)) return; const L = R3.gbL; if (L.length >= 4) { let k = 0; for (let i = 1; i < 4; i++) if (L[i].t / L[i].life > L[k].t / L[k].life) k = i; L.splice(k, 1); }
+  L.push({ x: x / T, z: y / T, r: clamp(r / T * 2.6, 1.6, 7), s: clamp(s || 0.7, 0.2, 1.1), t: 0, life: clamp(0.45 + r / 400, 0.5, 1.1) });
+};
 // borrow the dimmest pooled light for a flash at (x, y) world px
 R3.flash = function (x, y, hex, r, k) {
   if (!R3.ok || !R3.pl || R3.q < 2) return; let l = R3.pl[0]; for (const o of R3.pl) if (o.intensity < l.intensity) l = o;
@@ -882,9 +887,9 @@ R3.buildWorld = function () {
       for (let k = 0; k < dens; k++) { const u = hash3(x, y, 20 + k), v = hash3(x, y, 40 + k); spots.push([x + 0.08 + u * 0.84, y + 0.08 + v * 0.84, 0.7 + hash3(x, y, 60 + k) * 0.75, hash3(x, y, 80 + k) * TAU]); } }
     if (spots.length) {
       const gm = mToon('#ffffff', { vertexColors: true, side: TH3.DoubleSide });
-      const uP = R3.grassP = Array.from({ length: 8 }, () => new TH3.Vector4(0, 0, -99, 0));
-      gm.onBeforeCompile = sh => { sh.uniforms.uTime = R3.uTime; sh.uniforms.uP = { value: uP };
-        sh.vertexShader = 'uniform float uTime; uniform vec4 uP[8];\n' + sh.vertexShader.replace('#include <project_vertex>', `vec4 mvPosition = vec4( transformed, 1.0 );
+      const uP = R3.grassP = Array.from({ length: 8 }, () => new TH3.Vector4(0, 0, -99, 0)); const uB = R3.grassB = Array.from({ length: 4 }, () => new TH3.Vector4(0, 0, -99, 0)); R3.gbL = [];
+      gm.onBeforeCompile = sh => { sh.uniforms.uTime = R3.uTime; sh.uniforms.uP = { value: uP }; sh.uniforms.uB = { value: uB };
+        sh.vertexShader = 'uniform float uTime; uniform vec4 uP[8]; uniform vec4 uB[4];\n' + sh.vertexShader.replace('#include <project_vertex>', `vec4 mvPosition = vec4( transformed, 1.0 );
 #ifdef USE_INSTANCING
   mvPosition = instanceMatrix * mvPosition;
 #endif
@@ -892,10 +897,11 @@ R3.buildWorld = function () {
     float gust = 0.6 + 0.4 * sin(uTime * 0.35 + mvPosition.x * 0.08);
     vec2 bend = vec2(sin(uTime * 1.9 + mvPosition.x * 0.7 + mvPosition.z * 0.45) * 0.6 + sin(uTime * 3.4 + mvPosition.z * 1.3) * 0.22, cos(uTime * 1.4 + mvPosition.x * 0.5) * 0.3) * 0.075 * gust;
     for (int i = 0; i < 8; i++) { vec2 d = mvPosition.xz - uP[i].xy; float l = length(d); bend += d / max(l, 0.05) * uP[i].w * smoothstep(0.8, 0.12, l) * 0.26; }
+    for (int i = 0; i < 4; i++) { vec2 d = mvPosition.xz - uB[i].xy; float l = length(d); bend += d / max(l, 0.05) * uB[i].w * smoothstep(0.85, 0.0, abs(l - uB[i].z)); }
     mvPosition.xz += bend * hh; mvPosition.y -= dot(bend, bend) * hh * 1.6; }
   mvPosition = modelViewMatrix * mvPosition;
   gl_Position = projectionMatrix * mvPosition;`); };
-      cloudify(gm, 'grass1c');
+      cloudify(gm, 'grass2c');
       const im = new TH3.InstancedMesh(tuftGeo(th), gm, spots.length); im.receiveShadow = true; im.castShadow = false;
       spots.forEach(([x, z, s, r], k) => { R3._q.setFromAxisAngle(R3._up, r); mx.compose(R3._p.set(x, 0, z), R3._q, R3._s.set(s, s * (0.85 + hash3(k, 3, 3) * 0.4), s)); im.setMatrixAt(k, mx); });
       W.add(im); R3.grass = im;
@@ -1479,6 +1485,8 @@ R3.frame = function (g, dt) {
   R3.syncEnts(dt); R3.syncPicks(); R3.syncProjs(); R3.syncParts(); R3.lasers(); R3.cache(); R3.pings(); R3.rifts(); R3.dcMark();
   for (let i = R3.bi; i < R3.beams.length; i++) R3.beams[i].visible = false;
   if (R3.grass && R3.grassP) { let n = 0; for (const e of G.ents) { if (n >= 8) break; if (e.type !== 'b' || !e.alive || (e.z || 0) > 30 || Math.abs(e.x / T - tx) > 14 || Math.abs(e.y / T - tz) > 11) continue; if (me && e.team !== me.team && !visibleTo(e, me.team)) continue; R3.grassP[n++].set(e.x / T, e.y / T, 0, 1); } for (; n < 8; n++) R3.grassP[n].set(0, 0, 0, 0); }
+  if (R3.grass && R3.grassB) { const L = R3.gbL; for (let i = L.length - 1; i >= 0; i--) { const b = L[i]; b.t += dt; if (b.t >= b.life) L.splice(i, 1); }
+    for (let i = 0; i < 4; i++) { const b = L[i]; if (!b) { R3.grassB[i].set(0, 0, -99, 0); continue; } const f = b.t / b.life, e = 1 - Math.pow(1 - f, 2.2); R3.grassB[i].set(b.x, b.z, 0.2 + e * b.r, b.s * (1 - f) * (1 - f)); } }
   if (R3.shafts) for (const b of R3.shafts) { b.x += b.v * dt; if (b.x > m.W + 4) b.x = -4; b.m.position.set(b.x, 6, b.z); b.m.material.opacity = (0.11 + Math.sin(G.t * 0.5 + b.ph) * 0.05) * (1 + (R3.beatV || 0) * 0.5); b.m.visible = R3.q > 0; }
   R3.updChunks(dt); R3.weather(tx, tz);
   // the arena's neon breathes with the kick drum
