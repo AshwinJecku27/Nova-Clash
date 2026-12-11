@@ -13,5 +13,5 @@ requestAnimationFrame(frame); performance.mark('b5');
 // the CSS splash covers shader warm-up; it fades once the title has drawn a couple of real frames
 { let n = 0; const bt = document.getElementById('boot'); const f = () => { if (++n < 3) return requestAnimationFrame(f); if (bt) { bt.classList.add('out'); setTimeout(() => bt.remove(), 500); } }; requestAnimationFrame(f); setTimeout(() => { n = 9; f(); }, 4000); }
 document.addEventListener('visibilitychange', () => { if (document.hidden) ACCT.flush(); if (document.hidden && AU.ctx) AU.ctx.suspend(); else if (AU.ctx) AU.ctx.resume(); });
-window.NC = { PROF, PARTS, ACCT, G, SAVE, UI, NET, SOC, BRAWLERS, startMatch, R3, INP, SIG, AU, FORGE, dbg: { doAttack, doSuper, mkBrawler, breakCrystal, forgeCode, forgeDecode } };
+window.NC = { PROF, PARTS, ACCT, G, SAVE, UI, NET, SOC, BRAWLERS, startMatch, R3, INP, SIG, AU, FORGE, dbg: { doAttack, doSuper, mkBrawler, breakCrystal, forgeCode, forgeDecode, forgeFeat, forgeUnreached, forgeFinal } };
 addEventListener('pagehide', () => ACCT.flush());

@@ -40,6 +40,17 @@ function forgeUnreached(t) {
   for (let i = 0; i < FW * FH; i++) if (pass(i)) total++; return total - cnt;
 }
 function forgeMap(mode, t) { const tl = forgeFinal(t, mode), seed = 9001 + (t.reduce((a, v, i) => (a * 31 + v * (i + 7)) % 100003, 7)); return { W: FW, H: FH, t: tl, seed, pads: findPads(FW, FH, tl, seed, mode), custom: 1 }; }
+// hand-built showcase arenas: painted in the top-left quadrant with the same four-way mirror the editor uses
+const FORGE_FEAT = [
+  { n: 'Labyrinth', d: 'Tight corridors and sudden corners', f: R => { R(1, 5, 4, 1, 1); R(4, 5, 1, 3, 1); R(7, 4, 1, 4, 1); R(1, 9, 3, 1, 1); R(6, 9, 4, 1, 1); R(9, 6, 1, 3, 1); R(3, 12, 1, 3, 1); R(6, 12, 3, 1, 1); R(1, 7, 2, 1, 2); R(5, 11, 1, 1, 4); R(9, 10, 1, 1, 4); } },
+  { n: 'Crystal Garden', d: 'Shatter the crystals to carve your own lanes', f: R => { for (let y = 5; y < 15; y += 3) for (let x = 1 + (y % 2); x < 10; x += 3) R(x, y, 2, 1, 4); R(0, 7, 2, 2, 2); R(8, 12, 2, 2, 2); R(4, 9, 1, 1, 1); } },
+  { n: 'Void Rift', d: 'A chasm splits the arena: fight over the bridges', f: R => { R(0, 13, 4, 2, 3); R(6, 13, 3, 2, 3); R(2, 6, 2, 2, 3); R(7, 8, 1, 3, 1); R(3, 10, 3, 1, 1); R(0, 9, 2, 1, 2); R(9, 5, 2, 2, 2); } },
+  { n: 'Bush Jungle', d: 'Tall grass everywhere: ambushes guaranteed', f: R => { R(0, 5, 4, 3, 2); R(5, 7, 4, 3, 2); R(1, 10, 3, 4, 2); R(6, 12, 3, 3, 2); R(5, 4, 2, 2, 2); R(4, 8, 1, 1, 1); R(9, 10, 1, 2, 1); R(4, 14, 1, 1, 1); } },
+  { n: 'Twin Forts', d: 'Walled bases with crystal gates', f: R => { R(2, 4, 1, 4, 1); R(2, 7, 4, 1, 1); R(8, 4, 1, 4, 1); R(6, 7, 2, 1, 4); R(0, 11, 3, 1, 1); R(5, 11, 1, 3, 1); R(8, 12, 3, 1, 4); R(2, 13, 1, 1, 2); } },
+  { n: 'Open Skies', d: 'Barely any cover: pure aim duels', f: R => { R(3, 7, 1, 1, 1); R(8, 9, 1, 1, 1); R(1, 12, 2, 1, 2); R(6, 5, 1, 1, 4); R(9, 13, 1, 1, 2); } },
+];
+function forgeFeat(i) { const F = FORGE_FEAT[i]; if (!F) return null; const t = new Uint8Array(FW * FH), keep = FORGE.t; FORGE.t = t;
+  F.f((x, y, w, h, v) => { for (let j = 0; j < h; j++) for (let k = 0; k < w; k++) if (x + k < FQW && y + j < FQH) forgeSet(x + k, y + j, v); }); FORGE.t = keep; return t; }
 function forgeRemix() { const m = genMap(FORGE.mode, 1 + Math.floor(Math.random() * 90000)); if (m.W === FW && m.H === FH) FORGE.t = Uint8Array.from(m.t); }
 
 // ---------- the editor screen ----------
@@ -59,6 +70,7 @@ Object.assign(UI, {
           <button class="btn play" data-a="f:play">Play vs bots</button>
           <div class="frow"><button class="btn ghost sm" data-a="f:save">Save</button><button class="btn ghost sm" data-a="f:share">Copy code</button><button class="btn ghost sm" data-a="f:import">Paste code</button></div>
           <div class="fslots">${slots}</div>
+          <h4 class="fh">Featured arenas</h4><div class="ffeat">${FORGE_FEAT.map((f, i) => `<button class="ffb" data-a="f:feat" data-v="${i}" title="${esc(f.d)}"><b>${esc(f.n)}</b><small>${esc(f.d)}</small></button>`).join('')}</div>
           <p class="mut small">Friendly match: no Glory won or lost.</p>
         </div>
       </div></div>`, 'forge');
@@ -75,6 +87,7 @@ Object.assign(UI, {
       case 'clear': FORGE.t = new Uint8Array(FW * FH); AU.play('click'); forgeChanged(); break;
       case 'save': { const c = forgeCode(FORGE.t, FORGE.name), i = fs.maps.findIndex(m => m.n === FORGE.name); if (i >= 0) fs.maps[i] = { n: FORGE.name, c }; else { fs.maps.unshift({ n: FORGE.name, c }); fs.maps.length = Math.min(fs.maps.length, 8); } forgeSave(); AU.play('upgrade'); this.toast('Arena saved'); this.forge(); break; }
       case 'load': { const m = fs.maps[+v | 0], d = m && forgeDecode(m.c); if (!d) return this.toast('That arena is damaged', true); FORGE.t = d.t; FORGE.name = d.n; AU.play('whoosh'); forgeChanged(); this.forge(); break; }
+      case 'feat': { const t = forgeFeat(+v | 0); if (!t) return; FORGE.t = t; FORGE.name = FORGE_FEAT[+v | 0].n; AU.play('whoosh'); forgeChanged(); this.forge(); break; }
       case 'del': fs.maps.splice(+v | 0, 1); forgeSave(); AU.play('click'); this.forge(); break;
       case 'share': { const c = forgeCode(FORGE.t, FORGE.name); const done = () => this.toast('Code copied: send it to a friend'); try { navigator.clipboard.writeText(c).then(done, () => window.prompt('Copy this arena code', c)); } catch (e) { window.prompt('Copy this arena code', c); } break; }
       case 'import': { const c = window.prompt('Paste an arena code (it starts with NC1|)'); if (!c) return; const d = forgeDecode(c); if (!d) return this.toast('That code is not a valid arena', true); FORGE.t = d.t; FORGE.name = d.n; AU.play('reveal'); forgeChanged(); this.forge(); break; }
