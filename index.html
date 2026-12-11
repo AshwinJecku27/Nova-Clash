@@ -5682,6 +5682,7 @@ function burst(x, y, col, n = 12, spd = 300, life = 0.5, size = 3) {
 }
 // ...and leaves the barrel differently, so a glance at the muzzle says what's coming
 function muzzleFx(k, x, y, a, c, emp) {
+  gglow(x, y, c, emp ? 80 : 54, 0.14, 0.75); addP({ k: 'flash', x, y, r: emp ? 34 : 22, life: 0.07, c: '#ffffff' });
   const m = emp ? 1.5 : 1, sp = (n, cone, v0, v1, life, size, col, kind) => { for (let i = 0; i < n; i++) { const q = a + rnd(-cone, cone), v = rnd(v0, v1) * m; addP({ k: kind || 'spark', x, y, vx: Math.cos(q) * v, vy: Math.sin(q) * v, life, c: col, s: size, drag: kind === 'shard' ? 6 : 0 }); } };
   switch (k) {
     case 'spread': sp(4, 0.4, 380, 560, 0.1, 2.2, '#fff2c8'); addP({ k: 'smoke', x: x + Math.cos(a) * 10, y: y + Math.sin(a) * 10, vx: Math.cos(a) * 60, vy: Math.sin(a) * 60 - 30, life: 0.45, c: '#5a4a70', s: 12 }); break;
@@ -5721,7 +5722,10 @@ function impactFx(p, t) {
     default: burst(x, y, c, 7, 260, 0.3, 3); flash(x, y, c, 30, 0.1); puff(x, y, c, 1);
   }
   if (big) ring(x, y, '#ffffff', 60, 0.2, 2);
+  // every hit lights the floor, kicks white-hot streaks and briefly borrows a real light
+  gglow(x, y, c, p.kind === 'shot' ? 46 : 70, 0.28, 0.7); if (p.kind !== 'flame') { spray(2, a, 0.5, 500, 800, 0.14, 2.2, '#ffffff'); if (typeof R3 !== 'undefined' && R3.flash && (p.owner === G.me || (t && t === G.me))) R3.flash(x, y + 22, c, 50, 0.45); }
 }
+function gglow(x, y, col, r = 60, life = 0.3, k = 0.6) { addP({ k: 'glow', x, y, r, life, c: col, w: k }); }
 function ring(x, y, col, r = 100, life = 0.4, w = 6) { addP({ k: 'ring', x, y, r, life, c: col, w }); }
 function flash(x, y, col, r = 60, life = 0.18) { addP({ k: 'flash', x, y, r, life, c: col }); }
 function smoke(x, y, n = 6, col = '#2a1a44') { for (let i = 0; i < n; i++) addP({ k: 'smoke', x: x + rnd(-15, 15), y: y + rnd(-15, 15), vx: rnd(-40, 40), vy: rnd(-60, -10), life: rnd(0.6, 1.2), c: col, s: rnd(14, 28) }); }
@@ -5736,7 +5740,7 @@ function explosion(x, y, col, r) {
   addP({ k: 'scorch', x, y, r: r * 0.75, life: 4, c: col });
   if (typeof R3 !== 'undefined' && R3.scar) R3.scar(x, y, r * 0.62, 'blast', col);
   if (typeof R3 !== 'undefined' && R3.ok && G.on) R3.flash(x, y, col, r);
-  flash(x, y, '#ffffff', r * 0.9, 0.12); flash(x, y, col, r * 1.6, 0.35); ring(x, y, col, r * 1.2, 0.4, 8); ring(x, y, '#ffffff', r * 0.8, 0.25, 3);
+  gglow(x, y, col, Math.min(r * 1.9, 260), 0.6, 0.5); gglow(x, y, '#ffffff', Math.min(r * 0.9, 120), 0.2, 0.55); flash(x, y, '#ffffff', r * 0.9, 0.12); flash(x, y, col, r * 1.6, 0.35); ring(x, y, col, r * 1.2, 0.4, 8); ring(x, y, '#ffffff', r * 0.8, 0.25, 3);
   burst(x, y, col, 22, r * 4, 0.6, 4); burst(x, y, '#ffffff', 8, r * 3, 0.35, 2.5);
   for (let i = 0; i < 7; i++) { const a = i / 7 * TAU + rnd(-0.3, 0.3), d = r * rnd(0.2, 0.5); addP({ k: 'cloud', x: x + Math.cos(a) * d, y: y + Math.sin(a) * d * 0.7, vx: Math.cos(a) * r * 1.6, vy: Math.sin(a) * r * 1.1 - 40, life: rnd(0.5, 0.8), c: col, s: r * rnd(0.28, 0.4), drag: 4 }); }
   for (let i = 0; i < 6; i++) { const a = Math.random() * TAU, s = rnd(150, 400); addP({ k: 'debris', x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, z: 0, vz: rnd(200, 420), life: rnd(0.6, 1), c: col, s: rnd(3, 6), rot: rnd(0, 6) }); }
@@ -8805,12 +8809,12 @@ const TWO_HAND = { rifle: 1, launcher: 1, cannon: 1 };
 const BGU = TH3.BufferGeometryUtils;
 function pilotMat(rim, pal) {
   const m = new TH3.MeshStandardMaterial({ vertexColors: true, metalness: 0.55, roughness: 0.3 });
-  m.userData.uRim = { value: new TH3.Color(rim).multiplyScalar(0.62) };
+  m.userData.uRim = { value: new TH3.Color(rim).multiplyScalar(1.5) };
   m.onBeforeCompile = s => {
     s.uniforms.uRim = m.userData.uRim;
     s.vertexShader = s.vertexShader.replace('void main() {', 'attribute float aE;\nvarying float vE;\nvoid main() {\n\tvE = aE;');
     s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform vec3 uRim;\nvarying float vE;\nvoid main() {')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\t{ float fr = 1.0 - clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0); totalEmissiveRadiance += vColor.rgb * vE + uRim * (fr * fr * fr); }');
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\t{ float fr = 1.0 - clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0); totalEmissiveRadiance += vColor.rgb * vE + uRim * (fr * fr * (0.35 + fr * 0.9)); }');
   };
   m.customProgramCacheKey = () => 'pilot4';
   if (pal.holo) { m.transparent = true; m.opacity = 0.74; m.emissive = new TH3.Color(pal.c1); m.emissiveIntensity = 0.4; }
@@ -9246,6 +9250,8 @@ R3.init = function () {
     R3.comp.addPass(R3.bloom); R3.out = new TH3.OutputPass(); gradePass(R3.out); R3.comp.addPass(R3.out);
     // pooled point lights so explosions and supers light up the floor and walls (count never changes: no shader recompiles)
     R3.pl = []; for (let i = 0; i < 3; i++) { const l = new TH3.PointLight(0xffffff, 0, 7, 1.6); l.position.set(0, -50, 0); sc.add(l); R3.pl.push(l); }
+    // projectile lights: the hottest shots near the action carry their own light across floor and walls
+    R3.pp = []; for (let i = 0; i < 4; i++) { const l = new TH3.PointLight(0xffffff, 0, 3.6, 1.4); l.position.set(0, -50, 0); sc.add(l); R3.pp.push(l); }
     R3.rs = 1; // dynamic resolution scale
     // sprites
     const atlas = R3.atlas = mkAtlas(); R3.sa = new SBatch(2600, true, atlas); R3.sn = new SBatch(1600, false, atlas); sc.add(R3.sa.mesh); sc.add(R3.sn.mesh);
@@ -9373,7 +9379,7 @@ R3.quality = function (q) {
   r.shadowMap.enabled = q > 0; R3.key.castShadow = q > 0; R3.key.shadow.mapSize.set(q > 1 ? 2048 : 1024, q > 1 ? 2048 : 1024); R3.key.shadow.radius = q > 1 ? 2.6 : 1.6; if (R3.key.shadow.map) { R3.key.shadow.map.dispose(); R3.key.shadow.map = null; }
   const ms = R3.gl2 ? (q > 1 ? 4 : q > 0 ? 2 : 0) : 0;
   for (const t of [R3.comp.renderTarget1, R3.comp.renderTarget2]) if (t.samples !== ms) { t.samples = ms; t.dispose(); }
-  if (R3.grass) R3.grass.visible = q > 0; R3.bloom.enabled = q > 0; if (R3.pl) for (const l of R3.pl) l.visible = q > 1; R3.resize();
+  if (R3.grass) R3.grass.visible = q > 0; R3.bloom.enabled = q > 0; if (R3.pl) for (const l of R3.pl) l.visible = q > 1; if (R3.pp) for (const l of R3.pp) l.visible = q > 1; R3.resize();
 };
 // warm shaders for the variant the game really draws: the scene renders into the composer's target (linear, no tone
 // mapping), so compiling against the canvas would build different programs and leave the real ones to compile mid-play
@@ -9383,7 +9389,7 @@ R3.compileA = function () { const r = R3.r, prev = r.getRenderTarget(); try { if
 R3.qDown = function (q) {
   const r = R3.r; if (R3.qBusy) return; const fin = () => { R3.qBusy = 0; if (R3.q !== q + 1 && R3.q !== q) return; R3.quality(q); R3.rs = 0.85; R3.resize(); };
   if (!(q === 0 && r.shadowMap.enabled && r.compileAsync && G.on)) return fin();
-  R3.qBusy = 1; R3.bloom.enabled = false; if (R3.pl) for (const l of R3.pl) l.visible = false; // the cheap savings start right away
+  R3.qBusy = 1; R3.bloom.enabled = false; if (R3.pl) for (const l of R3.pl) l.visible = false; if (R3.pp) for (const l of R3.pp) l.visible = false; // the cheap savings start right away
   let pr = null; try { r.shadowMap.enabled = false; R3.key.castShadow = false; pr = R3.compileA(); } catch (e) { pr = null; } finally { r.shadowMap.enabled = true; R3.key.castShadow = true; }
   if (pr) { pr.then(fin, fin); setTimeout(() => { if (R3.qBusy) fin(); }, 6000); } else fin();
 };
@@ -9813,7 +9819,7 @@ R3.syncEnts = function (dt) {
       if (stepped && e.alive && !e.z) { const hv = P.bk === 'heavy'; for (let i = 0; i < (hv ? 3 : 1); i++) addP({ k: 'puff', x: e.x + rnd(-14, 14), y: e.y + rnd(-2, 6), vx: rnd(-40, 40), vy: rnd(-30, -5), life: hv ? 0.5 : 0.35, c: v.pal.c1, s: hv ? rnd(7, 10) : rnd(4, 6) }); if (hv && e.local) G.shake = Math.max(G.shake, 0.6); }
       if (an.s < 0.6 && e.alive) { const k = 1 - an.s / 0.6; R3.sa.add(e.x / T, 1, e.y / T, 3.2 * (1.2 - k * 0.5), 3.2 * (1.2 - k * 0.5), 0, v.pal.c2, 1.4, k * 0.7, 0); R3.sa.add(e.x / T, 0.06, e.y / T, 3 * (1.4 - k), 3 * (1.4 - k), t * 3, v.pal.c1, 2, k, 7); }
       flashPilot(P, v.st.die > 0 ? 0.8 * (1 - v.st.die) : e.flashT > 0 ? Math.min(0.9, e.flashT * 9) : 0);
-      v.ring.visible = e.alive;
+      v.ring.visible = e.alive; if (e.alive && R3.q > 0 && !e.dummy) R3.ga.circle(e.x, e.y, 46 + Math.sin(t * 3 + e.id) * 3, v.tc || teamHex(e), e.st.cloak > 0 ? 0.04 : 0.17, { grad: 0.9 });
       let a = 1; if (e.st.cloak > 0) a = e.team === G.me.team ? 0.4 : 0.15; if (e.decoy && e.team === G.me.team) a = 0.75; if (e.st.spawnProt > 0) a *= 0.65 + Math.sin(t * 20) * 0.25;
       fadePilot(P, Math.round(a * 20) / 20);
       const tc = teamHex(e); if (v.tc !== tc) { v.ring.material.color.set(tc); v.tc = tc; }
@@ -9889,17 +9895,19 @@ R3.syncPicks = function () {
 const PH = 0.62, PZ = 22; // planar effects float at chest height, nudged south to undo the 2D height offset
 function vrot(vx, vy) { return G.flip ? Math.atan2(vy * 0.85, -vx) : Math.atan2(-vy * 0.85, vx); }
 R3.syncProjs = function () {
-  const A = R3.sa, N = R3.sn, iT = 1 / T;
+  const A = R3.sa, N = R3.sn, GA = R3.ga, iT = 1 / T, LC = R3.lc || (R3.lc = []), me = G.me, mx = me ? me.x : 0, my = me ? me.y : 0; LC.length = 0;
   for (const p of G.projs) {
     if (p.kind === 'mineArmed') continue;
     const x = p.x * iT;
+    // a pool of light on the ground under every shot, and the closest ones get a real light
+    if (p.kind !== 'hook') { const gy = p.kind === 'lob' ? p.y : p.y + PZ, pr = Math.min(70, Math.max(26, (p.r || 8) * 3.2)) * (p.emp ? 1.3 : 1); GA.circle(p.x, gy, pr, p.col, p.kind === 'flame' ? 0.16 : 0.3, { grad: 0.85 }); if (LC.length < 24) LC.push(p, Math.abs(p.x - mx) + Math.abs(p.y - my) - (p.r || 8) * 4); }
     if (p.kind === 'lob') { const h = (p.z || 0) * iT + 0.3, z = p.y * iT, V = p.vs; A.add(x, h, z, 0.9, 0.9, 0, p.col, 1.4, 1, 0); if (V && V.sh) { const s = 0.62 * (V.s || 1) * (p.sub ? 0.6 : 1), rr = p.t * (V.sp || 4); N.add(x, h, z, s * 1.28, s * 1.28, rr, '#1a0b33', 1, 0.95, V.sh); N.add(x, h + 0.01, z, s, s, rr, p.col, 1.15, 1, V.sh); A.add(x, h, z, s * 0.4, s * 0.4, 0, '#ffffff', 2, 1, 1); } else A.add(x, h, z, 0.22, 0.22, 0, '#ffffff', 2, 1, 1); if (Math.random() < 0.6) addP({ k: 'trail', x: p.x, y: p.y - (p.z || 0), life: 0.3, c: p.col, s: 14 }); continue; }
     const z = (p.y + PZ) * iT, a = vrot(p.vx, p.vy), sp = Math.hypot(p.vx, p.vy);
     // light trail: the last few positions, drawn as shrinking additive puffs (no extra meshes or draw calls)
     if (sp > 150 && p.kind !== 'flame' && p.kind !== 'drone' && !p.boss) {
-      const tr = p.tr || (p.tr = []); if (!tr.length || Math.abs(tr[0] - x) + Math.abs(tr[1] - z) > 0.04) { tr.unshift(x, z); if (tr.length > 18) tr.length = 18; }
+      const tr = p.tr || (p.tr = []); if (!tr.length || Math.abs(tr[0] - x) + Math.abs(tr[1] - z) > 0.04) { tr.unshift(x, z); if (tr.length > 28) tr.length = 28; }
       const w0 = Math.max(0.16, Math.min(0.5, (p.r || 8) * 2.4 * iT)), n = tr.length >> 1;
-      for (let k = 1; k < n; k++) { const u = 1 - k / n; A.add(tr[k * 2], PH, tr[k * 2 + 1], w0 * (0.35 + u * 0.75), w0 * (0.35 + u * 0.75), 0, p.col, 1.3, 0.55 * u * u, 0); }
+      for (let k = 1; k < n; k++) { const u = 1 - k / n; A.add(tr[k * 2], PH, tr[k * 2 + 1], w0 * (0.35 + u * 0.75), w0 * (0.35 + u * 0.75), 0, p.col, 1.8, 0.6 * u * u, 0); if (n > 3) A.add(tr[2], PH, tr[3], w0 * 0.5, w0 * 0.5, 0, '#ffffff', 2.2, 0.7, 0); }
     }
     switch (p.kind) {
       case 'flame': A.add(x, PH, z, p.r * (1.2 + p.t * 3) * 2 * iT, p.r * (1.2 + p.t * 3) * 2 * iT, 0, p.c1 || p.col, 1.2, 0.7, 4); A.add(x, PH, z, p.r * 1.6 * iT, p.r * 1.6 * iT, 0, p.col, 1.6, 0.8, 0); break;
@@ -9915,18 +9923,26 @@ R3.syncProjs = function () {
           A.add(x, PH, z, s * 2.1, s * 2.1, 0, p.col, 1, p.emp ? 0.8 : 0.55, 0);
           if (sp > 200) A.add(x, PH, z, Math.min(1.6, sp * 0.0009 + s), s * 0.55, a, p.col, 1.6, 0.6, 6);
           N.add(x, PH + 0.01, z, s * 1.28, s * 1.28, rot, '#1a0b33', 1, 0.95, V.sh); N.add(x, PH + 0.02, z, s, s, rot, p.col, 1.15, 1, V.sh);
-          A.add(x, PH + 0.03, z, s * 0.5, s * 0.5, rot, '#ffffff', 1.6, 0.9, V.sh === 3 || V.sh === 12 || V.sh === 13 ? 1 : V.sh);
+          A.add(x, PH + 0.03, z, s * 0.55, s * 0.55, rot, '#ffffff', 2.8, 1, V.sh === 3 || V.sh === 12 || V.sh === 13 ? 1 : V.sh);
           if (Math.random() < 0.22) addP({ k: V.sh === 2 || V.sh === 7 ? 'hstar' : 'trail', x: p.x - p.vx * 0.015, y: p.y - p.vy * 0.015, vx: 0, vy: 0, life: 0.3, c: p.col, s: s * T * 0.45, drag: 0, rot: rot });
           break;
         }
         const len = (Math.min(40, sp * 0.026) + p.r) * 2.2 * iT, w = Math.max(5, p.r * 1.9) * 1.3 * iT;
         A.add(x, PH, z, p.r * 6 * iT, p.r * 6 * iT, 0, p.col, 1, 0.55, 0);
-        A.add(x, PH, z, len, w, a, p.col, 2.2, 1, 6); A.add(x, PH, z, len * 0.55, w * 0.45, a, '#ffffff', 2, 1, 6);
+        A.add(x, PH, z, len * 1.25, w * 1.15, a, p.col, 2.6, 1, 6); A.add(x, PH, z, len * 0.6, w * 0.5, a, '#ffffff', 3.4, 1, 6); A.add(x, PH, z, w * 1.6, w * 1.6, 0, '#ffffff', 2.4, 0.8, 0);
         if (Math.random() < 0.14) addP({ k: 'trail', x: p.x - p.vx * 0.02, y: p.y - p.vy * 0.02, life: 0.25, c: p.col, s: w * T * 1.2 });
       }
     }
     if (p.boss) N.add(x, 0.05, z - PZ * iT * 0.2, p.r * 2 * iT, p.r * 0.9 * iT, 0, '#05010f', 1, 0.3, 4);
   }
+  R3.projLights();
+};
+R3.projLights = function () {
+  const L = R3.pp, C = R3.lc; if (!L || !L[0].visible) return; const used = R3.lcU || (R3.lcU = [0, 0, 0, 0]);
+  for (let i = 0; i < L.length; i++) { let b = -1, bs = 1e9; for (let j = 0; j < C.length; j += 2) if (C[j] && C[j + 1] < bs) { bs = C[j + 1]; b = j; }
+    const l = L[i]; if (b < 0 || bs > 1400) { l.intensity = 0; continue; } const p = C[b]; C[b] = null;
+    const big = p.kind === 'lob' || p.kind === 'missile' || p.emp || (p.r || 8) > 14; l.color.set(p.col); l.intensity = big ? 5 : 3.2; l.distance = big ? 4.6 : 3.4;
+    l.position.set(p.x / T, p.kind === 'lob' ? ((p.z || 0) / T + 0.5) : 0.75, (p.kind === 'lob' ? p.y : p.y + PZ) / T); }
 };
 R3.syncParts = function () {
   const A = R3.sa, N = R3.sn, iT = 1 / T;
@@ -9935,9 +9951,9 @@ R3.syncParts = function () {
     if (p.y0 !== p.y0) p.y0 = p.y;
     const x = p.x * iT, z = (p.y + PZ) * iT, rise = Math.max(0, p.y0 - p.y) * iT, zr = (p.y0 + PZ) * iT;
     switch (p.k) {
-      case 'spark': { const sp = Math.hypot(p.vx, p.vy); A.add(x, PH, z, Math.max(p.s * 3, sp * 0.05) * iT, (p.s * a + 0.6) * 1.4 * iT, vrot(p.vx, p.vy), p.c, 2.2, a, 6); break; }
+      case 'spark': { const sp = Math.hypot(p.vx, p.vy); A.add(x, PH, z, Math.max(p.s * 3, sp * 0.05) * iT, (p.s * a + 0.6) * 1.4 * iT, vrot(p.vx, p.vy), p.c, 3.2, a, 6); break; }
       case 'dot': A.add(x, PH + rise * 0.9, zr, p.s * (1 - f * 0.5) * 3 * iT, p.s * (1 - f * 0.5) * 3 * iT, 0, p.c, 1.8, a, 0); break;
-      case 'flash': A.add(x, PH, z, p.r * (0.6 + f * 0.6) * 2.2 * iT, p.r * (0.6 + f * 0.6) * 2.2 * iT, 0, p.c, 1.3, a, 0); break;
+      case 'flash': A.add(x, PH, z, p.r * (0.6 + f * 0.6) * 2.2 * iT, p.r * (0.6 + f * 0.6) * 2.2 * iT, 0, p.c, 1.8, a, 0); if (f < 0.5) A.add(x, PH, z, p.r * 3.4 * iT, p.r * 0.22 * iT, 0, p.c, 2.2, (1 - f * 2) * 0.8, 6); break;
       case 'trail': A.add(x, PH, z, p.s * a * 2 * iT, p.s * a * 2 * iT, 0, p.c, 1.2, a * 0.7, 0); break;
       case 'debris': A.add(x, 0.08 + (p.z || 0) * iT, z, p.s * 1.8 * iT, p.s * 1.8 * iT, p.rot, p.c, 1.8, a, 5); break;
       case 'conf': N.add(x, 0.9 + rise * 0.6, zr, p.s * iT, p.s * 0.5 * Math.abs(Math.cos(p.t * 6 + p.s)) * iT + 0.01, p.rot, p.c, 1, Math.min(1, a * 3), 5); break;
@@ -10234,6 +10250,7 @@ R3.decals = function () {
   // shock rings, melee swings, and scorch marks left by explosions
   for (const p of PARTS) {
     if (p.k === 'scorch') { const f = p.t / p.life, a = Math.min(1, (1 - f) * 2.5) * Math.min(1, p.t * 8); N.circle(p.x, p.y, p.r, '#120626', 0.42 * a, { grad: 0.55 }); if (f < 0.35) A.circle(p.x, p.y, p.r * 0.55, p.c, (0.35 - f) * 1.4 * a, { grad: 0.4 }); continue; }
+    if (p.k === 'glow') { const f = p.t / p.life, a = 1 - f; A.circle(p.x, p.y + PZ, p.r * (0.55 + Math.sqrt(f) * 0.6), p.c, a * a * (p.w || 0.6), { grad: 0.8 }); continue; }
     if (p.k !== 'ring' && p.k !== 'arc') continue; const f = p.t / p.life, a = 1 - f;
     if (p.k === 'ring') A.circle(p.x, p.y + PZ, p.r * (0.2 + Math.sqrt(f) * 0.8), p.c, a * 0.9, { w: p.w * a + 1.5 });
     else { const r = p.r * (0.6 + f * 0.4), arc = [p.a, Math.min(Math.PI, p.arc / 2)]; A.circle(p.x, p.y + PZ, r, p.c, a * 0.4, { arc, grad: 0.7 }); A.circle(p.x, p.y + PZ, r, '#ffffff', a, { w: 4 * a + 1, arc }); }

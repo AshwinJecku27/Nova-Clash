@@ -316,6 +316,7 @@ function burst(x, y, col, n = 12, spd = 300, life = 0.5, size = 3) {
 }
 // ...and leaves the barrel differently, so a glance at the muzzle says what's coming
 function muzzleFx(k, x, y, a, c, emp) {
+  gglow(x, y, c, emp ? 80 : 54, 0.14, 0.75); addP({ k: 'flash', x, y, r: emp ? 34 : 22, life: 0.07, c: '#ffffff' });
   const m = emp ? 1.5 : 1, sp = (n, cone, v0, v1, life, size, col, kind) => { for (let i = 0; i < n; i++) { const q = a + rnd(-cone, cone), v = rnd(v0, v1) * m; addP({ k: kind || 'spark', x, y, vx: Math.cos(q) * v, vy: Math.sin(q) * v, life, c: col, s: size, drag: kind === 'shard' ? 6 : 0 }); } };
   switch (k) {
     case 'spread': sp(4, 0.4, 380, 560, 0.1, 2.2, '#fff2c8'); addP({ k: 'smoke', x: x + Math.cos(a) * 10, y: y + Math.sin(a) * 10, vx: Math.cos(a) * 60, vy: Math.sin(a) * 60 - 30, life: 0.45, c: '#5a4a70', s: 12 }); break;
@@ -355,7 +356,10 @@ function impactFx(p, t) {
     default: burst(x, y, c, 7, 260, 0.3, 3); flash(x, y, c, 30, 0.1); puff(x, y, c, 1);
   }
   if (big) ring(x, y, '#ffffff', 60, 0.2, 2);
+  // every hit lights the floor, kicks white-hot streaks and briefly borrows a real light
+  gglow(x, y, c, p.kind === 'shot' ? 46 : 70, 0.28, 0.7); if (p.kind !== 'flame') { spray(2, a, 0.5, 500, 800, 0.14, 2.2, '#ffffff'); if (typeof R3 !== 'undefined' && R3.flash && (p.owner === G.me || (t && t === G.me))) R3.flash(x, y + 22, c, 50, 0.45); }
 }
+function gglow(x, y, col, r = 60, life = 0.3, k = 0.6) { addP({ k: 'glow', x, y, r, life, c: col, w: k }); }
 function ring(x, y, col, r = 100, life = 0.4, w = 6) { addP({ k: 'ring', x, y, r, life, c: col, w }); }
 function flash(x, y, col, r = 60, life = 0.18) { addP({ k: 'flash', x, y, r, life, c: col }); }
 function smoke(x, y, n = 6, col = '#2a1a44') { for (let i = 0; i < n; i++) addP({ k: 'smoke', x: x + rnd(-15, 15), y: y + rnd(-15, 15), vx: rnd(-40, 40), vy: rnd(-60, -10), life: rnd(0.6, 1.2), c: col, s: rnd(14, 28) }); }
@@ -370,7 +374,7 @@ function explosion(x, y, col, r) {
   addP({ k: 'scorch', x, y, r: r * 0.75, life: 4, c: col });
   if (typeof R3 !== 'undefined' && R3.scar) R3.scar(x, y, r * 0.62, 'blast', col);
   if (typeof R3 !== 'undefined' && R3.ok && G.on) R3.flash(x, y, col, r);
-  flash(x, y, '#ffffff', r * 0.9, 0.12); flash(x, y, col, r * 1.6, 0.35); ring(x, y, col, r * 1.2, 0.4, 8); ring(x, y, '#ffffff', r * 0.8, 0.25, 3);
+  gglow(x, y, col, Math.min(r * 1.9, 260), 0.6, 0.5); gglow(x, y, '#ffffff', Math.min(r * 0.9, 120), 0.2, 0.55); flash(x, y, '#ffffff', r * 0.9, 0.12); flash(x, y, col, r * 1.6, 0.35); ring(x, y, col, r * 1.2, 0.4, 8); ring(x, y, '#ffffff', r * 0.8, 0.25, 3);
   burst(x, y, col, 22, r * 4, 0.6, 4); burst(x, y, '#ffffff', 8, r * 3, 0.35, 2.5);
   for (let i = 0; i < 7; i++) { const a = i / 7 * TAU + rnd(-0.3, 0.3), d = r * rnd(0.2, 0.5); addP({ k: 'cloud', x: x + Math.cos(a) * d, y: y + Math.sin(a) * d * 0.7, vx: Math.cos(a) * r * 1.6, vy: Math.sin(a) * r * 1.1 - 40, life: rnd(0.5, 0.8), c: col, s: r * rnd(0.28, 0.4), drag: 4 }); }
   for (let i = 0; i < 6; i++) { const a = Math.random() * TAU, s = rnd(150, 400); addP({ k: 'debris', x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, z: 0, vz: rnd(200, 420), life: rnd(0.6, 1), c: col, s: rnd(3, 6), rot: rnd(0, 6) }); }
