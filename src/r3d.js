@@ -1160,6 +1160,15 @@ const WX = {
   skirmish: [60, ['#cfc8ff', '#9dffef'], 0.09, 0.05, 0.12, 0.05, 1, 0.5, 'fly'],
 };
 function fract(v) { return v - Math.floor(v); }
+// time-of-day layer: blinking fireflies under a neon night, slow golden motes at golden hour
+R3.todFx = function (cx, cz) {
+  const o = SAVE.d && SAVE.d.gfx; if ((o && o.wx === 0) || !G.tod || !G.on) return; const night = G.tod === 2, n = R3.q > 0 ? 46 : 22, t = G.t, BX = 24, BZ = 18;
+  for (let i = 0; i < n; i++) { const h1 = fract(Math.sin(i * 91.7) * 43758.5453), h2 = fract(Math.sin(i * 17.3) * 24634.6345), h3 = fract(Math.sin(i * 53.1) * 11975.137);
+    const x = cx - BX / 2 + fract(h1 + (Math.sin(t * 0.3 + i) * 0.6 + t * (night ? 0.05 : 0.12) * (h3 - 0.3)) / BX - cx / BX) * BX, z = cz - BZ / 2 + fract(h2 + Math.cos(t * 0.27 + i * 1.7) * 0.6 / BZ - cz / BZ) * BZ;
+    const y = 0.35 + h3 * (night ? 2 : 3.4) + Math.sin(t * (0.9 + h2) + i * 2) * 0.3, a = night ? Math.max(0, Math.sin(t * (1.1 + h1 * 1.4) + i * 3)) ** 3 : 0.35 + 0.35 * Math.sin(t * 0.8 + i);
+    const c = night ? (i % 3 ? '#b6ff6a' : '#6af0ff') : (i % 2 ? '#ffd88a' : '#ffb07a'), s = night ? 0.06 + h2 * 0.05 : 0.05 + h2 * 0.06;
+    R3.sa.add(x, y, z, s * 5, s * 5, 0, c, 1.3, a * 0.45, 0); R3.sa.add(x, y, z, s * 1.4, s * 1.4, 0, '#ffffff', 1.8, a, 0); }
+};
 R3.weather = function (cx, cz, opt) {
   const o = SAVE.d && SAVE.d.gfx; if (o && o.wx === 0) return;
   const mode = opt ? opt.mode : G.mode, W = WX[mode]; if (!W) return; const [n0, cols, sz, vy, vx, vz, add, sw, kind] = W, n = Math.round((R3.q > 0 ? n0 : n0 >> 1) * (opt ? 0.6 : 1)), t = opt ? opt.t : G.t, B = opt ? (add ? opt.sa : opt.sn) : add ? R3.sa : R3.sn, BX = opt ? 14 : 24, BZ = opt ? 10 : 18, BY = 5.5, y0 = opt ? -1 : 0;
@@ -1496,7 +1505,7 @@ R3.frame = function (g, dt) {
   if (R3.grass && R3.grassB) { const L = R3.gbL; for (let i = L.length - 1; i >= 0; i--) { const b = L[i]; b.t += dt; if (b.t >= b.life) L.splice(i, 1); }
     for (let i = 0; i < 4; i++) { const b = L[i]; if (!b) { R3.grassB[i].set(0, 0, -99, 0); continue; } const f = b.t / b.life, e = 1 - Math.pow(1 - f, 2.2); R3.grassB[i].set(b.x, b.z, 0.2 + e * b.r, b.s * (1 - f) * (1 - f)); } }
   if (R3.shafts) for (const b of R3.shafts) { b.x += b.v * dt; if (b.x > m.W + 4) b.x = -4; b.m.position.set(b.x, 6, b.z); b.m.material.opacity = (0.11 + Math.sin(G.t * 0.5 + b.ph) * 0.05) * (1 + (R3.beatV || 0) * 0.5); b.m.visible = R3.q > 0; }
-  R3.updChunks(dt); R3.weather(tx, tz);
+  R3.updChunks(dt); R3.weather(tx, tz); R3.todFx(tx, tz);
   // the arena's neon breathes with the kick drum
   const bt = AU.beat ? AU.beat() : 0; R3.beatV = bt;
   if (R3.floorMat) { R3.floorMat.emissiveIntensity = 1.2 + bt * 0.7; const fs = G.surgeV || 0; if (fs > 0.001 || R3.fmOn) { R3.fmOn = fs > 0.001; R3.floorMat.emissive.setRGB(1, 1 - fs * 0.14, 1 - fs * 0.3); } }

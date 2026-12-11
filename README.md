@@ -135,6 +135,7 @@ A neon sci-fi arena brawler, 3v3 and battle royale, playable in the browser. It'
 - **Blast ripples:** explosions send a visible ring rolling through the turf, flattening the grass as it passes.
 - **Finale camera:** the moment a match is decided the camera sweeps low around your pilot and pushes in during the slow-mo.
 - **Time of day:** some matches play at Golden Hour or under a Neon Night, with their own lighting and colour grade (shown on the VS card).
+- **Night fireflies:** Neon Night arenas fill with blinking fireflies; Golden Hour drifts with warm sun motes.
 - **Settings:** graphics quality (Auto, Low, Medium or High), screen shake, damage numbers, weather and an FPS counter.
 - **Presentation:** VS intros, KO-streak popups, hit-stop and slow-mo finishers, Super cast banners with camera punch, spawn beams, KO ghosts, level-up celebrations, a synthwave music sequencer and WebAudio SFX. Plays on desktop and touch.
 
