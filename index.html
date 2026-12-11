@@ -6449,7 +6449,8 @@ function updPicks(dt) {
 
 // ===================== BOT AI =====================
 function mkAI(e, sk) {
-  return { sk, th: Math.random() * 0.3, mx: 0, my: 0, path: [], pathT: 0, goal: null, tgt: null, strafe: Math.random() < 0.5 ? 1 : -1, strafeT: 0, fireT: 0, mem: new Map(), state: 'roam', dodge: { x: 0, y: 0 }, aimErr: 0, wander: null };
+  sk = Number.isFinite(+sk) ? clamp(+sk, 0.05, 1) : 0.5;
+  return { sk, par: botPar(e), th: Math.random() * 0.3, mx: 0, my: 0, path: [], pathT: 0, goal: null, tgt: null, strafe: Math.random() < 0.5 ? 1 : -1, strafeT: 0, fireT: 0, mem: new Map(), state: 'roam', dodge: { x: 0, y: 0 }, aimErr: 0, wander: null };
 }
 // A* on tile grid (8-dir)
 function astar(sx, sy, gx, gy) {
@@ -6482,6 +6483,8 @@ function astar(sx, sy, gx, gy) {
   return path.reverse();
 }
 function botTeamSpawn(e) { return e.spawn; }
+// a stable left/right preference per bot (ids are numbers offline and strings like 'b:3:17' online)
+function botPar(e) { const s = String(e.id); let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return h & 1 ? 1 : -1; }
 const AMBUSH = { hunt: 1, skirmish: 1, duel: 1, orbit: 1 };
 function nearestFog(e, awayX, awayY) {
   const m = G.map; let best = null, bs = -1e9;
@@ -6501,7 +6504,7 @@ function botUpdate(e, dt) {
   // stuck check: if we wanted to move but barely did, repath and sidestep for a moment
   ai.stT = (ai.stT || 0) - dt;
   if (ai.stT <= 0) { ai.stT = 0.6; const mv = Math.hypot(e.x - (ai.lx ?? e.x), e.y - (ai.ly ?? e.y)); if (mv < 10 && Math.abs(ai.mx) + Math.abs(ai.my) > 0.5 && !e.st.stun) { ai.pathT = 0; ai.path = []; ai.unst = 0.45; ai.ua = Math.random() * TAU; } ai.lx = e.x; ai.ly = e.y; }
-  if (ai.th <= 0) { ai.th = lerp(0.38, 0.1, ai.sk) * rnd(0.8, 1.2); botDecide(e, ai); }
+  if (!(ai.th > 0)) { ai.th = lerp(0.38, 0.1, ai.sk) * rnd(0.8, 1.2); botDecide(e, ai); }
   // movement toward path / goal
   let mx = 0, my = 0;
   if (ai.path.length) {
@@ -6570,10 +6573,12 @@ function botUpdate(e, dt) {
       const mem = ai.mem.get(t.id); if (mem && G.t - mem.t < 2.2) { const a = Math.atan2(mem.y - e.y, mem.x - e.x) + rnd(-0.12, 0.12), dd = Math.hypot(mem.x - e.x, mem.y - e.y);
         if (dd < atkRange(e) && (lobby || los(e.x, e.y, mem.x, mem.y))) { e.aim = a; doAttack(e, a, dd); ai.fireT = rnd(0.6, 1.1); } }
     }
-  } else if (e.bot && G.mode === 'orbit' && ai.crate && ai.crate.alive) {
-    const c = ai.crate, d = Math.hypot(c.x - e.x, c.y - e.y), a = Math.atan2(c.y - e.y, c.x - e.x); e.aim = a;
-    if (d < atkRange(e) * 0.9 && ai.fireT <= 0 && canAttack(e) && (e.def.atk.k === 'lob' || los(e.x, e.y, c.x, c.y))) { doAttack(e, a, d); ai.fireT = 0.3; }
-  } else if (Math.abs(mx) + Math.abs(my) > 0.1) e.aim = Math.atan2(my, mx);
+  }
+  // orbit: break a supply crate whenever there is no fight on, even while a far-off or hidden foe is being tracked
+  if (G.mode === 'orbit' && ai.crate && ai.crate.alive && ai.state !== 'fight' && ai.state !== 'retreat') {
+    const c = ai.crate, d = Math.hypot(c.x - e.x, c.y - e.y), a = Math.atan2(c.y - e.y, c.x - e.x);
+    if (d < atkRange(e) * 0.95) { e.aim = a; if (ai.fireT <= 0 && canAttack(e) && (e.def.atk.k === 'lob' || los(e.x, e.y, c.x, c.y))) { doAttack(e, a, d); ai.fireT = 0.3; } }
+  } else if (!(t && t.alive && t.team !== e.team) && Math.abs(mx) + Math.abs(my) > 0.1) e.aim = Math.atan2(my, mx);
   botTech(e, ai, t);
 }
 function botAim(e, ai, t) {
@@ -6645,7 +6650,8 @@ function botDecide(e, ai) {
     if (!(objective && objective.prio) && sk > 0.4) { let ob = null, od = 5 * T * (0.6 + sk * 0.6);
       for (const p of G.picks) if (p.k === 'orb' && (p.pw !== 'heal' || hpF < 0.75)) { const d = Math.hypot(p.x - e.x, p.y - e.y); if (d < od) { od = d; ob = p; } }
       if (ob && (!best || Math.hypot(best.x - e.x, best.y - e.y) > atkRange(e) * 0.8 || od < 1.5 * T)) objective = { x: ob.x, y: ob.y, prio: 1 }; }
-    if (best && Math.hypot(best.x - e.x, best.y - e.y) < atkRange(e) * 1.35 && !(objective && objective.prio)) {
+    const engage = Math.max(atkRange(e) * 1.35, role === 'Tank' || role === 'Assassin' ? 5 * T : 0);
+    if (best && Math.hypot(best.x - e.x, best.y - e.y) < engage && !(objective && objective.prio)) {
       state = 'fight';
       const dx = e.x - best.x, dy = e.y - best.y, d = Math.hypot(dx, dy) || 1;
       let want = pref; if (G.mode === 'hunt' && e.bounty >= 5) want *= 1.2; if (best.hp < best.maxHp * 0.3) want *= 0.7;
@@ -6657,7 +6663,7 @@ function botDecide(e, ai) {
       // crossfire: when a teammate is already on this target, swing around it instead of queueing up behind them
       let ox = dx / d, oy = dy / d;
       if (sk > 0.55 && best.type === 'b') { let mates = 0; for (const o of allies) if (Math.hypot(o.x - best.x, o.y - best.y) < atkRange(o) * 1.1) mates++;
-        if (mates) { const sw = (e.id % 2 ? 1 : -1) * Math.min(0.9, 0.45 + mates * 0.25), cs = Math.cos(sw), sn = Math.sin(sw), nx = ox * cs - oy * sn; oy = ox * sn + oy * cs; ox = nx; } }
+        if (mates) { const sw = (ai.par || 1) * Math.min(0.9, 0.45 + mates * 0.25), cs = Math.cos(sw), sn = Math.sin(sw), nx = ox * cs - oy * sn; oy = ox * sn + oy * cs; ox = nx; } }
       goal = { x: best.x + ox * want, y: best.y + oy * want };
       if (objective && objective.hold) goal = { x: lerp(goal.x, objective.x, 0.5), y: lerp(goal.y, objective.y, 0.5) };
     } else if (objective) { goal = objective; state = objective.prio ? 'obj' : 'roam'; }
@@ -6668,7 +6674,11 @@ function botDecide(e, ai) {
       let ax = 0, ay = 0; for (const o of allies) { ax += o.x; ay += o.y; } ax /= allies.length; ay /= allies.length;
       if (Math.hypot(ax - e.x, ay - e.y) > 7 * T && goal) goal = { x: lerp(goal.x, ax, 0.4), y: lerp(goal.y, ay, 0.4) };
     }
-    if (!goal) { if (!ai.wander || Math.random() < 0.05) ai.wander = { x: rnd(2, G.map.W - 2) * T, y: rnd(2, G.map.H - 2) * T }; goal = ai.wander; }
+    if (!goal) {
+      let lm = null; for (const [id, m] of ai.mem) if (G.t - m.t < 8 && (!lm || m.t > lm.t) && Math.hypot(m.x - e.x, m.y - e.y) > T) lm = m;
+      if (lm) { goal = { x: lm.x, y: lm.y }; state = 'hunt'; }
+      else { if (!ai.wander || Math.random() < 0.05 || Math.hypot(ai.wander.x - e.x, ai.wander.y - e.y) < T) { const rx = rnd(2, G.map.W - 2) * T, ry = rnd(2, G.map.H - 2) * T, k = G.mode === 'duel' ? 0.25 : 0.55; ai.wander = { x: lerp(center.x, rx, k), y: lerp(center.y, ry, k) }; } goal = ai.wander; }
+    }
   }
   // ambush: with nobody in sight, sharp bots slip into a nearby bush and wait for someone to wander past
   if (state === 'roam' && !best && sk > 0.6 && AMBUSH[G.mode] && !e.minion) {
@@ -6778,8 +6788,8 @@ function spawnPts(mode) {
   if (mode === 'raid') return { 0: xs.map(x => ({ x: x * T + T / 2, y: (H - 4) * T + T / 2 })), 1: [] };
   return { 0: xs.map(x => ({ x: x * T + T / 2, y: (H - 2) * T + T / 2 })), 1: xs.map(x => ({ x: x * T + T / 2, y: 1 * T + T / 2 })) };
 }
-function botLevelFor(glory) { return clamp(Math.round(1 + glory / 60), 1, 11); }
-function botSkill(glory, diff) { return clamp(0.35 + glory / 900 + (diff || 0) * 0.15, 0.3, 1); }
+function botLevelFor(glory) { return clamp(Math.round(1 + (+glory || 0) / 60), 1, 11); }
+function botSkill(glory, diff) { return clamp(0.35 + (+glory || 0) / 900 + (+diff || 0) * 0.15, 0.3, 1); }
 
 function startMatch(cfg) {
   // cfg: {mode, mapIdx, def, lvl, skin, lo, name, glory, net:{...} }
@@ -8314,8 +8324,20 @@ function shakeK() { const o = SAVE.d && SAVE.d.gfx; return o && o.shake != null 
 const FPSC = { t: 0, n: 0 };
 // lightweight profiler (enable with NC.PROF.on = true): splits each frame into sim / scene build / GPU submit / HUD
 const PROF = { on: false, n: 0, upd: 0, scene: 0, gpu: 0, hud: 0, max: 0, slow: 0 };
-function frame(now) {
-  requestAnimationFrame(frame);
+// a hidden tab gets no animation frames; in an online match a background ticker keeps the simulation (and, on the
+// host, every bot) running so the match does not freeze for everyone else. Only one animation frame is ever queued.
+let rafQ = false;
+const BGT = { w: null, iv: 0, on: false,
+  start() { if (this.on) return; this.on = true;
+    try { if (!this.w) { const u = URL.createObjectURL(new Blob(['let i=0;onmessage=e=>{clearInterval(i);if(e.data)i=setInterval(()=>postMessage(0),50)}'], { type: 'text/javascript' })); this.w = new Worker(u); this.w.onmessage = () => BGT.tick(); } this.w.postMessage(1); }
+    catch (e) { this.w = null; this.iv = setInterval(() => BGT.tick(), 50); } },
+  stop() { if (!this.on) return; this.on = false; if (this.w) this.w.postMessage(0); clearInterval(this.iv); this.iv = 0; },
+  tick() { if (!document.hidden || !G.on || !G.net) return this.stop(); const now = performance.now(); let left = Math.min(1, (now - lastT) / 1000); while (left > 0.001) { const st = Math.min(0.05, left); frame(lastT + st * 1000, true); left -= st; } },
+};
+document.addEventListener('visibilitychange', () => { if (document.hidden && G.on && G.net) BGT.start(); else BGT.stop(); });
+function frame(now, bg) {
+  if (!bg) rafQ = false;
+  if (!rafQ) { rafQ = true; requestAnimationFrame(frame); }
   let dt = Math.min(0.05, (now - lastT) / 1000 || 0.016); lastT = now;
   if (document.body.classList.contains('showfps')) { FPSC.t += (now - (FPSC.l || now)) / 1000; FPSC.l = now; FPSC.n++; if (FPSC.t > 0.5) { const el = document.getElementById('fps'); if (el) el.textContent = Math.round(FPSC.n / FPSC.t) + ' FPS' + (R3.ok ? ` · ${['low', 'med', 'high'][R3.q]} ${Math.round(R3.r.getPixelRatio() * 100)}%` : ''); FPSC.t = 0; FPSC.n = 0; } }
   if (G.on && G.hitstop > 0) { G.hitstop -= dt; dt *= 0.08; } else if (G.on && G.slowT > 0) { G.slowT -= dt; dt *= 0.3; }
@@ -8334,6 +8356,7 @@ function frame(now) {
       if (G.net) NET.tick(dt);
     }
     updParts(dt);
+    if (bg) return;
     if (PROF.on) PROF.t1 = performance.now();
     renderGame(CX, dt);
     if (PROF.on) { const t2 = performance.now(), f = t2 - pf0; PROF.n++; PROF.upd += PROF.t1 - pf0; if (f > PROF.max) { PROF.max = f; PROF.worst = [PROF.t1 - pf0, (PROF.tg || t2) - PROF.t1, t2 - (PROF.tg || t2), G.t].map(v => +v.toFixed(1)); } if (f > 16.7) PROF.slow++; if (PROF.tg) PROF.hud += t2 - PROF.tg; PROF.tg = 0; }
@@ -10222,10 +10245,10 @@ const NET = {
       while (mine.length + cnt[t] < 3) {
         let s = 0; for (const c of [0, 2, 1]) if (!usedSlots.includes(c)) { s = c; break; } usedSlots.push(s);
         const pool = raid ? BRAWLERS.filter(b => ['Support', 'Tank', 'Sniper', 'Striker'].includes(b.role)) : BRAWLERS; const d = pool[(Math.random() * pool.length) | 0];
-        const lvl = raid ? clamp((G.cfg.lvl || 5) + 1, 1, 11) : clamp(botLevelFor(SAVE.d.glory) + 1, 1, 11);
+        const lvl = raid ? clamp((G.cfg.lvl || 5) + 1, 1, 11) : clamp(botLevelFor(SAVE.glory()) + 1, 1, 11);
         const pt = this.sp[t][s % 3]; const used = new Set(G.ents.map(e => e.name)); let nm = ''; for (let k = 0; k < 12 && (!nm || used.has(nm)); k++) nm = BOT_NAMES[(Math.random() * BOT_NAMES.length) | 0] + ' [BOT]';
         const b = mkBrawler(d, { id: 'b:' + this.hn + ':' + (G.uid++), team: t, lvl, x: pt.x, y: pt.y, name: nm, lo: { tech: d.tech[0], trait: d.tr[0], mods: ['plating'], od: 1 } });
-        b.bot = mkAI(b, raid ? 0.8 : botSkill(SAVE.d.glory, 0.5)); b.slotN = s; b.hostBot = true; b.st.spawnProt = 2;
+        b.bot = mkAI(b, raid ? 0.8 : botSkill(SAVE.glory(), 0.5)); b.slotN = s; b.hostBot = true; b.st.spawnProt = 2;
         G.ents.push(b); this.bots.push(b); mine.push(b);
       }
     }
@@ -10265,17 +10288,27 @@ const NET = {
       const b = G.boss;
       P.H = {
         ep: this.epoch, hn: this.hn, so: this.solo ? 1 : 0, m: G.mode, tl: Math.round(G.time * 10) / 10, sc: G.score, pr: G.prog.map(v => Math.round(v * 10) / 10), ph: G.over ? 'end' : 'play', w: G.over ? this.endWin : null,
-        ho: G.hold ? [G.hold.team, Math.round(G.hold.t * 10) / 10] : null, zs: G.zoneState, tm: this.tm, sl: this.slot,
+        ho: G.hold ? [G.hold.team, Math.round(G.hold.t * 10) / 10] : null, zs: G.zoneState, tm: Object.keys(this.tm).map(k => [k, this.tm[k], this.slot[k] == null ? -1 : this.slot[k]]),
         bt: this.hostedBots().map(b => [b.id, b.def.idx, Math.round(b.x), Math.round(b.y), Math.round(b.aim * 100), Math.ceil(b.hp), b.maxHp, b.alive ? 1 : 0, b.team, b.lvl, b.skin, b.cores, b.bounty, b.name, b.lastKiller || '', Math.round(b.vx), Math.round(b.vy), Math.round(b.z || 0), b.minion ? 1 : 0]),
         bs: this.botShots.map(x => [x.id].concat(x.r)),
         co: G.mode === 'rush' ? G.picks.filter(p => p.k === 'core').slice(0, 30).map(p => [p.id, Math.round(p.x), Math.round(p.y)]) : null,
-        pc: G.mode === 'rush' ? Object.fromEntries(G.ents.filter(e => e.remote).map(e => [e.peer, e.cores])) : null,
+        pc: G.mode === 'rush' ? G.ents.filter(e => e.remote).map(e => [e.peer, e.cores]).concat([[this.myPeer, me.cores]]) : null,
         bo: this.raid() && b ? [Math.round(b.x), Math.round(b.y), Math.ceil(b.hp), b.maxHp, b.phase, Math.round(b.aim * 100), b.tier, b.alive ? 1 : 0, Math.round(b.vx), Math.round(b.vy)] : null,
         ba: this.raid() ? this.bossEvs.map(x => x.r) : null,
       };
-      if (G.mode === 'rush') P.H.pc[this.myPeer] = me.cores;
     }
-    this.arena.presence(P).catch(() => { });
+    this.arena.presence(P).then(() => { this.pubFail = 0; }, err => { this.pubFail = (this.pubFail || 0) + 1; if (this.pubFail === 1 || this.pubFail % 100 === 0) console.warn('arena presence rejected', err && err.code, err && err.message); if (err && err.code === 'invalid_argument' && P.H) { P.H.bs = []; P.H.co = null; P.sh = []; this.arena.presence(P).catch(() => { }); } });
+  },
+  // the host sends its peer-keyed tables as [peer, value] pairs; rebuild them as lookups (cached per presence object)
+  unpackH(raw) {
+    if (!raw || typeof raw !== 'object') return raw; if (raw === this._hRaw) return this._hView; this._hRaw = raw;
+    const H = Object.assign({}, raw), tm = Object.create(null), sl = Object.create(null), pc = Object.create(null), ok = k => typeof k === 'string' && k !== '__proto__';
+    if (Array.isArray(raw.tm)) { for (const r of raw.tm) if (Array.isArray(r) && ok(r[0])) { tm[r[0]] = r[1] === 1 ? 1 : 0; if (r[2] != null && r[2] >= 0) sl[r[0]] = r[2] | 0; } }
+    else if (raw.tm && typeof raw.tm === 'object') { for (const k of Object.keys(raw.tm)) if (ok(k)) tm[k] = raw.tm[k]; if (raw.sl && typeof raw.sl === 'object') for (const k of Object.keys(raw.sl)) if (ok(k)) sl[k] = raw.sl[k]; }
+    if (Array.isArray(raw.pc)) { for (const r of raw.pc) if (Array.isArray(r) && ok(r[0])) pc[r[0]] = r[1] | 0; }
+    else if (raw.pc && typeof raw.pc === 'object') for (const k of Object.keys(raw.pc)) if (ok(k)) pc[k] = raw.pc[k];
+    H.tm = tm; H.sl = sl; H.pc = raw.pc ? pc : null;
+    return (this._hView = H);
   },
   // ---------- incoming ----------
   tick(dt) {
@@ -10284,10 +10317,10 @@ const NET = {
     this.pubT -= dt; if (this.pubT <= 0) { this.pubT = 1 / 20; this.publish(); }
     if (!G.host) { if (performance.now() - this.joinedAt > 1600) this.decideHost(); } else if (Math.random() < dt * 2) { this.assignTeams(); this.fillBots(); }
     const ps = this.peers(); const meP = this.meP(); const seen = new Set();
-    for (const p of ps) if (!(meP && p.peer === meP.peer)) { const t = fin(p.presence.t, -1); if (t >= 0) p._new = this.noteClock(p.peer, t); }
+    for (const p of ps) if (!(meP && p.peer === meP.peer)) { const t = fin(p.presence.t, -1); if (t >= 0) this.noteClock(p.peer, t); }
     const hp = this.hostPeer();
     if (hp && (!meP || hp.peer !== meP.peer) && hp.presence.H) {
-      const H = hp.presence.H; this.hostCache = H; this.hostId = hp.peer;
+      const H = this.unpackH(hp.presence.H); this.hostCache = H; this.hostId = hp.peer;
       if (G.host) this.stepDown(); // another, newer host is established
       this.applyHost(H, dt, hp);
     } else if (G.host) this.hostId = meP ? meP.peer : '';

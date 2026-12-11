@@ -15,8 +15,8 @@ function spawnPts(mode) {
   if (mode === 'raid') return { 0: xs.map(x => ({ x: x * T + T / 2, y: (H - 4) * T + T / 2 })), 1: [] };
   return { 0: xs.map(x => ({ x: x * T + T / 2, y: (H - 2) * T + T / 2 })), 1: xs.map(x => ({ x: x * T + T / 2, y: 1 * T + T / 2 })) };
 }
-function botLevelFor(glory) { return clamp(Math.round(1 + glory / 60), 1, 11); }
-function botSkill(glory, diff) { return clamp(0.35 + glory / 900 + (diff || 0) * 0.15, 0.3, 1); }
+function botLevelFor(glory) { return clamp(Math.round(1 + (+glory || 0) / 60), 1, 11); }
+function botSkill(glory, diff) { return clamp(0.35 + (+glory || 0) / 900 + (+diff || 0) * 0.15, 0.3, 1); }
 
 function startMatch(cfg) {
   // cfg: {mode, mapIdx, def, lvl, skin, lo, name, glory, net:{...} }

@@ -1,6 +1,7 @@
 // ===================== BOT AI =====================
 function mkAI(e, sk) {
-  return { sk, th: Math.random() * 0.3, mx: 0, my: 0, path: [], pathT: 0, goal: null, tgt: null, strafe: Math.random() < 0.5 ? 1 : -1, strafeT: 0, fireT: 0, mem: new Map(), state: 'roam', dodge: { x: 0, y: 0 }, aimErr: 0, wander: null };
+  sk = Number.isFinite(+sk) ? clamp(+sk, 0.05, 1) : 0.5;
+  return { sk, par: botPar(e), th: Math.random() * 0.3, mx: 0, my: 0, path: [], pathT: 0, goal: null, tgt: null, strafe: Math.random() < 0.5 ? 1 : -1, strafeT: 0, fireT: 0, mem: new Map(), state: 'roam', dodge: { x: 0, y: 0 }, aimErr: 0, wander: null };
 }
 // A* on tile grid (8-dir)
 function astar(sx, sy, gx, gy) {
@@ -33,6 +34,8 @@ function astar(sx, sy, gx, gy) {
   return path.reverse();
 }
 function botTeamSpawn(e) { return e.spawn; }
+// a stable left/right preference per bot (ids are numbers offline and strings like 'b:3:17' online)
+function botPar(e) { const s = String(e.id); let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return h & 1 ? 1 : -1; }
 const AMBUSH = { hunt: 1, skirmish: 1, duel: 1, orbit: 1 };
 function nearestFog(e, awayX, awayY) {
   const m = G.map; let best = null, bs = -1e9;
@@ -52,7 +55,7 @@ function botUpdate(e, dt) {
   // stuck check: if we wanted to move but barely did, repath and sidestep for a moment
   ai.stT = (ai.stT || 0) - dt;
   if (ai.stT <= 0) { ai.stT = 0.6; const mv = Math.hypot(e.x - (ai.lx ?? e.x), e.y - (ai.ly ?? e.y)); if (mv < 10 && Math.abs(ai.mx) + Math.abs(ai.my) > 0.5 && !e.st.stun) { ai.pathT = 0; ai.path = []; ai.unst = 0.45; ai.ua = Math.random() * TAU; } ai.lx = e.x; ai.ly = e.y; }
-  if (ai.th <= 0) { ai.th = lerp(0.38, 0.1, ai.sk) * rnd(0.8, 1.2); botDecide(e, ai); }
+  if (!(ai.th > 0)) { ai.th = lerp(0.38, 0.1, ai.sk) * rnd(0.8, 1.2); botDecide(e, ai); }
   // movement toward path / goal
   let mx = 0, my = 0;
   if (ai.path.length) {
@@ -121,10 +124,12 @@ function botUpdate(e, dt) {
       const mem = ai.mem.get(t.id); if (mem && G.t - mem.t < 2.2) { const a = Math.atan2(mem.y - e.y, mem.x - e.x) + rnd(-0.12, 0.12), dd = Math.hypot(mem.x - e.x, mem.y - e.y);
         if (dd < atkRange(e) && (lobby || los(e.x, e.y, mem.x, mem.y))) { e.aim = a; doAttack(e, a, dd); ai.fireT = rnd(0.6, 1.1); } }
     }
-  } else if (e.bot && G.mode === 'orbit' && ai.crate && ai.crate.alive) {
-    const c = ai.crate, d = Math.hypot(c.x - e.x, c.y - e.y), a = Math.atan2(c.y - e.y, c.x - e.x); e.aim = a;
-    if (d < atkRange(e) * 0.9 && ai.fireT <= 0 && canAttack(e) && (e.def.atk.k === 'lob' || los(e.x, e.y, c.x, c.y))) { doAttack(e, a, d); ai.fireT = 0.3; }
-  } else if (Math.abs(mx) + Math.abs(my) > 0.1) e.aim = Math.atan2(my, mx);
+  }
+  // orbit: break a supply crate whenever there is no fight on, even while a far-off or hidden foe is being tracked
+  if (G.mode === 'orbit' && ai.crate && ai.crate.alive && ai.state !== 'fight' && ai.state !== 'retreat') {
+    const c = ai.crate, d = Math.hypot(c.x - e.x, c.y - e.y), a = Math.atan2(c.y - e.y, c.x - e.x);
+    if (d < atkRange(e) * 0.95) { e.aim = a; if (ai.fireT <= 0 && canAttack(e) && (e.def.atk.k === 'lob' || los(e.x, e.y, c.x, c.y))) { doAttack(e, a, d); ai.fireT = 0.3; } }
+  } else if (!(t && t.alive && t.team !== e.team) && Math.abs(mx) + Math.abs(my) > 0.1) e.aim = Math.atan2(my, mx);
   botTech(e, ai, t);
 }
 function botAim(e, ai, t) {
@@ -196,7 +201,8 @@ function botDecide(e, ai) {
     if (!(objective && objective.prio) && sk > 0.4) { let ob = null, od = 5 * T * (0.6 + sk * 0.6);
       for (const p of G.picks) if (p.k === 'orb' && (p.pw !== 'heal' || hpF < 0.75)) { const d = Math.hypot(p.x - e.x, p.y - e.y); if (d < od) { od = d; ob = p; } }
       if (ob && (!best || Math.hypot(best.x - e.x, best.y - e.y) > atkRange(e) * 0.8 || od < 1.5 * T)) objective = { x: ob.x, y: ob.y, prio: 1 }; }
-    if (best && Math.hypot(best.x - e.x, best.y - e.y) < atkRange(e) * 1.35 && !(objective && objective.prio)) {
+    const engage = Math.max(atkRange(e) * 1.35, role === 'Tank' || role === 'Assassin' ? 5 * T : 0);
+    if (best && Math.hypot(best.x - e.x, best.y - e.y) < engage && !(objective && objective.prio)) {
       state = 'fight';
       const dx = e.x - best.x, dy = e.y - best.y, d = Math.hypot(dx, dy) || 1;
       let want = pref; if (G.mode === 'hunt' && e.bounty >= 5) want *= 1.2; if (best.hp < best.maxHp * 0.3) want *= 0.7;
@@ -208,7 +214,7 @@ function botDecide(e, ai) {
       // crossfire: when a teammate is already on this target, swing around it instead of queueing up behind them
       let ox = dx / d, oy = dy / d;
       if (sk > 0.55 && best.type === 'b') { let mates = 0; for (const o of allies) if (Math.hypot(o.x - best.x, o.y - best.y) < atkRange(o) * 1.1) mates++;
-        if (mates) { const sw = (e.id % 2 ? 1 : -1) * Math.min(0.9, 0.45 + mates * 0.25), cs = Math.cos(sw), sn = Math.sin(sw), nx = ox * cs - oy * sn; oy = ox * sn + oy * cs; ox = nx; } }
+        if (mates) { const sw = (ai.par || 1) * Math.min(0.9, 0.45 + mates * 0.25), cs = Math.cos(sw), sn = Math.sin(sw), nx = ox * cs - oy * sn; oy = ox * sn + oy * cs; ox = nx; } }
       goal = { x: best.x + ox * want, y: best.y + oy * want };
       if (objective && objective.hold) goal = { x: lerp(goal.x, objective.x, 0.5), y: lerp(goal.y, objective.y, 0.5) };
     } else if (objective) { goal = objective; state = objective.prio ? 'obj' : 'roam'; }
@@ -219,7 +225,11 @@ function botDecide(e, ai) {
       let ax = 0, ay = 0; for (const o of allies) { ax += o.x; ay += o.y; } ax /= allies.length; ay /= allies.length;
       if (Math.hypot(ax - e.x, ay - e.y) > 7 * T && goal) goal = { x: lerp(goal.x, ax, 0.4), y: lerp(goal.y, ay, 0.4) };
     }
-    if (!goal) { if (!ai.wander || Math.random() < 0.05) ai.wander = { x: rnd(2, G.map.W - 2) * T, y: rnd(2, G.map.H - 2) * T }; goal = ai.wander; }
+    if (!goal) {
+      let lm = null; for (const [id, m] of ai.mem) if (G.t - m.t < 8 && (!lm || m.t > lm.t) && Math.hypot(m.x - e.x, m.y - e.y) > T) lm = m;
+      if (lm) { goal = { x: lm.x, y: lm.y }; state = 'hunt'; }
+      else { if (!ai.wander || Math.random() < 0.05 || Math.hypot(ai.wander.x - e.x, ai.wander.y - e.y) < T) { const rx = rnd(2, G.map.W - 2) * T, ry = rnd(2, G.map.H - 2) * T, k = G.mode === 'duel' ? 0.25 : 0.55; ai.wander = { x: lerp(center.x, rx, k), y: lerp(center.y, ry, k) }; } goal = ai.wander; }
+    }
   }
   // ambush: with nobody in sight, sharp bots slip into a nearby bush and wait for someone to wander past
   if (state === 'roam' && !best && sk > 0.6 && AMBUSH[G.mode] && !e.minion) {

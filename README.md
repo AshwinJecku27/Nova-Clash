@@ -119,6 +119,8 @@ A neon sci-fi arena brawler, 3v3 and battle royale, playable in the browser. It'
 - **Steadier online play:** a player who drops and reconnects now hands the match back to the stable host instead of forcing a host switch (tested under 180 ms jitter and 25% packet loss, with reconnects and real host hand-offs).
 - **Fairer progression:** Nova Pods now guarantee a new pilot within 10 pods (each miss raises the odds), two losses in a row arm a comeback shield that stops the next loss from costing Glory and pays +40 Flux, and the Core cache now pays the 300 Cores it promises.
 - **Balance pass:** 13 pilots tuned toward their role's average: Spectra, Echo, Nova, Marlin, Moth, Nimbus, Drift, Rook, Vega, Atlas and Krag up; Pulsar and Quasar down.
+- **Online bot fixes:** bots now appear for every player and fight properly in online matches (host updates could be silently rejected by the room, and online bots had a broken skill value that left them brain-dead); a backgrounded host tab no longer freezes the match.
+- **Bot AI polish:** Last Orbit bots break nearby crates instead of idling, bots with nothing to do head toward the last-seen foe, and short-range pilots close in from further out.
 - **Settings:** graphics quality (Auto, Low, Medium or High), screen shake, damage numbers, weather and an FPS counter.
 - **Presentation:** VS intros, KO-streak popups, hit-stop and slow-mo finishers, Super cast banners with camera punch, spawn beams, KO ghosts, level-up celebrations, a synthwave music sequencer and WebAudio SFX. Plays on desktop and touch.
 

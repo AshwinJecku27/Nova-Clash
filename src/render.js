@@ -933,8 +933,20 @@ function shakeK() { const o = SAVE.d && SAVE.d.gfx; return o && o.shake != null 
 const FPSC = { t: 0, n: 0 };
 // lightweight profiler (enable with NC.PROF.on = true): splits each frame into sim / scene build / GPU submit / HUD
 const PROF = { on: false, n: 0, upd: 0, scene: 0, gpu: 0, hud: 0, max: 0, slow: 0 };
-function frame(now) {
-  requestAnimationFrame(frame);
+// a hidden tab gets no animation frames; in an online match a background ticker keeps the simulation (and, on the
+// host, every bot) running so the match does not freeze for everyone else. Only one animation frame is ever queued.
+let rafQ = false;
+const BGT = { w: null, iv: 0, on: false,
+  start() { if (this.on) return; this.on = true;
+    try { if (!this.w) { const u = URL.createObjectURL(new Blob(['let i=0;onmessage=e=>{clearInterval(i);if(e.data)i=setInterval(()=>postMessage(0),50)}'], { type: 'text/javascript' })); this.w = new Worker(u); this.w.onmessage = () => BGT.tick(); } this.w.postMessage(1); }
+    catch (e) { this.w = null; this.iv = setInterval(() => BGT.tick(), 50); } },
+  stop() { if (!this.on) return; this.on = false; if (this.w) this.w.postMessage(0); clearInterval(this.iv); this.iv = 0; },
+  tick() { if (!document.hidden || !G.on || !G.net) return this.stop(); const now = performance.now(); let left = Math.min(1, (now - lastT) / 1000); while (left > 0.001) { const st = Math.min(0.05, left); frame(lastT + st * 1000, true); left -= st; } },
+};
+document.addEventListener('visibilitychange', () => { if (document.hidden && G.on && G.net) BGT.start(); else BGT.stop(); });
+function frame(now, bg) {
+  if (!bg) rafQ = false;
+  if (!rafQ) { rafQ = true; requestAnimationFrame(frame); }
   let dt = Math.min(0.05, (now - lastT) / 1000 || 0.016); lastT = now;
   if (document.body.classList.contains('showfps')) { FPSC.t += (now - (FPSC.l || now)) / 1000; FPSC.l = now; FPSC.n++; if (FPSC.t > 0.5) { const el = document.getElementById('fps'); if (el) el.textContent = Math.round(FPSC.n / FPSC.t) + ' FPS' + (R3.ok ? ` · ${['low', 'med', 'high'][R3.q]} ${Math.round(R3.r.getPixelRatio() * 100)}%` : ''); FPSC.t = 0; FPSC.n = 0; } }
   if (G.on && G.hitstop > 0) { G.hitstop -= dt; dt *= 0.08; } else if (G.on && G.slowT > 0) { G.slowT -= dt; dt *= 0.3; }
@@ -953,6 +965,7 @@ function frame(now) {
       if (G.net) NET.tick(dt);
     }
     updParts(dt);
+    if (bg) return;
     if (PROF.on) PROF.t1 = performance.now();
     renderGame(CX, dt);
     if (PROF.on) { const t2 = performance.now(), f = t2 - pf0; PROF.n++; PROF.upd += PROF.t1 - pf0; if (f > PROF.max) { PROF.max = f; PROF.worst = [PROF.t1 - pf0, (PROF.tg || t2) - PROF.t1, t2 - (PROF.tg || t2), G.t].map(v => +v.toFixed(1)); } if (f > 16.7) PROF.slow++; if (PROF.tg) PROF.hud += t2 - PROF.tg; PROF.tg = 0; }

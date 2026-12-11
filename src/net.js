@@ -216,10 +216,10 @@ const NET = {
       while (mine.length + cnt[t] < 3) {
         let s = 0; for (const c of [0, 2, 1]) if (!usedSlots.includes(c)) { s = c; break; } usedSlots.push(s);
         const pool = raid ? BRAWLERS.filter(b => ['Support', 'Tank', 'Sniper', 'Striker'].includes(b.role)) : BRAWLERS; const d = pool[(Math.random() * pool.length) | 0];
-        const lvl = raid ? clamp((G.cfg.lvl || 5) + 1, 1, 11) : clamp(botLevelFor(SAVE.d.glory) + 1, 1, 11);
+        const lvl = raid ? clamp((G.cfg.lvl || 5) + 1, 1, 11) : clamp(botLevelFor(SAVE.glory()) + 1, 1, 11);
         const pt = this.sp[t][s % 3]; const used = new Set(G.ents.map(e => e.name)); let nm = ''; for (let k = 0; k < 12 && (!nm || used.has(nm)); k++) nm = BOT_NAMES[(Math.random() * BOT_NAMES.length) | 0] + ' [BOT]';
         const b = mkBrawler(d, { id: 'b:' + this.hn + ':' + (G.uid++), team: t, lvl, x: pt.x, y: pt.y, name: nm, lo: { tech: d.tech[0], trait: d.tr[0], mods: ['plating'], od: 1 } });
-        b.bot = mkAI(b, raid ? 0.8 : botSkill(SAVE.d.glory, 0.5)); b.slotN = s; b.hostBot = true; b.st.spawnProt = 2;
+        b.bot = mkAI(b, raid ? 0.8 : botSkill(SAVE.glory(), 0.5)); b.slotN = s; b.hostBot = true; b.st.spawnProt = 2;
         G.ents.push(b); this.bots.push(b); mine.push(b);
       }
     }
@@ -259,17 +259,27 @@ const NET = {
       const b = G.boss;
       P.H = {
         ep: this.epoch, hn: this.hn, so: this.solo ? 1 : 0, m: G.mode, tl: Math.round(G.time * 10) / 10, sc: G.score, pr: G.prog.map(v => Math.round(v * 10) / 10), ph: G.over ? 'end' : 'play', w: G.over ? this.endWin : null,
-        ho: G.hold ? [G.hold.team, Math.round(G.hold.t * 10) / 10] : null, zs: G.zoneState, tm: this.tm, sl: this.slot,
+        ho: G.hold ? [G.hold.team, Math.round(G.hold.t * 10) / 10] : null, zs: G.zoneState, tm: Object.keys(this.tm).map(k => [k, this.tm[k], this.slot[k] == null ? -1 : this.slot[k]]),
         bt: this.hostedBots().map(b => [b.id, b.def.idx, Math.round(b.x), Math.round(b.y), Math.round(b.aim * 100), Math.ceil(b.hp), b.maxHp, b.alive ? 1 : 0, b.team, b.lvl, b.skin, b.cores, b.bounty, b.name, b.lastKiller || '', Math.round(b.vx), Math.round(b.vy), Math.round(b.z || 0), b.minion ? 1 : 0]),
         bs: this.botShots.map(x => [x.id].concat(x.r)),
         co: G.mode === 'rush' ? G.picks.filter(p => p.k === 'core').slice(0, 30).map(p => [p.id, Math.round(p.x), Math.round(p.y)]) : null,
-        pc: G.mode === 'rush' ? Object.fromEntries(G.ents.filter(e => e.remote).map(e => [e.peer, e.cores])) : null,
+        pc: G.mode === 'rush' ? G.ents.filter(e => e.remote).map(e => [e.peer, e.cores]).concat([[this.myPeer, me.cores]]) : null,
         bo: this.raid() && b ? [Math.round(b.x), Math.round(b.y), Math.ceil(b.hp), b.maxHp, b.phase, Math.round(b.aim * 100), b.tier, b.alive ? 1 : 0, Math.round(b.vx), Math.round(b.vy)] : null,
         ba: this.raid() ? this.bossEvs.map(x => x.r) : null,
       };
-      if (G.mode === 'rush') P.H.pc[this.myPeer] = me.cores;
     }
-    this.arena.presence(P).catch(() => { });
+    this.arena.presence(P).then(() => { this.pubFail = 0; }, err => { this.pubFail = (this.pubFail || 0) + 1; if (this.pubFail === 1 || this.pubFail % 100 === 0) console.warn('arena presence rejected', err && err.code, err && err.message); if (err && err.code === 'invalid_argument' && P.H) { P.H.bs = []; P.H.co = null; P.sh = []; this.arena.presence(P).catch(() => { }); } });
+  },
+  // the host sends its peer-keyed tables as [peer, value] pairs; rebuild them as lookups (cached per presence object)
+  unpackH(raw) {
+    if (!raw || typeof raw !== 'object') return raw; if (raw === this._hRaw) return this._hView; this._hRaw = raw;
+    const H = Object.assign({}, raw), tm = Object.create(null), sl = Object.create(null), pc = Object.create(null), ok = k => typeof k === 'string' && k !== '__proto__';
+    if (Array.isArray(raw.tm)) { for (const r of raw.tm) if (Array.isArray(r) && ok(r[0])) { tm[r[0]] = r[1] === 1 ? 1 : 0; if (r[2] != null && r[2] >= 0) sl[r[0]] = r[2] | 0; } }
+    else if (raw.tm && typeof raw.tm === 'object') { for (const k of Object.keys(raw.tm)) if (ok(k)) tm[k] = raw.tm[k]; if (raw.sl && typeof raw.sl === 'object') for (const k of Object.keys(raw.sl)) if (ok(k)) sl[k] = raw.sl[k]; }
+    if (Array.isArray(raw.pc)) { for (const r of raw.pc) if (Array.isArray(r) && ok(r[0])) pc[r[0]] = r[1] | 0; }
+    else if (raw.pc && typeof raw.pc === 'object') for (const k of Object.keys(raw.pc)) if (ok(k)) pc[k] = raw.pc[k];
+    H.tm = tm; H.sl = sl; H.pc = raw.pc ? pc : null;
+    return (this._hView = H);
   },
   // ---------- incoming ----------
   tick(dt) {
@@ -278,10 +288,10 @@ const NET = {
     this.pubT -= dt; if (this.pubT <= 0) { this.pubT = 1 / 20; this.publish(); }
     if (!G.host) { if (performance.now() - this.joinedAt > 1600) this.decideHost(); } else if (Math.random() < dt * 2) { this.assignTeams(); this.fillBots(); }
     const ps = this.peers(); const meP = this.meP(); const seen = new Set();
-    for (const p of ps) if (!(meP && p.peer === meP.peer)) { const t = fin(p.presence.t, -1); if (t >= 0) p._new = this.noteClock(p.peer, t); }
+    for (const p of ps) if (!(meP && p.peer === meP.peer)) { const t = fin(p.presence.t, -1); if (t >= 0) this.noteClock(p.peer, t); }
     const hp = this.hostPeer();
     if (hp && (!meP || hp.peer !== meP.peer) && hp.presence.H) {
-      const H = hp.presence.H; this.hostCache = H; this.hostId = hp.peer;
+      const H = this.unpackH(hp.presence.H); this.hostCache = H; this.hostId = hp.peer;
       if (G.host) this.stepDown(); // another, newer host is established
       this.applyHost(H, dt, hp);
     } else if (G.host) this.hostId = meP ? meP.peer : '';
