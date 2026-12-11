@@ -153,6 +153,7 @@ A neon sci-fi arena brawler, 3v3 and battle royale, playable in the browser. It'
 - **Warp trick shots** — shots that fly into a Warp Gate come out of its twin.
 - **Comet Ball** — new 3v3 mode against bots: grab the comet, carry it or kick it into the enemy goal; first to 3 goals wins.
 - **Hit registration online:** the shooter's screen decides. When your shot, blast or Super lands on what you see, the hit goes straight to the player (or, for bots and the Titan, the host) who owns that target, and they apply it. Nothing is counted twice or lost to lag. The target's health bar drops on your screen right away, before their reply comes back. Hits are re-sent for a short while, so dropped packets don't lose them. A hit is only refused if the target was nowhere near where you saw it. New shots and hits go out as soon as the send-rate limit allows.
+- **Neon arenas:** every mode has its own neon palette (Neon Foundry, Plasma Core, Cryo Relay, Solar Furnace, Titan Forge, Void Rift, Crimson Arena, Bio Hive, Hyper Pitch, Sim Grid) with PBR materials, environment lighting, glowing circuit floors and armored walls.
 - **Settings:** graphics quality (Auto, Low, Medium or High), screen shake, damage numbers, weather and an FPS counter.
 - **Presentation:** VS intros, KO-streak popups, hit-stop and slow-mo finishers, Super cast banners with camera punch, spawn beams, KO ghosts, level-up celebrations, a synthwave music sequencer and WebAudio SFX. Plays on desktop and touch.
 
