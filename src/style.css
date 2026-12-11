@@ -638,3 +638,4 @@ body.showfps #fps{display:block}
 /* daily missions must never cover the mode/play row: compact on shorter screens, hidden on very short ones */
 @media (max-height:820px) and (min-width:1001px){.quests{top:292px;padding:7px 12px;gap:3px;width:236px}.quests .qhint{display:none}.quests b.qt{font-size:14px}.q{font-size:12px;line-height:1.1;gap:1px 6px}.q .qb{height:7px}.q em{font-size:11px}}
 @media (max-height:600px){.quests{display:none}}
+@media (max-height:380px) and (min-aspect-ratio:4/3){.side{grid-template-columns:repeat(3,46px)}}
