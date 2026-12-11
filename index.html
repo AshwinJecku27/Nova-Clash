@@ -669,6 +669,9 @@ body.showfps #fps{display:block}
 .ffb{display:flex;flex-direction:column;align-items:flex-start;text-align:left;padding:6px 9px;border-radius:10px;border:2px solid #3a2a78;background:#1a0c44;color:#fff;cursor:pointer}.ffb:hover{border-color:#ffd23a}
 .ffb b{font:13px var(--disp)}.ffb small{color:var(--mut);font-weight:700;font-size:11px}
 @media (max-height:520px){.ffb small{display:none}}
+/* daily missions must never cover the mode/play row: compact on shorter screens, hidden on very short ones */
+@media (max-height:820px) and (min-width:1001px){.quests{top:292px;padding:7px 12px;gap:3px;width:236px}.quests .qhint{display:none}.quests b.qt{font-size:14px}.q{font-size:12px;line-height:1.1;gap:1px 6px}.q .qb{height:7px}.q em{font-size:11px}}
+@media (max-height:600px){.quests{display:none}}
 </style></head><body>
 <div id="boot"><div class="bplan"><i></i><b></b></div><div class="blogo">NOVA<span>CLASH</span></div><div class="bbar"><i></i></div><div class="btip">Warming up the arena…</div></div>
 <canvas id="cv"></canvas><div id="ui"></div>
