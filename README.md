@@ -24,8 +24,11 @@ A neon sci-fi arena brawler, 3v3 and battle royale, playable in the browser. It'
   - Trophies: 30 achievements, each with a reward
 - **Accounts:** sign in with a username and password to keep your progress.
   - Saves are encrypted in the browser with a key made from your password (PBKDF2 → AES-GCM). The password itself is never stored or sent.
-  - In the claude.ai version, saves sync to the cloud, so you can sign in from any device, and there's a global leaderboard.
-  - Elsewhere (GitHub Pages, opening the file directly), accounts are kept on that device.
+  - The same account works everywhere: GitHub Pages, phones, any browser and claude.ai. Sign in on a new device and your progress is there.
+  - The encrypted save is stored as retained messages on the same public relays multiplayer uses (every relay that's up gets a copy), plus the artifact's own database inside claude.ai. No server of our own is needed.
+  - Every signed-in device keeps a copy too, and puts it back if a relay loses its data.
+  - Live sync: progress made on one device shows up on your other signed-in devices within seconds. If two devices both made progress apart, the one with more matches played wins.
+  - Global leaderboard from every device. Names are reserved in the cloud, so two players can't share one.
 - **Daily rewards:** a 7-day login streak calendar, a free supply drop every 4 hours, a first-win-of-the-day pod, a win-streak Glory bonus, and a pod meter (every 2 wins earns a pod).
 - **Multiplayer anywhere:** live 3v3 arenas and 3-pilot co-op Titan Raid squads work on GitHub Pages, phones, any browser and inside claude.ai.
   - Players meet through free public MQTT-over-WebSocket relays (EMQX, HiveMQ, Mosquitto). The game talks to several at once and merges what it hears, so one relay going down doesn't stop a match.

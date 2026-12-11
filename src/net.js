@@ -16,7 +16,7 @@ const NET = {
   // ?relay=wss://a,wss://b points at your own brokers.
   async init() {
     const q = new URLSearchParams(location.search), want = q.get('net');
-    const urls = q.get('relay') ? q.get('relay').split(',').filter(u => /^wss?:\/\//.test(u)) : RELAY_BROKERS;
+    const urls = RELAY.urls();
     const hasClaude = !!(window.claude && typeof window.claude.use === 'function');
     let room = null;
     try {
@@ -24,7 +24,7 @@ const NET = {
         room = await RELAY.open(urls, hasClaude ? 3500 : 6000);
         if (room) this.via = 'relay';
       }
-      if (!room && hasClaude && want !== 'relay') { room = await window.claude.use('room'); if (room) { this.via = 'claude'; RELAY.stop(); } }
+      if (!room && hasClaude && want !== 'relay') { room = await window.claude.use('room'); if (room) this.via = 'claude'; }
     } catch (e) { room = null; }
     if (!room) {
       if (want === 'room' || typeof WebSocket === 'undefined') { this.status = 'offline'; UI.netChanged(); return; }

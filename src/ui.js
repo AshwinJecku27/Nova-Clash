@@ -248,7 +248,7 @@ const UI = {
     this.set(`<div class="title"><div class="logo"><span>NOVA</span><span>CLASH</span></div><p class="tag">Neon arena warfare among the stars</p><div class="acct pan pop" id="acct">${this.acctPanel()}</div></div>`, 'title');
     const f = this.el.querySelector('.aform'); if (f) f.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); this.doAcct(this.atab === 'register' ? 'register' : 'login'); } });
   },
-  cloudLine() { const c = ACCT.cloud; return `<p class="cloud ${c}">${c === 'on' ? '<i></i>Cloud saves on: sign in from any device' : c === 'pending' ? '<i></i>Connecting to cloud saves…' : '<i></i>Accounts save on this device here. Cloud saves work in the claude.ai version.'}</p>`; },
+  cloudLine() { const c = ACCT.cloud; return `<p class="cloud ${c}">${c === 'on' ? '<i></i>Cloud saves on: sign in on any device, phone or PC' : c === 'pending' ? '<i></i>Connecting to the account cloud…' : '<i></i>Can\'t reach the account cloud right now. Progress saves here and uploads when you\'re back online.'}</p>`; },
   acctPanel() {
     if (ACCT.user) { const d = BY_ID[SAVE.d.sel] || BRAWLERS[0];
       return `<div class="who"><canvas data-p="${d.id}" data-s="${(SAVE.pilot(d.id) || {}).skin || 0}" width="64" height="64"></canvas><div><small>Welcome back</small><b>${esc(ACCT.user)}</b><span class="glory">◆ ${fmt(SAVE.glory())} Glory</span></div></div>
@@ -262,7 +262,7 @@ const UI = {
   },
   acctChanged() { if (this.scr === 'title' && !this.acctBusy) this.title(); else if (this.scr === 'settings') this.settings(); },
   syncChanged() { const el = document.getElementById('syncst'); if (el) el.textContent = this.syncText(); },
-  syncText() { return !ACCT.user ? '' : ACCT.cloud !== 'on' ? 'Saved on this device' : ACCT.lastSync ? 'Synced ' + new Date(ACCT.lastSync).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Waiting to sync'; },
+  syncText() { return !ACCT.user ? '' : ACCT.clash ? 'Saved on this device (name taken online)' : ACCT.cloud !== 'on' ? 'Saved on this device' : ACCT.lastSync ? 'Synced ' + new Date(ACCT.lastSync).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Waiting to sync'; },
   async doAcct(kind) {
     if (this.acctBusy) return; const u = document.getElementById('au').value, p = document.getElementById('ap').value, rem = document.getElementById('arem').checked, keep = document.getElementById('akeep');
     const err = document.getElementById('aerr'), btn = this.el.querySelector('.aform .btn'); this.acctBusy = true; err.textContent = ''; btn.disabled = true; btn.textContent = kind === 'login' ? 'Unlocking…' : 'Securing…';
