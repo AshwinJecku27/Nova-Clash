@@ -130,6 +130,7 @@ A neon sci-fi arena brawler, 3v3 and battle royale, playable in the browser. It'
 - **Pings:** press G (or click/tap the minimap) to mark a spot for your team: GO HERE, ATTACK near a foe, or GRAB IT at the Orbital Cache. Teammates get a 3D marker, a label, a minimap blip and an edge arrow. Pings reach human teammates online, and bot teammates head to the spot.
 - **Featured arenas:** the Forge ships with six hand-built arenas (Labyrinth, Crystal Garden, Void Rift, Bush Jungle, Twin Forts, Open Skies) to play straight away or remix.
 - **New pilot, TESSER:** a Controller whose Super, Tesseract Gate, tears open two linked portals and steps through with a blast. For 6 seconds any teammate (bots included) can warp between the portals. TESSER is free to try from the Pilots screen until you unlock them. Works online.
+- **Cloud shadows:** soft cloud shadows drift across the turf and grass on medium and high graphics.
 - **Settings:** graphics quality (Auto, Low, Medium or High), screen shake, damage numbers, weather and an FPS counter.
 - **Presentation:** VS intros, KO-streak popups, hit-stop and slow-mo finishers, Super cast banners with camera punch, spawn beams, KO ghosts, level-up celebrations, a synthwave music sequencer and WebAudio SFX. Plays on desktop and touch.
 

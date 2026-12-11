@@ -475,7 +475,7 @@ R3.init = function () {
     // sprites
     const atlas = R3.atlas = mkAtlas(); R3.sa = new SBatch(2600, true, atlas); R3.sn = new SBatch(1600, false, atlas); sc.add(R3.sa.mesh); sc.add(R3.sn.mesh);
     R3.space = buildSpace3(); sc.add(R3.space);
-    R3.beams = []; R3.uTime = { value: 0 };
+    R3.beams = []; R3.uTime = { value: 0 }; R3.uCloud = { value: 0.3 };
     R3._v = new TH3.Vector3(); R3._up = new TH3.Vector3(0, 1, 0); R3._m = new TH3.Matrix4(); R3._q = new TH3.Quaternion(); R3._s = new TH3.Vector3(); R3._p = new TH3.Vector3(); R3._e = new TH3.Euler();
     // ground shapes (sharp SDF discs, rings, arcs and lines)
     R3.ga = new GBatch(700, true); R3.gn = new GBatch(300, false); sc.add(R3.ga.mesh); sc.add(R3.gn.mesh);
@@ -530,7 +530,9 @@ R3.grade = function (dt) {
   U.uAb.value = R3.q > 0 ? 0.0012 : 0; U.uTilt.value = R3.q > 1 ? 1 : 0;
   U.uAsp.value = VW / Math.max(1, VH); { const sv = G.on ? G.surgeV || 0 : 0; U.uSurge.value = sv * (0.6 + 0.4 * Math.max(R3.beatV || 0, 0.5 + 0.5 * Math.sin(G.t * 7.2)) ); }
   for (let i = 0; i < 4; i++) { const w = R3.waves[i], u = U.uW.value[i]; if (!w || w.t >= w.life) { u.w = 0; continue; }
-    w.t += dt; const f = Math.min(1, w.t / w.life); u.set(w.u, w.v, w.r0 + (w.r1 - w.r0) * (1 - (1 - f) * (1 - f)), w.s * (1 - f) * (1 - f)); }
+    w.t += dt; const f = Math.min(1, w.t / w.life); u.set(w.u, w.v, w.r0 + (w.r1 - w.r0) * (1 - (1 - f) * (1 - f)), w.s * (1 - f) * (1 - f)); if (!(Number.isFinite(u.x) && Number.isFinite(u.y) && Number.isFinite(u.z) && Number.isFinite(u.w))) { u.set(0, 0, 0, 0); w.t = w.life; } }
+  // a single NaN in a post-processing uniform turns the whole frame black: never let one through
+  for (const k of ['uSat', 'uCon', 'uVig', 'uAb', 'uDmg', 'uDead', 'uPunch', 'uTilt', 'uImp', 'uSurge']) if (U[k] && !Number.isFinite(U[k].value)) U[k].value = k === 'uSat' ? 1.1 : k === 'uCon' ? 1.06 : 0;
 };
 // a screen-space shockwave from world point (x, y): strength s (~0.3 small blast .. 1 super), radius r1 in screen heights
 R3.waves = [];
@@ -550,7 +552,7 @@ R3.scar = function (x, y, r, kind, col) {
   R3.scarD = true;
 };
 R3.wave = function (x, y, s, r1, life) {
-  if (!R3.ok || !R3.out || R3.q < 1 || !G.on || !(shakeK() > 0)) return; const p = R3.proj(x, 0.5, y); if (!p.ok) return;
+  if (!R3.ok || !R3.out || R3.q < 1 || !G.on || !(shakeK() > 0) || !Number.isFinite(x) || !Number.isFinite(y)) return; const p = R3.proj(x, 0.5, y); if (!p.ok || !Number.isFinite(p.x) || !Number.isFinite(p.y)) return;
   let k = 0; for (let i = 0; i < 4; i++) { const w = R3.waves[i]; if (!w || w.t >= w.life) { k = i; break; } if (w.s * (1 - w.t / w.life) < R3.waves[k].s * (1 - R3.waves[k].t / R3.waves[k].life)) k = i; }
   R3.waves[k] = { u: p.x / VW, v: 1 - p.y / VH, t: 0, life: life || 0.7, s: Math.min(1.2, s), r0: 0.01, r1: r1 || 0.35 };
 };
@@ -668,6 +670,24 @@ function toonGrad() {
   if (TOONG) return TOONG;
   const d = new Uint8Array([105, 105, 105, 255, 175, 175, 175, 255, 228, 228, 228, 255, 255, 255, 255, 255]);
   TOONG = new TH3.DataTexture(d, 4, 1, TH3.RGBAFormat); TOONG.minFilter = TOONG.magFilter = TH3.NearestFilter; TOONG.generateMipmaps = false; TOONG.needsUpdate = true; return TOONG;
+}
+// drifting cloud shadows: two octaves of value noise in world space, scrolled by the wind (floor and grass)
+const CLOUD_FS = `varying vec2 vCW; uniform float uTime; uniform float uCloud;
+float cH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float cN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(cH(i), cH(i + vec2(1.0, 0.0)), f.x), mix(cH(i + vec2(0.0, 1.0)), cH(i + vec2(1.0, 1.0)), f.x), f.y); }
+float cloudK() { vec2 p = vCW * 0.085 + vec2(uTime * 0.04, uTime * 0.022); float n = cN(p) * 0.65 + cN(p * 2.3 + 7.1) * 0.35; return smoothstep(0.42, 0.72, n); }
+`;
+function cloudify(m, key) {
+  const prev = m.onBeforeCompile; m.customProgramCacheKey = () => key;
+  m.onBeforeCompile = (sh, r) => { if (prev) prev(sh, r); sh.uniforms.uTime = R3.uTime; sh.uniforms.uCloud = R3.uCloud;
+    sh.vertexShader = 'varying vec2 vCW;\n' + sh.vertexShader.replace('#include <fog_vertex>', `#include <fog_vertex>
+  { vec4 cw = vec4(position, 1.0);
+#ifdef USE_INSTANCING
+    cw = instanceMatrix * cw;
+#endif
+    vCW = (modelMatrix * cw).xz; }`);
+    sh.fragmentShader = CLOUD_FS + sh.fragmentShader.replace('#include <dithering_fragment>', 'gl_FragColor.rgb *= 1.0 - cloudK() * uCloud;\n#include <dithering_fragment>'); };
+  return m;
 }
 function mToon(c, o) { return new TH3.MeshToonMaterial(Object.assign({ color: new TH3.Color(c), gradientMap: toonGrad() }, o || {})); }
 const SWAY = '\n\t{ float sw = sin(uTime * 1.7 + instanceMatrix[3].x * 0.9 + instanceMatrix[3].z * 1.3) + iW * sin(uTime * 24.0 + instanceMatrix[3].z * 3.0) * 2.4; transformed.x += sw * 0.05 * max(0.0, position.y - 0.1); transformed.z += cos(uTime * 1.3 + instanceMatrix[3].x) * 0.035 * max(0.0, position.y - 0.1); }';
@@ -806,7 +826,7 @@ R3.buildWorld = function () {
   const [fc, ec] = paintFloor(m, th, 48);
   const ftx = new TH3.CanvasTexture(fc); ftx.colorSpace = TH3.SRGBColorSpace; ftx.anisotropy = 8; const etx = new TH3.CanvasTexture(ec); etx.colorSpace = TH3.SRGBColorSpace;
   const floor = new TH3.Mesh(new TH3.PlaneGeometry(m.W, m.H).rotateX(-Math.PI / 2), mToon('#ffffff', { map: ftx, emissiveMap: etx, emissive: new TH3.Color('#ffffff'), emissiveIntensity: 1.2, alphaTest: 0.5 }));
-  floor.position.set(m.W / 2, 0, m.H / 2); floor.receiveShadow = true; R3.floorMat = floor.material; W.add(floor);
+  floor.position.set(m.W / 2, 0, m.H / 2); floor.receiveShadow = true; R3.floorMat = floor.material; cloudify(floor.material, 'floorC'); W.add(floor);
   // battle scars: a low-res transparent layer over the turf that keeps every scorch and rubble pile for the whole match
   { const SP = 16, c = mkCanvas(m.W * SP, m.H * SP); R3.scarC = c; R3.scarG = c.getContext('2d'); R3.scarK = SP / T; R3.scarD = false;
     R3.scarTx = new TH3.CanvasTexture(c); R3.scarTx.colorSpace = TH3.SRGBColorSpace;
@@ -875,7 +895,7 @@ R3.buildWorld = function () {
     mvPosition.xz += bend * hh; mvPosition.y -= dot(bend, bend) * hh * 1.6; }
   mvPosition = modelViewMatrix * mvPosition;
   gl_Position = projectionMatrix * mvPosition;`); };
-      gm.customProgramCacheKey = () => 'grass1';
+      cloudify(gm, 'grass1c');
       const im = new TH3.InstancedMesh(tuftGeo(th), gm, spots.length); im.receiveShadow = true; im.castShadow = false;
       spots.forEach(([x, z, s, r], k) => { R3._q.setFromAxisAngle(R3._up, r); mx.compose(R3._p.set(x, 0, z), R3._q, R3._s.set(s, s * (0.85 + hash3(k, 3, 3) * 0.4), s)); im.setMatrixAt(k, mx); });
       W.add(im); R3.grass = im;
@@ -1427,7 +1447,7 @@ R3.frame = function (g, dt) {
   if (G.kick) { const kd = Math.exp(-dt * 16); G.kick.x *= kd; G.kick.y *= kd; const ks = 0.16 * shakeK(); cam.position.x += G.kick.x * ks * sgn; cam.position.z += G.kick.y * ks * sgn; if (Math.abs(G.kick.x) + Math.abs(G.kick.y) < 0.01) G.kick = null; }
   R3.key.position.set(tx - 7, 16, tz + 6 * sgn); R3.key.target.position.set(tx, 0, tz); R3.rim.position.set(tx + 6, 7, tz - 12 * sgn); R3.rim.target.position.set(tx, 0.5, tz); R3.fill.position.set(tx - 8, 4, tz + 8 * sgn); R3.fill.target.position.set(tx, 0.5, tz);
   R3.space.position.copy(cam.position); if (R3.space.userData.tick) R3.space.userData.tick(G.t);
-  R3.uTime.value = G.t;
+  R3.uTime.value = G.t; R3.uCloud.value = R3.q > 0 ? 0.3 : 0;
   // asteroids drift
   if (R3.floaters) for (const F of R3.floaters) { const mx = R3._m, q = R3._q, sv = R3._s; F.list.forEach((a, i) => { a.r += a.v * dt; q.setFromEuler(R3._e.set(F.spin ? a.r : 0, F.spin ? a.r * 0.7 : a.r, 0)); sv.setScalar(a.s); R3._p.set(a.x, a.y + Math.sin(G.t * 0.3 + i) * a.bob, a.z); mx.compose(R3._p, q, sv); F.meshes[0].setMatrixAt(i, mx); }); F.meshes[0].instanceMatrix.needsUpdate = true; }
   // bushes fade when one of yours is inside

@@ -975,6 +975,7 @@ function surgeTick(dt) {
     G.surge = 1; if (G.ot) return; (G.pops = G.pops || []).push({ txt: 'FINAL SURGE', sub: 'Supers charge 50% faster', c: '#ff8a2a', t: 0, life: 2.6, size: 46 });
     AU.play('go'); AU.play('od'); G.shake = Math.max(G.shake || 0, 7); const me = G.me; if (me) { R3.wave(me.x, me.y, 1, 0.75, 1.1); ring(me.x, me.y, '#ff8a2a', 420, 0.8, 10); }
   }
+  if (!Number.isFinite(G.surgeV)) G.surgeV = 0;
   G.surgeV += ((G.surge && !G.over ? 1 : 0) - G.surgeV) * Math.min(1, dt * 1.6);
 }
 function shakeK() { const o = SAVE.d && SAVE.d.gfx; return o && o.shake != null ? o.shake : 1; }
