@@ -1657,14 +1657,14 @@ R3.overlay = function (g) {
   for (const e of G.ents) {
     if (!e.chat || e.type !== 'b' || !e.alive) continue; const el = G.t - e.chat.t; if (el > 2.2 || el < 0 || !visibleTo(e, G.me.team)) continue;
     const q = QC[e.chat.i] || QC[0], s = el < 0.15 ? el / 0.15 * 1.15 : el < 0.25 ? 1.15 - (el - 0.15) * 1.5 : 1, a = el > 1.9 ? (2.2 - el) / 0.3 : 1, p = R3.proj(e.x, 2.15 + (e.z || 0) / T, e.y), kk = clamp(p.s, 0.6, 1.5);
-    if (!p.ok) continue; g.save(); g.translate(p.x, p.y - 62 * kk); g.scale(s * kk, s * kk); g.globalAlpha = a; g.font = '22px Bungee, "Russo One"'; const w = g.measureText(q[0]).width + 30;
+    if (!p.ok) continue; g.save(); g.translate(p.x, p.y - 62 * kk); g.scale(s * kk, s * kk); g.globalAlpha = a; g.font = '800 22px Orbitron, "Russo One"'; const w = g.measureText(q[0]).width + 30;
     g.fillStyle = '#0b0420'; rr(g, -w / 2 - 3, -22, w + 6, 44, 18); g.fill(); g.beginPath(); g.moveTo(-10, 18); g.lineTo(0, 34); g.lineTo(12, 18); g.fill();
     g.fillStyle = '#ffffff'; rr(g, -w / 2, -19, w, 38, 15); g.fill(); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = mixHex(q[1], '#000000', 0.25); g.fillText(q[0], 0, 1); g.textBaseline = 'alphabetic'; g.restore();
   }
   for (const p of PARTS) {
     if (p.k !== 'text') continue; const f = p.t / p.life, a = 1 - f; if (p.y0 !== p.y0) p.y0 = p.y;
     const q = R3.proj(p.x, 1.4 + Math.max(0, p.y0 - p.y) / T, p.y0 + PZ); const sc = (f < 0.15 ? 0.6 + f / 0.15 * 0.7 : 1.3 - Math.min(0.3, (f - 0.15) * 2)) * clamp(q.s, 0.7, 1.4);
-    g.save(); g.translate(q.x, q.y); g.rotate(-0.08); g.font = `${Math.round(p.s * sc * 1.05)}px Bungee, "Russo One", sans-serif`; g.textAlign = 'center'; g.lineJoin = 'round'; g.globalAlpha = Math.min(1, a * 2);
+    g.save(); g.translate(q.x, q.y); g.rotate(-0.08); g.font = `800 ${Math.round(p.s * sc * 1.05)}px Orbitron, "Russo One", sans-serif`; g.textAlign = 'center'; g.lineJoin = 'round'; g.globalAlpha = Math.min(1, a * 2);
     g.lineWidth = 7; g.strokeStyle = '#0b0420'; g.strokeText(p.txt, 0, 3); g.strokeText(p.txt, 0, 0); g.fillStyle = p.c; g.fillText(p.txt, 0, 0); g.restore();
   }
   if (!G.me.alive && G.me.rsp > 0 && G.me.spawn) { const p = R3.proj(G.me.spawn.x, 0.6, G.me.spawn.y); g.font = '900 30px "Russo One"'; g.textAlign = 'center'; g.fillStyle = hexA('#7dffef', 0.85); g.fillText(Math.ceil(G.me.rsp), p.x, p.y); }
@@ -1752,8 +1752,8 @@ function mkMenuScene(th) {
 }
 R3.menu = function (o) {
   if (!R3.ok) return false;
-  const th = THEMES[o.biome] || THEMES.hunt;
-  if (!R3.ms || R3.ms.th !== th) { if (R3.ms) R3.ms.sc.traverse(x => { if (x.geometry && !Object.values(GEO).includes(x.geometry)) x.geometry.dispose(); }); R3.ms = mkMenuScene(th); }
+  const th = NEO[o.biome] || NEO.hunt;
+  if (!R3.ms || R3.ms.th !== th) { if (R3.ms) R3.ms.sc.traverse(x => { if (x.geometry && !Object.values(GEO).includes(x.geometry)) x.geometry.dispose(); }); R3.ms = mkMenuNeo(th); }
   const M = R3.ms, t = o.t;
   // pilots are cached per slot; the cache never evicts one that's on stage
   const get = (tag, d, pal) => {
@@ -1779,8 +1779,8 @@ R3.menu = function (o) {
     if (Q) { Q.root.rotation.y = -Math.PI / 2 + 0.55 + Math.sin(t * 0.45 + i * 2) * 0.2; animPilot(Q, t + 1.7 * (i + 1), 0, 0, 0, 0, 0, null); }
   });
   // world motion
-  M.isl.position.y = Math.sin(t * 0.8) * 0.08; M.isl.rotation.y = Math.sin(t * 0.2) * 0.08; M.ring.rotation.z = t * 0.5;
-  if (M.lights) M.lights.forEach((b, i) => { b.rotation.z = Math.sin(t * 0.45 + i * 2.6) * 0.55 + (i ? 0.35 : -0.35); b.material.opacity = 0.07 + Math.sin(t * 1.3 + i) * 0.025 + (AU.beat ? AU.beat() * 0.04 : 0); });
+  M.isl.position.y = Math.sin(t * 0.8) * 0.03; M.ring.rotation.z = t * 0.5; if (M.tick) M.tick(t);
+  if (M.lights) M.lights.forEach((b, i) => { b.rotation.z = Math.sin(t * 0.45 + i * 2.6) * 0.55 + (i ? 0.35 : -0.35); b.material.opacity = (M.under ? 0.028 : 0.07) + Math.sin(t * 1.3 + i) * (M.under ? 0.01 : 0.025) + (AU.beat ? AU.beat() * 0.03 : 0); });
   for (const [m, y, i] of M.minis) { m.position.y = y + Math.sin(t * 0.6 + i * 1.7) * 0.35; m.rotation.y += 0.002; }
   R3.uTime.value = t;
   M.sa.n = 0; M.sn.n = 0; R3.weather(0, -1, { mode: o.biome, t, sa: M.sa, sn: M.sn }); M.sa.flush(); M.sn.flush();
@@ -1792,7 +1792,7 @@ R3.menu = function (o) {
   cam.clearViewOffset(); cam.setViewOffset(w, hgt, w / 2 - o.cx, hgt / 2 - (o.cy - o.h * 0.5), w, hgt); cam.updateProjectionMatrix();
   M.space.position.copy(cam.position); if (M.space.userData.tick) M.space.userData.tick(t);
   { const dt = clamp(t - (R3._mt == null ? t : R3._mt), 0, 0.1); R3._mt = t; R3.adapt(o.half ? dt / 2 : dt); }
-  R3.grade(0.05); R3.out.uniforms.uTint.value.set(1, 1, 1); const rp = R3.rp, s0 = rp.scene, c0 = rp.camera; rp.scene = M.sc; rp.camera = cam; R3.comp.render(); rp.scene = s0; rp.camera = c0;
+  R3.grade(0.05); R3.out.uniforms.uTint.value.set(1, 1, 1); const rp = R3.rp, s0 = rp.scene, c0 = rp.camera, BL = R3.bloom, bs = BL.strength, bt = BL.threshold, br = BL.radius; rp.scene = M.sc; rp.camera = cam; BL.strength = 0.42; BL.threshold = 1.15; BL.radius = 0.3; R3.comp.render(); BL.strength = bs; BL.threshold = bt; BL.radius = br; rp.scene = s0; rp.camera = c0;
   // screen spots above each party slot, for the name tags
   if (o.slots) { const v = R3._v || (R3._v = new TH3.Vector3()); o.out = M.mslots.map(S => { S.g.getWorldPosition(v); v.y += S.cur ? 1.4 : 0.75; v.project(cam); return { x: (v.x + 1) / 2 * w, y: (1 - v.y) / 2 * hgt }; }); }
   return true;
