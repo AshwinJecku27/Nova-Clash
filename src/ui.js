@@ -659,7 +659,7 @@ const UI = {
       <h3>Social</h3>
       <label class="chk"><input type="checkbox" id="chatg" ${s.chatG !== 0 ? 'checked' : ''}> Show global chat from other pilots</label>
       <div class="statsum"><span class="pan">Matches <b>${s.games}</b></span><span class="pan">Wins <b>${s.wins}</b></span><span class="pan">Pilots <b>${BRAWLERS.filter(b => SAVE.own(b.id)).length}/${BRAWLERS.length}</b></span></div>
-      <h3>Controls</h3><p class="mut">Desktop: WASD or arrows to move, mouse to aim, click to attack, Space to auto-aim, E or right-click to aim and release a Super, Q for Tech, F for Overdrive, Esc to leave. Touch: left stick moves; drag the right stick to aim and release to fire, or tap it to auto-aim; drag the star for Supers.</p>
+      <h3>Controls</h3><p class="mut">Desktop: WASD or arrows to move, mouse to aim, click to attack, Space to auto-aim, E or right-click to aim and release a Super, Q for Tech, F for Overdrive, G to ping a spot for your team (or click the minimap), Esc to leave. Touch: left stick moves; drag the right stick to aim and release to fire, or tap it to auto-aim; drag the star for Supers; tap the minimap to ping your team.</p>
       <h3>Account</h3>${ACCT.user ? `<div class="acctrow pan"><b>${esc(ACCT.user)}</b><span class="mut" id="syncst">${this.syncText()}</span><button class="btn ghost sm" data-a="logout">Log out</button></div>` : `<div class="acctrow pan"><span>Playing as guest. Progress is saved in this browser only.</span><button class="btn green sm" data-a="toAcct">Create account</button></div>`}
       ${this.cloudLine()}
       <button class="btn red sm" data-a="reset">Reset progress</button></div>`, 'settings');

@@ -197,6 +197,8 @@ function botDecide(e, ai) {
   }
   if (!goal) {
     let objective = botObjective(e, ai);
+    // a teammate's ping: head over (fights on the way still happen) until there or it goes stale
+    if (ai.ping) { const d = Math.hypot(ai.ping.x - e.x, ai.ping.y - e.y); if (G.t - ai.ping.t > 7 || d < 1.6 * T) ai.ping = null; else if (!objective || !objective.prio) objective = { x: ai.ping.x, y: ai.ping.y }; }
     // Orbital Cache: clear out from under a falling pod, then race for it once it opens
     const oc = G.oc; if (oc && sk > 0.2) { const d = Math.hypot(oc.x - e.x, oc.y - e.y);
       if (oc.ph === 0 && oc.t > OC_FALL - 2.4 && d < OC_BLAST + 50) { const k = 1 / Math.max(1, d); objective = { x: e.x + (d < 1 ? 1 : (e.x - oc.x) * k) * 3 * T, y: e.y + (d < 1 ? 0 : (e.y - oc.y) * k) * 3 * T, prio: 1 }; }

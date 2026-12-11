@@ -889,7 +889,7 @@ R3.buildWorld = function () {
   // jump pads: dark plate, glowing rim, bright core
   R3.props.pads = (m.pads || []).map(pd => { const p = new TH3.Group(); p.position.set(pd.x / T, 0, pd.y / T); part(p, G3.cyl, mToon('#2a2050'), 0.82, 0.1, 0.82, 0, 0.05, 0); const ring = part(p, G3.tor, mNeon('#7dffef', 1.3), 0.62, 0.62, 0.62, 0, 0.11, 0, false); ring.rotation.x = Math.PI / 2; const core = part(p, G3.cyl, mNeon('#3ab8b0', 0.55), 0.44, 0.04, 0.44, 0, 0.11, 0, false); W.add(p); return { ring, core, pd }; });
   // pickups pool + light tint per biome
-  R3.picks = new Map(); R3.ocM = null; R3.hemi.color = new TH3.Color(mixHex('#dfe8ff', th.a, 0.15)); R3.hemi.groundColor = new TH3.Color(mixHex(th.dirt[1], '#2a1a5a', 0.4));
+  R3.picks = new Map(); R3.ocM = null; if (ocOn()) R3.mkCache().visible = false; if (R3.beams && !R3.beams.length && R3._up) { R3.beam(0, 0, 0, 0, 1, 0, 0.1, '#ffffff', 1); R3.bi = 0; R3.beams[0].visible = false; } R3.hemi.color = new TH3.Color(mixHex('#dfe8ff', th.a, 0.15)); R3.hemi.groundColor = new TH3.Color(mixHex(th.dirt[1], '#2a1a5a', 0.4));
   if (R3.lb) { R3.key.color.copy(R3.lb.k); R3.fill.intensity = R3.lb.fi; } R3.lb = null; R3.lbOn = false; R3.fill.color = new TH3.Color(th.neon); G.mapDirty = false;
   // compile every shader the arena needs now, rather than hitching on the first frame something new appears
   try { R3.cam.position.set(m.W / 2, 14, m.H / 2 + 8); R3.cam.lookAt(m.W / 2, 0, m.H / 2); R3.warming = R3.r.compileAsync ? R3.r.compileAsync(R3.scene, R3.cam).catch(() => { }) : (R3.r.compile(R3.scene, R3.cam), null); } catch (e) { R3.warming = null; }
@@ -1149,7 +1149,21 @@ R3.weather = function (cx, cz, opt) {
 R3.cache = function () {
   const c = G.oc; let o = R3.ocM;
   if (!c || c.ph >= 2 && c.t > 0.35 || c.ph === 3) { if (o) o.visible = false; if (!c || c.ph === 3) return; }
-  if (!o) { const G3 = geo(), hull = mToon('#ece6f8'), trim = mToon('#ff8a2a'), dark = mToon('#3a2a52');
+  if (!o) o = R3.mkCache();
+  o.visible = true; const iT = 1 / T, x = c.x * iT, z = c.y * iT, t = G.t, b = o.userData.b, core = o.userData.core, nose = o.userData.nose;
+  R3.cacheUpd(c, o, x, z, t, b, core, nose);
+};
+// team pings: a pulsing ground target, a light pillar and a hovering diamond in the ping's colour
+R3.pings = function () {
+  if (!G.pings || !G.pings.length || !G.me) return; const t = G.t, iT = 1 / T;
+  for (const p of G.pings) { const age = t - p.t, f = age / PING_LIFE; if (f >= 1 || p.team !== G.me.team) continue; const col = PING_K[p.k][0], a = f > 0.8 ? (1 - f) / 0.2 : 1, pop = Math.min(1, age * 5), x = p.x * iT, z = p.y * iT;
+    R3.ga.circle(p.x, p.y, 34 * pop, col, 0.25 * a, { grad: 0.6 }); R3.ga.circle(p.x, p.y, 38, col, 0.9 * a, { w: 3, dash: 10, off: -t });
+    const rp = (age * 1.4) % 1; R3.ga.circle(p.x, p.y, 30 + rp * 60, col, (1 - rp) * 0.8 * a, { w: 2.5 });
+    R3.beam(x, 0, z, x, 3.2 * pop, z, 0.05, col, 0.55 * a); const hy = 2.1 + Math.sin(t * 4) * 0.12;
+    R3.sa.add(x, hy, z, 0.75 * pop, 0.75 * pop, Math.PI / 4, col, 2, a, 2); R3.sa.add(x, hy, z, 1.6 * pop, 1.6 * pop, 0, col, 1, 0.35 * a, 0); }
+};
+R3.mkCache = function () {
+  { let o; const G3 = geo(), hull = mToon('#ece6f8'), trim = mToon('#ff8a2a'), dark = mToon('#3a2a52');
     o = R3.ocM = new TH3.Group(); const b = new TH3.Group(); o.add(b); o.userData.b = b;
     part(b, G3.cyl, hull, 0.4, 0.95, 0.4, 0, 0.48, 0); part(b, G3.cyl, dark, 0.43, 0.12, 0.43, 0, 0.06, 0);
     part(b, G3.cyl, mNeon('#ffd23a', 2.6), 0.415, 0.07, 0.415, 0, 0.7, 0, false); part(b, G3.cyl, mNeon('#ffd23a', 2.6), 0.415, 0.05, 0.415, 0, 0.34, 0, false);
@@ -1157,8 +1171,9 @@ R3.cache = function () {
     const nose = new TH3.Group(); nose.position.y = 0.95; b.add(nose); o.userData.nose = nose; part(nose, G3.cone, hull, 0.4, 0.5, 0.4, 0, 0.25, 0); part(nose, G3.cyl, trim, 0.12, 0.08, 0.12, 0, 0.52, 0);
     const core = new TH3.Group(); o.add(core); o.userData.core = core; part(core, G3.ico, mNeon('#ffd23a', 3.2), 0.24, 0.24, 0.24, 0, 0, 0, false); part(core, G3.sph, mNeon('#ffffff', 2.4), 0.11, 0.11, 0.11, 0, 0, 0, false);
     const rg = part(core, G3.tor, mNeon('#ffb43a', 2.2), 0.42, 0.42, 0.42, 0, 0, 0, false); o.userData.rg = rg;
-    o.scale.setScalar(1.4); R3.world.add(o); }
-  o.visible = true; const iT = 1 / T, x = c.x * iT, z = c.y * iT, t = G.t, b = o.userData.b, core = o.userData.core, nose = o.userData.nose;
+    o.scale.setScalar(1.4); R3.world.add(o); return (R3.ocM = o); }
+};
+R3.cacheUpd = function (c, o, x, z, t, b, core, nose) {
   if (c.ph === 0) {
     const f = clamp(c.t / OC_FALL, 0, 1), u = 1 - f, h = u * u * 24;
     o.position.set(x + u * u * 3, h, z - u * u * 2); b.rotation.set(-u * 0.25, t * 6, u * 0.18); nose.visible = true; nose.position.y = 0.95; nose.rotation.set(0, 0, 0); core.visible = false;
@@ -1419,7 +1434,7 @@ R3.frame = function (g, dt) {
   if (P3.pads) for (const q of P3.pads) { const b = Math.max(0, 1 - (G.t - (q.pd.hitT || -9)) * 3); q.ring.scale.setScalar(0.62 + Math.sin(G.t * 4 + q.pd.x) * 0.03 + b * 0.25); q.ring.position.y = 0.11 + b * 0.25; q.core.position.y = 0.11 + b * 0.12; }
   if (P3.storm && G.ring) { const r = G.ring.r / T; P3.storm.scale.set(r, 7, r); P3.storm.position.set(G.ring.x / T, 3.5, G.ring.y / T); }
   R3.bi = 0;
-  R3.syncEnts(dt); R3.syncPicks(); R3.syncProjs(); R3.syncParts(); R3.lasers(); R3.cache();
+  R3.syncEnts(dt); R3.syncPicks(); R3.syncProjs(); R3.syncParts(); R3.lasers(); R3.cache(); R3.pings();
   for (let i = R3.bi; i < R3.beams.length; i++) R3.beams[i].visible = false;
   if (R3.grass && R3.grassP) { let n = 0; for (const e of G.ents) { if (n >= 8) break; if (e.type !== 'b' || !e.alive || (e.z || 0) > 30 || Math.abs(e.x / T - tx) > 14 || Math.abs(e.y / T - tz) > 11) continue; if (me && e.team !== me.team && !visibleTo(e, me.team)) continue; R3.grassP[n++].set(e.x / T, e.y / T, 0, 1); } for (; n < 8; n++) R3.grassP[n].set(0, 0, 0, 0); }
   if (R3.shafts) for (const b of R3.shafts) { b.x += b.v * dt; if (b.x > m.W + 4) b.x = -4; b.m.position.set(b.x, 6, b.z); b.m.material.opacity = (0.11 + Math.sin(G.t * 0.5 + b.ph) * 0.05) * (1 + (R3.beatV || 0) * 0.5); b.m.visible = R3.q > 0; }
