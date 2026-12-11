@@ -464,6 +464,16 @@ function drawSupCine(g, dt) {
   g.restore();
 }
 // the Orbital Cache, when it is off screen: a gold chevron on the edge of the view pointing the way, with the distance
+// Comet Ball: an edge arrow toward the comet while it's off screen, in the colour of whoever has it
+function drawBallArrow(g) {
+  const b = G.ball, me = G.me; if (!b || b.gone || !me || !R3.ok || b.h === me) return; const p = R3.proj(b.x, 0.4, b.y); if (!p) return;
+  const m = 46, inside = p.ok && p.x > m && p.x < VW - m && p.y > 90 && p.y < VH - 70; if (inside) return;
+  const cx = VW / 2, cy = VH / 2; let dx = p.x - cx, dy = p.y - cy; if (!p.ok) { dx = -dx; dy = -dy; } const L = Math.hypot(dx, dy) || 1; dx /= L; dy /= L;
+  const k = Math.min((VW / 2 - m) / Math.max(1e-3, Math.abs(dx)), (VH / 2 - 80) / Math.max(1e-3, Math.abs(dy))), x = cx + dx * k, y = cy + dy * k, a = Math.atan2(dy, dx), col = b.h ? (b.h.team === me.team ? '#3aa0ff' : '#ff3d6e') : '#ffb43a';
+  g.save(); g.translate(x, y); g.fillStyle = 'rgba(11,4,32,0.75)'; g.beginPath(); g.arc(0, 0, 19, 0, TAU); g.fill(); g.strokeStyle = col; g.lineWidth = 2.5; g.stroke();
+  g.fillStyle = '#ffd23a'; g.beginPath(); g.arc(0, 0, 8, 0, TAU); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.beginPath(); g.ellipse(0, 0, 12, 5, G.t * 3, 0, TAU); g.stroke();
+  g.fillStyle = col; g.rotate(a); g.beginPath(); g.moveTo(29, 0); g.lineTo(21, -7); g.lineTo(21, 7); g.closePath(); g.fill(); g.restore();
+}
 function drawOcArrow(g) {
   const c = G.oc, me = G.me; if (!c || c.ph > 1 || !me || !me.alive || !R3.ok) return; const p = R3.proj(c.x, 0.5, c.y); if (!p) return;
   const m = 46, inside = p.ok && p.x > m && p.x < VW - m && p.y > 90 && p.y < VH - 70; if (inside) return;
@@ -625,7 +635,7 @@ function drawHUD(g, dt) {
     g.font = '700 18px "Russo One"'; g.fillStyle = '#fff'; g.fillText(`${MODES[G.mode].n.toUpperCase()}  ·  ${G.mapName.toUpperCase()}`, VW / 2, VH * 0.42 + 80);
     g.font = '500 15px "Baloo 2"'; g.fillStyle = 'rgba(255,255,255,0.75)'; g.fillText(MODES[G.mode].d, VW / 2, VH * 0.42 + 108);
   } else if (G.t - G.goT < 0.9) { const f = (G.t - G.goT) / 0.9; g.save(); g.globalAlpha = 1 - Math.max(0, f - 0.6) / 0.4; g.translate(VW / 2, VH * 0.42); g.rotate(-0.06); g.scale(f < 0.15 ? 2.4 - f / 0.15 * 1.4 : 1, f < 0.15 ? 2.4 - f / 0.15 * 1.4 : 1); otext(g, 'FIGHT!', 0, 0, 110, '#ffd23a', 16); g.restore(); }
-  drawOcArrow(g); drawPings(g); drawPops(g, dt); drawScoreboard(g);
+  drawOcArrow(g); drawBallArrow(g); drawPings(g); drawPops(g, dt); drawScoreboard(g);
   // practice bay: live damage-per-second readout (resets after 4s without hitting anything)
   if (G.mode === 'practice' && !G.over) { const L = G.dps || []; while (L.length && G.t - L[0][0] > 3) L.shift(); if (!L.length && G.dpsTot && G.t - (G.dpsLast || 0) > 4) G.dpsTot = 0; if (L.length) G.dpsLast = G.t;
     const dps = L.reduce((a, x) => a + x[1], 0) / 3; g.save(); g.textAlign = 'center'; g.fillStyle = 'rgba(8,3,24,0.72)'; rr(g, VW / 2 - 110, 92, 220, 44, 12); g.fill();
@@ -752,7 +762,7 @@ function drawTopBar(g, sc) {
     }
     if (G.mode === 'uplink') { const bw = pw - 24, sA = G.score[myT] | 0, sB = G.score[1 - myT] | 0, by = y + ph + 6; g.fillStyle = 'rgba(8,3,24,0.75)'; rr(g, cx - bw / 2 - 2, by - 2, bw + 4, 9, 4); g.fill(); g.fillStyle = '#3aa0ff'; rr(g, cx - bw / 2, by, bw / 2 * sA / 100, 5, 2.5); g.fill(); g.fillStyle = '#ff3d6e'; rr(g, cx + bw / 2 - bw / 2 * sB / 100, by, bw / 2 * sB / 100, 5, 2.5); g.fill(); }
     if (G.mode === 'swarm') { g.font = `800 ${10 * sc}px "Russo One"`; g.fillStyle = 'rgba(214,255,200,0.9)'; g.fillText(`WAVE ${G.wave || 0}/${SWARM_WAVES}  ·  ${G.lives} LIVES`, cx, y + ph + 12 * sc); }
-    if (G.mode === 'skirmish' || G.mode === 'duel') { g.font = `800 ${10 * sc}px "Russo One"`; g.fillStyle = 'rgba(214,206,255,0.9)'; g.fillText(`FIRST TO ${G.mode === 'duel' ? 3 : SKIRM_GOAL}`, cx, y + ph + 12 * sc); }
+    if (G.mode === 'skirmish' || G.mode === 'duel' || G.mode === 'ball') { g.font = `800 ${10 * sc}px "Russo One"`; g.fillStyle = 'rgba(214,206,255,0.9)'; g.fillText(`FIRST TO ${G.mode === 'duel' ? 3 : G.mode === 'ball' ? BALL_GOALS + ' GOALS' : SKIRM_GOAL}`, cx, y + ph + 12 * sc); }
     if (G.mode === 'rush' && G.hold) { const mine = G.hold.team === myT; otext(g, `${mine ? 'HOLD ON' : 'STOP THEM'}  ${Math.ceil(G.hold.t)}`, cx, y + ph + 22 * sc, 19 * sc, mine ? '#3aa0ff' : '#ff3d6e', 5); }
   }
   g.textBaseline = 'alphabetic';
@@ -809,6 +819,7 @@ function drawMinimap(g, sc) {
   { const tanH = Math.tan(R3.ok ? R3.cam.fov * Math.PI / 360 : 0.35), cd = R3.cd || 14, hw = R3.ok ? cd * tanH * VW / VH : VW / CAM.z / T / 2, hh = R3.ok ? cd * tanH / Math.sin(R3.PITCH) : VH / CAM.z / T / 2; g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = 1; g.strokeRect(x0 + (CAM.x / T - hw) * s, y0 + (CAM.y / T - hh) * s, hw * 2 * s, hh * 2 * s); }
   for (const e of G.ents) { if (!e.alive || e.type !== 'b' || !visibleTo(e, G.me.team) || e === G.me) continue; g.fillStyle = teamCol(e); g.strokeStyle = '#0b0420'; g.lineWidth = 1.5; g.beginPath(); g.arc(x0 + e.x / T * s, y0 + e.y / T * s, 2.8, 0, TAU); g.fill(); g.stroke(); }
   for (const p of G.picks) if (p.k === 'orb') { const oc = ORBS[p.pw].c, ox = x0 + p.x / T * s, oy = y0 + p.y / T * s, pu = 4 + Math.sin(G.t * 6 + p.id) * 1.5; g.fillStyle = hexA(oc, 0.35); g.beginPath(); g.arc(ox, oy, pu + 3, 0, TAU); g.fill(); g.fillStyle = oc; g.strokeStyle = '#fff'; g.lineWidth = 1.2; g.beginPath(); g.arc(ox, oy, 3.5, 0, TAU); g.fill(); g.stroke(); }
+  if (G.ball && !G.ball.gone) { const b = G.ball, bx = x0 + b.x / T * s, by = y0 + b.y / T * s; g.fillStyle = '#ffd23a'; g.strokeStyle = '#0b0420'; g.lineWidth = 1.5; g.beginPath(); g.arc(bx, by, 4 + Math.sin(G.t * 8), 0, TAU); g.fill(); g.stroke(); }
   if (G.oc && G.oc.ph <= 1) { const c = G.oc, ox = x0 + c.x / T * s, oy = y0 + c.y / T * s, pu = 5 + Math.sin(G.t * 7) * 2; g.fillStyle = hexA('#ffd23a', c.ph ? 0.4 : 0.2); g.beginPath(); g.arc(ox, oy, pu + 4, 0, TAU); g.fill(); g.fillStyle = '#ffd23a'; g.strokeStyle = '#0b0420'; g.lineWidth = 1.5; g.beginPath(); for (let k = 0; k < 8; k++) { const a = k / 8 * TAU - Math.PI / 2, r = k % 2 ? 2.4 : 5.5; g.lineTo(ox + Math.cos(a) * r, oy + Math.sin(a) * r); } g.closePath(); g.fill(); g.stroke(); }
   if (G.pings) for (const p of G.pings) { const f = (G.t - p.t) / PING_LIFE; if (f >= 1 || p.team !== G.me.team) continue; const px = x0 + p.x / T * s, py = y0 + p.y / T * s, col = PING_K[p.k][0]; g.strokeStyle = col; g.lineWidth = 2; g.globalAlpha = 1 - f; g.beginPath(); g.arc(px, py, 3 + ((G.t - p.t) * 14) % 9, 0, TAU); g.stroke(); g.fillStyle = col; g.beginPath(); g.arc(px, py, 2.5, 0, TAU); g.fill(); g.globalAlpha = 1; }
   if (G.boss && G.boss.alive) { g.fillStyle = G.boss.c1; g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.beginPath(); g.arc(x0 + G.boss.x / T * s, y0 + G.boss.y / T * s, 6, 0, TAU); g.fill(); g.stroke(); }
@@ -882,6 +893,7 @@ function autoTarget(me, rng) {
 }
 function autoFire(isSuper) {
   const me = G.me; if (!me || !me.alive) return;
+  if (!isSuper && G.ball && G.ball.h === me) { const g = ballGoalPt(me.team), a = Math.atan2(g.y - me.y, g.x - me.x); me.aim = a; doAttack(me, a, Math.hypot(g.x - me.x, g.y - me.y)); return; } // carrying the comet: auto-kick at the goal
   const t = autoTarget(me, isSuper ? supRange(me) : atkRange(me));
   let a = me.aim, d = null;
   if (t) { const tt = Math.hypot(t.x - me.x, t.y - me.y) / (me.def.atk.v || 1500); a = Math.atan2(t.y + (t.vy || 0) * tt * 0.6 - me.y, t.x + (t.vx || 0) * tt * 0.6 - me.x); d = Math.hypot(t.x - me.x, t.y - me.y); }

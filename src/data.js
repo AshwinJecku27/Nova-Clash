@@ -197,6 +197,7 @@ const MODES = {
   skirmish:{ n: 'Starfall Skirmish', d: 'First team to 12 takedowns wins. Dodge the falling stars!', c: '#8a7aff', team: 3, t: 150, ico: 'meteor' },
   duel:    { n: 'Duel', d: '1v1 against a rival pilot. First to 3 takedowns wins.', c: '#ff5ab4', team: 1, t: 120, ico: 'duel' },
   swarm:   { n: 'Swarm Siege', d: 'Co-op vs bots: hold the line against 8 waves of invaders. Your team shares 8 lives.', c: '#9dff3d', team: 3, t: 600, ico: 'swarm' },
+  ball:    { n: 'Comet Ball', d: 'Grab the comet, then carry it or kick it into the enemy goal. First to 3 goals wins.', c: '#ffb43a', team: 3, t: 150, ico: 'ball' },
   practice:{ n: 'Practice Bay', d: 'Try any pilot against target drones.', c: '#4dff9a', team: 3, t: 9999, ico: 'target' },
 };
 // bot difficulty for offline matches: shifts bot skill around the Glory-based default; tougher bots pay more Flux
@@ -248,6 +249,7 @@ const MAP_NAMES = {
   swarm: ['Spore Front', 'Hive Gate', 'Toxic Terrace', 'Bramble Line', 'Mire Bastion', 'Last Hedge'],
   duel: ['Rose Ring', 'Quartz Court', 'Twin Spires', 'Petal Pit', 'Glass Garden', 'Crown Crater'],
   skirmish: ['Meteor Meadow', 'Crater Commons', 'Shooting Star Pass', 'Impact Plaza', 'Comet Tail', 'Stardust Basin'],
+  ball: ['Comet Court', 'Meteor Pitch', 'Gravity Field', 'Nova Stadium', 'Starlight Bowl', 'Halo Ground'],
   practice: ['Practice Bay'],
 };
 const BOT_NAMES = ['Kora-7','Vex','Zyra','Talon','Juno','Mako','Ryx','Lyra','Orin','Sable','Quill','Nix','Echo-2','Fenn','Halo','Iris','Jett','Kade','Lux','Mira','Nero','Pax','Rho','Sora','Tycho','Uma','Vale','Wren','Xan','Yuki'];

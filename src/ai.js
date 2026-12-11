@@ -108,7 +108,8 @@ function botUpdate(e, dt) {
   const l = Math.hypot(mx, my); if (l > 0.01) { mx /= l; my /= l; if (solidAt(e.x + mx * 34, e.y + my * 34)) { if (!solidAt(e.x + mx * 34, e.y)) my = 0; else if (!solidAt(e.x, e.y + my * 34)) mx = 0; } }
   ai.mx = mx; ai.my = my;
   // combat
-  if (t && t.alive && t.team !== e.team) {
+  if (G.ball && G.ball.h === e) botCarry(e, ai);
+  else if (t && t.alive && t.team !== e.team) {
     const aim = botAim(e, ai, t); e.aim = aim.a;
     const inRange = aim.d - (t.type === 'boss' ? 46 : 0) <= atkRange(e) * 0.97;
     const lobby = e.def.atk.k === 'lob' || e.def.atk.k === 'mine';
@@ -190,7 +191,7 @@ function botDecide(e, ai) {
   const nearAllies = allies.filter(o => Math.hypot(o.x - e.x, o.y - e.y) < 6 * T).length;
   const mustHold = G.mode === 'uplink' && Math.hypot(e.x - center.x, e.y - center.y) < 3 * T && (G.prog || [0, 0])[e.team] > 80;
   const outnumbered = threats.length >= nearAllies + 2 && hpF < 0.6 && sk > 0.5;
-  if ((hpF < lerp(0.2, 0.38, sk) || outnumbered) && threats.length && !mustHold && !e.decoy) {
+  if ((hpF < lerp(0.2, 0.38, sk) || outnumbered) && threats.length && !mustHold && !e.decoy && !(G.ball && G.ball.h === e)) {
     state = 'retreat';
     const th = threats[0]; const fog = nearestFog(e, th.x, th.y);
     const sp = e.spawn; goal = fog && Math.hypot(fog.x - th.x, fog.y - th.y) > 3 * T ? fog : { x: lerp(e.x, sp.x, 0.6) + (e.x - th.x) * 0.5, y: lerp(e.y, sp.y, 0.6) + (e.y - th.y) * 0.5 };
@@ -278,8 +279,23 @@ function botObjective(e, ai) {
       return tg ? { x: tg.x, y: tg.y } : { x: cx, y: m.H * T * 0.85 }; }
     return { x: cx + (e.spawn.x - cx) * 0.6, y: m.H * T * 0.6, hold: 1 };
   }
+  if (G.mode === 'ball' && G.ball) { const b = G.ball, g = ballGoalPt(e.team), own = ballGoalPt(1 - e.team);
+    if (b.gone) return { x: e.spawn.x, y: e.spawn.y };
+    if (b.h === e) return { x: g.x, y: g.y + (e.team === 0 ? T : -T), prio: 1 };
+    if (!b.h) { // the two closest teammates go for a loose comet, the third hangs back between it and our goal
+      const mates = G.ents.filter(o => o.type === 'b' && o.alive && o.team === e.team && !o.decoy).sort((p, q) => dist2(p.x, p.y, b.x, b.y) - dist2(q.x, q.y, b.x, b.y)), rank = mates.indexOf(e);
+      if (rank <= 1) return { x: b.x + b.vx * 0.25, y: b.y + b.vy * 0.25, prio: rank === 0 || Math.hypot(b.x - e.x, b.y - e.y) < 4 * T };
+      return { x: lerp(own.x, b.x, 0.45), y: lerp(own.y, b.y, 0.45) }; }
+    if (b.h.team === e.team) return { x: clamp(lerp(b.h.x, g.x, 0.3) + (e.x > b.h.x ? 1 : -1) * T * 1.6, T, m.W * T - T), y: lerp(b.h.y, g.y, 0.3) }; // run ahead of our carrier
+    return { x: b.h.x, y: b.h.y, prio: Math.hypot(b.h.x - e.x, b.h.y - e.y) > atkRange(e) * 0.8 }; // hunt their carrier
+  }
   if (G.mode === 'hunt') return null;
   return null;
+}
+// Comet Ball carrier: kick at the goal once close with a clear line, or early when a defender closes in
+function botCarry(e, ai) {
+  const g = ballGoalPt(e.team), d = Math.hypot(g.x - e.x, g.y - e.y), near = G.ents.some(o => o.alive && o.type === 'b' && o.team !== e.team && dist2(o.x, o.y, e.x, e.y) < (1.7 * T) ** 2);
+  if (ai.fireT <= 0 && (d < 6.5 * T || (near && d < 11 * T)) && los(e.x, e.y, g.x, g.y)) { const a = Math.atan2(g.y - e.y, g.x - e.x) + (1 - ai.sk) * 0.3 * (Math.random() - 0.5); e.aim = a; doAttack(e, a, d); ai.fireT = 0.6; }
 }
 const AOE_SUP = { barrage: 1, nova: 1, blackhole: 1, orbital: 1, freeze: 1, stun: 1, storm: 1 };
 function botSuper(e, ai, t, aim) {

@@ -948,6 +948,11 @@ R3.buildWorld = function () {
     const gt = new TH3.Group(); p.add(gt); for (const sx of [-1, 1]) { part(gt, G3.box, mToon('#3a2a6a'), 0.18, 1.5, 0.24, sx * 0.66, 0.75, 0); part(gt, G3.box, mNeon(WARP_C, 0.9), 0.07, 1.1, 0.26, sx * 0.66, 0.78, 0, false); part(gt, G3.oct, mNeon('#ffffff', 1.4), 0.11, 0.16, 0.11, sx * 0.66, 1.62, 0, false); }
     const arch = part(gt, G3.tor, mNeon(WARP_C, 1.7), 0.56, 0.7, 1.6, 0, 1.12, 0); const mem = part(gt, G3.disc, mAdd(WARP_C, { opacity: 0.32, side: TH3.DoubleSide }), 0.52, 1, 0.66, 0, 1.12, 0, false); mem.rotation.x = Math.PI / 2;
     W.add(p); return { p, gt, base, arch, mem, w }; });
+  // Comet Ball goals: a neon crossbar over each mouth, net strings behind it, glowing post caps
+  R3.props.goals = G.mode === 'ball' ? [0, 1].map(gi => { const p = new TH3.Group(), z = gi === 0 ? 0.22 : m.H - 0.22, col = gi === 0 ? '#ff3d6e' : '#3aa0ff'; p.position.set(m.W / 2, 0, z);
+    const bar = part(p, G3.box, mNeon(col, 1.5), 6.1, 0.16, 0.2, 0, 1.45, 0); for (const sx of [-3, 3]) { part(p, G3.box, mToon('#2a2050'), 0.22, 1.5, 0.22, sx, 0.75, 0); part(p, G3.sph, mNeon('#ffffff', 1.6), 0.16, 0.16, 0.16, sx, 1.55, 0, false); }
+    const netM = mAdd(col, { opacity: 0.22 }); for (let i = -2.5; i <= 2.51; i += 0.5) part(p, G3.box, netM, 0.03, 1.4, 0.03, i, 0.7, 0, false); for (let k = 0; k < 4; k++) part(p, G3.box, netM, 6, 0.03, 0.03, 0, 0.25 + k * 0.33, 0, false);
+    W.add(p); return { p, bar, gi }; }) : null; if (R3.ballM && R3.ballM.parent) R3.ballM.parent.remove(R3.ballM); R3.ballM = null; R3.ballTr = []; if (G.mode === 'ball') { R3.mkBall(); W.add(R3.ballM); }
   // pickups pool + light tint per biome
   R3.picks = new Map(); R3.ocM = null; R3.dcK = 0; R3.dcT = 0; R3.dcE = null; R3.dcX = null; R3.stT = null; R3.stK = null; if (ocOn()) R3.mkCache().visible = false; if (R3.beams && !R3.beams.length && R3._up) { R3.beam(0, 0, 0, 0, 1, 0, 0.1, '#ffffff', 1); R3.bi = 0; R3.beams[0].visible = false; } R3.hemi.color = new TH3.Color(mixHex('#dfe8ff', th.a, 0.15)); R3.hemi.groundColor = new TH3.Color(mixHex(th.dirt[1], '#2a1a5a', 0.4));
   if (R3.lb) { R3.key.color.copy(R3.lb.k); R3.fill.intensity = R3.lb.fi; } R3.lb = null; R3.lbOn = false; R3.fill.color = new TH3.Color(th.neon); G.mapDirty = false;
@@ -1232,6 +1237,22 @@ R3.cache = function () {
   R3.cacheUpd(c, o, x, z, t, b, core, nose);
 };
 // TESSERACT GATE portals: two standing rings of light, swirling, with a dashed warp path between them for allies
+R3.mkBall = function () { const g = new TH3.Group(), G3 = geo(); g.add(part(g, G3.sph, mNeon('#ffd23a', 1.8), 0.3, 0.3, 0.3, 0, 0, 0)); const sh = part(g, G3.sph, mAdd('#ffb43a', { opacity: 0.3 }), 0.42, 0.42, 0.42, 0, 0, 0, false); const r1 = part(g, G3.tor, mNeon('#ffffff', 1.4), 0.45, 0.45, 0.45, 0, 0, 0, false), r2 = part(g, G3.tor, mNeon('#ff7a2a', 1.4), 0.39, 0.39, 0.39, 0, 0, 0, false); g.userData = { r1, r2, sh }; R3.ballM = g; };
+// Comet Ball: the comet itself (a glowing core in a spinning ring), its trail, shadow and the goal mouths on the ground
+R3.ballFx = function (dt) {
+  const b = G.ball, P3 = R3.props || {}; if (!b || !R3.ok) { if (R3.ballM) R3.ballM.visible = false; return; }
+  if (!R3.ballM) return;
+  const M = R3.ballM, A = R3.ga, N = R3.gn, t = G.t, X = b.x / T, Z = b.y / T, Y = 0.36 + b.z / T, held = !!b.h, col = held ? (b.h.team === G.me.team ? '#3aa0ff' : '#ff3d6e') : '#ffb43a';
+  M.visible = !b.gone; M.position.set(X, Y + (held ? Math.sin(t * 8) * 0.04 + 0.2 : 0), Z); const u = M.userData; u.r1.rotation.set(t * 3.1, t * 2.3, 0); u.r2.rotation.set(-t * 2.2, 0, t * 3.4); u.sh.scale.setScalar(0.42 + Math.sin(t * 9) * 0.04);
+  const m = G.map;
+  for (const gi of [0, 1]) { const y = gi === 0 ? 0.8 * T : (m.H - 0.8) * T, c = gi === 0 ? '#ff3d6e' : '#3aa0ff', near = b.gone ? 0 : clamp(1 - Math.abs(b.y - y) / (5 * T), 0, 1); A.line(8 * T, y, 13 * T, y, 1.6 * T, c, 0.12 + near * 0.18); A.line(8 * T, gi === 0 ? 1.6 * T : (m.H - 1.6) * T, 13 * T, gi === 0 ? 1.6 * T : (m.H - 1.6) * T, 4, c, 0.7, { dash: 14, off: -t * 0.6 }); }
+  if (P3.goals) for (const q of P3.goals) { const mt = q.bar.material; if (mt.userData.e0 == null) mt.userData.e0 = mt.emissiveIntensity; const pulse = G.ballP > 0 && ((q.gi === 0 && b.y < m.H * T / 2) || (q.gi === 1 && b.y > m.H * T / 2)) ? 1 + Math.abs(Math.sin(t * 14)) * 2 : 1; mt.emissiveIntensity = mt.userData.e0 * pulse; }
+  if (b.gone) { R3.ballTr.length = 0; return; }
+  N.circle(b.x, b.y, 16 * Math.max(0.4, 1 - b.z / 200), '#000014', 0.35); A.circle(b.x, b.y, 30 + Math.sin(t * 6) * 3, col, held ? 0.7 : 0.45, { w: 3 }); if (!held) A.circle(b.x, b.y, 44, '#ffb43a', 0.2, { grad: 0.6 });
+  const sp = Math.hypot(b.vx, b.vy), tr = R3.ballTr; if (sp > 160 && !held) { tr.unshift([X, Y, Z]); if (tr.length > 14) tr.length = 14; } else if (tr.length) tr.pop();
+  for (let k = 1; k < tr.length; k++) { const w = 1 - k / tr.length; R3.sa.add(tr[k][0], tr[k][1], tr[k][2], 0.55 * w + 0.1, 0.55 * w + 0.1, 0, k < 3 ? '#fff2c0' : '#ffb43a', 1.5, 0.7 * w, 0); }
+  R3.sa.add(X, M.position.y, Z, 1.1, 1.1, 0, '#ffb43a', 1.3, 0.45, 0);
+};
 R3.rifts = function () {
   if (!G.areas.length) return; const t = G.t, iT = 1 / T, me = G.me;
   for (const a of G.areas) { if (a.k !== 'rift') continue; const k = clamp(Math.min(a.t * 4, (a.life - a.t) * 3), 0, 1), ally = me && a.team === me.team;
@@ -1572,7 +1593,7 @@ R3.frame = function (g, dt) {
     if (Math.random() < dt * 5) addP({ k: 'spark', x: w.x + rnd(-26, 26), y: w.y - rnd(0, 20), vx: rnd(-10, 10), vy: rnd(-90, -50), life: rnd(0.5, 0.9), c: Math.random() < 0.3 ? '#ffffff' : WARP_C, s: rnd(2, 3.5) }); }
   if (P3.storm && G.ring) { const r = G.ring.r / T; P3.storm.scale.set(r, 7, r); P3.storm.position.set(G.ring.x / T, 3.5, G.ring.y / T); }
   R3.bi = 0;
-  R3.syncEnts(dt); R3.syncPicks(); R3.syncProjs(); R3.syncParts(); R3.lasers(); R3.cache(); R3.pings(); R3.rifts(); R3.dcMark(); R3.storm(dt); R3.hooks(dt);
+  R3.syncEnts(dt); R3.syncPicks(); R3.syncProjs(); R3.syncParts(); R3.lasers(); R3.cache(); R3.pings(); R3.rifts(); R3.dcMark(); R3.storm(dt); R3.hooks(dt); R3.ballFx(dt);
   for (let i = R3.bi; i < R3.beams.length; i++) R3.beams[i].visible = false;
   if (R3.grass && R3.grassP) { let n = 0; for (const e of G.ents) { if (n >= 8) break; if (e.type !== 'b' || !e.alive || (e.z || 0) > 30 || Math.abs(e.x / T - tx) > 14 || Math.abs(e.y / T - tz) > 11) continue; if (me && e.team !== me.team && !visibleTo(e, me.team)) continue; R3.grassP[n++].set(e.x / T, e.y / T, 0, 1); } for (; n < 8; n++) R3.grassP[n].set(0, 0, 0, 0); }
   if (R3.grass && R3.grassB) { const L = R3.gbL; for (let i = L.length - 1; i >= 0; i--) { const b = L[i]; b.t += dt; if (b.t >= b.life) L.splice(i, 1); }

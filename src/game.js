@@ -37,6 +37,7 @@ function genMap(mode, seed) {
     if (!solo) {
       for (let x = 6; x <= 14; x++) for (let y = 0; y <= 3; y++) { tl[y * W + x] = 0; tl[(H - 1 - y) * W + x] = 0; }
       clrAll(cx, cy, mode === 'uplink' ? 3.2 : 2.3);
+      if (mode === 'ball') { for (let x = 4; x <= 16; x++) for (let y = 0; y <= 5; y++) { tl[y * W + x] = 0; tl[(H - 1 - y) * W + x] = 0; } for (const yy of [0, 1]) for (const xx of [7, 13]) { tl[yy * W + xx] = 1; tl[(H - 1 - yy) * W + xx] = 1; } for (let i = 0; i < W * H; i++) if (tl[i] === 3) tl[i] = 0; }
       if (mode === 'raid') { clrAll(cx, cy - 3, 4.6); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (tl[y * W + x] === 3) tl[y * W + x] = 0; }
     } else {
       clr(cx, cy, 2.5);
@@ -161,6 +162,7 @@ function spdOf(e) {
   if (e.trait === 'swift') s *= 1.1;
   if (G.mut === 'zoom') s *= 1.35;
   if (st.giant > 0) s *= 0.9;
+  if (G.ball && G.ball.h === e) s *= 0.9;
   if (st.haste > 0) s *= 1.4; if (st.buff > 0) s *= 1.25; if (st.cloak > 0) s *= 1.3; if (e.odT > 0) s *= 1.22;
   if (st.slow > 0) s *= (1 - (st.slowV || 0.3));
   if (e.mods.includes('thruster') && tileAt(e.x, e.y) === 2) s *= 1.15;
@@ -285,6 +287,7 @@ function canAttack(e) { return e.alive && e.ammo >= 1 && e.cd <= 0 && !(e.st.stu
 function shotRng(seed) { return mulberry(seed); }
 
 function doAttack(e, ang, dist, seed) {
+  if (G.ball && G.ball.h === e) { if (G.cd > 0 || !e.alive || e.st.stun > 0) return false; kickBall(e, ang, dist); return true; }
   if (!canAttack(e)) { if (e.local && e.alive && e.ammo < 1 && G.cd <= 0 && G.t - (G.denyT || -9) > 0.4) { G.denyT = G.t; AU.play('deny', 1.5, 0.3); G.ammoShk = 0.35; } return false; }
   if (e.local) { const kk = clamp((e.def.atk.dmg || 400) * (e.def.atk.n || 1) / 1100, 0.35, 1.2); G.kick = { x: -Math.cos(ang) * kk, y: -Math.sin(ang) * kk }; }
   e.ammo -= 1; e.cd = 0.3; e.lastAtk = G.t; e.regenT = 0; e.revealT = 1; e.fire = 1;
@@ -503,6 +506,7 @@ function hookPull(p, t) {
 function supRange(e) { const k = e.def.sup.k; return T * ({ hook: 7.5, leap: 6, blink: 6, orbital: 8.5, blackhole: 7, heal: 6, freeze: 7, storm: 7, missile: 10, laser: 11, wall: 4, turret: 2, decoy: 2, rift: 6.5 }[k] || atkRange(e) / T * 1.1); }
 function doSuper(e, ang, dist, seed) {
   if (!e.alive || e.sup < 1 || e.st.stun > 0) return false;
+  if (G.ball && G.ball.h === e) dropBall(e, 0.5);
   e.sup = 0; e.revealT = 1.5; e.regenT = 0;
   seed = seed || (Math.random() * 1e9 | 0);
   castSuper(e, ang, dist, seed, e.odT > 0);

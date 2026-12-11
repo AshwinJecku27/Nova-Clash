@@ -148,6 +148,7 @@ A neon sci-fi arena brawler, 3v3 and battle royale, playable in the browser. It'
 - **Footsteps** — your steps now sound different on grass, snow, sand and metal decks.
 - **Haptics** — on phones, hits, KOs, takedowns, Supers and wins give a short buzz (can be turned off in Settings).
 - **Warp trick shots** — shots that fly into a Warp Gate come out of its twin.
+- **Comet Ball** — new 3v3 mode against bots: grab the comet, carry it or kick it into the enemy goal; first to 3 goals wins.
 - **Settings:** graphics quality (Auto, Low, Medium or High), screen shake, damage numbers, weather and an FPS counter.
 - **Presentation:** VS intros, KO-streak popups, hit-stop and slow-mo finishers, Super cast banners with camera punch, spawn beams, KO ghosts, level-up celebrations, a synthwave music sequencer and WebAudio SFX. Plays on desktop and touch.
 

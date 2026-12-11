@@ -13,6 +13,7 @@ function spawnPts(mode) {
   }
   const xs = [8, 10, 12];
   if (mode === 'raid') return { 0: xs.map(x => ({ x: x * T + T / 2, y: (H - 4) * T + T / 2 })), 1: [] };
+  if (mode === 'ball') return { 0: xs.map(x => ({ x: x * T + T / 2, y: (H - 4) * T + T / 2 })), 1: xs.map(x => ({ x: x * T + T / 2, y: 3 * T + T / 2 })) };
   return { 0: xs.map(x => ({ x: x * T + T / 2, y: (H - 2) * T + T / 2 })), 1: xs.map(x => ({ x: x * T + T / 2, y: 1 * T + T / 2 })) };
 }
 function botLevelFor(glory) { return clamp(Math.round(1 + (+glory || 0) / 60), 1, 11); }
@@ -82,8 +83,8 @@ function startMatch(cfg) {
       G.rocks.push({ x, y, r, s: R() * 10, rot: R() * 6, vr: (R() - 0.5) * 0.3, sh: Array.from({ length: 8 }, () => 0.75 + R() * 0.3), col: mixHex('#4a3a7a', '#1a0f3a', R()) }); } }
   for (const e of G.ents) if (e.type === 'b') e.st.spawnProt = G.cd;
   CAM.x = G.me ? G.me.x : G.map.W * T / 2; CAM.y = G.me ? G.me.y : G.map.H * T / 2;
-  MODE_HOOK.onKill = onKillMode;
-  AU.music('battle', { hunt: 0, rush: 2, uplink: -3, orbit: -5, raid: -7, skirmish: 3, duel: 4, swarm: 1, practice: 5 }[mode] || 0, G.tod === 1 ? 3 : G.tod === 2 ? 4 : { rush: 1, skirmish: 1, swarm: 1, uplink: 2, orbit: 2, duel: 2 }[mode] || 0); AU.play('beep'); AU.ambient(mode); G.aud = { step: 0, heart: 0, sec: 99, bush: 0 };
+  MODE_HOOK.onKill = onKillMode; G.ball = mode === 'ball' ? { x: G.map.W * T / 2, y: G.map.H * T / 2, vx: 0, vy: 0, z: 0, zv: 0, h: null, cdE: null, cdT: 0, gone: 0 } : null; G.ballP = 0; G.ballEnd = null; G.ballTip = 0;
+  AU.music('battle', { hunt: 0, rush: 2, uplink: -3, orbit: -5, raid: -7, skirmish: 3, duel: 4, swarm: 1, ball: 6, practice: 5 }[mode] || 0, G.tod === 1 ? 3 : G.tod === 2 ? 4 : { rush: 1, skirmish: 1, swarm: 1, ball: 1, uplink: 2, orbit: 2, duel: 2 }[mode] || 0); AU.play('beep'); AU.ambient(mode); G.aud = { step: 0, heart: 0, sec: 99, bush: 0 };
 }
 // Swarm Siege: waves pour in from the far edge; every 4th wave brings a Champion
 const SWARM_WAVES = 8;
@@ -118,6 +119,54 @@ function onKillMode(t, killer) {
   }
 }
 
+// ---------- Comet Ball: grab the comet, carry or kick it into the enemy goal ----------
+// Team 0 (blue, bottom) attacks the top goal; team 1 attacks the bottom one. The goal mouths sit between two posts
+// at the far ends, behind each team's spawn. Whoever touches a loose comet picks it up; the carrier runs 10% slower,
+// kicks instead of shooting, and fumbles it on a Super or a takedown.
+const BALL_GOALS = 3, BALL_R = 16;
+function ballGoalPt(team) { const m = G.map; return { x: m.W * T / 2, y: team === 0 ? T * 0.9 : (m.H - 0.9) * T }; }
+function kickBall(e, ang, dist) {
+  const b = G.ball; if (!b) return; b.h = null; const ca = Math.cos(ang), sa = Math.sin(ang), sp = clamp(520 + (dist || 700) * 0.85, 700, 1280);
+  b.x = e.x + ca * 30; b.y = e.y + sa * 30; if (solidAt(b.x, b.y)) { b.x = e.x; b.y = e.y; }
+  b.vx = ca * sp; b.vy = sa * sp; b.z = 8; b.zv = 240 + sp * 0.08; b.cdE = e; b.cdT = 0.4; b.kT = G.t;
+  e.lastAtk = G.t; e.atkT = G.t; e.fire = 1; e.cd = 0.3; e.revealT = 1;
+  burst(b.x, b.y - 10, '#ffe08a', 10, 260, 0.35); ring(b.x, b.y, '#ffb43a', 50, 0.25, 4); AU.play('kick', 1, e.local ? 1 : 0.5 * soundFalloff(e));
+  if (e.local) { G.shake = Math.max(G.shake || 0, 3); G.kick = { x: -ca * 0.8, y: -sa * 0.8 }; hap(18); }
+}
+function dropBall(e, cd) { const b = G.ball; if (!b || b.h !== e) return; b.h = null; b.vx = rnd(-140, 140); b.vy = rnd(-140, 140); b.z = 4; b.zv = 160; b.cdE = e; b.cdT = cd || 0.6; }
+function ballReset() {
+  const b = G.ball, m = G.map; Object.assign(b, { x: m.W * T / 2, y: m.H * T / 2, vx: 0, vy: 0, z: 60, zv: 0, h: null, cdE: null, cdT: 0, gone: 0 });
+  for (const e of G.ents) if (e.type === 'b' && e.alive && e.spawn) { e.x = e.spawn.x; e.y = e.spawn.y; e.vx = e.vy = 0; e.kbx = e.kby = 0; e.dash = e.leap = null; e.z = 0; e.hist = []; e.st.spawnProt = 1.2; if (e.bot) { e.bot.path = []; e.bot.pathT = 0; } flash(e.x, e.y - 30, '#7dffef', 70, 0.35); }
+  if (G.me && G.me.alive && typeof CAM !== 'undefined') { CAM.x = G.me.x; CAM.y = G.me.y; }
+  ring(b.x, b.y, '#ffb43a', 140, 0.6, 6); burst(b.x, b.y - 20, '#ffe08a', 18, 320, 0.6); AU.play('go');
+}
+function ballGoal(team) {
+  const b = G.ball; G.score[team]++; b.gone = 1; b.h = null; G.ballP = 2.6; const mine = G.me && team === G.me.team, col = team === 0 ? '#3aa0ff' : '#ff3d6e';
+  explosion(b.x, b.y, '#ffb43a', 120); for (let i = 0; i < 3; i++) { burst(b.x + rnd(-60, 60), b.y - 30, i ? col : '#ffe08a', 24, 520, 0.9, 5); ring(b.x, b.y, i ? col : '#ffffff', 120 + i * 80, 0.6 + i * 0.15, 8); }
+  if (R3.chunks) R3.chunks(b.x, b.y, 1, ['#ffb43a', '#ffffff', col], 24, 4, 0.2, 1);
+  (G.pops = G.pops || []).push({ txt: G.score[team] >= BALL_GOALS ? (mine ? 'WINNING GOAL!' : 'THEY SCORE · GAME OVER') : mine ? 'GOAL!' : 'THEY SCORE!', c: mine ? '#ffd23a' : '#ff3d6e', t: 0, life: 2.2, size: 64 });
+  AU.play('goal', mine ? 1 : 0.8); G.shake = Math.max(G.shake || 0, 10); if (mine) hap([30, 40, 60]);
+  if (G.score[team] >= BALL_GOALS) G.ballEnd = team;
+}
+function updBall(dt) {
+  const b = G.ball, m = G.map; if (!b) return;
+  if (G.ballP > 0) { G.time += dt; G.ballP -= dt; if (G.ballP <= 0) { if (G.ballEnd != null) return endMatch(G.ballEnd); ballReset(); } return; }
+  b.cdT -= dt; const h = b.h;
+  if (h && !h.alive) dropBall(h, 0.4);
+  if (b.h) { const e = b.h, ca = Math.cos(e.aim), sa = Math.sin(e.aim); b.x = e.x + ca * 22; b.y = e.y + sa * 22; if (solidAt(b.x, b.y)) { b.x = e.x; b.y = e.y; } b.z = Math.max(0, (e.z || 0)); b.vx = e.vx || 0; b.vy = e.vy || 0;
+    if (e.local && !G.ballTip) { G.ballTip = 1; (G.pops = G.pops || []).push({ txt: INP.touchOn ? 'TAP ATTACK TO KICK' : 'CLICK TO KICK · SPACE AUTO-KICKS AT GOAL', c: '#ffb43a', t: 0, life: 1.8, size: 26 }); } }
+  else {
+    // loose: roll with friction, bounce off walls, hop when kicked
+    let nx = b.x + b.vx * dt; if (solidAt(nx + Math.sign(b.vx) * BALL_R, b.y) || nx < BALL_R || nx > m.W * T - BALL_R) { b.vx *= -0.7; nx = b.x; if (Math.abs(b.vx) > 200) { burst(b.x, b.y - 8, '#ffe08a', 5, 180, 0.25); AU.play('hit', 1.6, 0.25); } }
+    let ny = b.y + b.vy * dt; if (solidAt(nx, ny + Math.sign(b.vy) * BALL_R) || ny < BALL_R || ny > m.H * T - BALL_R) { b.vy *= -0.7; ny = b.y; if (Math.abs(b.vy) > 200) { burst(b.x, b.y - 8, '#ffe08a', 5, 180, 0.25); AU.play('hit', 1.6, 0.25); } }
+    b.x = nx; b.y = ny; const fr = Math.exp(-(b.z > 2 ? 0.5 : 1.5) * dt); b.vx *= fr; b.vy *= fr; if (Math.hypot(b.vx, b.vy) < 12) b.vx = b.vy = 0;
+    b.zv -= 900 * dt; b.z += b.zv * dt; if (b.z <= 0) { b.z = 0; if (b.zv < -120) { b.zv *= -0.42; } else b.zv = 0; }
+    if (b.z < 34) { let best = null, bd = 40 * 40; for (const e of G.ents) { if (e.type !== 'b' || !e.alive || e.decoy || e.z > 40 || (e === b.cdE && b.cdT > 0)) continue; const d = dist2(e.x, e.y, b.x, b.y); if (d < bd) { bd = d; best = e; } }
+      if (best) { b.h = best; b.vx = b.vy = 0; b.zv = 0; AU.play('pickup', 0.8, best.local ? 0.9 : 0.4 * soundFalloff(best)); ring(b.x, b.y, best.team === 0 ? '#3aa0ff' : '#ff3d6e', 50, 0.3, 4); if (best.local) hap(12); } }
+  }
+  // goal mouths (between the posts, tiles 8-12 at each far end)
+  if (b.x > 8 * T && b.x < 13 * T) { if (b.y < 1.6 * T) ballGoal(0); else if (b.y > (m.H - 1.6) * T) ballGoal(1); }
+}
 function updMode(dt) {
   if (G.over) return;
   const m = G.map, cx = m.W * T / 2, cy = m.H * T / 2;
@@ -152,6 +201,9 @@ function updMode(dt) {
     if (G.time <= 0 && !G.net && !G.ot && G.score[0] === G.score[1]) { G.ot = 1; G.time = 30; (G.pops = G.pops || []).push({ txt: 'OVERTIME · NEXT TAKEDOWN WINS', c: '#ff8a2a', t: 0, life: 2.4, size: 40 }); AU.play('go'); G.shake = Math.max(G.shake || 0, 8); }
     if (G.score[0] >= SKIRM_GOAL || G.score[1] >= SKIRM_GOAL) return endMatch(G.score[0] > G.score[1] ? 0 : 1);
     if (G.time <= 0) return endMatch(G.score[0] > G.score[1] ? 0 : G.score[1] > G.score[0] ? 1 : -1);
+  } else if (G.mode === 'ball') {
+    const r = updBall(dt); if (G.over) return r;
+    if (G.time <= 0 && !(G.ballP > 0)) return endMatch(G.score[0] > G.score[1] ? 0 : G.score[1] > G.score[0] ? 1 : -1);
   } else if (G.mode === 'swarm') {
     if (G.lives <= 0) return endMatch(1);
     const foes = G.ents.filter(e => e.alive && e.minion && e.team === 1).length;
@@ -247,6 +299,7 @@ const THEMES = {
   skirmish:{ n: 'Twilight Moon', a: '#8a92e6', b: '#818adf', line: '#646cc6', top: '#d2c4ff', front: '#6a58b0', side: '#3e2e7a', neon: '#8a7aff', edge: '#5a62b8', bush: ['#ffb36b', '#e0782a', '#ffe2b8'], spore: '#9dffef', crys: '#ffe14d', dirt: ['#6e5ea8', '#2a2056'] },
   duel:    { n: 'Rose Quartz Moon', a: '#f0a3c8', b: '#e898bf', line: '#c9709e', top: '#ffe0f0', front: '#b24f8a', side: '#6a2456', neon: '#ff5ab4', edge: '#c0558f', bush: ['#7ee0c0', '#3aa88a', '#d8fff0'], spore: '#fff3a0', crys: '#7dffef', dirt: ['#a8507e', '#4a1838'] },
   swarm:   { n: 'Spore Moon', a: '#9cc86a', b: '#92bf60', line: '#74a046', top: '#e0ffb0', front: '#5a8a3a', side: '#2e5220', neon: '#9dff3d', edge: '#6a9a40', bush: ['#c86ad8', '#8a3aa0', '#f0c0ff'], spore: '#d8ff6a', crys: '#ff8ad8', dirt: ['#6a5a3a', '#2a2014'] },
+  ball:    { n: 'Comet Pitch', a: '#58c878', b: '#4fbd6e', line: '#3a9c58', top: '#ffe6a0', front: '#e8923a', side: '#9a4a24', neon: '#ffb43a', edge: '#3a9050', bush: ['#5ad8ff', '#2a98d0', '#c8f4ff'], spore: '#ffffff', crys: '#ffb43a', dirt: ['#a8704c', '#4a2c40'] },
   practice:{ n: 'Training Moon', a: '#79d6a2', b: '#6ecb97', line: '#4ead7a', top: '#b8f08a', front: '#8ea4dc', side: '#5a6aaa', neon: '#4dff9a', edge: '#4a9a72', bush: ['#ffb44a', '#d9822a', '#ffe0a8'], spore: '#ffffff', crys: '#7af0ff', dirt: ['#9a7a62', '#4a3a52'] },
 };
 const WH = 44; // wall height (2.5D)
