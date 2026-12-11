@@ -449,6 +449,17 @@ function drawSupCine(g, dt) {
     g.drawImage(figSnap(c.d, c.sk || 0, 2), -66, -122, 132, 132); g.restore(); }
   g.restore();
 }
+// the Orbital Cache, when it is off screen: a gold chevron on the edge of the view pointing the way, with the distance
+function drawOcArrow(g) {
+  const c = G.oc, me = G.me; if (!c || c.ph > 1 || !me || !me.alive || !R3.ok) return; const p = R3.proj(c.x, 0.5, c.y); if (!p) return;
+  const m = 46, inside = p.ok && p.x > m && p.x < VW - m && p.y > 90 && p.y < VH - 70; if (inside) return;
+  const cx = VW / 2, cy = VH / 2; let dx = p.x - cx, dy = p.y - cy; if (!p.ok) { dx = -dx; dy = -dy; } const L = Math.hypot(dx, dy) || 1; dx /= L; dy /= L;
+  const k = Math.min((VW / 2 - m) / Math.max(1e-3, Math.abs(dx)), (VH / 2 - 80) / Math.max(1e-3, Math.abs(dy))), x = cx + dx * k, y = cy + dy * k, a = Math.atan2(dy, dx), pu = 1 + Math.sin(G.t * 8) * 0.08;
+  g.save(); g.translate(x, y); g.scale(pu, pu); g.fillStyle = 'rgba(11,4,32,0.75)'; g.beginPath(); g.arc(0, 0, 21, 0, TAU); g.fill(); g.strokeStyle = '#ffd23a'; g.lineWidth = 2.5; g.stroke();
+  g.fillStyle = '#ffd23a'; g.beginPath(); for (let i = 0; i < 8; i++) { const q = i / 8 * TAU - Math.PI / 2, r = i % 2 ? 4 : 9.5; g.lineTo(Math.cos(q) * r, Math.sin(q) * r - 2); } g.closePath(); g.fill();
+  g.rotate(a); g.beginPath(); g.moveTo(31, 0); g.lineTo(23, -7); g.lineTo(23, 7); g.closePath(); g.fill(); g.restore();
+  g.font = '800 10px "Russo One"'; g.textAlign = 'center'; g.fillStyle = '#ffe9a8'; g.fillText(Math.round(Math.hypot(c.x - me.x, c.y - me.y) / T) + 'm', x, y + 14);
+}
 function drawPops(g, dt) {
   G.pops = (G.pops || []).filter(p => (p.t += dt) < p.life);
   G.pops.forEach((p, i) => {
@@ -566,7 +577,7 @@ function drawHUD(g, dt) {
     g.font = '700 18px "Russo One"'; g.fillStyle = '#fff'; g.fillText(`${MODES[G.mode].n.toUpperCase()}  ·  ${G.mapName.toUpperCase()}`, VW / 2, VH * 0.42 + 80);
     g.font = '500 15px "Baloo 2"'; g.fillStyle = 'rgba(255,255,255,0.75)'; g.fillText(MODES[G.mode].d, VW / 2, VH * 0.42 + 108);
   } else if (G.t - G.goT < 0.9) { const f = (G.t - G.goT) / 0.9; g.save(); g.globalAlpha = 1 - Math.max(0, f - 0.6) / 0.4; g.translate(VW / 2, VH * 0.42); g.rotate(-0.06); g.scale(f < 0.15 ? 2.4 - f / 0.15 * 1.4 : 1, f < 0.15 ? 2.4 - f / 0.15 * 1.4 : 1); otext(g, 'FIGHT!', 0, 0, 110, '#ffd23a', 16); g.restore(); }
-  drawPops(g, dt);
+  drawOcArrow(g); drawPops(g, dt);
   // practice bay: live damage-per-second readout (resets after 4s without hitting anything)
   if (G.mode === 'practice' && !G.over) { const L = G.dps || []; while (L.length && G.t - L[0][0] > 3) L.shift(); if (!L.length && G.dpsTot && G.t - (G.dpsLast || 0) > 4) G.dpsTot = 0; if (L.length) G.dpsLast = G.t;
     const dps = L.reduce((a, x) => a + x[1], 0) / 3; g.save(); g.textAlign = 'center'; g.fillStyle = 'rgba(8,3,24,0.72)'; rr(g, VW / 2 - 110, 92, 220, 44, 12); g.fill();
@@ -748,6 +759,7 @@ function drawMinimap(g, sc) {
   { const tanH = Math.tan(R3.ok ? R3.cam.fov * Math.PI / 360 : 0.35), cd = R3.cd || 14, hw = R3.ok ? cd * tanH * VW / VH : VW / CAM.z / T / 2, hh = R3.ok ? cd * tanH / Math.sin(R3.PITCH) : VH / CAM.z / T / 2; g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = 1; g.strokeRect(x0 + (CAM.x / T - hw) * s, y0 + (CAM.y / T - hh) * s, hw * 2 * s, hh * 2 * s); }
   for (const e of G.ents) { if (!e.alive || e.type !== 'b' || !visibleTo(e, G.me.team) || e === G.me) continue; g.fillStyle = teamCol(e); g.strokeStyle = '#0b0420'; g.lineWidth = 1.5; g.beginPath(); g.arc(x0 + e.x / T * s, y0 + e.y / T * s, 2.8, 0, TAU); g.fill(); g.stroke(); }
   for (const p of G.picks) if (p.k === 'orb') { const oc = ORBS[p.pw].c, ox = x0 + p.x / T * s, oy = y0 + p.y / T * s, pu = 4 + Math.sin(G.t * 6 + p.id) * 1.5; g.fillStyle = hexA(oc, 0.35); g.beginPath(); g.arc(ox, oy, pu + 3, 0, TAU); g.fill(); g.fillStyle = oc; g.strokeStyle = '#fff'; g.lineWidth = 1.2; g.beginPath(); g.arc(ox, oy, 3.5, 0, TAU); g.fill(); g.stroke(); }
+  if (G.oc && G.oc.ph <= 1) { const c = G.oc, ox = x0 + c.x / T * s, oy = y0 + c.y / T * s, pu = 5 + Math.sin(G.t * 7) * 2; g.fillStyle = hexA('#ffd23a', c.ph ? 0.4 : 0.2); g.beginPath(); g.arc(ox, oy, pu + 4, 0, TAU); g.fill(); g.fillStyle = '#ffd23a'; g.strokeStyle = '#0b0420'; g.lineWidth = 1.5; g.beginPath(); for (let k = 0; k < 8; k++) { const a = k / 8 * TAU - Math.PI / 2, r = k % 2 ? 2.4 : 5.5; g.lineTo(ox + Math.cos(a) * r, oy + Math.sin(a) * r); } g.closePath(); g.fill(); g.stroke(); }
   if (G.boss && G.boss.alive) { g.fillStyle = G.boss.c1; g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.beginPath(); g.arc(x0 + G.boss.x / T * s, y0 + G.boss.y / T * s, 6, 0, TAU); g.fill(); g.stroke(); }
   if (G.ring) { g.strokeStyle = '#ff3d6e'; g.lineWidth = 1.5; g.beginPath(); g.arc(x0 + G.ring.x / T * s, y0 + G.ring.y / T * s, G.ring.r / T * s, 0, TAU); g.stroke(); }
   if (G.me.alive) { const mx = x0 + G.me.x / T * s, my = y0 + G.me.y / T * s; g.fillStyle = hexA('#7dffef', 0.3); g.beginPath(); g.arc(mx, my, 5 + Math.sin(G.t * 5) * 1.5, 0, TAU); g.fill(); g.save(); g.translate(mx, my); g.rotate(G.me.aim); g.fillStyle = '#7dffef'; g.strokeStyle = '#0b0420'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(5, 0); g.lineTo(-3.5, 3.5); g.lineTo(-2, 0); g.lineTo(-3.5, -3.5); g.closePath(); g.fill(); g.stroke(); g.restore(); }
@@ -970,7 +982,7 @@ function frame(now, bg) {
         for (let i = G.ents.length - 1; i >= 0; i--) { const e = G.ents[i]; updEnt(e, dt); if (!e.alive && (e.type === 'd' || e.decoy || e.minion)) G.ents.splice(i, 1); }
         updTele(dt);
         for (let i = G.ents.length - 1; i >= 0; i--) if (G.ents[i].type === 'crate' && !G.ents[i].alive) G.ents.splice(i, 1);
-        updProjs(dt); updAreas(dt); updPicks(dt); updMode(dt); matchAudio(dt); surgeTick(dt);
+        updProjs(dt); updAreas(dt); updPicks(dt); updMode(dt); matchAudio(dt); surgeTick(dt); cacheTick(dt);
       } else { for (const e of G.ents) if (e.type === 'b') { e.st.spawnProt = Math.max(e.st.spawnProt || 0, 0.5); } }
       if (G.net) NET.tick(dt);
     }

@@ -251,7 +251,7 @@ const NET = {
     const P = {
       v: 1, t: Math.round(performance.now()), nm: s.name.slice(0, 16), u: SOC.uid(), pt: SOC.code || 0, ps: SOC.size(), b: me.def.idx, lv: me.lvl, sk: me.skin, tc: me.tech || '', od: me.hasOD ? 1 : 0,
       p: [Math.round(me.x), Math.round(me.y), Math.round(me.aim * 100), Math.ceil(me.hp), me.maxHp, me.alive && !me.pending ? 1 : 0, Math.round(me.vx), Math.round(me.vy), Math.round(me.z || 0)],
-      f: st, sh: this.shots.map(x => x.r), dn: G.netDeath || 0, kb: G.killedBy || '', bo: me.bounty, k: me.kills, ch: me.chat ? [me.chat.i, me.chat.n] : 0,
+      f: st, sh: this.shots.map(x => x.r), dn: G.netDeath || 0, kb: G.killedBy || '', bo: me.bounty, k: me.kills, ch: me.chat ? [me.chat.i, me.chat.n] : 0, oq: G.ocReq || 0,
     };
     if (G.host) {
       this.botShots = this.botShots.filter(x => G.t - x.t < 1.2).slice(-16);
@@ -261,6 +261,7 @@ const NET = {
         ep: this.epoch, hn: this.hn, so: this.solo ? 1 : 0, m: G.mode, tl: Math.round(G.time * 10) / 10, sc: G.score, pr: G.prog.map(v => Math.round(v * 10) / 10), ph: G.over ? 'end' : 'play', w: G.over ? this.endWin : null,
         ho: G.hold ? [G.hold.team, Math.round(G.hold.t * 10) / 10] : null, zs: G.zoneState, tm: Object.keys(this.tm).map(k => [k, this.tm[k], this.slot[k] == null ? -1 : this.slot[k]]),
         wb: G.broken && G.broken.length ? G.broken.slice(-160) : null,
+        oc: G.oc ? [G.oc.id, Math.round(G.oc.x), Math.round(G.oc.y), G.oc.ph, Math.round(G.oc.t * 10) / 10, G.oc.tm, String(G.oc.n || '').slice(0, 16), String(G.oc.pr || '').slice(0, 64)] : null,
         bt: this.hostedBots().map(b => [b.id, b.def.idx, Math.round(b.x), Math.round(b.y), Math.round(b.aim * 100), Math.ceil(b.hp), b.maxHp, b.alive ? 1 : 0, b.team, b.lvl, b.skin, b.cores, b.bounty, b.name, b.lastKiller || '', Math.round(b.vx), Math.round(b.vy), Math.round(b.z || 0), b.minion ? 1 : 0]),
         bs: this.botShots.map(x => [x.id].concat(x.r)),
         co: G.mode === 'rush' ? G.picks.filter(p => p.k === 'core').slice(0, 30).map(p => [p.id, Math.round(p.x), Math.round(p.y)]) : null,
@@ -329,6 +330,7 @@ const NET = {
     this.syncEnt(e, a, p.peer, P.t);
     const f = P.f | 0; e.st.shield = f & 1 ? 0.2 : 0; e.st.cloak = f & 2 ? 0.2 : 0; e.st.stun = f & 4 ? 0.2 : 0; e.st.slow = f & 8 ? 0.2 : 0; e.st.bubble = f & 16 ? 1 : 0; e.st.bubbleT = f & 16 ? 0.2 : 0; e.st.buff = f & 32 ? 0.2 : 0; e.odT = f & 64 ? 0.2 : 0; e.st.spawnProt = f & 128 ? 0.2 : 0;
     e.bounty = clamp(P.bo | 0, 0, 9); e.kills = Math.max(0, P.k | 0);
+    if (G.host && G.oc && G.oc.ph === 1 && P.oq && P.oq === G.oc.id && e.alive && dist2(e.x, e.y, G.oc.x, G.oc.y) < (OC_R * 2.5) ** 2) ocClaim(G.oc, e, p.peer);
     if (Array.isArray(P.ch) && (P.ch[1] | 0) !== (e.chatN | 0)) { e.chatN = P.ch[1] | 0; if (e.chatN) e.chat = { i: clamp(P.ch[0] | 0, 0, QC.length - 1), t: G.t, n: e.chatN }; }
     // shots
     const last = this.lastSeen[p.peer] || 0; let mx = last;
@@ -391,6 +393,10 @@ const NET = {
     if (this.raid()) { H._t = fin(hp.presence.t, 0); if (!this.waiting) this.applyBoss(H, hp.peer); }
     if (H.ph === 'end' && !G.over) { if (this.waiting) return; G.score = Array.isArray(H.sc) ? H.sc : G.score; endMatch(H.w == null ? -1 : H.w); return; }
     G.time = fin(H.tl, G.time); G.score = Array.isArray(H.sc) ? H.sc.slice(0, 2).map(v => fin(v)) : G.score; G.prog = Array.isArray(H.pr) ? H.pr.slice(0, 2).map(v => fin(v)) : G.prog;
+    if (Array.isArray(H.oc) && H.oc.length >= 8) { const o = H.oc; let c = G.oc; G.ocDone = 1;
+      if (!c || c.id !== o[0]) c = G.oc = { id: o[0], x: fin(o[1]), y: fin(o[2]), ph: o[3] | 0, t: fin(o[4]), n: '', tm: -1, pr: '' };
+      if ((o[3] | 0) !== c.ph) { c.ph = o[3] | 0; c.t = fin(o[4]); } c.n = String(o[6] || '').slice(0, 16); c.tm = o[5] | 0; c.pr = typeof o[7] === 'string' ? o[7] : '';
+    } else if (G.oc && !H.oc) G.oc = null;
     if (Array.isArray(H.wb)) { const k = H.wb.length + ':' + H.wb[H.wb.length - 1]; if (k !== G.brokenK) { G.brokenK = k; applyBroken(H.wb.slice(0, 160)); } }
     G.hold = Array.isArray(H.ho) ? { team: H.ho[0] | 0, t: fin(H.ho[1]) } : null; G.zoneState = H.zs;
     this.applyMyTeam();

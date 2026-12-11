@@ -889,7 +889,7 @@ R3.buildWorld = function () {
   // jump pads: dark plate, glowing rim, bright core
   R3.props.pads = (m.pads || []).map(pd => { const p = new TH3.Group(); p.position.set(pd.x / T, 0, pd.y / T); part(p, G3.cyl, mToon('#2a2050'), 0.82, 0.1, 0.82, 0, 0.05, 0); const ring = part(p, G3.tor, mNeon('#7dffef', 1.3), 0.62, 0.62, 0.62, 0, 0.11, 0, false); ring.rotation.x = Math.PI / 2; const core = part(p, G3.cyl, mNeon('#3ab8b0', 0.55), 0.44, 0.04, 0.44, 0, 0.11, 0, false); W.add(p); return { ring, core, pd }; });
   // pickups pool + light tint per biome
-  R3.picks = new Map(); R3.hemi.color = new TH3.Color(mixHex('#dfe8ff', th.a, 0.15)); R3.hemi.groundColor = new TH3.Color(mixHex(th.dirt[1], '#2a1a5a', 0.4));
+  R3.picks = new Map(); R3.ocM = null; R3.hemi.color = new TH3.Color(mixHex('#dfe8ff', th.a, 0.15)); R3.hemi.groundColor = new TH3.Color(mixHex(th.dirt[1], '#2a1a5a', 0.4));
   if (R3.lb) { R3.key.color.copy(R3.lb.k); R3.fill.intensity = R3.lb.fi; } R3.lb = null; R3.lbOn = false; R3.fill.color = new TH3.Color(th.neon); G.mapDirty = false;
   // compile every shader the arena needs now, rather than hitching on the first frame something new appears
   try { R3.cam.position.set(m.W / 2, 14, m.H / 2 + 8); R3.cam.lookAt(m.W / 2, 0, m.H / 2); R3.warming = R3.r.compileAsync ? R3.r.compileAsync(R3.scene, R3.cam).catch(() => { }) : (R3.r.compile(R3.scene, R3.cam), null); } catch (e) { R3.warming = null; }
@@ -1141,6 +1141,37 @@ R3.weather = function (cx, cz, opt) {
   // Twilight Moon: the occasional shooting star high over the arena
   if (mode === 'skirmish' && !opt) for (let k = 0; k < 2; k++) { const ph = (t * 0.23 + k * 0.5) % 1; if (ph > 0.18) continue; const u = ph / 0.18, sx = cx - 10 + fract(Math.floor(t * 0.23 + k * 0.5) * 0.618 + k * 0.3) * 20 + u * 9, sy = 7 - u * 2.5, sz2 = cz - 6 - u * 2; for (let j = 0; j < 6; j++) R3.sa.add(sx - j * 0.35, sy + j * 0.1, sz2 - j * 0.08, 0.35 - j * 0.04, 0.35 - j * 0.04, 0, j ? '#b4a8ff' : '#ffffff', 1.5, (1 - u) * (1 - j / 6), 0); }
 };
+// ORBITAL CACHE: the supply pod streaks down on a targeting laser, then stands open with its core floating on a beacon
+R3.cache = function () {
+  const c = G.oc; let o = R3.ocM;
+  if (!c || c.ph >= 2 && c.t > 0.35 || c.ph === 3) { if (o) o.visible = false; if (!c || c.ph === 3) return; }
+  if (!o) { const G3 = geo(), hull = mToon('#ece6f8'), trim = mToon('#ff8a2a'), dark = mToon('#3a2a52');
+    o = R3.ocM = new TH3.Group(); const b = new TH3.Group(); o.add(b); o.userData.b = b;
+    part(b, G3.cyl, hull, 0.4, 0.95, 0.4, 0, 0.48, 0); part(b, G3.cyl, dark, 0.43, 0.12, 0.43, 0, 0.06, 0);
+    part(b, G3.cyl, mNeon('#ffd23a', 2.6), 0.415, 0.07, 0.415, 0, 0.7, 0, false); part(b, G3.cyl, mNeon('#ffd23a', 2.6), 0.415, 0.05, 0.415, 0, 0.34, 0, false);
+    for (let i = 0; i < 4; i++) { const a = i / 4 * TAU + 0.4, f = part(b, G3.box, trim, 0.07, 0.42, 0.3, Math.cos(a) * 0.42, 0.24, Math.sin(a) * 0.42); f.rotation.y = -a; }
+    const nose = new TH3.Group(); nose.position.y = 0.95; b.add(nose); o.userData.nose = nose; part(nose, G3.cone, hull, 0.4, 0.5, 0.4, 0, 0.25, 0); part(nose, G3.cyl, trim, 0.12, 0.08, 0.12, 0, 0.52, 0);
+    const core = new TH3.Group(); o.add(core); o.userData.core = core; part(core, G3.ico, mNeon('#ffd23a', 3.2), 0.24, 0.24, 0.24, 0, 0, 0, false); part(core, G3.sph, mNeon('#ffffff', 2.4), 0.11, 0.11, 0.11, 0, 0, 0, false);
+    const rg = part(core, G3.tor, mNeon('#ffb43a', 2.2), 0.42, 0.42, 0.42, 0, 0, 0, false); o.userData.rg = rg;
+    o.scale.setScalar(1.4); R3.world.add(o); }
+  o.visible = true; const iT = 1 / T, x = c.x * iT, z = c.y * iT, t = G.t, b = o.userData.b, core = o.userData.core, nose = o.userData.nose;
+  if (c.ph === 0) {
+    const f = clamp(c.t / OC_FALL, 0, 1), u = 1 - f, h = u * u * 24;
+    o.position.set(x + u * u * 3, h, z - u * u * 2); b.rotation.set(-u * 0.25, t * 6, u * 0.18); nose.visible = true; nose.position.y = 0.95; nose.rotation.set(0, 0, 0); core.visible = false;
+    R3.beam(x, 0, z, x, 16, z, 0.05 + f * 0.03, '#ffb43a', 0.35 + f * 0.45);
+    for (let k = 0; k < 9; k++) { const q = k / 9; R3.sa.add(o.position.x + u * q * 1.2, h + 1.1 + q * (2 + u * 3), o.position.z - u * q * 0.8, (1.6 - q * 1.1) * (0.6 + u * 0.6), (1.6 - q * 1.1) * (0.6 + u * 0.6), 0, k < 3 ? '#fff2c8' : k < 6 ? '#ffb43a' : '#ff5a2a', 1.4, (1 - q) * 0.85, 0); }
+    R3.sn.add(x, 0.03, z, 1.2 + f * 1.8, 1.2 + f * 1.8, 0, '#140a20', 1, 0.15 + f * 0.35, 0);
+  } else {
+    const k = c.ph === 1 ? Math.min(1, c.t * 3) : 1; o.position.set(x, 0, z); b.rotation.set(0.1, 0.5, -0.08);
+    nose.position.y = 0.95 + k * 0.8 + (c.ph === 1 ? c.t * 0.05 : 0); nose.rotation.set(k * 0.9, t * 1.5, k * 0.5); nose.visible = c.ph === 1 && c.t < 1.2; if (nose.visible) nose.scale.setScalar(1 - Math.max(0, c.t - 0.8) / 0.4);
+    core.visible = true; const pu = 0.5 + 0.5 * Math.sin(t * 5); core.position.set(0, 1.25 + Math.sin(t * 2.4) * 0.12, 0); core.rotation.set(t * 0.8, t * 2, 0); core.scale.setScalar(k * (c.ph === 2 ? 1 + c.t * 5 : 1));
+    o.userData.rg.rotation.set(Math.PI / 2 + Math.sin(t * 1.7) * 0.6, t * 3, 0);
+    if (c.ph === 1) { R3.beam(x, 1.2, z, x, 10, z, 0.11 + pu * 0.03, '#ffd23a', 0.55 + pu * 0.2); R3.beam(x, 1.2, z, x, 10, z, 0.035, '#ffffff', 0.9);
+      R3.sa.add(x, 1.25, z, 2.4 + pu * 0.6, 2.4 + pu * 0.6, 0, '#ffd23a', 1.2, 0.55, 0); R3.sa.add(x, 1.25, z, 1, 1, 0, '#ffffff', 1.6, 0.8, 0);
+      for (let j = 0; j < 4; j++) { const hy = (t * 0.8 + j / 4) % 1; R3.sn.add(x, 0.1 + hy * 2.6, z, 1.1 * (1 - hy * 0.5), 1.1 * (1 - hy * 0.5), hy * 3, '#ffd23a', 1, 0.5 * (1 - hy), 4); }
+      R3.ga.circle(c.x, c.y, OC_R, '#ffd23a', 0.22 + pu * 0.08, { grad: 0.7 }); R3.ga.circle(c.x, c.y, OC_R + 6, '#ffd23a', 0.9, { w: 3, dash: 14, off: -t * 0.8 }); }
+  }
+};
 // FINAL SURGE: hot embers boil up off the turf and swirl around the camera
 R3.embers = function (cx, cz, k) {
   const n = R3.q > 0 ? 110 : 45, t = G.t, B = R3.sa, BX = 24, BZ = 18, BY = 6;
@@ -1384,7 +1415,7 @@ R3.frame = function (g, dt) {
   if (P3.pads) for (const q of P3.pads) { const b = Math.max(0, 1 - (G.t - (q.pd.hitT || -9)) * 3); q.ring.scale.setScalar(0.62 + Math.sin(G.t * 4 + q.pd.x) * 0.03 + b * 0.25); q.ring.position.y = 0.11 + b * 0.25; q.core.position.y = 0.11 + b * 0.12; }
   if (P3.storm && G.ring) { const r = G.ring.r / T; P3.storm.scale.set(r, 7, r); P3.storm.position.set(G.ring.x / T, 3.5, G.ring.y / T); }
   R3.bi = 0;
-  R3.syncEnts(dt); R3.syncPicks(); R3.syncProjs(); R3.syncParts(); R3.lasers();
+  R3.syncEnts(dt); R3.syncPicks(); R3.syncProjs(); R3.syncParts(); R3.lasers(); R3.cache();
   for (let i = R3.bi; i < R3.beams.length; i++) R3.beams[i].visible = false;
   if (R3.grass && R3.grassP) { let n = 0; for (const e of G.ents) { if (n >= 8) break; if (e.type !== 'b' || !e.alive || (e.z || 0) > 30 || Math.abs(e.x / T - tx) > 14 || Math.abs(e.y / T - tz) > 11) continue; if (me && e.team !== me.team && !visibleTo(e, me.team)) continue; R3.grassP[n++].set(e.x / T, e.y / T, 0, 1); } for (; n < 8; n++) R3.grassP[n].set(0, 0, 0, 0); }
   if (R3.shafts) for (const b of R3.shafts) { b.x += b.v * dt; if (b.x > m.W + 4) b.x = -4; b.m.position.set(b.x, 6, b.z); b.m.material.opacity = (0.11 + Math.sin(G.t * 0.5 + b.ph) * 0.05) * (1 + (R3.beatV || 0) * 0.5); b.m.visible = R3.q > 0; }

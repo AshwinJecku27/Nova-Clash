@@ -20,7 +20,7 @@ function botSkill(glory, diff) { return clamp(0.35 + (+glory || 0) / 900 + (+dif
 
 function startMatch(cfg) {
   // cfg: {mode, mapIdx, def, lvl, skin, lo, name, glory, net:{...} }
-  Object.assign(G, { ot: 0, hitMk: null, broken: [], brokenK: '', surge: 0, surgeV: 0, sigils: [], dmgDirs: [], kick: null, ammoShk: 0, hitN: 0, orbT: null, mut: !cfg.net && cfg.mut && cfg.mode !== 'practice' && cfg.mode !== 'raid' ? cfg.mut : null, tip: cfg.tip != null ? cfg.tip : -1, tipT: 0, tele: [], metW: null, mid: Math.random(), boss: null, on: true, mode: cfg.mode, ents: [], projs: [], areas: [], picks: [], twalls: [], feed: [], t: 0, score: [0, 0], prog: [0, 0], over: false, result: null, shake: 0, cd: 3.2, coreT: 3, hold: null, ring: null, uid: 1, myKillFlash: 0, dmgFlash: 0, hitstop: 0, slowT: 0, pops: [], streak: 0, lastKo: -99, vs: !cfg.net && cfg.mode !== 'orbit' && cfg.mode !== 'practice' && cfg.mode !== 'swarm', killedBy: null, netDeath: 0, net: !!cfg.net, host: !cfg.net || cfg.host, stats: null, mapDirty: true, cfg });
+  Object.assign(G, { ot: 0, hitMk: null, broken: [], brokenK: '', surge: 0, surgeV: 0, oc: null, ocDone: 0, ocReq: 0, sigils: [], dmgDirs: [], kick: null, ammoShk: 0, hitN: 0, orbT: null, mut: !cfg.net && cfg.mut && cfg.mode !== 'practice' && cfg.mode !== 'raid' ? cfg.mut : null, tip: cfg.tip != null ? cfg.tip : -1, tipT: 0, tele: [], metW: null, mid: Math.random(), boss: null, on: true, mode: cfg.mode, ents: [], projs: [], areas: [], picks: [], twalls: [], feed: [], t: 0, score: [0, 0], prog: [0, 0], over: false, result: null, shake: 0, cd: 3.2, coreT: 3, hold: null, ring: null, uid: 1, myKillFlash: 0, dmgFlash: 0, hitstop: 0, slowT: 0, pops: [], streak: 0, lastKo: -99, vs: !cfg.net && cfg.mode !== 'orbit' && cfg.mode !== 'practice' && cfg.mode !== 'swarm', killedBy: null, netDeath: 0, net: !!cfg.net, host: !cfg.net || cfg.host, stats: null, mapDirty: true, cfg });
   PARTS.length = 0;
   const mode = cfg.mode; const md = MODES[mode];
   const seed = cfg.seed != null ? cfg.seed : (cfg.mapIdx || 0) + 1 + Object.keys(MODES).indexOf(mode) * 10;
@@ -386,4 +386,71 @@ function wallStrips(flip) {
     out.push({ y, c, ox, oy });
   }
   return (MG.strips[flip ? 1 : 0] = out);
+}
+
+// ---------- ORBITAL CACHE: once a timed match passes its midpoint a supply pod streaks down from orbit. It slams into
+// the arena (shattering cover, flattening anyone under it), then sits open: the first pilot to reach it is OVERCHARGED,
+// with a full Super, a big heal, and 10 s of extra damage and speed. The host (or the solo game) decides where it lands
+// and who claims it; guests ask for it through their presence and apply the reward to themselves.
+const OC_FALL = 4.2, OC_LIFE = 24, OC_R = 60, OC_BLAST = 1.9 * T;
+function ocOn() { return G.mode === 'hunt' || G.mode === 'rush' || G.mode === 'uplink' || G.mode === 'skirmish' || G.mode === 'duel'; }
+function ocSpot() {
+  const m = G.map; let best = null, bs = -1;
+  for (let k = 0; k < 60; k++) {
+    const x = Math.floor(rnd(m.W * 0.22, m.W * 0.78)), y = Math.floor(rnd(m.H * 0.3, m.H * 0.7)), tt = m.t[y * m.W + x];
+    if (SOLID[tt] || tt === 2 || tt === 3 || tt === 6) continue; const px = x * T + T / 2, py = y * T + T / 2;
+    // fair: about as far from each team's spawn, and not right on top of anyone
+    let d0 = 1e9, d1 = 1e9; for (const e of G.ents) if (e.type === 'b' && e.spawn) { const d = Math.hypot(e.spawn.x - px, e.spawn.y - py); if (e.team === 0) d0 = Math.min(d0, d); else d1 = Math.min(d1, d); }
+    const fair = d0 < 1e9 && d1 < 1e9 ? -Math.abs(d0 - d1) : 0, crowd = G.ents.some(e => e.type === 'b' && e.alive && dist2(e.x, e.y, px, py) < (2 * T) ** 2) ? -400 : 0, sc = fair + crowd + Math.random() * 60;
+    if (sc > bs) { bs = sc; best = { x: px, y: py }; }
+  }
+  return best;
+}
+function ocClaim(c, e, pr) { c.ph = 2; c.t = 0; c.n = e.name; c.tm = e.team; c.pr = pr; }
+function ocTarget(c) {
+  if (G.net && c.pr && c.pr === NET.myPeer) return G.me;
+  return G.ents.find(x => x.type === 'b' && !x.decoy && x.name === c.n && x.team === c.tm) || null;
+}
+function cacheTick(dt) {
+  if (!ocOn() || !G.map) return; const auth = !G.net || G.host; let c = G.oc;
+  if (auth && !c && !G.ocDone && !G.over && G.time <= MODES[G.mode].t * 0.55 && G.time > 35) { const s = ocSpot(); G.ocDone = 1; if (s) c = G.oc = { id: G.uid++, x: s.x, y: s.y, ph: 0, t: 0, n: '', tm: -1, pr: '' }; }
+  if (!c) return;
+  c.t += dt;
+  if (auth) {
+    if (c.ph === 0 && c.t >= OC_FALL) { c.ph = 1; c.t = 0; }
+    else if (c.ph === 1 && c.t > 0.5) {
+      if (c.t > OC_LIFE || G.over) { c.ph = 3; c.t = 0; }
+      else for (const e of G.ents) if (e.type === 'b' && e.alive && !e.decoy && !e.minion && !e.remote && !e.pending && dist2(e.x, e.y, c.x, c.y) < OC_R * OC_R) { ocClaim(c, e, G.net ? (e === G.me ? NET.myPeer : 'b:' + e.id) : 'id:' + e.id); break; }
+    } else if (c.ph >= 2 && c.t > 3) { G.oc = null; return; }
+  }
+  // every machine reacts to the phase changes it sees (the host's own changes included)
+  if (c.seen !== c.ph) { const was = c.seen; c.seen = c.ph;
+    if (was == null && c.ph === 0) ocInbound(c);
+    if (c.ph >= 1 && (was === 0 || (was == null && c.ph === 1 && c.t < 0.5))) ocLand(c);
+    if (c.ph === 2 && !(was == null && c.t > 0.6)) ocClaimed(c);
+    if (c.ph === 3) { burst(c.x, c.y, '#8a7aa0', 16, 200, 0.6); ring(c.x, c.y, '#8a7aa0', 90, 0.5, 5); }
+  }
+  // a guest standing on the open pod asks the host for it
+  G.ocReq = !auth && c.ph === 1 && G.me && G.me.alive && dist2(G.me.x, G.me.y, c.x, c.y) < OC_R * OC_R ? c.id : 0;
+}
+function ocInbound(c) {
+  (G.pops = G.pops || []).push({ txt: 'ORBITAL CACHE INBOUND', sub: 'Reach it first to OVERCHARGE', c: '#ffd23a', t: 0, life: 2.4, size: 34 });
+  AU.play('alarm'); G.tele.push({ x: c.x, y: c.y, r: OC_BLAST, t: Math.min(c.t, OC_FALL - 0.2), dur: OC_FALL, c: '#ffb43a' });
+}
+function ocLand(c) {
+  explosion(c.x, c.y, '#ffd23a', OC_BLAST * 1.1); explosion(c.x, c.y, '#ff7a2a', OC_BLAST * 0.7); flash(c.x, c.y, '#ffd23a', 220, 1.6);
+  if (R3.chunks) R3.chunks(c.x, c.y, 0.3, ['#ffd23a', '#ff8a2a', '#3a2a4a'], 14, 1.3, 0.18, 0);
+  for (let j = 0; j < 10; j++) addP({ k: 'smoke', x: c.x + rnd(-60, 60), y: c.y + rnd(-40, 40), vx: rnd(-140, 140), vy: rnd(-120, 40), life: rnd(0.8, 1.4), c: '#6a5a7a', s: rnd(18, 30) });
+  AU.play('meteor', 0.8, soundFalloff(c)); AU.play('explode', 0.7, soundFalloff(c));
+  if (G.me && Math.hypot(G.me.x - c.x, G.me.y - c.y) < 8 * T) G.shake = Math.max(G.shake || 0, 16);
+  for (const e of G.ents) if (e.alive && e.type === 'b' && e.auth && Math.hypot(e.x - c.x, e.y - c.y) < OC_BLAST + e.r * 0.5) hurt(e, 1400, null, { noCrit: 1, kb: { x: (e.x - c.x) * 4, y: (e.y - c.y) * 4 } });
+  if (!G.net || G.host) breakCrystal(c.x, c.y, OC_BLAST, { w: 6 });
+}
+function ocClaimed(c) {
+  const e = ocTarget(c), me = G.me, mine = e && e === me, ally = me && c.tm === me.team;
+  if (e) { e.st.ocT = 10; ring(e.x, e.y, '#ffd23a', 160, 0.6, 10); burst(e.x, e.y, '#ffd23a', 26, 360, 0.7);
+    if (e.auth) { e.sup = 1; heal(e, e.maxHp * 0.6); e.st.buff = Math.max(e.st.buff || 0, 10); e.st.haste = Math.max(e.st.haste || 0, 6); } }
+  ring(c.x, c.y, '#ffffff', 260, 0.7, 14); burst(c.x, c.y, '#ffd23a', 30, 420, 0.8); if (R3.wave) R3.wave(c.x, c.y, 0.6, 0.4, 0.7);
+  (G.pops = G.pops || []).push(mine ? { txt: 'OVERCHARGED!', sub: 'Super ready · +damage · +speed', c: '#ffd23a', t: 0, life: 2, size: 44 } : { txt: (c.n || 'A pilot') + ' OVERCHARGED', c: ally ? '#3aa0ff' : '#ff3d6e', t: 0, life: 1.6, size: 24, small: 1 });
+  AU.play(mine ? 'od' : 'reveal', mine ? 1 : 1.4); if (mine) G.shake = Math.max(G.shake || 0, 8);
 }

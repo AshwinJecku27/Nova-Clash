@@ -197,6 +197,10 @@ function botDecide(e, ai) {
   }
   if (!goal) {
     let objective = botObjective(e, ai);
+    // Orbital Cache: clear out from under a falling pod, then race for it once it opens
+    const oc = G.oc; if (oc && sk > 0.2) { const d = Math.hypot(oc.x - e.x, oc.y - e.y);
+      if (oc.ph === 0 && oc.t > OC_FALL - 2.4 && d < OC_BLAST + 50) { const k = 1 / Math.max(1, d); objective = { x: e.x + (d < 1 ? 1 : (e.x - oc.x) * k) * 3 * T, y: e.y + (d < 1 ? 0 : (e.y - oc.y) * k) * 3 * T, prio: 1 }; }
+      else if (oc.ph === 1 && d < T * (8 + sk * 10)) objective = { x: oc.x, y: oc.y, prio: 1 }; }
     // power orbs: worth a detour when close (a repair kit only when hurt)
     if (!(objective && objective.prio) && sk > 0.4) { let ob = null, od = 5 * T * (0.6 + sk * 0.6);
       for (const p of G.picks) if (p.k === 'orb' && (p.pw !== 'heal' || hpF < 0.75)) { const d = Math.hypot(p.x - e.x, p.y - e.y); if (d < od) { od = d; ob = p; } }

@@ -6666,6 +6666,10 @@ function botDecide(e, ai) {
   }
   if (!goal) {
     let objective = botObjective(e, ai);
+    // Orbital Cache: clear out from under a falling pod, then race for it once it opens
+    const oc = G.oc; if (oc && sk > 0.2) { const d = Math.hypot(oc.x - e.x, oc.y - e.y);
+      if (oc.ph === 0 && oc.t > OC_FALL - 2.4 && d < OC_BLAST + 50) { const k = 1 / Math.max(1, d); objective = { x: e.x + (d < 1 ? 1 : (e.x - oc.x) * k) * 3 * T, y: e.y + (d < 1 ? 0 : (e.y - oc.y) * k) * 3 * T, prio: 1 }; }
+      else if (oc.ph === 1 && d < T * (8 + sk * 10)) objective = { x: oc.x, y: oc.y, prio: 1 }; }
     // power orbs: worth a detour when close (a repair kit only when hurt)
     if (!(objective && objective.prio) && sk > 0.4) { let ob = null, od = 5 * T * (0.6 + sk * 0.6);
       for (const p of G.picks) if (p.k === 'orb' && (p.pw !== 'heal' || hpF < 0.75)) { const d = Math.hypot(p.x - e.x, p.y - e.y); if (d < od) { od = d; ob = p; } }
@@ -6813,7 +6817,7 @@ function botSkill(glory, diff) { return clamp(0.35 + (+glory || 0) / 900 + (+dif
 
 function startMatch(cfg) {
   // cfg: {mode, mapIdx, def, lvl, skin, lo, name, glory, net:{...} }
-  Object.assign(G, { ot: 0, hitMk: null, broken: [], brokenK: '', surge: 0, surgeV: 0, sigils: [], dmgDirs: [], kick: null, ammoShk: 0, hitN: 0, orbT: null, mut: !cfg.net && cfg.mut && cfg.mode !== 'practice' && cfg.mode !== 'raid' ? cfg.mut : null, tip: cfg.tip != null ? cfg.tip : -1, tipT: 0, tele: [], metW: null, mid: Math.random(), boss: null, on: true, mode: cfg.mode, ents: [], projs: [], areas: [], picks: [], twalls: [], feed: [], t: 0, score: [0, 0], prog: [0, 0], over: false, result: null, shake: 0, cd: 3.2, coreT: 3, hold: null, ring: null, uid: 1, myKillFlash: 0, dmgFlash: 0, hitstop: 0, slowT: 0, pops: [], streak: 0, lastKo: -99, vs: !cfg.net && cfg.mode !== 'orbit' && cfg.mode !== 'practice' && cfg.mode !== 'swarm', killedBy: null, netDeath: 0, net: !!cfg.net, host: !cfg.net || cfg.host, stats: null, mapDirty: true, cfg });
+  Object.assign(G, { ot: 0, hitMk: null, broken: [], brokenK: '', surge: 0, surgeV: 0, oc: null, ocDone: 0, ocReq: 0, sigils: [], dmgDirs: [], kick: null, ammoShk: 0, hitN: 0, orbT: null, mut: !cfg.net && cfg.mut && cfg.mode !== 'practice' && cfg.mode !== 'raid' ? cfg.mut : null, tip: cfg.tip != null ? cfg.tip : -1, tipT: 0, tele: [], metW: null, mid: Math.random(), boss: null, on: true, mode: cfg.mode, ents: [], projs: [], areas: [], picks: [], twalls: [], feed: [], t: 0, score: [0, 0], prog: [0, 0], over: false, result: null, shake: 0, cd: 3.2, coreT: 3, hold: null, ring: null, uid: 1, myKillFlash: 0, dmgFlash: 0, hitstop: 0, slowT: 0, pops: [], streak: 0, lastKo: -99, vs: !cfg.net && cfg.mode !== 'orbit' && cfg.mode !== 'practice' && cfg.mode !== 'swarm', killedBy: null, netDeath: 0, net: !!cfg.net, host: !cfg.net || cfg.host, stats: null, mapDirty: true, cfg });
   PARTS.length = 0;
   const mode = cfg.mode; const md = MODES[mode];
   const seed = cfg.seed != null ? cfg.seed : (cfg.mapIdx || 0) + 1 + Object.keys(MODES).indexOf(mode) * 10;
@@ -7179,6 +7183,73 @@ function wallStrips(flip) {
     out.push({ y, c, ox, oy });
   }
   return (MG.strips[flip ? 1 : 0] = out);
+}
+
+// ---------- ORBITAL CACHE: once a timed match passes its midpoint a supply pod streaks down from orbit. It slams into
+// the arena (shattering cover, flattening anyone under it), then sits open: the first pilot to reach it is OVERCHARGED,
+// with a full Super, a big heal, and 10 s of extra damage and speed. The host (or the solo game) decides where it lands
+// and who claims it; guests ask for it through their presence and apply the reward to themselves.
+const OC_FALL = 4.2, OC_LIFE = 24, OC_R = 60, OC_BLAST = 1.9 * T;
+function ocOn() { return G.mode === 'hunt' || G.mode === 'rush' || G.mode === 'uplink' || G.mode === 'skirmish' || G.mode === 'duel'; }
+function ocSpot() {
+  const m = G.map; let best = null, bs = -1;
+  for (let k = 0; k < 60; k++) {
+    const x = Math.floor(rnd(m.W * 0.22, m.W * 0.78)), y = Math.floor(rnd(m.H * 0.3, m.H * 0.7)), tt = m.t[y * m.W + x];
+    if (SOLID[tt] || tt === 2 || tt === 3 || tt === 6) continue; const px = x * T + T / 2, py = y * T + T / 2;
+    // fair: about as far from each team's spawn, and not right on top of anyone
+    let d0 = 1e9, d1 = 1e9; for (const e of G.ents) if (e.type === 'b' && e.spawn) { const d = Math.hypot(e.spawn.x - px, e.spawn.y - py); if (e.team === 0) d0 = Math.min(d0, d); else d1 = Math.min(d1, d); }
+    const fair = d0 < 1e9 && d1 < 1e9 ? -Math.abs(d0 - d1) : 0, crowd = G.ents.some(e => e.type === 'b' && e.alive && dist2(e.x, e.y, px, py) < (2 * T) ** 2) ? -400 : 0, sc = fair + crowd + Math.random() * 60;
+    if (sc > bs) { bs = sc; best = { x: px, y: py }; }
+  }
+  return best;
+}
+function ocClaim(c, e, pr) { c.ph = 2; c.t = 0; c.n = e.name; c.tm = e.team; c.pr = pr; }
+function ocTarget(c) {
+  if (G.net && c.pr && c.pr === NET.myPeer) return G.me;
+  return G.ents.find(x => x.type === 'b' && !x.decoy && x.name === c.n && x.team === c.tm) || null;
+}
+function cacheTick(dt) {
+  if (!ocOn() || !G.map) return; const auth = !G.net || G.host; let c = G.oc;
+  if (auth && !c && !G.ocDone && !G.over && G.time <= MODES[G.mode].t * 0.55 && G.time > 35) { const s = ocSpot(); G.ocDone = 1; if (s) c = G.oc = { id: G.uid++, x: s.x, y: s.y, ph: 0, t: 0, n: '', tm: -1, pr: '' }; }
+  if (!c) return;
+  c.t += dt;
+  if (auth) {
+    if (c.ph === 0 && c.t >= OC_FALL) { c.ph = 1; c.t = 0; }
+    else if (c.ph === 1 && c.t > 0.5) {
+      if (c.t > OC_LIFE || G.over) { c.ph = 3; c.t = 0; }
+      else for (const e of G.ents) if (e.type === 'b' && e.alive && !e.decoy && !e.minion && !e.remote && !e.pending && dist2(e.x, e.y, c.x, c.y) < OC_R * OC_R) { ocClaim(c, e, G.net ? (e === G.me ? NET.myPeer : 'b:' + e.id) : 'id:' + e.id); break; }
+    } else if (c.ph >= 2 && c.t > 3) { G.oc = null; return; }
+  }
+  // every machine reacts to the phase changes it sees (the host's own changes included)
+  if (c.seen !== c.ph) { const was = c.seen; c.seen = c.ph;
+    if (was == null && c.ph === 0) ocInbound(c);
+    if (c.ph >= 1 && (was === 0 || (was == null && c.ph === 1 && c.t < 0.5))) ocLand(c);
+    if (c.ph === 2 && !(was == null && c.t > 0.6)) ocClaimed(c);
+    if (c.ph === 3) { burst(c.x, c.y, '#8a7aa0', 16, 200, 0.6); ring(c.x, c.y, '#8a7aa0', 90, 0.5, 5); }
+  }
+  // a guest standing on the open pod asks the host for it
+  G.ocReq = !auth && c.ph === 1 && G.me && G.me.alive && dist2(G.me.x, G.me.y, c.x, c.y) < OC_R * OC_R ? c.id : 0;
+}
+function ocInbound(c) {
+  (G.pops = G.pops || []).push({ txt: 'ORBITAL CACHE INBOUND', sub: 'Reach it first to OVERCHARGE', c: '#ffd23a', t: 0, life: 2.4, size: 34 });
+  AU.play('alarm'); G.tele.push({ x: c.x, y: c.y, r: OC_BLAST, t: Math.min(c.t, OC_FALL - 0.2), dur: OC_FALL, c: '#ffb43a' });
+}
+function ocLand(c) {
+  explosion(c.x, c.y, '#ffd23a', OC_BLAST * 1.1); explosion(c.x, c.y, '#ff7a2a', OC_BLAST * 0.7); flash(c.x, c.y, '#ffd23a', 220, 1.6);
+  if (R3.chunks) R3.chunks(c.x, c.y, 0.3, ['#ffd23a', '#ff8a2a', '#3a2a4a'], 14, 1.3, 0.18, 0);
+  for (let j = 0; j < 10; j++) addP({ k: 'smoke', x: c.x + rnd(-60, 60), y: c.y + rnd(-40, 40), vx: rnd(-140, 140), vy: rnd(-120, 40), life: rnd(0.8, 1.4), c: '#6a5a7a', s: rnd(18, 30) });
+  AU.play('meteor', 0.8, soundFalloff(c)); AU.play('explode', 0.7, soundFalloff(c));
+  if (G.me && Math.hypot(G.me.x - c.x, G.me.y - c.y) < 8 * T) G.shake = Math.max(G.shake || 0, 16);
+  for (const e of G.ents) if (e.alive && e.type === 'b' && e.auth && Math.hypot(e.x - c.x, e.y - c.y) < OC_BLAST + e.r * 0.5) hurt(e, 1400, null, { noCrit: 1, kb: { x: (e.x - c.x) * 4, y: (e.y - c.y) * 4 } });
+  if (!G.net || G.host) breakCrystal(c.x, c.y, OC_BLAST, { w: 6 });
+}
+function ocClaimed(c) {
+  const e = ocTarget(c), me = G.me, mine = e && e === me, ally = me && c.tm === me.team;
+  if (e) { e.st.ocT = 10; ring(e.x, e.y, '#ffd23a', 160, 0.6, 10); burst(e.x, e.y, '#ffd23a', 26, 360, 0.7);
+    if (e.auth) { e.sup = 1; heal(e, e.maxHp * 0.6); e.st.buff = Math.max(e.st.buff || 0, 10); e.st.haste = Math.max(e.st.haste || 0, 6); } }
+  ring(c.x, c.y, '#ffffff', 260, 0.7, 14); burst(c.x, c.y, '#ffd23a', 30, 420, 0.8); if (R3.wave) R3.wave(c.x, c.y, 0.6, 0.4, 0.7);
+  (G.pops = G.pops || []).push(mine ? { txt: 'OVERCHARGED!', sub: 'Super ready · +damage · +speed', c: '#ffd23a', t: 0, life: 2, size: 44 } : { txt: (c.n || 'A pilot') + ' OVERCHARGED', c: ally ? '#3aa0ff' : '#ff3d6e', t: 0, life: 1.6, size: 24, small: 1 });
+  AU.play(mine ? 'od' : 'reveal', mine ? 1 : 1.4); if (mine) G.shake = Math.max(G.shake || 0, 8);
 }
 
 // ===================== TITAN RAID (co-op boss mode) =====================
@@ -7860,6 +7931,17 @@ function drawSupCine(g, dt) {
     g.drawImage(figSnap(c.d, c.sk || 0, 2), -66, -122, 132, 132); g.restore(); }
   g.restore();
 }
+// the Orbital Cache, when it is off screen: a gold chevron on the edge of the view pointing the way, with the distance
+function drawOcArrow(g) {
+  const c = G.oc, me = G.me; if (!c || c.ph > 1 || !me || !me.alive || !R3.ok) return; const p = R3.proj(c.x, 0.5, c.y); if (!p) return;
+  const m = 46, inside = p.ok && p.x > m && p.x < VW - m && p.y > 90 && p.y < VH - 70; if (inside) return;
+  const cx = VW / 2, cy = VH / 2; let dx = p.x - cx, dy = p.y - cy; if (!p.ok) { dx = -dx; dy = -dy; } const L = Math.hypot(dx, dy) || 1; dx /= L; dy /= L;
+  const k = Math.min((VW / 2 - m) / Math.max(1e-3, Math.abs(dx)), (VH / 2 - 80) / Math.max(1e-3, Math.abs(dy))), x = cx + dx * k, y = cy + dy * k, a = Math.atan2(dy, dx), pu = 1 + Math.sin(G.t * 8) * 0.08;
+  g.save(); g.translate(x, y); g.scale(pu, pu); g.fillStyle = 'rgba(11,4,32,0.75)'; g.beginPath(); g.arc(0, 0, 21, 0, TAU); g.fill(); g.strokeStyle = '#ffd23a'; g.lineWidth = 2.5; g.stroke();
+  g.fillStyle = '#ffd23a'; g.beginPath(); for (let i = 0; i < 8; i++) { const q = i / 8 * TAU - Math.PI / 2, r = i % 2 ? 4 : 9.5; g.lineTo(Math.cos(q) * r, Math.sin(q) * r - 2); } g.closePath(); g.fill();
+  g.rotate(a); g.beginPath(); g.moveTo(31, 0); g.lineTo(23, -7); g.lineTo(23, 7); g.closePath(); g.fill(); g.restore();
+  g.font = '800 10px "Russo One"'; g.textAlign = 'center'; g.fillStyle = '#ffe9a8'; g.fillText(Math.round(Math.hypot(c.x - me.x, c.y - me.y) / T) + 'm', x, y + 14);
+}
 function drawPops(g, dt) {
   G.pops = (G.pops || []).filter(p => (p.t += dt) < p.life);
   G.pops.forEach((p, i) => {
@@ -7977,7 +8059,7 @@ function drawHUD(g, dt) {
     g.font = '700 18px "Russo One"'; g.fillStyle = '#fff'; g.fillText(`${MODES[G.mode].n.toUpperCase()}  ·  ${G.mapName.toUpperCase()}`, VW / 2, VH * 0.42 + 80);
     g.font = '500 15px "Baloo 2"'; g.fillStyle = 'rgba(255,255,255,0.75)'; g.fillText(MODES[G.mode].d, VW / 2, VH * 0.42 + 108);
   } else if (G.t - G.goT < 0.9) { const f = (G.t - G.goT) / 0.9; g.save(); g.globalAlpha = 1 - Math.max(0, f - 0.6) / 0.4; g.translate(VW / 2, VH * 0.42); g.rotate(-0.06); g.scale(f < 0.15 ? 2.4 - f / 0.15 * 1.4 : 1, f < 0.15 ? 2.4 - f / 0.15 * 1.4 : 1); otext(g, 'FIGHT!', 0, 0, 110, '#ffd23a', 16); g.restore(); }
-  drawPops(g, dt);
+  drawOcArrow(g); drawPops(g, dt);
   // practice bay: live damage-per-second readout (resets after 4s without hitting anything)
   if (G.mode === 'practice' && !G.over) { const L = G.dps || []; while (L.length && G.t - L[0][0] > 3) L.shift(); if (!L.length && G.dpsTot && G.t - (G.dpsLast || 0) > 4) G.dpsTot = 0; if (L.length) G.dpsLast = G.t;
     const dps = L.reduce((a, x) => a + x[1], 0) / 3; g.save(); g.textAlign = 'center'; g.fillStyle = 'rgba(8,3,24,0.72)'; rr(g, VW / 2 - 110, 92, 220, 44, 12); g.fill();
@@ -8159,6 +8241,7 @@ function drawMinimap(g, sc) {
   { const tanH = Math.tan(R3.ok ? R3.cam.fov * Math.PI / 360 : 0.35), cd = R3.cd || 14, hw = R3.ok ? cd * tanH * VW / VH : VW / CAM.z / T / 2, hh = R3.ok ? cd * tanH / Math.sin(R3.PITCH) : VH / CAM.z / T / 2; g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = 1; g.strokeRect(x0 + (CAM.x / T - hw) * s, y0 + (CAM.y / T - hh) * s, hw * 2 * s, hh * 2 * s); }
   for (const e of G.ents) { if (!e.alive || e.type !== 'b' || !visibleTo(e, G.me.team) || e === G.me) continue; g.fillStyle = teamCol(e); g.strokeStyle = '#0b0420'; g.lineWidth = 1.5; g.beginPath(); g.arc(x0 + e.x / T * s, y0 + e.y / T * s, 2.8, 0, TAU); g.fill(); g.stroke(); }
   for (const p of G.picks) if (p.k === 'orb') { const oc = ORBS[p.pw].c, ox = x0 + p.x / T * s, oy = y0 + p.y / T * s, pu = 4 + Math.sin(G.t * 6 + p.id) * 1.5; g.fillStyle = hexA(oc, 0.35); g.beginPath(); g.arc(ox, oy, pu + 3, 0, TAU); g.fill(); g.fillStyle = oc; g.strokeStyle = '#fff'; g.lineWidth = 1.2; g.beginPath(); g.arc(ox, oy, 3.5, 0, TAU); g.fill(); g.stroke(); }
+  if (G.oc && G.oc.ph <= 1) { const c = G.oc, ox = x0 + c.x / T * s, oy = y0 + c.y / T * s, pu = 5 + Math.sin(G.t * 7) * 2; g.fillStyle = hexA('#ffd23a', c.ph ? 0.4 : 0.2); g.beginPath(); g.arc(ox, oy, pu + 4, 0, TAU); g.fill(); g.fillStyle = '#ffd23a'; g.strokeStyle = '#0b0420'; g.lineWidth = 1.5; g.beginPath(); for (let k = 0; k < 8; k++) { const a = k / 8 * TAU - Math.PI / 2, r = k % 2 ? 2.4 : 5.5; g.lineTo(ox + Math.cos(a) * r, oy + Math.sin(a) * r); } g.closePath(); g.fill(); g.stroke(); }
   if (G.boss && G.boss.alive) { g.fillStyle = G.boss.c1; g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.beginPath(); g.arc(x0 + G.boss.x / T * s, y0 + G.boss.y / T * s, 6, 0, TAU); g.fill(); g.stroke(); }
   if (G.ring) { g.strokeStyle = '#ff3d6e'; g.lineWidth = 1.5; g.beginPath(); g.arc(x0 + G.ring.x / T * s, y0 + G.ring.y / T * s, G.ring.r / T * s, 0, TAU); g.stroke(); }
   if (G.me.alive) { const mx = x0 + G.me.x / T * s, my = y0 + G.me.y / T * s; g.fillStyle = hexA('#7dffef', 0.3); g.beginPath(); g.arc(mx, my, 5 + Math.sin(G.t * 5) * 1.5, 0, TAU); g.fill(); g.save(); g.translate(mx, my); g.rotate(G.me.aim); g.fillStyle = '#7dffef'; g.strokeStyle = '#0b0420'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(5, 0); g.lineTo(-3.5, 3.5); g.lineTo(-2, 0); g.lineTo(-3.5, -3.5); g.closePath(); g.fill(); g.stroke(); g.restore(); }
@@ -8381,7 +8464,7 @@ function frame(now, bg) {
         for (let i = G.ents.length - 1; i >= 0; i--) { const e = G.ents[i]; updEnt(e, dt); if (!e.alive && (e.type === 'd' || e.decoy || e.minion)) G.ents.splice(i, 1); }
         updTele(dt);
         for (let i = G.ents.length - 1; i >= 0; i--) if (G.ents[i].type === 'crate' && !G.ents[i].alive) G.ents.splice(i, 1);
-        updProjs(dt); updAreas(dt); updPicks(dt); updMode(dt); matchAudio(dt); surgeTick(dt);
+        updProjs(dt); updAreas(dt); updPicks(dt); updMode(dt); matchAudio(dt); surgeTick(dt); cacheTick(dt);
       } else { for (const e of G.ents) if (e.type === 'b') { e.st.spawnProt = Math.max(e.st.spawnProt || 0, 0.5); } }
       if (G.net) NET.tick(dt);
     }
@@ -9284,7 +9367,7 @@ R3.buildWorld = function () {
   // jump pads: dark plate, glowing rim, bright core
   R3.props.pads = (m.pads || []).map(pd => { const p = new TH3.Group(); p.position.set(pd.x / T, 0, pd.y / T); part(p, G3.cyl, mToon('#2a2050'), 0.82, 0.1, 0.82, 0, 0.05, 0); const ring = part(p, G3.tor, mNeon('#7dffef', 1.3), 0.62, 0.62, 0.62, 0, 0.11, 0, false); ring.rotation.x = Math.PI / 2; const core = part(p, G3.cyl, mNeon('#3ab8b0', 0.55), 0.44, 0.04, 0.44, 0, 0.11, 0, false); W.add(p); return { ring, core, pd }; });
   // pickups pool + light tint per biome
-  R3.picks = new Map(); R3.hemi.color = new TH3.Color(mixHex('#dfe8ff', th.a, 0.15)); R3.hemi.groundColor = new TH3.Color(mixHex(th.dirt[1], '#2a1a5a', 0.4));
+  R3.picks = new Map(); R3.ocM = null; R3.hemi.color = new TH3.Color(mixHex('#dfe8ff', th.a, 0.15)); R3.hemi.groundColor = new TH3.Color(mixHex(th.dirt[1], '#2a1a5a', 0.4));
   if (R3.lb) { R3.key.color.copy(R3.lb.k); R3.fill.intensity = R3.lb.fi; } R3.lb = null; R3.lbOn = false; R3.fill.color = new TH3.Color(th.neon); G.mapDirty = false;
   // compile every shader the arena needs now, rather than hitching on the first frame something new appears
   try { R3.cam.position.set(m.W / 2, 14, m.H / 2 + 8); R3.cam.lookAt(m.W / 2, 0, m.H / 2); R3.warming = R3.r.compileAsync ? R3.r.compileAsync(R3.scene, R3.cam).catch(() => { }) : (R3.r.compile(R3.scene, R3.cam), null); } catch (e) { R3.warming = null; }
@@ -9536,6 +9619,37 @@ R3.weather = function (cx, cz, opt) {
   // Twilight Moon: the occasional shooting star high over the arena
   if (mode === 'skirmish' && !opt) for (let k = 0; k < 2; k++) { const ph = (t * 0.23 + k * 0.5) % 1; if (ph > 0.18) continue; const u = ph / 0.18, sx = cx - 10 + fract(Math.floor(t * 0.23 + k * 0.5) * 0.618 + k * 0.3) * 20 + u * 9, sy = 7 - u * 2.5, sz2 = cz - 6 - u * 2; for (let j = 0; j < 6; j++) R3.sa.add(sx - j * 0.35, sy + j * 0.1, sz2 - j * 0.08, 0.35 - j * 0.04, 0.35 - j * 0.04, 0, j ? '#b4a8ff' : '#ffffff', 1.5, (1 - u) * (1 - j / 6), 0); }
 };
+// ORBITAL CACHE: the supply pod streaks down on a targeting laser, then stands open with its core floating on a beacon
+R3.cache = function () {
+  const c = G.oc; let o = R3.ocM;
+  if (!c || c.ph >= 2 && c.t > 0.35 || c.ph === 3) { if (o) o.visible = false; if (!c || c.ph === 3) return; }
+  if (!o) { const G3 = geo(), hull = mToon('#ece6f8'), trim = mToon('#ff8a2a'), dark = mToon('#3a2a52');
+    o = R3.ocM = new TH3.Group(); const b = new TH3.Group(); o.add(b); o.userData.b = b;
+    part(b, G3.cyl, hull, 0.4, 0.95, 0.4, 0, 0.48, 0); part(b, G3.cyl, dark, 0.43, 0.12, 0.43, 0, 0.06, 0);
+    part(b, G3.cyl, mNeon('#ffd23a', 2.6), 0.415, 0.07, 0.415, 0, 0.7, 0, false); part(b, G3.cyl, mNeon('#ffd23a', 2.6), 0.415, 0.05, 0.415, 0, 0.34, 0, false);
+    for (let i = 0; i < 4; i++) { const a = i / 4 * TAU + 0.4, f = part(b, G3.box, trim, 0.07, 0.42, 0.3, Math.cos(a) * 0.42, 0.24, Math.sin(a) * 0.42); f.rotation.y = -a; }
+    const nose = new TH3.Group(); nose.position.y = 0.95; b.add(nose); o.userData.nose = nose; part(nose, G3.cone, hull, 0.4, 0.5, 0.4, 0, 0.25, 0); part(nose, G3.cyl, trim, 0.12, 0.08, 0.12, 0, 0.52, 0);
+    const core = new TH3.Group(); o.add(core); o.userData.core = core; part(core, G3.ico, mNeon('#ffd23a', 3.2), 0.24, 0.24, 0.24, 0, 0, 0, false); part(core, G3.sph, mNeon('#ffffff', 2.4), 0.11, 0.11, 0.11, 0, 0, 0, false);
+    const rg = part(core, G3.tor, mNeon('#ffb43a', 2.2), 0.42, 0.42, 0.42, 0, 0, 0, false); o.userData.rg = rg;
+    o.scale.setScalar(1.4); R3.world.add(o); }
+  o.visible = true; const iT = 1 / T, x = c.x * iT, z = c.y * iT, t = G.t, b = o.userData.b, core = o.userData.core, nose = o.userData.nose;
+  if (c.ph === 0) {
+    const f = clamp(c.t / OC_FALL, 0, 1), u = 1 - f, h = u * u * 24;
+    o.position.set(x + u * u * 3, h, z - u * u * 2); b.rotation.set(-u * 0.25, t * 6, u * 0.18); nose.visible = true; nose.position.y = 0.95; nose.rotation.set(0, 0, 0); core.visible = false;
+    R3.beam(x, 0, z, x, 16, z, 0.05 + f * 0.03, '#ffb43a', 0.35 + f * 0.45);
+    for (let k = 0; k < 9; k++) { const q = k / 9; R3.sa.add(o.position.x + u * q * 1.2, h + 1.1 + q * (2 + u * 3), o.position.z - u * q * 0.8, (1.6 - q * 1.1) * (0.6 + u * 0.6), (1.6 - q * 1.1) * (0.6 + u * 0.6), 0, k < 3 ? '#fff2c8' : k < 6 ? '#ffb43a' : '#ff5a2a', 1.4, (1 - q) * 0.85, 0); }
+    R3.sn.add(x, 0.03, z, 1.2 + f * 1.8, 1.2 + f * 1.8, 0, '#140a20', 1, 0.15 + f * 0.35, 0);
+  } else {
+    const k = c.ph === 1 ? Math.min(1, c.t * 3) : 1; o.position.set(x, 0, z); b.rotation.set(0.1, 0.5, -0.08);
+    nose.position.y = 0.95 + k * 0.8 + (c.ph === 1 ? c.t * 0.05 : 0); nose.rotation.set(k * 0.9, t * 1.5, k * 0.5); nose.visible = c.ph === 1 && c.t < 1.2; if (nose.visible) nose.scale.setScalar(1 - Math.max(0, c.t - 0.8) / 0.4);
+    core.visible = true; const pu = 0.5 + 0.5 * Math.sin(t * 5); core.position.set(0, 1.25 + Math.sin(t * 2.4) * 0.12, 0); core.rotation.set(t * 0.8, t * 2, 0); core.scale.setScalar(k * (c.ph === 2 ? 1 + c.t * 5 : 1));
+    o.userData.rg.rotation.set(Math.PI / 2 + Math.sin(t * 1.7) * 0.6, t * 3, 0);
+    if (c.ph === 1) { R3.beam(x, 1.2, z, x, 10, z, 0.11 + pu * 0.03, '#ffd23a', 0.55 + pu * 0.2); R3.beam(x, 1.2, z, x, 10, z, 0.035, '#ffffff', 0.9);
+      R3.sa.add(x, 1.25, z, 2.4 + pu * 0.6, 2.4 + pu * 0.6, 0, '#ffd23a', 1.2, 0.55, 0); R3.sa.add(x, 1.25, z, 1, 1, 0, '#ffffff', 1.6, 0.8, 0);
+      for (let j = 0; j < 4; j++) { const hy = (t * 0.8 + j / 4) % 1; R3.sn.add(x, 0.1 + hy * 2.6, z, 1.1 * (1 - hy * 0.5), 1.1 * (1 - hy * 0.5), hy * 3, '#ffd23a', 1, 0.5 * (1 - hy), 4); }
+      R3.ga.circle(c.x, c.y, OC_R, '#ffd23a', 0.22 + pu * 0.08, { grad: 0.7 }); R3.ga.circle(c.x, c.y, OC_R + 6, '#ffd23a', 0.9, { w: 3, dash: 14, off: -t * 0.8 }); }
+  }
+};
 // FINAL SURGE: hot embers boil up off the turf and swirl around the camera
 R3.embers = function (cx, cz, k) {
   const n = R3.q > 0 ? 110 : 45, t = G.t, B = R3.sa, BX = 24, BZ = 18, BY = 6;
@@ -9779,7 +9893,7 @@ R3.frame = function (g, dt) {
   if (P3.pads) for (const q of P3.pads) { const b = Math.max(0, 1 - (G.t - (q.pd.hitT || -9)) * 3); q.ring.scale.setScalar(0.62 + Math.sin(G.t * 4 + q.pd.x) * 0.03 + b * 0.25); q.ring.position.y = 0.11 + b * 0.25; q.core.position.y = 0.11 + b * 0.12; }
   if (P3.storm && G.ring) { const r = G.ring.r / T; P3.storm.scale.set(r, 7, r); P3.storm.position.set(G.ring.x / T, 3.5, G.ring.y / T); }
   R3.bi = 0;
-  R3.syncEnts(dt); R3.syncPicks(); R3.syncProjs(); R3.syncParts(); R3.lasers();
+  R3.syncEnts(dt); R3.syncPicks(); R3.syncProjs(); R3.syncParts(); R3.lasers(); R3.cache();
   for (let i = R3.bi; i < R3.beams.length; i++) R3.beams[i].visible = false;
   if (R3.grass && R3.grassP) { let n = 0; for (const e of G.ents) { if (n >= 8) break; if (e.type !== 'b' || !e.alive || (e.z || 0) > 30 || Math.abs(e.x / T - tx) > 14 || Math.abs(e.y / T - tz) > 11) continue; if (me && e.team !== me.team && !visibleTo(e, me.team)) continue; R3.grassP[n++].set(e.x / T, e.y / T, 0, 1); } for (; n < 8; n++) R3.grassP[n].set(0, 0, 0, 0); }
   if (R3.shafts) for (const b of R3.shafts) { b.x += b.v * dt; if (b.x > m.W + 4) b.x = -4; b.m.position.set(b.x, 6, b.z); b.m.material.opacity = (0.11 + Math.sin(G.t * 0.5 + b.ph) * 0.05) * (1 + (R3.beatV || 0) * 0.5); b.m.visible = R3.q > 0; }
@@ -10364,7 +10478,7 @@ const NET = {
     const P = {
       v: 1, t: Math.round(performance.now()), nm: s.name.slice(0, 16), u: SOC.uid(), pt: SOC.code || 0, ps: SOC.size(), b: me.def.idx, lv: me.lvl, sk: me.skin, tc: me.tech || '', od: me.hasOD ? 1 : 0,
       p: [Math.round(me.x), Math.round(me.y), Math.round(me.aim * 100), Math.ceil(me.hp), me.maxHp, me.alive && !me.pending ? 1 : 0, Math.round(me.vx), Math.round(me.vy), Math.round(me.z || 0)],
-      f: st, sh: this.shots.map(x => x.r), dn: G.netDeath || 0, kb: G.killedBy || '', bo: me.bounty, k: me.kills, ch: me.chat ? [me.chat.i, me.chat.n] : 0,
+      f: st, sh: this.shots.map(x => x.r), dn: G.netDeath || 0, kb: G.killedBy || '', bo: me.bounty, k: me.kills, ch: me.chat ? [me.chat.i, me.chat.n] : 0, oq: G.ocReq || 0,
     };
     if (G.host) {
       this.botShots = this.botShots.filter(x => G.t - x.t < 1.2).slice(-16);
@@ -10374,6 +10488,7 @@ const NET = {
         ep: this.epoch, hn: this.hn, so: this.solo ? 1 : 0, m: G.mode, tl: Math.round(G.time * 10) / 10, sc: G.score, pr: G.prog.map(v => Math.round(v * 10) / 10), ph: G.over ? 'end' : 'play', w: G.over ? this.endWin : null,
         ho: G.hold ? [G.hold.team, Math.round(G.hold.t * 10) / 10] : null, zs: G.zoneState, tm: Object.keys(this.tm).map(k => [k, this.tm[k], this.slot[k] == null ? -1 : this.slot[k]]),
         wb: G.broken && G.broken.length ? G.broken.slice(-160) : null,
+        oc: G.oc ? [G.oc.id, Math.round(G.oc.x), Math.round(G.oc.y), G.oc.ph, Math.round(G.oc.t * 10) / 10, G.oc.tm, String(G.oc.n || '').slice(0, 16), String(G.oc.pr || '').slice(0, 64)] : null,
         bt: this.hostedBots().map(b => [b.id, b.def.idx, Math.round(b.x), Math.round(b.y), Math.round(b.aim * 100), Math.ceil(b.hp), b.maxHp, b.alive ? 1 : 0, b.team, b.lvl, b.skin, b.cores, b.bounty, b.name, b.lastKiller || '', Math.round(b.vx), Math.round(b.vy), Math.round(b.z || 0), b.minion ? 1 : 0]),
         bs: this.botShots.map(x => [x.id].concat(x.r)),
         co: G.mode === 'rush' ? G.picks.filter(p => p.k === 'core').slice(0, 30).map(p => [p.id, Math.round(p.x), Math.round(p.y)]) : null,
@@ -10442,6 +10557,7 @@ const NET = {
     this.syncEnt(e, a, p.peer, P.t);
     const f = P.f | 0; e.st.shield = f & 1 ? 0.2 : 0; e.st.cloak = f & 2 ? 0.2 : 0; e.st.stun = f & 4 ? 0.2 : 0; e.st.slow = f & 8 ? 0.2 : 0; e.st.bubble = f & 16 ? 1 : 0; e.st.bubbleT = f & 16 ? 0.2 : 0; e.st.buff = f & 32 ? 0.2 : 0; e.odT = f & 64 ? 0.2 : 0; e.st.spawnProt = f & 128 ? 0.2 : 0;
     e.bounty = clamp(P.bo | 0, 0, 9); e.kills = Math.max(0, P.k | 0);
+    if (G.host && G.oc && G.oc.ph === 1 && P.oq && P.oq === G.oc.id && e.alive && dist2(e.x, e.y, G.oc.x, G.oc.y) < (OC_R * 2.5) ** 2) ocClaim(G.oc, e, p.peer);
     if (Array.isArray(P.ch) && (P.ch[1] | 0) !== (e.chatN | 0)) { e.chatN = P.ch[1] | 0; if (e.chatN) e.chat = { i: clamp(P.ch[0] | 0, 0, QC.length - 1), t: G.t, n: e.chatN }; }
     // shots
     const last = this.lastSeen[p.peer] || 0; let mx = last;
@@ -10504,6 +10620,10 @@ const NET = {
     if (this.raid()) { H._t = fin(hp.presence.t, 0); if (!this.waiting) this.applyBoss(H, hp.peer); }
     if (H.ph === 'end' && !G.over) { if (this.waiting) return; G.score = Array.isArray(H.sc) ? H.sc : G.score; endMatch(H.w == null ? -1 : H.w); return; }
     G.time = fin(H.tl, G.time); G.score = Array.isArray(H.sc) ? H.sc.slice(0, 2).map(v => fin(v)) : G.score; G.prog = Array.isArray(H.pr) ? H.pr.slice(0, 2).map(v => fin(v)) : G.prog;
+    if (Array.isArray(H.oc) && H.oc.length >= 8) { const o = H.oc; let c = G.oc; G.ocDone = 1;
+      if (!c || c.id !== o[0]) c = G.oc = { id: o[0], x: fin(o[1]), y: fin(o[2]), ph: o[3] | 0, t: fin(o[4]), n: '', tm: -1, pr: '' };
+      if ((o[3] | 0) !== c.ph) { c.ph = o[3] | 0; c.t = fin(o[4]); } c.n = String(o[6] || '').slice(0, 16); c.tm = o[5] | 0; c.pr = typeof o[7] === 'string' ? o[7] : '';
+    } else if (G.oc && !H.oc) G.oc = null;
     if (Array.isArray(H.wb)) { const k = H.wb.length + ':' + H.wb[H.wb.length - 1]; if (k !== G.brokenK) { G.brokenK = k; applyBroken(H.wb.slice(0, 160)); } }
     G.hold = Array.isArray(H.ho) ? { team: H.ho[0] | 0, t: fin(H.ho[1]) } : null; G.zoneState = H.zs;
     this.applyMyTeam();
