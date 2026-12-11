@@ -169,6 +169,18 @@ function buildPilot(d, pal) {
     case 'cape': { const c = limbGroup(rig, bx - 0.02, B.hb - 0.04, 0); part(c, G3.box, M.a, 0.025, 0.46, 0.4, -0.02, -0.22, 0); part(c, G3.box, M.n, 0.03, 0.04, 0.4, -0.02, -0.44, 0); P.wave.push([c, 'rz', -0.15, 0.12, 3]); break; }
     default: break;
   }
+  // armour kit: pauldrons with a neon trim, and a glowing power pack on any back that's free
+  if (!B.hover) {
+    const ps = d.body === 'heavy' ? 1.3 : d.body === 'slim' ? 0.85 : 1, pz = half + 0.06;
+    if (d.body !== 'beast') for (const s of [-1, 1]) { const pd = part(rig, G3.box, M.a, 0.17 * ps, 0.07 * ps, 0.15 * ps, 0, B.sh + 0.075 * ps, s * pz); pd.rotation.x = s * 0.32; const tr = part(rig, G3.box, M.n, 0.175 * ps, 0.018, 0.04, 0, B.sh + 0.05 * ps, s * (pz + 0.06 * ps)); tr.rotation.x = s * 0.32; }
+    if (!['jets', 'wings', 'cape', 'fins', 'tail'].includes(d.acc)) { const pk = d.body === 'beast' ? B.ty + 0.12 : B.ty + 0.03, ph = d.body === 'heavy' ? 0.26 : 0.2, pw = (td || tw) * 0.62;
+      part(rig, G3.box, M.b, 0.12, ph, pw, bx - 0.035, pk, 0); part(rig, G3.box, M.a, 0.05, ph * 1.08, pw * 1.06, bx - 0.1, pk, 0);
+      for (const yy of [-0.05, 0.03]) part(rig, G3.box, M.n, 0.02, 0.025, pw * 0.7, bx - 0.13, pk + yy * ph * 4, 0);
+      part(rig, G3.cyl, M.b, 0.015, 0.14, 0.015, bx - 0.06, pk + ph / 2 + 0.06, -pw * 0.3); part(rig, G3.sph, M.n, 0.025, 0.025, 0.025, bx - 0.06, pk + ph / 2 + 0.14, -pw * 0.3); }
+  }
+  // rare pilots carry an aura: a slow ground halo, and for the very rarest, orbiting motes
+  if ((d.rar | 0) >= 4) { const h = part(root, G3.torT, mAdd(c2, { opacity: 0.55 }), 0.48, 0.48, 0.48, 0, 0.04, 0, false); h.rotation.x = Math.PI / 2; P.spin.push([h, 'z', 0.9]); P.skip.add(h);
+    if (d.rar >= 5) for (let i = 0; i < 3; i++) { const o = part(rig, G3.oct, M.e, 0.035, 0.05, 0.035, 0, 0.3, 0, false); P.orbit.push([o, i / 3 * TAU, 0.52, 0.25 + i * 0.12]); P.skip.add(o); } }
   // arms: shoulder pivots aimed every frame; hover bodies get floating gloves
   const shz = half + 0.05, armL = B.hover ? 0.24 : 0.2;
   const mkArm = s => {
@@ -925,6 +937,18 @@ R3.buildWorld = function () {
     const tx = new TH3.CanvasTexture(c); tx.colorSpace = TH3.SRGBColorSpace;
     for (let i = 0; i < 6; i++) { const mat = mAdd(i % 2 ? '#fff1c8' : mixHex(th.neon, '#ffffff', 0.5), { map: tx, opacity: 0.06, side: TH3.DoubleSide, fog: false }); const sh = new TH3.Mesh(new TH3.PlaneGeometry(1, 1), mat);
       const w = 1.6 + R() * 2.4; sh.scale.set(w, 16, 1); sh.rotation.set(-0.35, 0.2, 0.5); const b = { m: sh, x: R() * m.W, z: R() * m.H, v: 0.15 + R() * 0.25, ph: R() * 9 }; sh.position.set(b.x, 6, b.z); sh.renderOrder = 25; W.add(sh); R3.shafts.push(b); } }
+  // stadium floodlights: a light tower off each corner of the arena, its beam slowly sweeping the turf
+  R3.towers = [];
+  { const c = mkCanvas(8, 128), g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 128); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.75, 'rgba(255,255,255,0.55)'); gr.addColorStop(1, 'rgba(255,255,255,1)'); g.fillStyle = gr; g.fillRect(0, 0, 8, 128);
+    const btx = new TH3.CanvasTexture(c), coneG = GEO.cone1 || (GEO.cone1 = new TH3.ConeGeometry(1, 1, 24, 1, true).translate(0, -0.5, 0)), pyM = mToon('#3a2a6a'), trM = mNeon(th.neon, 1.4), hdM = mNeon('#fff6d8', 2.6);
+    const cols = [mixHex(th.neon, '#ffffff', 0.55), '#fff1c8', mixHex(th.neon, '#ffffff', 0.55), '#fff1c8'];
+    [[-1.6, -1.6], [m.W + 1.6, -1.6], [-1.6, m.H + 1.6], [m.W + 1.6, m.H + 1.6]].forEach(([x, z], i) => {
+      const t = new TH3.Group(); t.position.set(x, 0, z); W.add(t); const hgt = 6.5;
+      part(t, G3.cyl, pyM, 0.5, 0.5, 0.5, 0, -0.25, 0); part(t, G3.box, pyM, 0.26, hgt, 0.26, 0, hgt / 2, 0); for (let k = 1; k < 5; k++) part(t, G3.box, trM, 0.28, 0.06, 0.28, 0, k * hgt / 5, 0, false);
+      const hd = new TH3.Group(); hd.position.set(0, hgt + 0.2, 0); t.add(hd); hd.lookAt(m.W / 2, 0, m.H / 2); part(hd, G3.box, pyM, 0.9, 0.5, 0.3, 0, 0, 0); for (const sx of [-0.22, 0.22]) part(hd, G3.cyl, hdM, 0.16, 0.06, 0.16, sx, 0, 0.16, false).rotation.x = Math.PI / 2;
+      const bm = new TH3.Mesh(coneG, mAdd(cols[i], { map: btx, opacity: 0.07, side: TH3.DoubleSide, fog: false })); bm.renderOrder = 24; W.add(bm);
+      R3.towers.push({ bm, hx: x, hy: hgt + 0.2, hz: z, ph: i * 1.7, sp: 0.18 + i * 0.03 }); });
+  }
   // living turf: thousands of instanced tufts that sway in the wind and part around pilots (all bending on the GPU)
   R3.grass = null;
   if (R3.q > 0 && !th.glow) {
@@ -1596,6 +1620,11 @@ R3.frame = function (g, dt) {
   const nt = performance.now() / 1000, n1 = Math.sin(nt * 53) * 0.6 + Math.sin(nt * 97 + 1.7) * 0.4, n2 = Math.sin(nt * 61 + 0.6) * 0.6 + Math.sin(nt * 89 + 2.9) * 0.4; // smooth shake, no white-noise jitter
   cam.position.set(tx + n1 * sh * 0.5 + Math.sin(ia) * Math.cos(pitch) * R3.cd, 0.4 + Math.sin(pitch) * R3.cd + n2 * sh * 0.5, tz + sgn * Math.cos(ia) * Math.cos(pitch) * R3.cd);
   cam.lookAt(tx, 0.4, tz);
+  // match intro: a wide crane shot sweeping over the whole arena, then a dolly down onto your pilot
+  { const fly = G.cd > 0 && !G.over && G.on && G.map ? smooth01(clamp((G.cd - 1.25) / 1.75, 0, 1)) : 0;
+    if (fly > 0.001) { const mp = G.map, mx = mp.W / 2, mz = mp.H / 2, sz = Math.max(mp.W, mp.H), a = (G.cd - 1.25) * 0.3 * sgn, Rr = sz * 0.6, hy = sz * 0.62;
+      cam.position.set(lerp(cam.position.x, mx + Math.sin(a) * Rr, fly), lerp(cam.position.y, hy, fly), lerp(cam.position.z, mz + sgn * Math.cos(a) * Rr, fly));
+      cam.lookAt(lerp(tx, mx, fly), 0.4, lerp(tz, mz + sgn * sz * 0.04, fly)); } }
   // recoil kick: the view jolts back against your shot and settles in ~0.15 s
   if (G.kick) { const kd = Math.exp(-dt * 16); G.kick.x *= kd; G.kick.y *= kd; const ks = 0.16 * shakeK(); cam.position.x += G.kick.x * ks * sgn; cam.position.z += G.kick.y * ks * sgn; if (Math.abs(G.kick.x) + Math.abs(G.kick.y) < 0.01) G.kick = null; }
   if (G.tod === 1) R3.key.position.set(tx - 13, 8.5, tz + 7 * sgn); else R3.key.position.set(tx - 7, 16, tz + 6 * sgn); // golden hour: a low sun throws long shadows R3.key.target.position.set(tx, 0, tz); R3.rim.position.set(tx + 6, 7, tz - 12 * sgn); R3.rim.target.position.set(tx, 0.5, tz); R3.fill.position.set(tx - 8, 4, tz + 8 * sgn); R3.fill.target.position.set(tx, 0.5, tz);
@@ -1627,6 +1656,8 @@ R3.frame = function (g, dt) {
   if (R3.grass && R3.grassP) { let n = 0; for (const e of G.ents) { if (n >= 8) break; if (e.type !== 'b' || !e.alive || (e.z || 0) > 30 || Math.abs(e.x / T - tx) > 14 || Math.abs(e.y / T - tz) > 11) continue; if (me && e.team !== me.team && !visibleTo(e, me.team)) continue; R3.grassP[n++].set(e.x / T, e.y / T, 0, 1); } for (; n < 8; n++) R3.grassP[n].set(0, 0, 0, 0); }
   if (R3.grass && R3.grassB) { const L = R3.gbL; for (let i = L.length - 1; i >= 0; i--) { const b = L[i]; b.t += dt; if (b.t >= b.life) L.splice(i, 1); }
     for (let i = 0; i < 4; i++) { const b = L[i]; if (!b) { R3.grassB[i].set(0, 0, -99, 0); continue; } const f = b.t / b.life, e = 1 - Math.pow(1 - f, 2.2); R3.grassB[i].set(b.x, b.z, 0.2 + e * b.r, b.s * (1 - f) * (1 - f)); } }
+  if (R3.towers) for (const tw of R3.towers) { const a = G.t * tw.sp + tw.ph, tx2 = m.W / 2 + Math.cos(a) * m.W * 0.3, tz2 = m.H / 2 + Math.sin(a * 1.3) * m.H * 0.3; R3._p.set(tx2 - tw.hx, -tw.hy, tz2 - tw.hz); const L = R3._p.length(); R3._p.divideScalar(L);
+    tw.bm.position.set(tw.hx, tw.hy, tw.hz); tw.bm.quaternion.setFromUnitVectors(_dn, R3._p); tw.bm.scale.set(L * 0.16, L, L * 0.16); tw.bm.visible = R3.q > 0; tw.bm.material.opacity = 0.06 + (R3.beatV || 0) * 0.03; }
   if (R3.shafts) for (const b of R3.shafts) { b.x += b.v * dt; if (b.x > m.W + 4) b.x = -4; b.m.position.set(b.x, 6, b.z); b.m.material.opacity = (0.11 + Math.sin(G.t * 0.5 + b.ph) * 0.05) * (1 + (R3.beatV || 0) * 0.5); b.m.visible = R3.q > 0; }
   R3.updChunks(dt); R3.weather(tx, tz); R3.todFx(tx, tz);
   // the arena's neon breathes with the kick drum

@@ -455,7 +455,7 @@ function koPopup(big) {
 const TIPS = ['WASD to move · mouse to aim · click to fire · SPACE auto-aims at the nearest foe', 'Hits charge your SUPER: press E or right-click to unleash it', 'Duck into bushes to vanish from sight, and use walls as cover', 'Upgrade pilots to Power 7 to unlock Tech gadgets (press Q)'];
 const TIPS_T = ['Left stick moves · drag the right stick to aim · tap it to auto-fire', 'Hits charge your SUPER: drag the gold button to aim it, tap to auto-cast', 'Duck into bushes to vanish from sight, and use walls as cover', 'Upgrade pilots to Power 7 to unlock a Tech gadget button'];
 function drawSupCine(g, dt) {
-  const c = G.supCine; if (!c) return; c.t += dt; const L = 1.05; if (c.t > L) { G.supCine = null; return; }
+  const c = G.supCine; if (!c) return; if (G.over) { G.supCine = null; return; } c.t += dt; const L = 1.05; if (c.t > L) { G.supCine = null; return; }
   const inn = Math.min(1, c.t / 0.16), out = c.t > L - 0.22 ? (c.t - (L - 0.22)) / 0.22 : 0, e = 1 - Math.pow(1 - inn, 3), h = Math.min(70, VH * 0.1);
   g.save();
   if (c.t < 0.12) { g.fillStyle = hexA(c.c, 0.22 * (1 - c.t / 0.12)); g.fillRect(0, 0, VW, VH); }
@@ -560,10 +560,11 @@ function figGrey(d, skin) {
 }
 // bake every pilot in the match while the loading card is still up, so the first takedown never stalls a frame
 function warmFigs() { for (const e of G.ents) if (e.type === 'b' && e.def && !e.minion) { figSnap(e.def, e.skin || 0, 1, 1); figGrey(e.def, e.skin || 0); if (e === G.me || e.team === (G.me && G.me.team)) figSnap(e.def, e.skin || 0, 2, 1); } }
+function cineBars(g) { if (!(G.barK > 0.004)) return; const h = Math.round(Math.min(VH * 0.09, 72) * G.barK); g.fillStyle = '#07021a'; g.fillRect(0, 0, VW, h); g.fillRect(0, VH - h, VW, h); g.fillStyle = 'rgba(255,210,58,0.4)'; g.fillRect(0, h, VW, 2); g.fillRect(0, VH - h - 2, VW, 2); }
 function drawVS(g) {
   const me = G.me, el = 5.4 - G.cd, inF = clamp(el / 0.45, 0, 1), ease = 1 - Math.pow(1 - inF, 3), out = clamp((3.5 - G.cd) / 0.3, 0, 1);
   g.save(); g.globalAlpha = 1 - out;
-  g.fillStyle = 'rgba(3,0,12,0.6)'; g.fillRect(0, 0, VW, VH);
+  g.fillStyle = 'rgba(3,0,12,0.16)'; g.fillRect(0, 0, VW, VH);
   const teams = [me.team, 1 - me.team].map(t => G.ents.filter(e => e.type === 'b' && e.team === t));
   const cols = [['#3aa0ff', '#0a2a7a'], ['#ff3d6e', '#7a0a2a']];
   for (let side = 0; side < 2; side++) {
@@ -571,12 +572,12 @@ function drawVS(g) {
     g.save(); g.translate(off, 0);
     const gr = g.createLinearGradient(side ? VW : 0, 0, VW / 2, 0); gr.addColorStop(0, cols[side][1]); gr.addColorStop(1, cols[side][0]);
     g.fillStyle = gr; g.beginPath();
-    if (!side) { g.moveTo(0, 0); g.lineTo(VW * 0.56, 0); g.lineTo(VW * 0.44, VH); g.lineTo(0, VH); } else { g.moveTo(VW, 0); g.lineTo(VW * 0.56, 0); g.lineTo(VW * 0.44, VH); g.lineTo(VW, VH); }
+    if (!side) { g.moveTo(0, 0); g.lineTo(VW * 0.4, 0); g.lineTo(VW * 0.28, VH); g.lineTo(0, VH); } else { g.moveTo(VW, 0); g.lineTo(VW * 0.72, 0); g.lineTo(VW * 0.6, VH); g.lineTo(VW, VH); }
     g.closePath(); g.fill(); g.strokeStyle = '#0b0420'; g.lineWidth = 8; g.stroke();
     g.save(); g.clip(); g.globalAlpha = 0.12; g.fillStyle = '#fff'; for (let i = -20; i < 40; i++) { g.fillRect(i * 40 + (G.t * 60 % 40), 0, 14, VH); } g.restore();
-    const list = teams[side], n = list.length, sz = Math.min(VH * 0.0042, VW * 0.0022);
+    const list = teams[side], n = list.length, sz = Math.min(VH * 0.0042, VW * 0.0022) * 0.78;
     list.forEach((e, i) => {
-      const x = side ? VW * (0.66 + i * 0.12) : VW * (0.34 - i * 0.12), y = VH * 0.62 + (i === 1 ? -VH * 0.05 : 0) + Math.sin(G.t * 3 + i) * 4;
+      const x = side ? VW * (0.735 + i * 0.1) : VW * (0.265 - i * 0.1), y = VH * 0.62 + (i === 1 ? -VH * 0.05 : 0) + Math.sin(G.t * 3 + i) * 4;
       g.save(); g.translate(x, y); g.scale(sz * 1.4, sz * 1.4);
       g.fillStyle = 'rgba(0,0,0,0.35)'; g.beginPath(); g.ellipse(0, 2, 30, 9, 0, 0, TAU); g.fill();
       g.scale(side ? -1 : 1, 1); g.drawImage(figSnap(e.def, e.skin), -66, -122); g.restore();
@@ -594,12 +595,16 @@ function drawVS(g) {
     g.fillStyle = '#ffd23a'; g.strokeStyle = '#0b0420'; g.lineWidth = 6; g.beginPath(); g.moveTo(-20, -120); g.lineTo(30, -20); g.lineTo(0, -14); g.lineTo(26, 110); g.lineTo(-30, 0); g.lineTo(0, -6); g.closePath(); g.stroke(); g.fill();
     otext(g, 'VS', 0, 0, 110, '#ffffff', 16); g.restore();
   }
-  otext(g, `${MODES[G.mode].n.toUpperCase()} · ${G.mapName.toUpperCase()}`, VW / 2, VH * 0.1 + (1 - ease) * -80, 26, MODES[G.mode].c, 7); if (G.tod) otext(g, G.tod === 1 ? '☀ GOLDEN HOUR' : '☾ NEON NIGHT', VW / 2, VH * 0.1 + 34 + (1 - ease) * -80, 16, G.tod === 1 ? '#ffb07a' : '#9ab0ff', 5);
+  cineBars(g); const bh = Math.min(VH * 0.09, 72);
+  otext(g, `${MODES[G.mode].n.toUpperCase()} · ${G.mapName.toUpperCase()}`, VW / 2, bh / 2 + (1 - ease) * -80, Math.min(26, bh * 0.4), MODES[G.mode].c, 6); if (G.tod) otext(g, G.tod === 1 ? '☀ GOLDEN HOUR' : '☾ NEON NIGHT', VW / 2, VH - bh / 2, 16, G.tod === 1 ? '#ffb07a' : '#9ab0ff', 5);
   g.restore();
 }
 const BTN = {}; // screen-space button rects for touch/click
 function drawHUD(g, dt) {
   const me = G.me; g.setTransform(DPR, 0, 0, DPR, 0, 0);
+  // cinema letterbox: full during the intro and the finale, half-height while a super plays
+  { const want = G.over ? 1 : G.cd > 0 ? Math.min(1, G.cd / 0.5) : G.supCine ? 0.6 : 0; G.barK = G.t < 0.05 && G.cd > 0 ? 1 : lerp(G.barK || 0, want, 1 - Math.exp(-dt * 8));
+    cineBars(g); }
   // low hp vignette & damage flash
   G.dmgFlash = Math.max(0, (G.dmgFlash || 0) - dt * 1.5); G.ammoShk = Math.max(0, (G.ammoShk || 0) - dt * 2);
   // damage direction arcs around your pilot, pointing at whoever is hitting you
@@ -697,11 +702,12 @@ function drawHUD(g, dt) {
   // game over banner
   if (G.over) {
     const f = Math.min(1, (G.overT = (G.overT || 0) + dt) * 2), r = G.result.res;
-    g.fillStyle = `rgba(3,0,12,${0.5 * f})`; g.fillRect(0, 0, VW, VH);
+    g.fillStyle = `rgba(3,0,12,${0.28 * f})`; g.fillRect(0, 0, VW, VH);
     g.textAlign = 'center'; g.textBaseline = 'middle'; g.save(); g.translate(VW / 2, VH * 0.42); g.scale(0.6 + f * 0.4, 0.6 + f * 0.4);
     const txt = G.mode === 'orbit' ? `#${G.result.place}` : r === 'win' ? 'VICTORY' : r === 'lose' ? 'DEFEAT' : 'DRAW';
     const col = r === 'win' ? '#ffd23a' : r === 'lose' ? '#ff3d6e' : '#7dffef';
-    g.rotate(-0.05); otext(g, txt, 0, 0, 100, col, 16); g.restore();
+    g.globalCompositeOperation = 'lighter'; for (let k = 0; k < 16; k++) { const a = k / 16 * TAU + G.overT * 0.6; g.fillStyle = hexA(col, 0.1); g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, Math.max(VW, VH), a, a + 0.12); g.closePath(); g.fill(); } drawGlow(g, col, 0, 0, 260, 0.5); g.globalCompositeOperation = 'source-over';
+    g.rotate(-0.05); hype(g, txt, Math.min(96, VW * 0.085), col, G.overT); g.restore();
   }
   g.textBaseline = 'alphabetic';
   drawCross(g, dt);

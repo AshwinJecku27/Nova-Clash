@@ -937,41 +937,71 @@ function ico(k) {
 
 // ===================== POD OPENING FX =====================
 const POD_FX = {
-  r: 0, charge: 0, taps: 0, state: 'idle', t: 0, open: 0, maxTaps: 4,
-  start(r) { this.r = r; this.charge = 0; this.taps = 0; this.state = 'idle'; this.t = 0; this.open = 0; this.shake = 0; PARTS.length = 0; },
+  r: 0, charge: 0, taps: 0, state: 'drop', t: 0, maxTaps: 4,
+  start(r) { Object.assign(this, { r, charge: 0, taps: 0, state: 'drop', t: 0, shake: 0, cracks: [], evo: null, split: 0, wf: 0 }); PARTS.length = 0; AU.play('charge', 0.6); },
+  pos() { return { cx: VW / 2, cy: VH * 0.5, s: Math.min(VW, VH) / 560 }; },
   tap() {
-    if (this.state === 'done' || this.state === 'opening') return;
-    this.taps++; this.charge = 1; this.shake = 12; AU.play('charge', 1 + this.taps * 0.25);
-    const cx = VW / 2, cy = VH * 0.48; burst(cx, cy, POD[this.r].c, 18, 500, 0.6, 3); ring(cx, cy, POD[this.r].c, 140, 0.4, 6);
-    if (this.r < 5 && Math.random() < [0.42, 0.32, 0.24, 0.16, 0.1][this.r]) { this.r++; AU.play('reveal', this.r); ring(cx, cy, '#ffffff', 260, 0.6, 10); flash(cx, cy, POD[this.r].c, 300, 0.5); const el = document.getElementById('podr'); if (el) { el.textContent = POD[this.r].n + ' Pod'; el.style.color = POD[this.r].c; } }
+    if (this.state !== 'idle') return;
+    this.taps++; this.charge = 1; this.shake = 14; AU.play('charge', 1 + this.taps * 0.25);
+    const { cx, cy, s } = this.pos(); burst(cx, cy, POD[this.r].c, 22, 520, 0.6, 3); ring(cx, cy, POD[this.r].c, 150 * s, 0.4, 6);
+    // every tap splits a new glowing crack across the shell
+    const a0 = Math.random() * TAU, pts = [[0, 0]]; let x = 0, y = 0; for (let i = 0; i < 6; i++) { const a = a0 + (Math.random() - 0.5) * 1.3; x += Math.cos(a) * 20; y += Math.sin(a) * 24; pts.push([x, y]); } this.cracks.push(pts);
+    if (this.r < 5 && Math.random() < [0.42, 0.32, 0.24, 0.16, 0.1][this.r]) { this.r++; AU.play('reveal', this.r); ring(cx, cy, '#ffffff', 280 * s, 0.6, 10); flash(cx, cy, POD[this.r].c, 320, 0.5); this.evo = { t: 0, n: 'UPGRADE · ' + POD[this.r].n.toUpperCase() + '!' }; this.shake = 24; const el = document.getElementById('podr'); if (el) { el.textContent = POD[this.r].n + ' Pod'; el.style.color = POD[this.r].c; } }
     if (this.taps >= this.maxTaps) { this.state = 'opening'; this.t = 0; }
+  },
+  body(g, col) {
+    const shape = () => rr(g, -80, -104, 160, 208, 74);
+    shape(); g.lineJoin = 'round'; g.lineWidth = 12; g.strokeStyle = '#0b0420'; g.stroke();
+    const gr = g.createLinearGradient(-70, -100, 70, 104); gr.addColorStop(0, mixHex(col, '#ffffff', 0.55)); gr.addColorStop(0.45, col); gr.addColorStop(1, mixHex(col, '#1a0a40', 0.6)); g.fillStyle = gr; shape(); g.fill();
+    g.save(); shape(); g.clip();
+    g.fillStyle = 'rgba(255,255,255,0.32)'; g.beginPath(); g.ellipse(-38, -52, 16, 42, -0.35, 0, TAU); g.fill();
+    g.fillStyle = 'rgba(11,4,32,0.18)'; g.beginPath(); g.ellipse(40, 40, 60, 90, 0.3, 0, TAU); g.fill();
+    // cracks leaking light from the core
+    if (this.cracks.length) { g.globalCompositeOperation = 'lighter'; drawGlow(g, col, 0, 0, 70 + this.cracks.length * 18 + this.charge * 40, 0.9); g.globalCompositeOperation = 'source-over';
+      g.lineCap = 'round'; g.lineJoin = 'round'; for (const c of this.cracks) { g.beginPath(); c.forEach(([x, y], k) => k ? g.lineTo(x, y) : g.moveTo(x, y)); g.strokeStyle = '#0b0420'; g.lineWidth = 9; g.stroke(); g.strokeStyle = mixHex(col, '#ffffff', 0.7); g.lineWidth = 4; g.stroke(); } }
+    g.restore();
+    // armour band with glowing studs and a cap gem
+    g.fillStyle = '#2a1878'; g.beginPath(); g.rect(-86, -15, 172, 30); g.fill(); g.lineWidth = 6; g.strokeStyle = '#0b0420'; g.stroke(); g.fillStyle = 'rgba(255,255,255,0.18)'; g.fillRect(-83, -12, 166, 5);
+    for (const x of [-50, 0, 50]) { g.globalCompositeOperation = 'lighter'; drawGlow(g, col, x, 0, 24 + this.charge * 14, 0.9); g.globalCompositeOperation = 'source-over'; g.fillStyle = mixHex(col, '#ffffff', 0.35); g.beginPath(); g.arc(x, 0, 7, 0, TAU); g.fill(); g.lineWidth = 3; g.stroke(); }
+    rr(g, -26, -122, 52, 20, 8); g.fillStyle = '#2a1878'; g.fill(); g.lineWidth = 5; g.stroke(); g.globalCompositeOperation = 'lighter'; drawGlow(g, col, 0, -128, 30, 0.9); g.globalCompositeOperation = 'source-over'; g.fillStyle = mixHex(col, '#ffffff', 0.5); g.beginPath(); g.arc(0, -128, 9, 0, TAU); g.fill(); g.lineWidth = 4; g.stroke();
   },
   draw(g, dt, t) {
     this.t += dt; this.charge = Math.max(0, this.charge - dt * 3); this.shake = Math.max(0, this.shake - dt * 40);
     updParts(dt);
-    const col = POD[this.r].c, cx = VW / 2 + (Math.random() - 0.5) * this.shake, cy = VH * 0.48 + (Math.random() - 0.5) * this.shake, s = Math.min(VW, VH) / 520;
-    g.fillStyle = 'rgba(5,1,15,0.5)'; g.fillRect(0, 0, VW, VH);
+    const col = POD[this.r].c, P = this.pos(), s = P.s, done = this.state === 'done', fy = P.cy + 128 * s;
+    const cx = P.cx + (Math.random() - 0.5) * this.shake, cy = P.cy + (Math.random() - 0.5) * this.shake;
+    let dy = 0, sq = 1;
+    if (this.state === 'drop') { const f = Math.min(1, this.t / 0.5); dy = -(1 - f * f) * VH; if (f >= 1) { this.state = 'idle'; this.t = 0; this.shake = 26; AU.play('explode', 0.7, 0.6); ring(P.cx, fy, col, 300 * s, 0.7, 12); ring(P.cx, fy, '#ffffff', 180 * s, 0.4, 6); burst(P.cx, fy, '#ffffff', 34, 650, 0.7, 4); burst(P.cx, fy, col, 20, 420, 0.9, 5); flash(P.cx, P.cy, col, 340 * s, 0.4); } }
+    else if (this.state === 'idle' && this.t < 0.4) sq = 1 - Math.sin(this.t / 0.4 * Math.PI) * 0.14 * (1 - this.t / 0.4);
+    // stage: dim, slow god rays, a floor spotlight
+    g.fillStyle = 'rgba(5,1,15,0.55)'; g.fillRect(0, 0, VW, VH);
     g.globalCompositeOperation = 'lighter';
-    for (let i = 0; i < 14; i++) { const a = i / 14 * TAU + t * 0.3; g.fillStyle = hexA(col, 0.05); g.beginPath(); g.moveTo(cx, cy); g.arc(cx, cy, Math.max(VW, VH), a, a + 0.12); g.closePath(); g.fill(); }
-    drawGlow(g, col, cx, cy, (180 + this.charge * 80 + Math.sin(t * 3) * 10) * s, 0.7);
+    const R = Math.hypot(VW, VH); for (let i = 0; i < 16; i++) { const a = i / 16 * TAU + t * 0.25; g.fillStyle = hexA(col, done ? 0.09 : 0.05); g.beginPath(); g.moveTo(P.cx, P.cy); g.arc(P.cx, P.cy, R, a, a + 0.13); g.closePath(); g.fill(); }
+    drawGlow(g, col, P.cx, P.cy, (220 + this.charge * 90 + Math.sin(t * 3) * 12) * s * (done ? 1.6 : 1), 0.7);
+    if (done) { const bw = 150 * s * (1 + Math.sin(t * 4) * 0.05), bg = g.createLinearGradient(P.cx - bw, 0, P.cx + bw, 0); bg.addColorStop(0, hexA(col, 0)); bg.addColorStop(0.5, hexA(mixHex(col, '#ffffff', 0.5), 0.45)); bg.addColorStop(1, hexA(col, 0)); g.fillStyle = bg; g.fillRect(P.cx - bw, 0, bw * 2, fy);
+      for (let i = 0; i < 26; i++) { const yy = fy - ((t * 90 + i * 61) % fy), xx = P.cx + Math.sin(i * 7.3 + t) * bw * 0.8; drawGlow(g, i % 3 ? col : '#ffffff', xx, yy, 6 + (i % 4) * 2, 0.8 * (yy / fy)); } }
     g.globalCompositeOperation = 'source-over';
-    if (this.state === 'opening') {
-      const f = Math.min(1, this.t / 0.9);
-      if (f >= 1 && this.state !== 'done') { this.state = 'done'; AU.play('crack'); AU.play('reveal', this.r + 1); explosion(cx, cy, col, 160); flash(cx, cy, '#ffffff', 500, 0.6); UI.podReveal(this.r); }
+    g.fillStyle = 'rgba(11,4,32,0.55)'; g.beginPath(); g.ellipse(P.cx, fy, 150 * s, 34 * s, 0, 0, TAU); g.fill();
+    g.strokeStyle = hexA(col, 0.8); g.lineWidth = 3; g.beginPath(); g.ellipse(P.cx, fy, 150 * s, 34 * s, 0, t * 0.8, t * 0.8 + Math.PI * 1.5); g.stroke(); g.beginPath(); g.ellipse(P.cx, fy, 118 * s, 26 * s, 0, -t * 1.2, -t * 1.2 + Math.PI); g.stroke();
+    if (this.state !== 'drop') { const sh = 1 - Math.max(0, -dy) / VH; g.fillStyle = `rgba(0,0,0,${0.35 * sh})`; g.beginPath(); g.ellipse(P.cx, fy, 90 * s, 18 * s, 0, 0, TAU); g.fill(); }
+    if (this.state === 'opening') { const f = Math.min(1, this.t / 0.9); this.shake = Math.max(this.shake, 6 + f * 18); if (Math.random() < f * 0.6) burst(P.cx, P.cy, col, 3, 400, 0.4, 3);
+      if (f >= 1) { this.state = 'done'; this.t = 0; this.wf = 1; AU.play('crack'); AU.play('reveal', this.r + 1); burst(P.cx, P.cy, col, 44, 900, 0.9, 5); burst(P.cx, P.cy, '#ffffff', 26, 1100, 0.6, 3); flash(P.cx, P.cy, '#ffffff', 520, 0.6); for (let i = 0; i < 3; i++) ring(P.cx, P.cy, i ? col : '#ffffff', (200 + i * 120) * s, 0.5 + i * 0.15, 10 - i * 2); UI.podReveal(this.r); } }
+    if (done) this.split = Math.min(1, this.split + dt / 0.7);
+    // the pod itself (two halves fly apart when it bursts)
+    if (this.split < 1) {
+      const pulse = 1 + this.charge * 0.12 + (this.state === 'opening' ? Math.min(1, this.t / 0.9) * 0.25 : 0), k = this.split, ke = 1 - Math.pow(1 - k, 3);
+      const wob = this.state === 'opening' ? (Math.random() - 0.5) * 0.18 : Math.sin(t * 2) * 0.05;
+      for (const half of done ? [-1, 1] : [0]) {
+        g.save(); g.globalAlpha = 1 - k; g.translate(cx + half * ke * 60 * s, cy + dy + (half < 0 ? -ke * VH * 0.45 : half > 0 ? ke * 80 * s : 0)); g.rotate(wob + half * ke * 0.9); g.scale(s * pulse * (2 - sq), s * pulse * sq);
+        if (half) { g.beginPath(); g.rect(-200, half < 0 ? -300 : 0, 400, 300); g.clip(); }
+        this.body(g, col); g.restore();
+      }
+      g.globalAlpha = 1;
+      if (this.state === 'idle') { const k2 = this.maxTaps - this.taps; g.save(); g.translate(P.cx, fy + 46 * s); g.scale(1 + this.charge * 0.15, 1 + this.charge * 0.15); otext(g, `TAP ×${k2}`, 0, 0, 22, '#ffffff', 6); g.restore(); }
     }
-    if (this.state !== 'done') {
-      g.save(); g.translate(cx, cy); const pulse = 1 + this.charge * 0.12 + (this.state === 'opening' ? Math.min(1, this.t / 0.9) * 0.3 : 0); g.scale(s * pulse, s * pulse); g.rotate(Math.sin(t * 2) * 0.06 + (this.state === 'opening' ? (Math.random() - 0.5) * 0.2 : 0));
-      // pod body
-      const gr = g.createRadialGradient(-30, -40, 10, 0, 0, 120); gr.addColorStop(0, mixHex(col, '#ffffff', 0.5)); gr.addColorStop(0.5, mixHex(col, '#1a0a40', 0.4)); gr.addColorStop(1, '#0a0420');
-      g.fillStyle = gr; g.beginPath(); g.ellipse(0, 0, 90, 110, 0, 0, TAU); g.fill();
-      g.strokeStyle = col; g.lineWidth = 4; g.stroke();
-      g.globalCompositeOperation = 'lighter'; g.strokeStyle = hexA(col, 0.9); g.lineWidth = 5; g.beginPath(); g.ellipse(0, 0, 92, 24, 0, 0, TAU); g.stroke();
-      for (let i = 0; i < this.taps; i++) { g.strokeStyle = hexA('#ffffff', 0.8); g.lineWidth = 2; g.beginPath(); const a = i * 1.7; g.moveTo(Math.cos(a) * 20, Math.sin(a) * 20); g.lineTo(Math.cos(a) * 80, Math.sin(a) * 95); g.stroke(); }
-      drawGlow(g, '#ffffff', 0, 0, 40 + this.charge * 30, 1);
-      for (let i = 0; i < 3; i++) { const a = t * 1.5 + i * TAU / 3; drawGlow(g, col, Math.cos(a) * 130, Math.sin(a) * 40, 16, 1); }
-      g.globalCompositeOperation = 'source-over'; g.restore();
-      g.font = '700 14px "Russo One"'; g.textAlign = 'center'; g.fillStyle = 'rgba(255,255,255,0.7)'; g.fillText(`${this.maxTaps - this.taps} taps left`, VW / 2, cy + 160 * s);
-    }
+    // upgrade callout
+    if (this.evo) { const e = this.evo; e.t += dt; if (e.t > 1.3) this.evo = null; else { g.save(); g.translate(P.cx, P.cy - 175 * s); const k = e.t < 0.12 ? 1.6 - e.t / 0.12 * 0.6 : 1; g.scale(k, k); g.globalAlpha = Math.min(1, (1.3 - e.t) / 0.25); hype(g, e.n, Math.min(40, VW * 0.05), col, e.t); g.restore(); } }
     drawParts(g, 0); drawParts(g, 1);
+    if (this.wf > 0) { g.fillStyle = `rgba(255,255,255,${this.wf * 0.85})`; g.fillRect(0, 0, VW, VH); this.wf = Math.max(0, this.wf - dt * 3.2); }
   },
 };

@@ -639,3 +639,11 @@ body.showfps #fps{display:block}
 @media (max-height:820px) and (min-width:1001px){.quests{top:292px;padding:7px 12px;gap:3px;width:236px}.quests .qhint{display:none}.quests b.qt{font-size:14px}.q{font-size:12px;line-height:1.1;gap:1px 6px}.q .qb{height:7px}.q em{font-size:11px}}
 @media (max-height:600px){.quests{display:none}}
 @media (max-height:380px) and (min-aspect-ratio:4/3){.side{grid-template-columns:repeat(3,46px)}}
+/* cinematic gloss: a light sweep glides across the hero buttons and cards */
+.btn.play::before,.card::before,.offer::before,#podrew .rw::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:3;background:linear-gradient(105deg,transparent 38%,rgba(255,255,255,.42) 47%,rgba(255,255,255,.12) 53%,transparent 60%);background-size:260% 100%;background-position:140% 0}
+.btn.play::before,#podrew .rw::before{animation:sheen 3.4s ease-in-out infinite}
+#podrew .rw::before{animation-delay:.5s}
+.card:hover::before,.offer:hover::before{animation:sheen .9s ease-out 1}
+@keyframes sheen{0%,50%{background-position:140% 0}100%{background-position:-40% 0}}
+#podrew .rw:has(canvas){box-shadow:inset 0 3px 0 rgba(255,255,255,.14),0 5px 0 var(--ol),0 0 0 3px #ffd23a,0 0 34px rgba(255,210,58,.75);animation:popIn .5s cubic-bezier(.2,1.8,.4,1) backwards,newGlow 1.2s ease-in-out .5s infinite alternate}
+@keyframes newGlow{to{box-shadow:inset 0 3px 0 rgba(255,255,255,.14),0 5px 0 var(--ol),0 0 0 4px #fff3a8,0 0 56px rgba(255,210,58,.95)}}
