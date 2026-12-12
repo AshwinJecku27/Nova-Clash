@@ -995,6 +995,7 @@ function setupInput() {
       if (G.draft && k === 'r') augReroll();
       if (G.draft && k >= '1' && k <= '3') augPick(+k - 1); else if (k >= '1' && k <= '6' && G.cd <= 0) quickChat(G.me, +k - 1);
       if (k === 'g' && G.cd <= 0 && G.me && G.me.alive) doPing(INP.mouse.wx, INP.mouse.wy, G.me);
+      if (k === 'l' && G.mode === 'practice') augLab();
       if (k === 'v') { INP.camU = 0; INP.camP = 0; G.pops.push({ txt: 'CAMERA RESET', c: '#9dfcff', t: 0, life: 0.9, size: 20, y: 0.3 }); }
     }
     if (!v && k === 'e' && INP.aimMode === 'super') { INP.aimMode = null; doSuper(G.me, INP.aimAng, INP.aimDist); }

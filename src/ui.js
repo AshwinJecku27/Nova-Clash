@@ -296,7 +296,7 @@ const UI = {
   set(html, scr) {
     if (this.scr === 'pod' && scr !== 'pod' && POD_FX.owed) { POD_FX.owed = 0; const rw = podRewards(POD_FX.r); this.toast('Pod rewards: ' + rw.map(x => x.t).join(' · ')); }
     if (scr !== this.scr && scr !== 'loading' && this.scr !== 'title') AU.play('whoosh');
-    { const bf = document.getElementById('brief'); if (bf) bf.remove(); } this.scr = scr; this.el.innerHTML = html; this.el.className = 'scr-' + scr; this.paintPortraits(); this.showT = 0; navI = 0; SOC.ui();
+    { const bf = document.getElementById('brief'); if (bf) bf.remove(); } if (scr !== 'game') for (const k of ['alabb', 'alab']) { const x = document.getElementById(k); if (x) x.remove(); } this.scr = scr; this.el.innerHTML = html; this.el.className = 'scr-' + scr; this.paintPortraits(); this.showT = 0; navI = 0; SOC.ui();
     const s = SAVE.d, prev = this.prevCur || {};
     for (const k of ['flux', 'cores', 'signal', 'prisms']) { if (prev[k] != null && prev[k] !== s[k]) { const el = document.getElementById('cur-' + k); if (el) { el.classList.add('bump'); AU.play('coin', 1 + Math.random() * 0.2); } } prev[k] = s[k]; }
     this.prevCur = prev;

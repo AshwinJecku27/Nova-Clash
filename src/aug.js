@@ -137,7 +137,22 @@ function augBotPick(e, opts) {
   return opts.slice().sort((a, b) => sc(b) - sc(a))[0];
 }
 function augReset() { G.shardDone = 0; G.augClk = 0; G.augN = 0; G.augW = 0; G.augRR = 1; G.draft = null; const d = document.getElementById('augd'); if (d) d.remove(); }
+// Augment Lab (Practice Bay): try any augment on the spot
+function augLabBtn() {
+  let b = document.getElementById('alabb'); const want = G.on && !G.over && G.mode === 'practice' && UI.el && UI.el.className === 'scr-game';
+  if (!want) { if (b) b.remove(); const P = document.getElementById('alab'); if (P && !G.on) P.remove(); return; }
+  if (!b) { b = document.createElement('button'); b.id = 'alabb'; b.innerHTML = '<i>⚗</i><span>AUGMENT LAB<small>L</small></span>'; b.addEventListener('pointerdown', ev => { ev.stopPropagation(); ev.preventDefault(); augLab(); }); document.body.appendChild(b); }
+}
+function augLab() {
+  let P = document.getElementById('alab'); if (P) { P.remove(); AU.play('click', 0.8); return; } const me = G.me; if (!me) return; AU.play('reveal', 1.5);
+  P = document.createElement('div'); P.id = 'alab';
+  const draw = () => { P.innerHTML = `<div class="alh"><b>⚗ AUGMENT LAB</b><span>Tap any augment to equip it · ${(me.augL || []).length} equipped</span><button class="alx">✕</button></div><div class="alg">${AUGS.slice().sort((a, b) => a.r - b.r).map(a => `<button class="ali r${a.r}${augHas(me, a.id) ? ' on' : ''}" data-id="${a.id}" style="--c:${a.c};--rc:${AUG_R[a.r].c}" title="${esc(a.d)}">${augIco(a, 22)}<b>${a.n}</b><small>${AUG_R[a.r].n}</small></button>`).join('')}</div>`; };
+  draw();
+  P.addEventListener('pointerdown', ev => { ev.stopPropagation(); if (ev.target.closest('.alx')) { P.remove(); return; } const c = ev.target.closest('.ali'); if (!c || augHas(me, c.dataset.id)) { if (c) AU.play('deny'); return; } augGive(me, c.dataset.id); draw(); });
+  document.body.appendChild(P);
+}
 function augTick(dt) {
+  augLabBtn();
   if (!G.on || G.over || G.cd > 0 || !augOn()) { if (G.draft && (G.over || !G.on)) augClose(); return; }
   G.augClk = (G.augClk || 0) + dt; const AT = G.mode === 'practice' ? AUG_AT_P : G.mut === 'rift' ? AUG_AT_R : AUG_AT;
   for (const e of G.ents) { if (!e.aug || !e.alive) continue;

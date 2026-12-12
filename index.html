@@ -1184,6 +1184,19 @@ img.ico{object-fit:contain;-webkit-user-drag:none;user-select:none}
 #augd .augc.evo em{color:#ffd23a!important;letter-spacing:2px}
 #augd .augnew.evo{background:linear-gradient(90deg,#ffd23a,#ff9a3c);color:#2a1000}
 .rbi.evo{box-shadow:0 0 0 2px #ffd23a,0 0 12px #ffd23a88}.rbi.evo b{color:#ffd23a;font-size:11px}
+/* Augment Lab (Practice Bay) */
+#alabb{position:fixed;top:78px;right:14px;z-index:30;display:flex;align-items:center;gap:7px;padding:6px 12px 6px 8px;border-radius:13px;border:0;cursor:pointer;color:#fff;background:linear-gradient(180deg,#4a1a7a,#1e0a44);box-shadow:inset 0 2px 0 #ffffff2a,0 4px 0 #05010f,0 0 0 2px #ff7af0aa,0 0 16px #b98aff66;font:15px "Lilita One","Russo One"}
+#alabb i{font-style:normal;font-size:18px}#alabb small{margin-left:6px;font:800 10px "Russo One";background:#ffffff22;border-radius:5px;padding:1px 5px}
+#alabb:hover{transform:scale(1.05)}
+#alab{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:40;width:min(880px,94vw);max-height:84vh;overflow-y:auto;padding:14px;border-radius:20px;background:linear-gradient(180deg,#24104e,#120630f0);box-shadow:0 0 0 3px #ff7af0,0 10px 0 #05010f,0 0 50px #b98aff66;animation:popIn .35s cubic-bezier(.2,1.6,.4,1)}
+#alab .alh{display:flex;align-items:center;gap:12px;margin-bottom:10px}#alab .alh b{font:22px "Lilita One","Russo One";color:#fff;text-shadow:0 0 10px #ff7af0}#alab .alh span{flex:1;font:700 13px "Baloo 2";color:#cfc6ff}
+#alab .alx{border:0;background:#ffffff1a;color:#fff;border-radius:10px;width:34px;height:34px;font-size:18px;cursor:pointer}
+#alab .alg{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:7px}
+#alab .ali{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 4px;border-radius:12px;cursor:pointer;color:var(--c);border:2px solid color-mix(in srgb,var(--c) 55%,transparent);background:color-mix(in srgb,var(--c) 12%,#140a30);transition:transform .12s}
+#alab .ali:hover{transform:translateY(-2px) scale(1.03)}#alab .ali b{font:800 12px "Baloo 2";color:#fff;line-height:1.1;text-align:center}#alab .ali small{font:700 10px "Baloo 2";color:var(--rc)}
+#alab .ali.on{background:color-mix(in srgb,var(--c) 40%,#140a30);box-shadow:0 0 0 2px #fff,0 0 14px var(--c);opacity:.75}
+#alab .ali.r3{box-shadow:0 0 12px color-mix(in srgb,var(--c) 60%,transparent)}#alab .ali.r4{border-color:#ff2a5a}
+@media (max-height:520px){#alabb{top:56px;padding:4px 8px;font-size:12px}#alab .alg{grid-template-columns:repeat(auto-fill,minmax(105px,1fr))}}
 </style></head><body>
 <div id="boot"><div class="bplan"><i></i><b></b><s><u style="--a:0deg;--c:#ff8a2a"></u><u style="--a:51deg;--c:#8ae6ff"></u><u style="--a:103deg;--c:#fff06a"></u><u style="--a:154deg;--c:#b46aff"></u><u style="--a:206deg;--c:#ffe88a"></u><u style="--a:257deg;--c:#9dff4a"></u><u style="--a:309deg;--c:#e8ecff"></u></s></div><div class="blogo">NOVA<span>CLASH</span></div><div class="bbar"><i></i></div><div class="btip" id="btip">Warming up the arena…</div></div><script>(function(){var t=["Warming up the arena…","Charging 7 elements…","Teaching bots new tricks…","Polishing 62 pilots…","Raising the walls…","Calibrating the arena cam…"],i=0,e=document.getElementById("btip");var h=setInterval(function(){if(!document.getElementById("boot")){clearInterval(h);return}i=(i+1)%t.length;e.style.opacity=0;setTimeout(function(){e.textContent=t[i];e.style.opacity=.7},180)},900)})();</script>
 <canvas id="cv"></canvas><div id="ui"></div>
@@ -8691,7 +8704,22 @@ function augBotPick(e, opts) {
   return opts.slice().sort((a, b) => sc(b) - sc(a))[0];
 }
 function augReset() { G.shardDone = 0; G.augClk = 0; G.augN = 0; G.augW = 0; G.augRR = 1; G.draft = null; const d = document.getElementById('augd'); if (d) d.remove(); }
+// Augment Lab (Practice Bay): try any augment on the spot
+function augLabBtn() {
+  let b = document.getElementById('alabb'); const want = G.on && !G.over && G.mode === 'practice' && UI.el && UI.el.className === 'scr-game';
+  if (!want) { if (b) b.remove(); const P = document.getElementById('alab'); if (P && !G.on) P.remove(); return; }
+  if (!b) { b = document.createElement('button'); b.id = 'alabb'; b.innerHTML = '<i>⚗</i><span>AUGMENT LAB<small>L</small></span>'; b.addEventListener('pointerdown', ev => { ev.stopPropagation(); ev.preventDefault(); augLab(); }); document.body.appendChild(b); }
+}
+function augLab() {
+  let P = document.getElementById('alab'); if (P) { P.remove(); AU.play('click', 0.8); return; } const me = G.me; if (!me) return; AU.play('reveal', 1.5);
+  P = document.createElement('div'); P.id = 'alab';
+  const draw = () => { P.innerHTML = `<div class="alh"><b>⚗ AUGMENT LAB</b><span>Tap any augment to equip it · ${(me.augL || []).length} equipped</span><button class="alx">✕</button></div><div class="alg">${AUGS.slice().sort((a, b) => a.r - b.r).map(a => `<button class="ali r${a.r}${augHas(me, a.id) ? ' on' : ''}" data-id="${a.id}" style="--c:${a.c};--rc:${AUG_R[a.r].c}" title="${esc(a.d)}">${augIco(a, 22)}<b>${a.n}</b><small>${AUG_R[a.r].n}</small></button>`).join('')}</div>`; };
+  draw();
+  P.addEventListener('pointerdown', ev => { ev.stopPropagation(); if (ev.target.closest('.alx')) { P.remove(); return; } const c = ev.target.closest('.ali'); if (!c || augHas(me, c.dataset.id)) { if (c) AU.play('deny'); return; } augGive(me, c.dataset.id); draw(); });
+  document.body.appendChild(P);
+}
 function augTick(dt) {
+  augLabBtn();
   if (!G.on || G.over || G.cd > 0 || !augOn()) { if (G.draft && (G.over || !G.on)) augClose(); return; }
   G.augClk = (G.augClk || 0) + dt; const AT = G.mode === 'practice' ? AUG_AT_P : G.mut === 'rift' ? AUG_AT_R : AUG_AT;
   for (const e of G.ents) { if (!e.aug || !e.alive) continue;
@@ -10452,6 +10480,7 @@ function setupInput() {
       if (G.draft && k === 'r') augReroll();
       if (G.draft && k >= '1' && k <= '3') augPick(+k - 1); else if (k >= '1' && k <= '6' && G.cd <= 0) quickChat(G.me, +k - 1);
       if (k === 'g' && G.cd <= 0 && G.me && G.me.alive) doPing(INP.mouse.wx, INP.mouse.wy, G.me);
+      if (k === 'l' && G.mode === 'practice') augLab();
       if (k === 'v') { INP.camU = 0; INP.camP = 0; G.pops.push({ txt: 'CAMERA RESET', c: '#9dfcff', t: 0, life: 0.9, size: 20, y: 0.3 }); }
     }
     if (!v && k === 'e' && INP.aimMode === 'super') { INP.aimMode = null; doSuper(G.me, INP.aimAng, INP.aimDist); }
@@ -14409,7 +14438,7 @@ const UI = {
   set(html, scr) {
     if (this.scr === 'pod' && scr !== 'pod' && POD_FX.owed) { POD_FX.owed = 0; const rw = podRewards(POD_FX.r); this.toast('Pod rewards: ' + rw.map(x => x.t).join(' · ')); }
     if (scr !== this.scr && scr !== 'loading' && this.scr !== 'title') AU.play('whoosh');
-    { const bf = document.getElementById('brief'); if (bf) bf.remove(); } this.scr = scr; this.el.innerHTML = html; this.el.className = 'scr-' + scr; this.paintPortraits(); this.showT = 0; navI = 0; SOC.ui();
+    { const bf = document.getElementById('brief'); if (bf) bf.remove(); } if (scr !== 'game') for (const k of ['alabb', 'alab']) { const x = document.getElementById(k); if (x) x.remove(); } this.scr = scr; this.el.innerHTML = html; this.el.className = 'scr-' + scr; this.paintPortraits(); this.showT = 0; navI = 0; SOC.ui();
     const s = SAVE.d, prev = this.prevCur || {};
     for (const k of ['flux', 'cores', 'signal', 'prisms']) { if (prev[k] != null && prev[k] !== s[k]) { const el = document.getElementById('cur-' + k); if (el) { el.classList.add('bump'); AU.play('coin', 1 + Math.random() * 0.2); } } prev[k] = s[k]; }
     this.prevCur = prev;
