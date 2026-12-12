@@ -7276,6 +7276,7 @@ function castSuper(e, ang, dist, seed, od, echo) {
   { const sg = G.sigils || (G.sigils = []); if (sg.length > 8) sg.shift(); sg.push({ k, x: e.x, y: e.y, tx, ty, a: ang, c: col, c1, t: 0, life: 1.25 }); }
   if (R3.wave) R3.wave(e.x, e.y, e.local ? 1 : 0.55, e.local ? 0.55 : 0.4, e.local ? 0.8 : 0.6);
   if (e.aug && e.aug.ssh && !echo) { if (e.auth) { e.st.bubble = Math.max(e.st.bubble || 0, Math.round(e.maxHp * 0.3)); e.st.bubbleT = Math.max(e.st.bubbleT || 0, 4); } ring(e.x, e.y - 20, '#7ad8ff', 80, 0.4, 5); if (typeof R3 !== 'undefined' && R3.fx3) R3.fx3('dome', e.x, e.y, { r0: 0.6, r: 1.6, c: '#7ad8ff', life: 0.45 }); }
+  if (e.aug && e.aug.hole && !echo) { const hd = Math.min(dist || 200, 520); augHole(e, e.x + Math.cos(ang) * hd, e.y + Math.sin(ang) * hd); }
   if (e.aug && e.aug.echo && !echo && !AUG_NOECHO[k]) e.q.push({ at: G.t + 0.8, fn: () => { if (e.alive) { castSuper(e, ang, dist, seed + 101, false, true); if (e.local || !G.net) addP({ k: 'text', x: e.x, y: e.y - 90, vx: 0, vy: -70, drag: 1.5, life: 1, txt: 'ECHO!', c: '#ff3df2', s: 22 }); } } });
   if (e.local && !echo) { if (typeof DIR !== 'undefined') DIR.onSuper(e); G.shake = Math.max(G.shake, 6); e.supN = (e.supN || 0) + 1; G.supCine = { t: 0, n: supName(e.def), p: e.def.name, c: col, c1, d: e.def, sk: e.skin }; G.zoomP = 0.14; G.hitstop = Math.max(G.hitstop || 0, 0.06); for (let i = 0; i < 2; i++) ring(e.x, e.y - 20, i ? c1 : '#ffffff', 160 + i * 60, 0.45, 8); }
   e.supT = G.t; if (R3.super3) R3.super3(e, col, c1, od, k, tx, ty, ang); R3.flash(e.x, e.y, col, 130, 0.9); elemSuper(e.x, e.y, elemOf(e.def), col);
@@ -7962,7 +7963,7 @@ function startMatch(cfg) {
   // cfg: {mode, mapIdx, def, lvl, skin, lo, name, glory, net:{...} }
   if (typeof DIR !== 'undefined') DIR.reset();
   if (typeof augReset === 'function') augReset();
-  Object.assign(G, { regrow: [], warN: null, warLast: -1, warEv: null, well: null, warSup: 0, warBlood: 0, warFast: 0, ot: 0, hitMk: null, broken: [], brokenK: '', surge: 0, surgeV: 0, oc: null, ocDone: 0, ocReq: 0, hooks: [], sbOpen: false, fp: [], pings: [], pingN: null, pingT: -9, sigils: [], dmgDirs: [], kick: null, ammoShk: 0, hitN: 0, orbT: null, mut: !cfg.net && cfg.mut && cfg.mode !== 'practice' && cfg.mode !== 'raid' ? cfg.mut : null, tip: cfg.tip != null ? cfg.tip : -1, tipT: 0, tele: [], metW: null, mid: Math.random(), boss: null, on: true, mode: cfg.mode, ents: [], projs: [], areas: [], picks: [], twalls: [], feed: [], t: 0, score: [0, 0], prog: [0, 0], over: false, result: null, shake: 0, cd: 3.2, coreT: 3, hold: null, ring: null, uid: 1, myKillFlash: 0, dmgFlash: 0, hitstop: 0, slowT: 0, pops: [], streak: 0, lastKo: -99, vs: cfg.mode !== 'orbit' && cfg.mode !== 'practice' && !cfg.trial && !(SAVE.d && SAVE.d.briefOff), briefLen: cfg.net ? 6 : BRIEF_T, briefOn: 0, killedBy: null, netDeath: 0, net: !!cfg.net, host: !cfg.net || cfg.host, stats: null, mapDirty: true, cfg });
+  Object.assign(G, { regrow: [], warN: null, warLast: -1, warEv: null, well: null, warSup: 0, warBlood: 0, warFast: 0, holes: [], ot: 0, hitMk: null, broken: [], brokenK: '', surge: 0, surgeV: 0, oc: null, ocDone: 0, ocReq: 0, hooks: [], sbOpen: false, fp: [], pings: [], pingN: null, pingT: -9, sigils: [], dmgDirs: [], kick: null, ammoShk: 0, hitN: 0, orbT: null, mut: !cfg.net && cfg.mut && cfg.mode !== 'practice' && cfg.mode !== 'raid' ? cfg.mut : null, tip: cfg.tip != null ? cfg.tip : -1, tipT: 0, tele: [], metW: null, mid: Math.random(), boss: null, on: true, mode: cfg.mode, ents: [], projs: [], areas: [], picks: [], twalls: [], feed: [], t: 0, score: [0, 0], prog: [0, 0], over: false, result: null, shake: 0, cd: 3.2, coreT: 3, hold: null, ring: null, uid: 1, myKillFlash: 0, dmgFlash: 0, hitstop: 0, slowT: 0, pops: [], streak: 0, lastKo: -99, vs: cfg.mode !== 'orbit' && cfg.mode !== 'practice' && !cfg.trial && !(SAVE.d && SAVE.d.briefOff), briefLen: cfg.net ? 6 : BRIEF_T, briefOn: 0, killedBy: null, netDeath: 0, net: !!cfg.net, host: !cfg.net || cfg.host, stats: null, mapDirty: true, cfg });
   PARTS.length = 0;
   const mode = cfg.mode; const md = MODES[mode];
   const seed = cfg.seed != null ? cfg.seed : (cfg.mapIdx || 0) + 1 + Object.keys(MODES).indexOf(mode) * 10;
@@ -8491,6 +8492,8 @@ const AUGS = [
   { id: 'gamble', n: 'Gambler', r: 4, c: '#ff6ad0', d: 'Every hit deals 0.3x to 2.4x damage at random.', x: 'Lady Luck is fickle.', i: '<rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1.3"/><circle cx="15" cy="15" r="1.3"/><circle cx="15" cy="9" r="1.3"/><circle cx="9" cy="15" r="1.3"/>' },
   { id: 'pact', n: 'Blood Pact', r: 4, c: '#c8001e', d: 'Heal for 32% of the damage you deal.', x: 'You bleed 1.5% health every second.', i: '<path d="M12 3c3 4.5 6 7.6 6 11a6 6 0 01-12 0c0-3.4 3-6.5 6-11z"/><path d="M9 15l6-3"/>' },
   { id: 'martyr', n: 'Martyr', r: 4, c: '#ffa03a', d: 'Explode for 2400 damage when you are taken down.', x: '-20% max health.', i: '<circle cx="11" cy="14" r="7"/><path d="M15 9l3-3M18 6l2-1M18 6l1-2"/>' },
+  { id: 'hole', n: 'Singularity', r: 3, c: '#9a5aff', d: 'Your Super tears open a black hole that drags in and crushes foes.', i: '<circle cx="12" cy="12" r="3.2"/><path d="M12 3a9 9 0 019 9M21 12a9 9 0 01-9 9M12 21a9 9 0 01-9-9M3 12a9 9 0 019-9" stroke-dasharray="4 3"/>' },
+  { id: 'chrono', n: 'Chrono Loop', r: 3, c: '#4dd8ff', d: 'Near death, time rewinds your health to 4 seconds ago (every 15s).', i: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M4 5l3 2M7 3v4H3"/>' },
   { id: 'crit', n: 'Lucky Star', r: 1, c: '#ffd23a', d: '18% chance for any hit to deal double damage.', i: '<path d="M12 2.4l2.9 6 6.6.8-4.8 4.6 1.2 6.6L12 17.2l-5.9 3.2 1.2-6.6-4.8-4.6 6.6-.8z"/><path d="M12 8v5M12 15.4v.1"/>' },
 ];
 const AUG_NOECHO = { dash: 1, leap: 1, blink: 1, hook: 1, cloak: 1, rewind: 1, decoy: 1, shield: 1, turret: 1, wall: 1 };
@@ -8558,11 +8561,13 @@ function augTick(dt) {
   G.augClk = (G.augClk || 0) + dt; const AT = G.mode === 'practice' ? AUG_AT_P : G.mut === 'rift' ? AUG_AT_R : AUG_AT;
   for (const e of G.ents) { if (!e.aug || !e.alive) continue;
     if (e.aug.pact && e.auth && e.hp > 1) e.hp = Math.max(1, e.hp - e.maxHp * 0.015 * dt);
+    if (e.aug.chrono && e.auth) { e.hhT = (e.hhT || 0) - dt; if (e.hhT <= 0) { e.hhT = 0.5; (e.hh = e.hh || []).push(e.hp); if (e.hh.length > 8) e.hh.shift(); } }
     if (!augNear(e)) continue;
     if (e.aug.pact && Math.random() < dt * 3) addP({ k: 'dot', x: e.x + rnd(-12, 12), y: e.y - 30, vx: 0, vy: 60, life: 0.5, c: '#c8001e', s: 7 });
     if (e.aug.berserk && e.hp < e.maxHp * 0.5 && Math.random() < dt * 14) addP({ k: 'spark', x: e.x + rnd(-18, 18), y: e.y - rnd(0, 40), vx: rnd(-30, 30), vy: rnd(-220, -120), life: 0.4, c: Math.random() < 0.5 ? '#ff2a5a' : '#ff8a2a', s: 2.6, drag: 1 });
     if (e.aug.overclock && e.ammo < e.maxAmmo && Math.random() < dt * 5) addP({ k: 'puff', x: e.x + rnd(-10, 10), y: e.y - 44, vx: rnd(-20, 20), vy: -60, life: 0.6, c: '#ffb08a', s: 9, drag: 1.5 });
   }
+  augLegend(dt); augHoles(dt);
   if (G.mode === 'swarm') { augSwarm(dt); return; }
   if (G.cfg && G.cfg.gaunt) { gauntTick(dt); return; }
   // you
@@ -8571,7 +8576,7 @@ function augTick(dt) {
     G.augN = (G.augN || 0) + 1; let s = 1 + Math.floor(Math.random() * 2147483000); const r01 = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
     const opts = augOffer(me, r01, augLeg(G.augN)); if (opts.length) { G.draft = { opts, t: 0, life: AUG_LIFE, n: G.augN, lab: G.augN + '/' + AT.length }; augShow(); AU.play('pickup', 0.7); AU.play('superReady'); }
   }
-  augLegend(dt); augShardTick(dt);
+  augShardTick(dt);
   if (G.draft) { G.draft.t += dt; augBar(); if (G.draft.t >= G.draft.life) augPick(0, true); }
   // bots this machine controls draft on the same beat, a touch staggered
   for (const e of G.ents) if (e.type === 'b' && e.bot && e.auth && !e.minion && !e.local) {
@@ -8581,7 +8586,7 @@ function augTick(dt) {
 }
 // Swarm Siege plays as a roguelike: a draft as each new wave begins, Legendaries on waves 4 and 7
 function augSwarm(dt) {
-  augLegend(dt); const w = G.wave || (G.score && G.score[0]) || 0, me = G.me, leg = w === 4 || w === 7;
+  const w = G.wave || (G.score && G.score[0]) || 0, me = G.me, leg = w === 4 || w === 7;
   if (me && !G.draft && w >= 2 && w > (G.augW || 1)) { G.augW = w; let s = 1 + Math.floor(Math.random() * 2147483000); const r01 = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
     const opts = augOffer(me, r01, leg); if (opts.length) { G.draft = { opts, t: 0, life: AUG_LIFE + 2, n: w - 1, lab: 'WAVE ' + w + (leg ? ' · LEGENDARY' : '') }; augShow(); AU.play('pickup', 0.7); AU.play('superReady'); } }
   if (G.draft) { G.draft.t += dt; augBar(); if (G.draft.t >= G.draft.life) augPick(0, true); }
@@ -8645,6 +8650,9 @@ function augKill(t, src) {
   if (t.aug && t.aug.nova) { const R = augFus(t, 'chainr') ? 256 : 160; explosion(t.x, t.y - 20, '#ffe14d', R); for (const n of targetsOf(t.team)) if (n.alive && dist2(n.x, n.y, t.x, t.y) < R * R) hurt(n, augFus(t, 'chainr') ? 1800 : 1400, t, { aug: 1, noCrit: true }); }
 }
 function augGuard(t, d, src, o) {
+  if (t.aug.chrono && t.auth && t.hp < t.maxHp * 0.3 && G.t > (t.chT0 || -99) + (augFus(t, 'loop') ? 8 : 15)) { const past = t.hh && t.hh.length ? Math.max(...t.hh) : 0; if (past > t.maxHp * 0.3) { t.chT0 = G.t; t.hp = past; t.st.spawnProt = Math.max(t.st.spawnProt || 0, 0.5);
+    if (augNear(t)) { for (let i = 0; i < 3; i++) ring(t.x, t.y - 20, i === 1 ? '#ffffff' : '#4dd8ff', 140 - i * 40, 0.5, 6); if (typeof R3 !== 'undefined' && R3.fx3) R3.fx3('col', t.x, t.y, { r: 0.9, h: 8, c: '#4dd8ff', life: 0.6 }); addP({ k: 'text', x: t.x, y: t.y - 96, vx: 0, vy: -60, drag: 1.5, life: 1.2, txt: 'REWIND!', c: '#4dd8ff', s: 20 }); }
+    if (t.local) { AU.play('reveal', 1.6); G.slowT = Math.max(G.slowT || 0, 0.35); hap([20, 30, 50]); } } }
   if (t.aug.thorns && src && src !== t && src.alive && src.type === 'b' && o && !o.reflect && d > 0) { hurt(src, d * 0.22, t, { reflect: true, noCrit: true }); if (augNear(t)) { const a = Math.atan2(src.y - t.y, src.x - t.x); for (let i = 0; i < 5; i++) { const b = a + rnd(-0.6, 0.6); addP({ k: 'spark', x: t.x, y: t.y - 24, vx: Math.cos(b) * 520, vy: Math.sin(b) * 520, life: 0.22, c: '#c8a0ff', s: 3, drag: 3 }); } } }
   if (t.aug.ghost && d > t.maxHp * 0.18 && t.hp > 0 && G.t > (t.ghostT || -99) + 10) { t.ghostT = G.t; t.st.cloak = Math.max(t.st.cloak || 0, 1.5); if (t.local || !G.net) ring(t.x, t.y - 20, '#d6c8ff', 70, 0.35, 4); if (t.local) (G.pops = G.pops || []).push({ txt: 'PHASE STEP', c: '#d6c8ff', t: 0, life: 0.9, size: 20, small: 1 }); }
   if (!t.aug || !t.aug.guard || t.hp <= 0 || t.hp > t.maxHp * 0.4 || G.t < (t.guardT || -99) + 18) return;
@@ -8690,6 +8698,8 @@ const AUG_FUS = [
   { id: 'fortune', a: 'crit', b: 'siphon', n: 'Fortune Engine', c: '#ffd23a', d: 'Every crit charges 6% Super.' },
   { id: 'inferno', a: 'phoenix', b: 'od', n: 'Inferno Heart', c: '#ff7a2a', d: 'Rebirth fills Overdrive and ignites it.' },
   { id: 'ricoshock', a: 'bounce', b: 'chain', n: 'Pinball Wizard', c: '#c6ff6a', d: 'Shots bounce twice more.' },
+  { id: 'horizon', a: 'hole', b: 'chain', n: 'Event Horizon', c: '#c08aff', d: 'Black holes grow huge and last longer.' },
+  { id: 'loop', a: 'chrono', b: 'regen', n: 'Infinite Loop', c: '#7af0ff', d: 'Chrono Loop recharges in 8 seconds.' },
   { id: 'cryo', a: 'frost', b: 'chain', n: 'Cryo Arc', c: '#bff4ff', d: 'Chilling hits can freeze foes solid.' },
   { id: 'wild', a: 'burn', b: 'bounty', n: 'Wildfire', c: '#ff5a1a', d: 'Takedown blasts set everything ablaze.' },
   { id: 'titan', a: 'colossus', b: 'heart', n: 'Titanforge', c: '#ffb43a', d: 'Another +10% damage and a crushing presence.' },
@@ -8835,6 +8845,23 @@ function gauntRes(ui) {
     <div class="grow">${gauntTrack(R)}</div>${gauntBuild(R.augs)}${body}<div class="row">${btns}</div></div>`, 'results');
 }
 function gauntTrack(R) { const n = Math.max(10, Math.ceil((R.cleared + 2) / 5) * 5), out = []; for (let i = 1; i <= n; i++) out.push(`<i class="${i <= R.cleared ? 'ok' : i === R.round && GNT ? 'gcur' : ''}${gauntChamp(i) ? ' ch' : ''}" title="Round ${i}">${gauntChamp(i) ? '♛' : i}</i>`); return `<div class="gtrack">${out.join('')}</div>`; }
+
+// Singularity: black holes from Supers (spawned on every client, damage dealt by the owner)
+function augHole(e, x, y) {
+  const big = augFus(e, 'horizon'); (G.holes = G.holes || []).push({ x, y, t: 0, life: big ? 4.2 : 3, r: big ? 330 : 240, owner: e, tk: 0 });
+  if (augNear(e)) { ring(x, y, '#9a5aff', 200, 0.5, 8); if (typeof R3 !== 'undefined' && R3.fx3) R3.fx3('dome', x, y, { r0: 3, r: 0.4, c: '#9a5aff', life: 0.5 }); }
+}
+function augHoles(dt) {
+  const H = G.holes; if (!H || !H.length) return;
+  for (let i = H.length - 1; i >= 0; i--) { const h = H[i]; h.t += dt; if (h.t >= h.life) { if (augNear(h.owner)) { explosion(h.x, h.y, '#c08aff', 140); } H.splice(i, 1); continue; }
+    const o = h.owner, k = Math.min(1, h.t * 3) * Math.min(1, (h.life - h.t) * 3); h.tk -= dt; const hit = h.tk <= 0; if (hit) h.tk = 0.25;
+    for (const n of targetsOf(o.team)) { if (!n.alive || n.type === 'boss') continue; const dx = h.x - n.x, dy = h.y - n.y, d = Math.hypot(dx, dy) || 1; if (d > h.r) continue;
+      if (n.auth && n.type === 'b') { const pull = (1 - d / h.r) * 340 * k * dt, nx = n.x + dx / d * Math.min(pull, d), ny = n.y + dy / d * Math.min(pull, d); if (!solidAt(nx, ny)) { n.x = nx; n.y = ny; } }
+      if (hit && o.auth && d < h.r * 0.8) hurt(n, 120 * (o.dmgMul || 1), o, { aug: 1, noCrit: true }); }
+    if (G.me && dist2(h.x, h.y, G.me.x, G.me.y) < (12 * T) ** 2) { for (let j = 0; j < 3; j++) { const a = Math.random() * TAU, r = h.r * (0.5 + Math.random() * 0.5) * k; addP({ k: 'spark', x: h.x + Math.cos(a) * r, y: h.y + Math.sin(a) * r, vx: -Math.cos(a) * r * 2.2 + Math.sin(a) * 160, vy: -Math.sin(a) * r * 2.2 - Math.cos(a) * 160, life: 0.4, c: j ? '#9a5aff' : '#ffffff', s: 2.5, drag: 0 }); }
+      if (Math.random() < dt * 6 && typeof R3 !== 'undefined' && R3.fx3) R3.fx3('dome', h.x, h.y, { r0: 1.2 * k, r: 0.2, c: '#5a2aff', life: 0.3 }); }
+  }
+}
 
 // ===================== WAR ZONE =====================
 // The arena is a living battlefield: walls that break grow back, Supers tear through cover, heavy pilots shake the
@@ -13916,7 +13943,7 @@ function drawPortrait(cv, def, skin, opt = {}) {
 function newsTicker() {
   const mt = todayMut(), tp = trialPilot();
   const W = typeof WAR_EV !== 'undefined' ? WAR_EV : [], ev = W.length ? W[Math.floor(Date.now() / 3.6e6) % W.length] : null;
-  const items = [`<button data-a="gaunt"><i style="--c:#ffd23a"></i>NEW MODE · RIFT GAUNTLET <b>a roguelike run of duels</b> · your best: ${SAVE.d.gBest || 0} rounds · tap to start a run</button>`, `<button data-a="trophies"><i style="--c:#ff7af0"></i>NEW · RIFT AUGMENTS <b>draft 3 upgrades every match</b> · 34 augments, 13 fusions, 4 Legendaries, 5 Cursed</button>`, `<button data-a="trophies"><i style="--c:#b98aff"></i>RIFT CODEX <b>${typeof augCodex === 'function' ? Object.keys(augCodex().a).length : 0}/34 discovered</b> · find every fusion</button>`, `<button data-a="pilots"><i style="--c:#ff7a2e"></i>ELEMENTS <b>7 elements · 28 reactions</b> · stack two on a foe to set them off</button>`,
+  const items = [`<button data-a="gaunt"><i style="--c:#ffd23a"></i>NEW MODE · RIFT GAUNTLET <b>a roguelike run of duels</b> · your best: ${SAVE.d.gBest || 0} rounds · tap to start a run</button>`, `<button data-a="trophies"><i style="--c:#ff7af0"></i>NEW · RIFT AUGMENTS <b>draft 3 upgrades every match</b> · 36 augments, 15 fusions, 6 Legendaries, 5 Cursed</button>`, `<button data-a="trophies"><i style="--c:#b98aff"></i>RIFT CODEX <b>${typeof augCodex === 'function' ? Object.keys(augCodex().a).length : 0}/36 discovered</b> · find every fusion</button>`, `<button data-a="pilots"><i style="--c:#ff7a2e"></i>ELEMENTS <b>7 elements · 28 reactions</b> · stack two on a foe to set them off</button>`,
     `<button data-a="mut"><i style="--c:${mt.c}"></i>TODAY'S MUTATOR <b>${mt.n}</b> · ${mt.d}</button>`,
     tp ? `<button data-a="pilots"><i style="--c:#ffd23a"></i>PILOT OF THE DAY <b>${tp.name}</b> · try free</button>` : '',
     `<button data-a="modes"><i style="--c:#ff3d6e"></i>WAR ZONE <b>arena events mid-match</b> · ${ev ? `${ev[0][0] + ev[0].slice(1).toLowerCase()} and more` : 'storms, quakes, barrages'} · cover regrows</button>`,
@@ -15539,9 +15566,9 @@ const maxMast = () => Math.max(0, ...Object.values(SAVE.d.p).map(p => mastTier(p
 const ownedN = () => BRAWLERS.filter(b => SAVE.own(b.id)).length;
 const TROPHIES = [
   { id: 'cx10', n: 'Rift Scholar', d: 'Discover 10 Rift Augments', v: s => s.codex && s.codex.a ? Object.keys(s.codex.a).length : 0, g: 10, r: { k: 'prisms', v: 30 } },
-  { id: 'cxall', n: 'Rift Master', d: 'Discover every Rift Augment', v: s => s.codex && s.codex.a ? Object.keys(s.codex.a).length : 0, g: 34, r: { k: 'prisms', v: 120 } },
+  { id: 'cxall', n: 'Rift Master', d: 'Discover every Rift Augment', v: s => s.codex && s.codex.a ? Object.keys(s.codex.a).length : 0, g: 36, r: { k: 'prisms', v: 120 } },
   { id: 'fus3', n: 'Alchemist', d: 'Discover 3 Augment Fusions', v: s => s.codex && s.codex.f ? Object.keys(s.codex.f).length : 0, g: 3, r: { k: 'cores', v: 200 } },
-  { id: 'fusall', n: 'Grand Alchemist', d: 'Discover all 13 Augment Fusions', v: s => s.codex && s.codex.f ? Object.keys(s.codex.f).length : 0, g: 13, r: { k: 'prisms', v: 150 } },
+  { id: 'fusall', n: 'Grand Alchemist', d: 'Discover all 15 Augment Fusions', v: s => s.codex && s.codex.f ? Object.keys(s.codex.f).length : 0, g: 15, r: { k: 'prisms', v: 150 } },
   { id: 'leg10', n: 'Legend Drafter', d: 'Draft 10 Legendary augments', v: s => (s.codex && s.codex.leg) || 0, g: 10, r: { k: 'flux', v: 3000 } },
   { id: 'gnt5', n: 'Gauntlet Runner', d: 'Clear 5 rounds in one Rift Gauntlet run', v: s => s.gBest || 0, g: 5, r: { k: 'flux', v: 1500 } },
   { id: 'gnt10', n: 'Champion Slayer', d: 'Clear 10 rounds in one Rift Gauntlet run', v: s => s.gBest || 0, g: 10, r: { k: 'prisms', v: 60 } },
