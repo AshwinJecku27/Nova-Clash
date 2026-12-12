@@ -157,7 +157,7 @@ function mkBrawler(def, o) {
   else if (G.mut === 'long') e.rngMul *= 1.35;
   return e;
 }
-function reloadTime(e) { return 1 / (e.rlK || 1) * (e.def.atk.rl || (e.def.atk.k === 'flame' ? 0.9 : e.def.atk.k === 'cone' ? 1.1 : 1.45)) / (e.mods.includes('coolant') ? 1.12 : 1) / (e.odT > 0 ? 1.2 : 1) / (G.mut === 'ammo' ? 2 : 1) / (warFastOn() ? 1.35 : 1); }
+function reloadTime(e) { return 1 / (e.rlK || 1) * (e.def.atk.rl || (e.def.atk.k === 'flame' ? 0.9 : e.def.atk.k === 'cone' ? 1.1 : 1.45)) / (e.mods.includes('coolant') ? 1.12 : 1) / (e.odT > 0 ? 1.2 : 1) / (G.mut === 'ammo' ? 2 : 1) / (warFastOn() ? 1.35 : 1) / (e.aug && e.aug.overclock ? 1.55 : 1); }
 function spdOf(e) {
   let s = 300 * e.def.spd; const st = e.st;
   if (e.trait === 'swift') s *= 1.1;
@@ -205,9 +205,11 @@ function hurt(t, amt, src, o = {}) {
     if (src.st && src.st.buff > 0) d *= 1.3;
     if (src.st && src.st.giant > 0) d *= 1.35;
     if (src.fus && src.fus.titan) d *= 1.1;
+    if (src.aug) { if (src.aug.berserk && src.hp < src.maxHp * 0.5) d *= 1.5; if (src.aug.gamble && !o.dot && !o.aug) { const r = 0.3 + Math.random() * 2.1; d *= r; if (r > 2 && src.local) o.crit = true; } }
     if (src.odT > 0) d *= 1.15;
     d *= 1 + (src.cells || 0) * 0.1;
   }
+  if (t.aug && t.aug.overclock) d *= 1.18;
   if (G.net && !o.net && !o.dot && tb && !t.auth && !t.decoy && netCtl(src) === 'me') { NET.hit(t, Math.round(d), src, o); if (G.mut === 'vamp' && src.type === 'b' && src.alive && src.hp < src.maxHp) heal(src, d * 0.3); }
   if (t.type === 'b') {
     if (t.auth && !o.dot) { const kd = kitIn(t, d); if (kd < 0) { if (t.local || (src && src.local) || !G.net) addP({ k: 'text', x: t.x, y: t.y - 60, vx: 0, vy: -90, drag: 2, life: 0.7, txt: 'DODGE', c: '#ffffff', s: 18 }); return; } d = kd; }
@@ -786,7 +788,7 @@ function updEnt(e, dt) {
   if (e.ammo < e.maxAmmo) { e.rl += dt / reloadTime(e); if (e.rl >= 1) { e.rl = 0; e.ammo++; } } else e.rl = 0;
   // regen
   e.regenT += dt; const rgDelay = (e.trait === 'regen' ? 1.5 : 3) - (e.aug && e.aug.regen ? 1 : 0);
-  if (e.regenT > rgDelay && G.t - (e.lastAtk || -9) > rgDelay && e.hp < e.maxHp && e.auth) heal(e, e.maxHp * 0.13 * dt * (e.regK || 1) * (e.aug && e.aug.regen ? 2 : 1) * (e.trait === 'regen' ? 1.4 : 1) * (e.mods.includes('nano') ? 1.5 : 1));
+  if (e.regenT > rgDelay && G.t - (e.lastAtk || -9) > rgDelay && e.hp < e.maxHp && e.auth && !(e.aug && e.aug.berserk)) heal(e, e.maxHp * 0.13 * dt * (e.regK || 1) * (e.aug && e.aug.regen ? 2 : 1) * (e.trait === 'regen' ? 1.4 : 1) * (e.mods.includes('nano') ? 1.5 : 1));
   // history for rewind
   e.histT = (e.histT || 0) - dt; if (e.histT <= 0) { e.histT = 0.2; e.hist.push({ x: e.x, y: e.y, hp: e.hp }); if (e.hist.length > 15) e.hist.shift(); }
   if (!e.auth) return; // remote entities are moved by net interpolation

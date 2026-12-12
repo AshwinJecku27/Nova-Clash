@@ -193,6 +193,7 @@ Rift drafts: one reroll per match
 Rift Shards: a contested bonus draft lands mid-arena
 - 8 new Rift Augments incl. the Colossus Legendary; 3 new fusions (Cryo Arc, Wildfire, Titanforge)
 - 4 new arena events (Blood Moon, Hyperspeed, Meteor Shower, Rift Surge) with live event timers and screen tint
+- 5 Cursed augments (Berserker, Overclock, Gambler, Blood Pact, Martyr): big power with a catch
 - **Settings:** graphics quality (Auto, Low, Medium or High), screen shake, damage numbers, weather and an FPS counter.
 - **Presentation:** VS intros, KO-streak popups, hit-stop and slow-mo finishers, Super cast banners with camera punch, spawn beams, KO ghosts, level-up celebrations, a synthwave music sequencer and WebAudio SFX. Plays on desktop and touch.
 

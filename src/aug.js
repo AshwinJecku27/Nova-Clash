@@ -1,7 +1,7 @@
 // ---------- Rift Augments: a run-changing draft inside every match ----------
 // Three times a match the Rift opens and every pilot drafts one of three augments. Picks stack, bots draft too,
 // and the set travels in presence so remote clients replay twin volleys, bouncing shots and super echoes exactly.
-const AUG_R = [{ n: 'Common', c: '#7dffef' }, { n: 'Rare', c: '#b98aff' }, { n: 'Epic', c: '#ffd23a' }, { n: 'Legendary', c: '#ff7af0' }];
+const AUG_R = [{ n: 'Common', c: '#7dffef' }, { n: 'Rare', c: '#b98aff' }, { n: 'Epic', c: '#ffd23a' }, { n: 'Legendary', c: '#ff7af0' }, { n: 'Cursed', c: '#ff2a5a' }];
 const AUGS = [
   { id: 'twin', n: 'Twin Fire', r: 1, c: '#30f0ff', d: 'Every third attack fires a second, half-power volley.', i: '<path d="M3 8h11M3 16h11"/><path d="M12 4l6 4-6 4M12 12l6 4-6 4"/>' },
   { id: 'vamp', n: 'Vampiric Rounds', r: 1, c: '#ff3d6e', d: 'Heal for 14% of all damage you deal.', i: '<path d="M12 21s-7-4.6-7-10a4 4 0 017-2.6A4 4 0 0119 11c0 5.4-7 10-7 10z"/><path d="M10 10l2 3 2-3" />' },
@@ -31,6 +31,11 @@ const AUGS = [
   { id: 'ssh', n: 'Super Shield', r: 1, c: '#7ad8ff', d: 'Casting your Super grants a shield worth 30% of your health.', i: '<path d="M12 2.6l8 3v6c0 5-3.6 8.4-8 10-4.4-1.6-8-5-8-10v-6z"/><path d="M12 7.5l1.4 2.9 3.2.4-2.3 2.2.6 3.2-2.9-1.6-2.9 1.6.6-3.2-2.3-2.2 3.2-.4z"/>' },
   { id: 'ghost', n: 'Phase Step', r: 1, c: '#d6c8ff', d: 'Taking a heavy hit turns you invisible for 1.5s (every 10s).', i: '<path d="M6 21V10a6 6 0 0112 0v11l-2-2-2 2-2-2-2 2-2-2z"/><circle cx="10" cy="10" r="1"/><circle cx="14" cy="10" r="1"/>' },
   { id: 'colossus', n: 'Colossus', r: 3, c: '#ff9a3c', d: 'Become a giant: +40% health, +30% damage, a little slower.', i: '<path d="M8 21v-6H6l1-7h10l1 7h-2v6"/><circle cx="12" cy="5" r="2.6"/><path d="M4 12l3-3M20 12l-3-3"/>' },
+  { id: 'berserk', n: 'Berserker', r: 4, c: '#ff2a5a', d: '+50% damage while below half health.', x: 'No health regeneration.', i: '<path d="M4 20L14 10M14 10l2-6 4 4-6 2M4 20l3-1-2-2z"/><path d="M20 20L10 10M10 10L8 4 4 8l6 2"/>' },
+  { id: 'overclock', n: 'Overclock', r: 4, c: '#ff4a2a', d: 'Reload 55% faster.', x: 'Take 18% more damage.', i: '<circle cx="12" cy="13" r="8"/><path d="M12 13l4-4M9 2h6M12 2v3"/>' },
+  { id: 'gamble', n: 'Gambler', r: 4, c: '#ff6ad0', d: 'Every hit deals 0.3x to 2.4x damage at random.', x: 'Lady Luck is fickle.', i: '<rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1.3"/><circle cx="15" cy="15" r="1.3"/><circle cx="15" cy="9" r="1.3"/><circle cx="9" cy="15" r="1.3"/>' },
+  { id: 'pact', n: 'Blood Pact', r: 4, c: '#c8001e', d: 'Heal for 32% of the damage you deal.', x: 'You bleed 1.5% health every second.', i: '<path d="M12 3c3 4.5 6 7.6 6 11a6 6 0 01-12 0c0-3.4 3-6.5 6-11z"/><path d="M9 15l6-3"/>' },
+  { id: 'martyr', n: 'Martyr', r: 4, c: '#ffa03a', d: 'Explode for 2400 damage when you are taken down.', x: '-20% max health.', i: '<circle cx="11" cy="14" r="7"/><path d="M15 9l3-3M18 6l2-1M18 6l1-2"/>' },
   { id: 'crit', n: 'Lucky Star', r: 1, c: '#ffd23a', d: '18% chance for any hit to deal double damage.', i: '<path d="M12 2.4l2.9 6 6.6.8-4.8 4.6 1.2 6.6L12 17.2l-5.9 3.2 1.2-6.6-4.8-4.6 6.6-.8z"/><path d="M12 8v5M12 15.4v.1"/>' },
 ];
 const AUG_NOECHO = { dash: 1, leap: 1, blink: 1, hook: 1, cloak: 1, rewind: 1, decoy: 1, shield: 1, turret: 1, wall: 1 };
@@ -58,6 +63,7 @@ function augGive(e, id) {
     case 'siphon': e.supK = (e.supK || 1) * 1.45; break;
     case 'big': e.dmgMul *= 1.1; break;
     case 'od': e.hasOD = true; break;
+    case 'martyr': e.maxHp = Math.round(e.maxHp * 0.8); e.hp = Math.min(e.hp, e.maxHp); break;
     case 'ammo': e.maxAmmo += 1; e.ammo = e.maxAmmo; break;
     case 'sniper': e.rngMul *= 1.2; break;
     case 'colossus': e.maxHp = Math.round(e.maxHp * 1.4); e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.4); e.dmgMul *= 1.3; e.spdK = (e.spdK || 1) * 0.9; break;
@@ -76,7 +82,7 @@ function augFx(e, a) {
 // three distinct offers, weighted toward commons, never something you already own
 function augOffer(e, rnd01, leg) {
   const pool = AUGS.filter(a => !augHas(e, a.id) && !(a.id === 'od' && e.hasOD && !e.aug) && !(G.mode === 'practice' && a.id === 'nova') && !(G.mode === 'duel' && (a.id === 'chain' || a.id === 'bounty'))), out = [];
-  const w = a => [6, 4, 1.6, 0][a.r];
+  const w = a => [6, 4, 1.6, 0, 1.1][a.r];
   for (let k = 0; k < 3 && pool.length; k++) { let s = 0; for (const a of pool) s += w(a); let x = rnd01() * s, pick = pool[0]; for (const a of pool) { x -= w(a); if (x <= 0) { pick = a; break; } } out.push(pick.id); pool.splice(pool.indexOf(pick), 1); }
   // the last draft of a match always holds one Legendary
   if (leg) { const leg = AUGS.filter(a => a.r === 3 && !augHas(e, a.id)); if (leg.length && out.length) out[0] = leg[Math.floor(rnd01() * leg.length)].id; }
@@ -84,7 +90,7 @@ function augOffer(e, rnd01, leg) {
 }
 // bots value what suits their kit
 function augBotPick(e, opts) {
-  const sc = id => { let v = AUG[id].r * 1.2 + Math.random() * 1.5; const k = e.def.atk.k, role = e.def.role || '';
+  const sc = id => { let v = (AUG[id].r === 4 ? 1.8 : AUG[id].r * 1.2) + Math.random() * 1.5; const k = e.def.atk.k, role = e.def.role || '';
     if (id === 'heart' && e.def.hp > 4500) v += 1.4; if (id === 'glass' && e.def.hp < 3200) v += 1.2; if (id === 'bounce' && (k === 'bolt' || k === 'ricochet' || k === 'burst')) v += 1.3;
     if (id === 'chain' && (k === 'spread' || k === 'flame')) v += 1; if (id === 'vamp' && (k === 'cone' || k === 'flame')) v += 1.5; if (id === 'echo') v += 0.8; if (/sup/i.test(role) && id === 'siphon') v += 1.2; if (AUG_FUS.some(f => (f.a === id && augHas(e, f.b)) || (f.b === id && augHas(e, f.a)))) v += 2.2; return v; };
   return opts.slice().sort((a, b) => sc(b) - sc(a))[0];
@@ -93,6 +99,7 @@ function augReset() { G.shardDone = 0; G.augClk = 0; G.augN = 0; G.augW = 0; G.a
 function augTick(dt) {
   if (!G.on || G.over || G.cd > 0 || !augOn()) { if (G.draft && (G.over || !G.on)) augClose(); return; }
   G.augClk = (G.augClk || 0) + dt; const AT = G.mode === 'practice' ? AUG_AT_P : G.mut === 'rift' ? AUG_AT_R : AUG_AT;
+  for (const e of G.ents) if (e.aug && e.aug.pact && e.alive && e.auth && e.hp > 1) e.hp = Math.max(1, e.hp - e.maxHp * 0.015 * dt);
   if (G.mode === 'swarm') { augSwarm(dt); return; }
   // you
   const me = G.me;
@@ -137,7 +144,7 @@ function augShow() {
   const D = G.draft; let el = document.getElementById('augd'); if (el) el.remove(); el = document.createElement('div'); el.id = 'augd';
   const touch = matchMedia('(pointer: coarse)').matches;
   el.innerHTML = `<div class="augh"><b>RIFT DRAFT</b><span>${D.lab || D.n + '/3'} · ${touch ? 'tap' : 'press 1 2 3 or click'} to pick</span></div><div class="augr">${D.opts.map((id, k) => { const a = AUG[id], R = AUG_R[a.r];
-    return `<button class="augc r${a.r}" data-k="${k}" style="--c:${a.c};--rc:${R.c};animation-delay:${k * 70}ms">${touch ? '' : `<i>${k + 1}</i>`}<div class="augi">${augIco(a, 34)}</div><b>${a.n}</b><em>${R.n}</em><p>${a.d}</p>${augFusHint(G.me, id)}</button>`; }).join('')}</div><div class="augt"><div></div></div>${G.augRR > 0 ? `<button class="augrr">⟳ Reroll <small>${touch ? 'once' : 'R · once per match'}</small></button>` : ''}`;
+    return `<button class="augc r${a.r}" data-k="${k}" style="--c:${a.c};--rc:${R.c};animation-delay:${k * 70}ms">${touch ? '' : `<i>${k + 1}</i>`}<div class="augi">${augIco(a, 34)}</div><b>${a.n}</b><em>${R.n}</em><p>${a.d}${a.x ? `<s>CURSE · ${a.x}</s>` : ''}</p>${augFusHint(G.me, id)}</button>`; }).join('')}</div><div class="augt"><div></div></div>${G.augRR > 0 ? `<button class="augrr">⟳ Reroll <small>${touch ? 'once' : 'R · once per match'}</small></button>` : ''}`;
   el.addEventListener('pointerdown', ev => { if (ev.target.closest('.augrr')) { ev.stopPropagation(); ev.preventDefault(); augReroll(); return; } const b = ev.target.closest('.augc'); if (b) { ev.stopPropagation(); ev.preventDefault(); augPick(+b.dataset.k); } });
   document.body.appendChild(el);
 }
@@ -154,6 +161,7 @@ function augImg(a) { let im = AUG_IMG[a.id]; if (!im) { im = AUG_IMG[a.id] = new
 // ---- gameplay hooks (called from game.js) ----
 function augHurt(t, d, src, o) {
   if (!src || !src.aug || src === t || o.reflect) return;
+  if (src.aug.pact && src.alive && src.hp < src.maxHp && d > 0 && !o.dot) heal(src, d * 0.32);
   if (src.aug.vamp && src.alive && src.hp < src.maxHp && d > 0) heal(src, d * (augFus(src, 'blood') ? 0.26 : 0.14));
   if (src.aug.frost && t.type === 'b' && !o.dot && !o.reflect && d > 0) { t.st.slow = Math.max(t.st.slow || 0, 1); t.st.slowV = Math.max(t.st.slowV || 0, 0.3); if (augFus(src, 'cryo') && !o.aug && Math.random() < 0.15) t.st.stun = Math.max(t.st.stun || 0, 0.4); }
   if (src.aug.burn && t.type === 'b' && !o.dot && !o.reflect && d > 0) { t.st.burn = 2; t.st.burnBy = src; }
@@ -168,6 +176,7 @@ function augKill(t, src) {
     if (src.aug.bounty) { const R = augFus(src, 'chainr') ? 208 : 130; explosion(t.x, t.y - 20, '#ff7a2a', R); for (const n of targetsOf(src.team)) if (n !== t && n.alive && dist2(n.x, n.y, t.x, t.y) < R * R) { hurt(n, augFus(src, 'chainr') ? 1300 : 1000, src, { aug: 1, noCrit: true, kb: { x: n.x - t.x, y: n.y - t.y } }); if (augFus(src, 'wild') && n.type === 'b') { n.st.burn = 3; n.st.burnBy = src; } } }
     if (src.aug.hunt) { src.ammo = src.maxAmmo; src.st.haste = Math.max(src.st.haste || 0, augFus(src, 'apex') ? 6 : 3); if (augFus(src, 'apex')) src.st.buff = Math.max(src.st.buff || 0, 3); if (src.local || !G.net) ring(src.x, src.y - 20, '#ff3d3d', 80, 0.35, 5); }
   }
+  if (t.aug && t.aug.martyr) { explosion(t.x, t.y - 20, '#ffa03a', 190); if (typeof R3 !== 'undefined' && R3.fx3) R3.fx3('dome', t.x, t.y, { r0: 0.4, r: 4, c: '#ffa03a', life: 0.5 }); for (const n of targetsOf(t.team)) if (n.alive && dist2(n.x, n.y, t.x, t.y) < 190 * 190) hurt(n, 2400, t, { aug: 1, noCrit: true, kb: { x: n.x - t.x, y: n.y - t.y } }); }
   if (t.aug && t.aug.nova) { const R = augFus(t, 'chainr') ? 256 : 160; explosion(t.x, t.y - 20, '#ffe14d', R); for (const n of targetsOf(t.team)) if (n.alive && dist2(n.x, n.y, t.x, t.y) < R * R) hurt(n, augFus(t, 'chainr') ? 1800 : 1400, t, { aug: 1, noCrit: true }); }
 }
 function augGuard(t, d, src, o) {
