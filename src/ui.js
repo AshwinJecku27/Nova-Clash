@@ -207,6 +207,7 @@ const UI = {
       case 'mode': if (!SOC.isLeader()) { this.deny('The party leader picks the mode'); this.home(); break; } s.mode = v; SAVE.save(); NET.lobbyPresence(); this.home(); break;
       case 'play': this.play(); break;
       case 'gaunt': gauntStart(); break;
+      case 'gauntD': gauntStartDaily(); break;
       case 'gNext': gauntLaunch(v); break;
       case 'gEnd': { const R = GNT; GNT = null; this.home(); if (R) this.toast(`Run banked: ${R.cleared} rounds · +${R.flux} Flux`); break; }
       case 'online': this.online(); break;
@@ -604,7 +605,8 @@ const UI = {
     this.set(`${this.bar()}<div class="page"><div class="phead"><button class="btn ghost sm" data-a="home">← Back</button><h1>Choose a mode</h1></div>
       <div class="modes">${Object.entries(MODES).map(([k, m], mi) => `<button class="mode pan pop tilt ${s.mode === k ? 'on' : ''}" data-a="mode" data-v="${k}" style="--c:${m.c};--i:${mi}"><span class="mico big">${modeIco(k)}</span><span class="mprev"><img src="${mapPreview(k, s.mapI[k] || 0)}" alt=""></span><b>${m.n}</b><p>${m.d}</p><small>${k === 'orbit' ? 'Solo · 10 pilots' : k === 'practice' ? 'Training' : k === 'raid' ? `Co-op · Titan Mk.${(s.raidTier || 0) + 1}` : k === 'duel' ? '1 vs 1 · bots only' : k === 'swarm' ? `Co-op · ${SWARM_WAVES} waves` : k === 'ball' ? '3 vs 3 · bots only' : '3 vs 3'} · ${MAP_NAMES[k][(s.mapI[k] || 0) % MAP_NAMES[k].length]}</small></button>`).join('')}
       <button class="mode pan pop tilt forgecard" data-a="f:open" style="--c:#ffb43a;--i:${Object.keys(MODES).length}"><span class="mico big"><svg viewBox="0 0 24 24" class="svg"><path d="M3 21l8-8M13 3l8 8-3 3-8-8zM9 7l8 8"/></svg></span><b>Arena Forge</b><p>Paint your own arena (mirrored for fairness), save it, share the code, and battle bots on it.</p><small>Creative · Friendly</small></button>
-      <button class="mode pan pop tilt gauntcard" data-a="gaunt" style="--c:#ff7af0;--i:${Object.keys(MODES).length + 1}"><span class="mico big"><svg viewBox="0 0 24 24" class="svg"><path d="M12 2l2.4 6.6L21 9l-5 4.6L17.5 21 12 17.3 6.5 21 8 13.6 3 9l6.6-.4z"/></svg></span><b>Rift Gauntlet</b><p>A roguelike run of duels. Keep every augment, draft a new one each win, topple Rift Champions. 3 lives.</p><small>Solo run · Best ${s.gBest || 0} rounds</small></button></div>
+      <button class="mode pan pop tilt gauntcard" data-a="gaunt" style="--c:#ff7af0;--i:${Object.keys(MODES).length + 1}"><span class="mico big"><svg viewBox="0 0 24 24" class="svg"><path d="M12 2l2.4 6.6L21 9l-5 4.6L17.5 21 12 17.3 6.5 21 8 13.6 3 9l6.6-.4z"/></svg></span><b>Rift Gauntlet</b><p>A roguelike run of duels. Keep every augment, draft a new one each win, topple Rift Champions. 3 lives.</p><small>Solo run · Best ${s.gBest || 0} rounds</small></button>
+      ${(() => { const D = gauntDaily(), a = AUG[D.start], DB = s.gDay && s.gDay.d === D.day ? s.gDay : { b: 0, rw: 0 }; return `<button class="mode pan pop tilt gauntcard daily" data-a="gauntD" style="--c:#7dffef;--i:${Object.keys(MODES).length + 2}"><span class="mico big">${augIco(a, 30)}</span><b>Daily Rift Run</b><p>Today's seeded Gauntlet. Everyone starts with <b style="color:${a.c}">${a.n}</b>. Clear 3 rounds for a Super Pod.</p><small>Today's best ${DB.b} rounds${DB.rw ? ' · reward claimed ✔' : ''}</small></button>`; })()}</div>
       <p class="mut center">Want real players? Open <a href="#" data-a="online">Online arenas</a> for live 3v3 with friends (bots fill empty seats).</p></div>`, 'modes');
   },
   // ---------- PLAY ----------

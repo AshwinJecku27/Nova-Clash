@@ -319,7 +319,9 @@ function gChamp(rv, dt) {
   if (tr.id === 'frenzy' && rv.fz && Math.random() < dt * 16) addP({ k: 'spark', x: rv.x + rnd(-24, 24), y: rv.y - rnd(0, 50), vx: rnd(-30, 30), vy: rnd(-240, -120), life: 0.4, c: tr.c, s: 3, drag: 1 });
 }
 const GNT_PODS = { 3: 0, 5: 1, 8: 0, 10: 2, 15: 2, 20: 3 };
-function gauntStart() { GNT = { round: 1, lives: 3, augs: [], cleared: 0, flux: 0, pods: 0, draft: 0, owed: 0, path: 'norm', seed: (Math.random() * 1e6) | 0 }; AU.play('reveal', 1.3); gauntLaunch(); }
+function gauntDaily() { const t = SAVE.today(); let h = 7; for (const c of t) h = (h * 31 + c.charCodeAt(0)) >>> 0; const pool = AUGS.filter(a => a.r === 1 || a.r === 2); return { day: t, seed: h % 1e6, start: pool[h % pool.length].id }; }
+function gauntStartDaily() { const D = gauntDaily(); gauntStart.hold = 1; gauntStart(); gauntStart.hold = 0; GNT.seed = D.seed; GNT.daily = D.day; GNT.augs = [D.start]; gauntLaunch(); }
+function gauntStart() { GNT = { round: 1, lives: 3, augs: [], cleared: 0, flux: 0, pods: 0, draft: 0, owed: 0, path: 'norm', seed: (Math.random() * 1e6) | 0 }; AU.play('reveal', 1.3); if (!gauntStart.hold) gauntLaunch(); }
 function gauntChamp(r) { return r % 5 === 0; }
 function gauntLaunch(path) {
   if (!GNT) return; if (path && GNT.choose) { GNT.path = path; GNT.choose = 0; if (path === 'elite') GNT.owed++; } const n = MAP_NAMES.duel.length;
@@ -358,6 +360,7 @@ function gauntRes(ui) {
     R.cleared++; R.owed++; let f = 30 + R.round * 12 + (gauntChamp(R.round) ? 80 : 0) + (R.path === 'gold' ? 120 : 0); const healed = R.path === 'rest' && R.lives < 3; if (healed) R.lives++; else if (R.path === 'rest') f += 60; R.twist = null; R.flux += f; s.flux += f; const pod = GNT_PODS[R.cleared]; let podTxt = '';
     if (pod != null) { s.pods[pod] = (s.pods[pod] || 0) + 1; R.pods++; podTxt = `<div class="quest-done pop">Milestone: ${['Nova Pod', 'Super Pod', 'Mega Pod', 'Hyper Pod'][pod] || 'Pod'} earned!</div>`; }
     s.gBest = Math.max(s.gBest || 0, R.cleared); R.round++; col = '#ffd23a';
+    if (R.daily) { const DB = s.gDay && s.gDay.d === R.daily ? s.gDay : (s.gDay = { d: R.daily, b: 0, rw: 0 }); DB.b = Math.max(DB.b, R.cleared); if (DB.b >= 3 && !DB.rw) { DB.rw = 1; s.pods[1] = (s.pods[1] || 0) + 1; podTxt += '<div class="quest-done pop">Daily Rift Run: 3 rounds cleared · Super Pod earned!</div>'; } }
     const nx = gauntChamp(R.round);
     head = `<h1 class="rt">Round ${R.round - 1} cleared!</h1><p class="gsub">${gauntLives(R.lives)}${healed ? ' <b style="color:#4dff9a">+1 life</b>' : ''} · +${f} Flux${nx ? ' · <b style="color:#ff9a3c">A RIFT CHAMPION awaits</b>' : ''}</p>`;
     R.choose = 1; const tw = ['Blood Moon', 'Hyperspeed', 'Supercharge'][(R.seed + R.round) % 3];
@@ -370,10 +373,10 @@ function gauntRes(ui) {
   } else {
     if (r.res === 'lose') R.lives--; col = r.res === 'lose' ? '#ff3d6e' : '#7dffef';
     R.path = 'norm'; if (R.lives > 0) { head = `<h1 class="rt">${r.res === 'lose' ? 'Knocked back' : 'Stalemate'}</h1><p class="gsub">${gauntLives(R.lives)} · ${R.lives} ${R.lives === 1 ? 'life' : 'lives'} left</p>`; btns = `<button class="btn ghost" data-a="gEnd">End run</button><button class="btn play sm2" data-a="gNext">Retry round ${R.round}</button>`; }
-    else { s.gBest = Math.max(s.gBest || 0, R.cleared); s.gRuns = (s.gRuns || 0) + 1; head = `<h1 class="rt">Run over</h1><p class="gsub">${R.cleared} ${R.cleared === 1 ? 'round' : 'rounds'} cleared · best ${s.gBest} · +${R.flux} Flux total</p>`; btns = `<button class="btn ghost" data-a="home">Base</button><button class="btn play sm2" data-a="gaunt">New run</button>`; GNT = null; }
+    else { s.gBest = Math.max(s.gBest || 0, R.cleared); s.gRuns = (s.gRuns || 0) + 1; head = `<h1 class="rt">Run over</h1><p class="gsub">${R.cleared} ${R.cleared === 1 ? 'round' : 'rounds'} cleared · best ${s.gBest} · +${R.flux} Flux total</p>`; btns = `<button class="btn ghost" data-a="home">Base</button><button class="btn play sm2" data-a="${R.daily ? 'gauntD' : 'gaunt'}">${R.daily ? 'Retry daily' : 'New run'}</button>`; GNT = null; }
   }
   SAVE.save(); AU.play(r.res === 'win' ? 'win' : 'lose');
-  ui.set(`<div class="results gaunt ${r.res}" style="--c:${col}"><div class="gtag">RIFT GAUNTLET</div>${head}
+  ui.set(`<div class="results gaunt ${r.res}" style="--c:${col}"><div class="gtag">${R.daily ? 'DAILY RIFT RUN · ' + R.daily : 'RIFT GAUNTLET'}</div>${head}
     <div class="grow">${gauntTrack(R)}</div>${gauntBuild(R.augs)}${body}<div class="row">${btns}</div></div>`, 'results');
 }
 function gauntTrack(R) { const n = Math.max(10, Math.ceil((R.cleared + 2) / 5) * 5), out = []; for (let i = 1; i <= n; i++) out.push(`<i class="${i <= R.cleared ? 'ok' : i === R.round && GNT ? 'gcur' : ''}${gauntChamp(i) ? ' ch' : ''}" title="Round ${i}">${gauntChamp(i) ? '♛' : i}</i>`); return `<div class="gtrack">${out.join('')}</div>`; }
