@@ -52,7 +52,7 @@ const AUG_NOECHO = { dash: 1, leap: 1, blink: 1, hook: 1, cloak: 1, rewind: 1, d
 const AUG = {}; AUGS.forEach((a, i) => { a.idx = i; AUG[a.id] = a; });
 const AUG_AT = [20, 52, 88], AUG_AT_P = [4, 14, 26], AUG_AT_R = [12, 37, 62, 87, 112, 137], AUG_LIFE = 10;
 function augLeg(n) { return G.mut === 'rift' ? n === 3 || n === 6 : n >= 3; }
-function augOn() { return (!(SAVE.d && SAVE.d.augOff) || !!(G.cfg && G.cfg.gaunt)) && !G.trial; }
+function augOn() { return false; } // Rift Augments retired
 // Augment Evolution (Rift Gauntlet): drafting an augment you already own evolves it to tier II
 const AUG_EVO = { over: 'Reload 30% faster again.', heart: 'Another +35% max health.', fleet: 'Another +18% move speed.', siphon: 'Super charges 45% faster again.', glass: 'Another +38% damage and -18% health.', big: 'Another +10% damage.', ammo: 'Another ammo bar.', sniper: 'Another +20% range.',
   vamp: 'Heal for 24% of damage dealt.', crit: '30% chance to crit.', thorns: 'Reflect 38% of damage taken.', frost: 'Chill slows 45% for 1.6s.', burn: 'Burns last 75% longer.', chain: 'Arcs deal 55% damage.', twin: 'Every second attack fires a twin volley.' };
@@ -158,6 +158,7 @@ function augLab() {
   document.body.appendChild(P);
 }
 function augTick(dt) {
+  if (!augOn()) { if (G.draft) augClose(); const lb = document.getElementById('alabb'); if (lb) lb.remove(); return; }
   augLabBtn();
   if (!G.on || G.over || G.cd > 0 || !augOn()) { if (G.draft && (G.over || !G.on)) augClose(); return; }
   G.augClk = (G.augClk || 0) + dt; const AT = G.mode === 'practice' ? AUG_AT_P : G.mut === 'rift' ? AUG_AT_R : AUG_AT;

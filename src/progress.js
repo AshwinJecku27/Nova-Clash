@@ -73,20 +73,6 @@ const maxLvl = () => Math.max(...Object.values(SAVE.d.p).map(p => p.lvl || 1));
 const maxMast = () => Math.max(0, ...Object.values(SAVE.d.p).map(p => mastTier(p.m)));
 const ownedN = () => BRAWLERS.filter(b => SAVE.own(b.id)).length;
 const TROPHIES = [
-  { id: 'cx10', n: 'Rift Scholar', d: 'Discover 10 Rift Augments', v: s => s.codex && s.codex.a ? Object.keys(s.codex.a).length : 0, g: 10, r: { k: 'prisms', v: 30 } },
-  { id: 'cxall', n: 'Rift Master', d: 'Discover every Rift Augment', v: s => s.codex && s.codex.a ? Object.keys(s.codex.a).length : 0, g: 44, r: { k: 'prisms', v: 120 } },
-  { id: 'fus3', n: 'Alchemist', d: 'Discover 3 Augment Fusions', v: s => s.codex && s.codex.f ? Object.keys(s.codex.f).length : 0, g: 3, r: { k: 'cores', v: 200 } },
-  { id: 'fusall', n: 'Grand Alchemist', d: 'Discover all 21 Augment Fusions', v: s => s.codex && s.codex.f ? Object.keys(s.codex.f).length : 0, g: 21, r: { k: 'prisms', v: 150 } },
-  { id: 'leg10', n: 'Legend Drafter', d: 'Draft 10 Legendary augments', v: s => (s.codex && s.codex.leg) || 0, g: 10, r: { k: 'flux', v: 3000 } },
-  { id: 'dodge50', n: 'Untouchable', d: 'Dodge 50 hits with Rift Dash', v: s => s.dodges || 0, g: 50, r: { k: 'flux', v: 1200 } },
-  { id: 'dodge500', n: 'Ghost in the Rift', d: 'Dodge 500 hits with Rift Dash', v: s => s.dodges || 0, g: 500, r: { k: 'prisms', v: 80 } },
-  { id: 'gnt5', n: 'Gauntlet Runner', d: 'Clear 5 rounds in one Rift Gauntlet run', v: s => s.gBest || 0, g: 5, r: { k: 'flux', v: 1500 } },
-  { id: 'gnt10', n: 'Champion Slayer', d: 'Clear 10 rounds in one Rift Gauntlet run', v: s => s.gBest || 0, g: 10, r: { k: 'prisms', v: 60 } },
-  { id: 'gnt20', n: 'Rift Unbroken', d: 'Clear 20 rounds in one Rift Gauntlet run', v: s => s.gBest || 0, g: 20, r: { k: 'prisms', v: 150 } },
-  { id: 'evo10', n: 'Evolutionist', d: 'Evolve 10 augments to tier II in the Rift Gauntlet', v: s => s.evoN || 0, g: 10, r: { k: 'prisms', v: 40 } },
-  { id: 'wraith5', n: 'Wraithslayer', d: 'Land the final blow on 5 Void Wraiths', v: s => s.wrK || 0, g: 5, r: { k: 'flux', v: 400 } },
-  { id: 'rush1', n: 'Titan Breaker', d: 'Clear a Titan Rush', v: s => s.gRushW || 0, g: 1, r: { k: 'prisms', v: 100 } },
-  { id: 'gtitan', n: 'Titanfall', d: 'Slay the Rift Titan in a Rift Gauntlet run', v: s => s.gTitans || 0, g: 1, r: { k: 'prisms', v: 60 } },
   { id: 'duel5', n: 'Duelist', d: 'Win 5 Duels', v: s => s.duelW || 0, g: 5, r: { k: 'prisms', v: 25 } },
   { id: 'duel25', n: 'Undefeated', d: 'Win 25 Duels', v: s => s.duelW || 0, g: 25, r: { k: 'prisms', v: 80 } },
   { id: 'orbs20', n: 'Orb Hoarder', d: 'Grab 20 power orbs', v: s => s.orbsT || 0, g: 20, r: { k: 'cores', v: 150 } },
@@ -139,7 +125,7 @@ Object.assign(UI, {
       <div class="trbar pan pop"><div class="trsum">${[1, 2, 3].map(tr => { const L = st.filter(t => trophyTier(t.x) === tr); return `<span>${trophyIco(tr, 1)}<b>${L.filter(t => t.got).length}/${L.length}</b><small>${['Bronze', 'Silver', 'Gold'][tr - 1]}</small></span>`; }).join('')}</div>
         <div class="trp"><small>${got} unlocked · ${st.filter(t => t.done && !t.got).length} ready to claim</small><div class="mbar"><i style="width:${Math.round(got / TROPHIES.length * 100)}%"></i></div></div>
         ${st.some(t => t.done && !t.got) ? `<button class="btn gold" data-a="claimAchAll">Claim all (${st.filter(t => t.done && !t.got).length})</button>` : ''}</div>
-      ${codexHtml()}
+
       <div class="trgrid">${st.map((t, i) => { const tier = trophyTier(t.x), f = clamp(t.v / t.g, 0, 1); return `<div class="tro pan pop ${t.got ? 'got' : t.done ? 'ready' : ''}" style="--i:${i % 12}">${trophyIco(tier, t.got || t.done)}<div class="tri"><b>${t.x.n}</b><p>${t.x.d}</p>${t.got ? '<span class="chip">Unlocked</span>' : t.done ? `<button class="btn gold sm" data-a="claimAch" data-v="${t.x.id}">Claim ${rewChip(t.x.r)}</button>` : `<div class="mbar"><i style="width:${Math.round(f * 100)}%"></i></div><span class="mut">${fmt(Math.min(t.v, t.g))}/${fmt(t.g)} · ${rewChip(t.x.r)}</span>`}</div></div>`; }).join('')}</div></div>`, 'trophies');
   },
   claimAchAll() { const s = SAVE.d; s.ach = s.ach || {}; let n = 0; for (const x of TROPHIES) if (!s.ach[x.id] && x.v(s) >= trGoal(x)) { s.ach[x.id] = 1; give(x.r); n++; } if (!n) return; SAVE.save(); AU.play('upgrade'); AU.play('reveal', 2); this.toast(`${n} trophies unlocked`); this.trophies(); },

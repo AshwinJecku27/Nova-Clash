@@ -58,10 +58,6 @@ const WAR_EV = [
   ['CRYSTAL BLOOM', '#7dffef', 'Crystal cover sprouts across the field.', warBloom],
   ['GRAVITY WELL', '#b46aff', 'The arena\'s core pulls everyone inward.', warWell],
   ['SUPERCHARGE', '#ffd23a', 'Super charge doubled for 15 seconds!', warCharge],
-  ['BLOOD MOON', '#ff3d5a', 'Every hit heals the attacker for 15 seconds!', warBlood],
-  ['HYPERSPEED', '#30f0ff', 'Everyone moves 30% faster and reloads quicker for 12 seconds!', warFast],
-  ['METEOR SHOWER', '#ff8a2a', 'Meteors rain on the arena for 10 seconds.', warMeteor],
-  ['RIFT SURGE', '#ff7af0', 'A rift wave fully charges every Super. Chaos!', warSurge],
 ];
 function warEvents(dt) {
   if (!WAR_MODES[G.mode] || G.over || G.cd > 0 || !G.map || !MODES[G.mode]) return;
@@ -157,7 +153,7 @@ function warChip(g, sc) {
 // ---- VOID WRAITH: a neutral giant rises at the arena's heart mid-match. It fights whoever comes close, stays near
 // its rift, and the team that lands the final blow is blessed: full heal, half a Super, +30% damage and speed for 25s.
 const WRAITH_MODES = { hunt: 1, rush: 1, uplink: 1, skirmish: 1 }, WRAITH_BLESS = 25;
-function wraithOk() { return (WRAITH_MODES[G.mode] || G.wrLab) && !G.net && G.map && MODES[G.mode] && !(G.cfg && (G.cfg.gaunt || G.cfg.trial)) && !(typeof SAVE !== 'undefined' && SAVE.d && SAVE.d.wrOff); }
+function wraithOk() { return false &&  (WRAITH_MODES[G.mode] || G.wrLab) && !G.net && G.map && MODES[G.mode] && !(G.cfg && (G.cfg.gaunt || G.cfg.trial)) && !(typeof SAVE !== 'undefined' && SAVE.d && SAVE.d.wrOff); }
 function wraithSpot() { const m = G.map, cx = m.W / 2 | 0, cy = m.H / 2 | 0; for (let r = 0; r < 6; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { const x = cx + dx, y = cy + dy; if (x > 0 && y > 0 && x < m.W - 1 && y < m.H - 1 && m.t[y * m.W + x] === 0 && !solidAt((x + 0.5) * T + 26, (y + 0.5) * T) && !solidAt((x + 0.5) * T - 26, (y + 0.5) * T)) return { x: (x + 0.5) * T, y: (y + 0.5) * T }; } return { x: cx * T, y: cy * T }; }
 function wraithTick(dt) {
   if (!wraithOk() || G.cd > 0) return;

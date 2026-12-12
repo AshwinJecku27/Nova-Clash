@@ -962,12 +962,12 @@ function drawButtons(g, sc) {
     BTN.od = { cx: ox, cy: oy, r: orr };
     actBtn(g, ox, oy, orr, '#ff3df2', me.odT > 0 ? me.odT / 5.5 : me.od, me.od >= 1 || me.odT > 0, (x, y) => { g.font = '900 11px "Russo One"'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.fillText('OVR', x, y + 1); }, touch ? '' : 'F');
   } else BTN.od = null;
-  // rift dash
-  { const dx = touch ? (port ? bx + 40 : bx + 30) : VW - 150, dy = touch ? (port ? by - 215 : by - 122) : VH - 140, dr = touch ? 28 : 22, left = Math.max(0, (me.rdT || 0) - G.t), cd = rdCd(me);
+  BTN.dash = null;
+  if (0) { const dx = touch ? (port ? bx + 40 : bx + 30) : VW - 150, dy = touch ? (port ? by - 215 : by - 122) : VH - 140, dr = touch ? 28 : 22, left = Math.max(0, (me.rdT || 0) - G.t), cd = rdCd(me);
     BTN.dash = { cx: dx, cy: dy, r: dr };
     actBtn(g, dx, dy, dr, '#7dffef', left > 0 ? 1 - left / cd : 1, left <= 0, (x, y) => { g.strokeStyle = '#fff'; g.lineWidth = 2.5; g.lineCap = 'round'; g.beginPath(); g.moveTo(x - 9, y - 6); g.lineTo(x - 2, y); g.lineTo(x - 9, y + 6); g.moveTo(x - 1, y - 6); g.lineTo(x + 6, y); g.lineTo(x - 1, y + 6); g.stroke(); }, touch ? '' : 'SHIFT'); }
   g.textBaseline = 'alphabetic';
-  if (!touch && G.t < 25) { g.globalAlpha = clamp((25 - G.t) / 3, 0, 1) * 0.7; g.font = '600 12px "Baloo 2"'; g.textAlign = 'center'; g.fillStyle = '#fff'; g.fillText('WASD move · Mouse aim · Click attack · Shift dash · Space auto-aim · Wheel zoom · 1-6 quick chat · G ping · Two-finger swipe or middle-drag to orbit · Tab scores', VW / 2, VH - 14); g.globalAlpha = 1; }
+  if (!touch && G.t < 25) { g.globalAlpha = clamp((25 - G.t) / 3, 0, 1) * 0.7; g.font = '600 12px "Baloo 2"'; g.textAlign = 'center'; g.fillStyle = '#fff'; g.fillText('WASD move · Mouse aim · Click attack · Space auto-aim · Wheel zoom · 1-6 quick chat · G ping · Two-finger swipe or middle-drag to orbit · Tab scores', VW / 2, VH - 14); g.globalAlpha = 1; }
   // quick chat
   const cx = VW - 36, cy = port ? 170 : 160; BTN.chat = { cx, cy, r: 22 };
   actBtn(g, cx, cy, 20, '#7dffef', 0, INP.chatOpen, (x, y) => { g.fillStyle = '#ffffff'; rr(g, x - 10, y - 8, 20, 14, 5); g.fill(); g.beginPath(); g.moveTo(x - 4, y + 5); g.lineTo(x - 7, y + 10); g.lineTo(x + 2, y + 5); g.fill(); });

@@ -5462,7 +5462,6 @@ const MUTATORS = [
   { id: 'vamp', n: 'Vampire Void', d: 'Heal for 30% of the damage you deal.', c: '#c04dff' },
   { id: 'long', n: 'Long Shot', d: 'Attack range +35% for everyone.', c: '#ff8a2a' },
   { id: 'tank', n: 'Juggernauts', d: 'Double health for all, supers charge 1.5x faster.', c: '#8a7aff' },
-  { id: 'rift', n: 'Rift Storm', d: 'Rift drafts every 25s: six per match, Legendaries on the 3rd and 6th.', c: '#ff7af0' },
 ];
 function todayMut() { return MUTATORS[Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5) % MUTATORS.length]; }
 const MAP_NAMES = {
@@ -7673,7 +7672,8 @@ function updPicks(dt) {
 const RD_CD = 4.5;
 function rdCd(e) { return RD_CD * (e.aug && e.aug.fleet ? 0.75 : 1) * (e.aug && e.aug.dcd ? 0.6 : 1) * (e.setB && e.setB.mob ? 0.75 : 1); }
 function rDashReady(e) { return e && e.alive && !e.dash && !e.leap && !(e.st.stun > 0) && (e.rdT || 0) <= G.t && G.cd <= 0 && !G.over; }
-function rDash(e, ang) {
+function rDash(e, ang) { return; // Rift Dash retired
+
   if (!rDashReady(e)) return false;
   e.rdT = G.t + rdCd(e); e.dodgeT = G.t + 0.24; if (e.aug && e.aug.slipg) e.slipT = G.t + 1.5;
   if (e.aug) { if (e.aug.dreload && e.auth) e.ammo = Math.min(e.maxAmmo, e.ammo + 1); if (e.aug.dcd) e.st.haste = Math.max(e.st.haste || 0, 1.2);
@@ -7687,7 +7687,8 @@ function rDash(e, ang) {
 }
 function rDashMe() { const me = G.me; if (!me) return; const a = Math.hypot(INP.mx, INP.my) > 0.15 ? Math.atan2(INP.my, INP.mx) : (INP.aimAng != null ? INP.aimAng : me.aim || 0); rDash(me, a); }
 // bots sidestep incoming shots
-function rdTick(dt) {
+function rdTick(dt) { return;
+
   if (!G.on || G.cd > 0 || G.over) return;
   for (const e of G.ents) { if (!e.bot || !e.auth || !e.alive || e.type !== 'b' || e.dummy || (e.rdT || 0) > G.t) continue;
     e.rdChk = (e.rdChk || 0) - dt; if (e.rdChk > 0) continue; e.rdChk = 0.12;
@@ -8139,7 +8140,7 @@ function startMatch(cfg) {
     for (let i = 0; i < 2; i++) { const d = allies[(Math.random() * allies.length) | 0]; const lv = clamp(cfg.lvl + ((Math.random() * 2) | 0), 1, 11); const b = mkBrawler(d, { team: 0, lvl: lv, lo: { tech: d.tech[0], trait: d.tr[0], mods: ['plating', 'coolant'], od: 1 }, x: sp[0][i * 2].x, y: sp[0][i * 2].y, name: names[i] }); b.bot = mkAI(b, 0.8); G.ents.push(b); }
     G.boss = mkTitan(m.W * T / 2, (m.H / 2 - 3) * T + 32, tier); G.ents.push(G.boss);
     G.mapName = TITANS[tier % TITANS.length].n + ' · ' + G.mapName;
-    if (cfg.gaunt) gauntSetupTitan(cfg); else if (!(SAVE.d && SAVE.d.augOff) && !cfg.net) { G.boss.maxHp = Math.round(G.boss.maxHp * 1.15); G.boss.hp = G.boss.maxHp; }
+    
   } else if (mode === 'swarm') {
     G.me = mkBrawler(cfg.def, { team: 0, lvl: cfg.lvl, lo: cfg.lo, skin: cfg.skin, x: sp[0][1].x, y: sp[0][1].y, name: cfg.name, local: true }); G.ents.push(G.me);
     G.ents.push(mkBot(0, sp[0][0], 0), mkBot(0, sp[0][2], 1));
@@ -8650,7 +8651,7 @@ const AUG_NOECHO = { dash: 1, leap: 1, blink: 1, hook: 1, cloak: 1, rewind: 1, d
 const AUG = {}; AUGS.forEach((a, i) => { a.idx = i; AUG[a.id] = a; });
 const AUG_AT = [20, 52, 88], AUG_AT_P = [4, 14, 26], AUG_AT_R = [12, 37, 62, 87, 112, 137], AUG_LIFE = 10;
 function augLeg(n) { return G.mut === 'rift' ? n === 3 || n === 6 : n >= 3; }
-function augOn() { return (!(SAVE.d && SAVE.d.augOff) || !!(G.cfg && G.cfg.gaunt)) && !G.trial; }
+function augOn() { return false; } // Rift Augments retired
 // Augment Evolution (Rift Gauntlet): drafting an augment you already own evolves it to tier II
 const AUG_EVO = { over: 'Reload 30% faster again.', heart: 'Another +35% max health.', fleet: 'Another +18% move speed.', siphon: 'Super charges 45% faster again.', glass: 'Another +38% damage and -18% health.', big: 'Another +10% damage.', ammo: 'Another ammo bar.', sniper: 'Another +20% range.',
   vamp: 'Heal for 24% of damage dealt.', crit: '30% chance to crit.', thorns: 'Reflect 38% of damage taken.', frost: 'Chill slows 45% for 1.6s.', burn: 'Burns last 75% longer.', chain: 'Arcs deal 55% damage.', twin: 'Every second attack fires a twin volley.' };
@@ -8756,6 +8757,7 @@ function augLab() {
   document.body.appendChild(P);
 }
 function augTick(dt) {
+  if (!augOn()) { if (G.draft) augClose(); const lb = document.getElementById('alabb'); if (lb) lb.remove(); return; }
   augLabBtn();
   if (!G.on || G.over || G.cd > 0 || !augOn()) { if (G.draft && (G.over || !G.on)) augClose(); return; }
   G.augClk = (G.augClk || 0) + dt; const AT = G.mode === 'practice' ? AUG_AT_P : G.mut === 'rift' ? AUG_AT_R : AUG_AT;
@@ -9253,10 +9255,6 @@ const WAR_EV = [
   ['CRYSTAL BLOOM', '#7dffef', 'Crystal cover sprouts across the field.', warBloom],
   ['GRAVITY WELL', '#b46aff', 'The arena\'s core pulls everyone inward.', warWell],
   ['SUPERCHARGE', '#ffd23a', 'Super charge doubled for 15 seconds!', warCharge],
-  ['BLOOD MOON', '#ff3d5a', 'Every hit heals the attacker for 15 seconds!', warBlood],
-  ['HYPERSPEED', '#30f0ff', 'Everyone moves 30% faster and reloads quicker for 12 seconds!', warFast],
-  ['METEOR SHOWER', '#ff8a2a', 'Meteors rain on the arena for 10 seconds.', warMeteor],
-  ['RIFT SURGE', '#ff7af0', 'A rift wave fully charges every Super. Chaos!', warSurge],
 ];
 function warEvents(dt) {
   if (!WAR_MODES[G.mode] || G.over || G.cd > 0 || !G.map || !MODES[G.mode]) return;
@@ -9352,7 +9350,7 @@ function warChip(g, sc) {
 // ---- VOID WRAITH: a neutral giant rises at the arena's heart mid-match. It fights whoever comes close, stays near
 // its rift, and the team that lands the final blow is blessed: full heal, half a Super, +30% damage and speed for 25s.
 const WRAITH_MODES = { hunt: 1, rush: 1, uplink: 1, skirmish: 1 }, WRAITH_BLESS = 25;
-function wraithOk() { return (WRAITH_MODES[G.mode] || G.wrLab) && !G.net && G.map && MODES[G.mode] && !(G.cfg && (G.cfg.gaunt || G.cfg.trial)) && !(typeof SAVE !== 'undefined' && SAVE.d && SAVE.d.wrOff); }
+function wraithOk() { return false &&  (WRAITH_MODES[G.mode] || G.wrLab) && !G.net && G.map && MODES[G.mode] && !(G.cfg && (G.cfg.gaunt || G.cfg.trial)) && !(typeof SAVE !== 'undefined' && SAVE.d && SAVE.d.wrOff); }
 function wraithSpot() { const m = G.map, cx = m.W / 2 | 0, cy = m.H / 2 | 0; for (let r = 0; r < 6; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { const x = cx + dx, y = cy + dy; if (x > 0 && y > 0 && x < m.W - 1 && y < m.H - 1 && m.t[y * m.W + x] === 0 && !solidAt((x + 0.5) * T + 26, (y + 0.5) * T) && !solidAt((x + 0.5) * T - 26, (y + 0.5) * T)) return { x: (x + 0.5) * T, y: (y + 0.5) * T }; } return { x: cx * T, y: cy * T }; }
 function wraithTick(dt) {
   if (!wraithOk() || G.cd > 0) return;
@@ -10598,12 +10596,12 @@ function drawButtons(g, sc) {
     BTN.od = { cx: ox, cy: oy, r: orr };
     actBtn(g, ox, oy, orr, '#ff3df2', me.odT > 0 ? me.odT / 5.5 : me.od, me.od >= 1 || me.odT > 0, (x, y) => { g.font = '900 11px "Russo One"'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.fillText('OVR', x, y + 1); }, touch ? '' : 'F');
   } else BTN.od = null;
-  // rift dash
-  { const dx = touch ? (port ? bx + 40 : bx + 30) : VW - 150, dy = touch ? (port ? by - 215 : by - 122) : VH - 140, dr = touch ? 28 : 22, left = Math.max(0, (me.rdT || 0) - G.t), cd = rdCd(me);
+  BTN.dash = null;
+  if (0) { const dx = touch ? (port ? bx + 40 : bx + 30) : VW - 150, dy = touch ? (port ? by - 215 : by - 122) : VH - 140, dr = touch ? 28 : 22, left = Math.max(0, (me.rdT || 0) - G.t), cd = rdCd(me);
     BTN.dash = { cx: dx, cy: dy, r: dr };
     actBtn(g, dx, dy, dr, '#7dffef', left > 0 ? 1 - left / cd : 1, left <= 0, (x, y) => { g.strokeStyle = '#fff'; g.lineWidth = 2.5; g.lineCap = 'round'; g.beginPath(); g.moveTo(x - 9, y - 6); g.lineTo(x - 2, y); g.lineTo(x - 9, y + 6); g.moveTo(x - 1, y - 6); g.lineTo(x + 6, y); g.lineTo(x - 1, y + 6); g.stroke(); }, touch ? '' : 'SHIFT'); }
   g.textBaseline = 'alphabetic';
-  if (!touch && G.t < 25) { g.globalAlpha = clamp((25 - G.t) / 3, 0, 1) * 0.7; g.font = '600 12px "Baloo 2"'; g.textAlign = 'center'; g.fillStyle = '#fff'; g.fillText('WASD move · Mouse aim · Click attack · Shift dash · Space auto-aim · Wheel zoom · 1-6 quick chat · G ping · Two-finger swipe or middle-drag to orbit · Tab scores', VW / 2, VH - 14); g.globalAlpha = 1; }
+  if (!touch && G.t < 25) { g.globalAlpha = clamp((25 - G.t) / 3, 0, 1) * 0.7; g.font = '600 12px "Baloo 2"'; g.textAlign = 'center'; g.fillStyle = '#fff'; g.fillText('WASD move · Mouse aim · Click attack · Space auto-aim · Wheel zoom · 1-6 quick chat · G ping · Two-finger swipe or middle-drag to orbit · Tab scores', VW / 2, VH - 14); g.globalAlpha = 1; }
   // quick chat
   const cx = VW - 36, cy = port ? 170 : 160; BTN.chat = { cx, cy, r: 22 };
   actBtn(g, cx, cy, 20, '#7dffef', 0, INP.chatOpen, (x, y) => { g.fillStyle = '#ffffff'; rr(g, x - 10, y - 8, 20, 14, 5); g.fill(); g.beginPath(); g.moveTo(x - 4, y + 5); g.lineTo(x - 7, y + 10); g.lineTo(x + 2, y + 5); g.fill(); });
@@ -14363,7 +14361,7 @@ function drawPortrait(cv, def, skin, opt = {}) {
 function newsTicker() {
   const mt = todayMut(), tp = trialPilot();
   const W = typeof WAR_EV !== 'undefined' ? WAR_EV : [], ev = W.length ? W[Math.floor(Date.now() / 3.6e6) % W.length] : null;
-  const items = [`<button data-a="gauntR"><i style="--c:#c9a2ff"></i>NEW · TITAN RUSH <b>five Titans back to back</b> · draft between fights · tap to rush</button>`, `<button data-a="modes"><i style="--c:#b46aff"></i>NEW · THE VOID WRAITH <b>a neutral giant rises mid-match</b> in 3v3 modes · slay it for a team-wide blessing</button>`, `<button data-a="gaunt"><i style="--c:#ffd23a"></i>NEW MODE · RIFT GAUNTLET <b>a roguelike run of duels</b> · your best: ${SAVE.d.gBest || 0} rounds · tap to start a run</button>`, `<button data-a="gaunt"><i style="--c:#c9a2ff"></i>GAUNTLET · THE RIFT TITAN <b>a boss every 10th round</b> · evolve augments to tier II · spend Rift Shards at the Merchant</button>`, `<button data-a="trophies"><i style="--c:#ff7af0"></i>NEW · RIFT AUGMENTS <b>draft 3 upgrades every match</b> · ${AUGS.length} augments, ${AUG_FUS.length} fusions, ${AUGS.filter(a => a.r === 3).length} Legendaries, ${AUGS.filter(a => a.r === 4).length} Cursed</button>`, `<button data-a="trophies"><i style="--c:#b98aff"></i>RIFT CODEX <b>${typeof augCodex === 'function' ? Object.keys(augCodex().a).length : 0}/${AUGS.length} discovered</b> · find every fusion</button>`, `<button data-a="pilots"><i style="--c:#ff7a2e"></i>ELEMENTS <b>7 elements · 28 reactions</b> · stack two on a foe to set them off</button>`,
+  const items = [`<button data-a="pilots"><i style="--c:#ff7a2e"></i>ELEMENTS <b>7 elements · 28 reactions</b> · stack two on a foe to set them off</button>`,
     `<button data-a="mut"><i style="--c:${mt.c}"></i>TODAY'S MUTATOR <b>${mt.n}</b> · ${mt.d}</button>`,
     tp ? `<button data-a="pilots"><i style="--c:#ffd23a"></i>PILOT OF THE DAY <b>${tp.name}</b> · try free</button>` : '',
     `<button data-a="modes"><i style="--c:#ff3d6e"></i>WAR ZONE <b>arena events mid-match</b> · ${ev ? `${ev[0][0] + ev[0].slice(1).toLowerCase()} and more` : 'storms, quakes, barrages'} · cover regrows</button>`,
@@ -14381,7 +14379,7 @@ const SEARCH_IC = '<svg class="ico" viewBox="0 0 24 24"><circle cx="10.5" cy="10
 const ROLES = ['Striker', 'Tank', 'Sniper', 'Assassin', 'Support', 'Controller', 'Artillery'];
 const ROLE_IC = { Striker: '✦', Tank: '⛨', Sniper: '◎', Assassin: '⚔', Support: '✚', Controller: '❄', Artillery: '☄' };
 // match loading: a deploy card with the arena, your pilot, its element and quirk, the objective and a tip
-const LOAD_TIPS = ['Every pilot can Rift Dash (Shift or the » button): time it to dodge a Super.', 'Rift drafts arrive three times a match. Pair the right augments to unlock a Fusion!', 'The last Rift draft always holds a Legendary: Star Halo, Thunderhead or Phoenix Core.', 'Read a foe\'s build from the little icons under their name.', 'Land a second element on a foe to set off a reaction: 28 of them, each with its own effect.', 'Your team\'s elements form a Resonance with its own name and bonuses. Mix them up!', 'Broken cover grows back after about 25 seconds. Plan your routes around it.', 'Supers smash the cover where they land. Use them to open a path.', 'Battlefield events hit every match: watch for strike circles and rising walls.', 'Four hits of the same element trigger an Overload reaction.', 'Every pilot has a rival: you deal 6% more damage to them.', 'Your signature reaction hits 30% harder. Check it on your pilot page.', 'Bushes hide you until you shoot or an enemy steps close.', 'Hold a Supercharge event to fill your Super twice as fast.', 'Two-finger swipe or middle-drag to orbit the camera. Double-click the middle button to reset it.', 'Gravity Wells pull everyone to the center. Brace and fight it out.'];
+const LOAD_TIPS = ['Land a second element on a foe to set off a reaction: 28 of them, each with its own effect.', 'Your team\'s elements form a Resonance with its own name and bonuses. Mix them up!', 'Broken cover grows back after about 25 seconds. Plan your routes around it.', 'Supers smash the cover where they land. Use them to open a path.', 'Battlefield events hit every match: watch for strike circles and rising walls.', 'Four hits of the same element trigger an Overload reaction.', 'Every pilot has a rival: you deal 6% more damage to them.', 'Your signature reaction hits 30% harder. Check it on your pilot page.', 'Bushes hide you until you shoot or an enemy steps close.', 'Hold a Supercharge event to fill your Super twice as fast.', 'Two-finger swipe or middle-drag to orbit the camera. Double-click the middle button to reset it.', 'Gravity Wells pull everyone to the center. Brace and fight it out.'];
 function loadCard(cfg, pv) {
   const md = MODES[cfg.mode], d = cfg.def, K = d && typeof kitOf === 'function' ? kitOf(d) : null, E = K && EL[K.el], tip = (K && Math.random() < 0.4) ? K.tip : LOAD_TIPS[(Math.random() * LOAD_TIPS.length) | 0];
   const mapN = pv ? MAP_NAMES[cfg.mode][(cfg.mapIdx || 0) % MAP_NAMES[cfg.mode].length] : (cfg.net ? 'Online arena' : 'Random arena');
@@ -14711,7 +14709,7 @@ const UI = {
         <div class="sgrid"><span><b>${s.games}</b>Matches</span><span><b>${s.wins}</b>Wins</span><span><b>${wr}%</b>Win rate</span><span><b>${fmt(s.kos || 0)}</b>Takedowns</span><span><b>${s.best || 0}</b>Best match KOs</span><span><b>${fmt(s.dmgT || 0)}</b>Damage</span><span><b>${ownN}/${BRAWLERS.length}</b>Pilots</span><span><b>${s.streak || 0}</b>Login streak</span></div>
         ${fav ? `<div class="fav"><canvas data-p="${fav[0]}" data-s="${fav[1].skin || 0}" width="90" height="90"></canvas><div><small>Top pilot</small><b>${esc(BY_ID[fav[0]].name)}</b><span class="glory">◆ ${fav[1].g || 0}</span></div></div>` : ''}
         ${ACCT.user ? '' : '<button class="btn green sm" data-a="toAcct">Create an account to save progress</button>'}</div>
-      <div class="lb pan slideR" id="lb"><div class="lbtabs">${[['g', '◆ Glory'], ['w', 'Wins'], ['k', 'Takedowns'], ['r', '★ Gauntlet'], ['p', 'My pilots']].map(([k, n]) => `<button class="${(this.lbTab || 'g') === k ? 'on' : ''}" data-a="lbtab" data-v="${k}">${n}</button>`).join('')}<label class="psearch lbq">${SEARCH_IC}<input id="lbq" type="text" placeholder="Find a pilot…" value="${esc(this.lbQ || '')}" autocomplete="off" spellcheck="false"></label><button class="lbref" data-a="lbref" title="Refresh">⟳</button></div><div id="lbbody"><div class="lbload"><i></i><i></i><i></i></div></div></div></div></div>`, 'board');
+      <div class="lb pan slideR" id="lb"><div class="lbtabs">${[['g', '◆ Glory'], ['w', 'Wins'], ['k', 'Takedowns'], ['p', 'My pilots']].map(([k, n]) => `<button class="${(this.lbTab || 'g') === k ? 'on' : ''}" data-a="lbtab" data-v="${k}">${n}</button>`).join('')}<label class="psearch lbq">${SEARCH_IC}<input id="lbq" type="text" placeholder="Find a pilot…" value="${esc(this.lbQ || '')}" autocomplete="off" spellcheck="false"></label><button class="lbref" data-a="lbref" title="Refresh">⟳</button></div><div id="lbbody"><div class="lbload"><i></i><i></i><i></i></div></div></div></div></div>`, 'board');
     const q = document.getElementById('lbq'); q.addEventListener('input', () => { this.lbQ = q.value; this.lbDraw(); });
     if (this.lbRows && Date.now() - this.lbAt < 60000) this.lbDraw(); else this.lbLoad();
   },
@@ -14742,7 +14740,7 @@ const UI = {
   },
   // ---------- HOME ----------
   home() {
-    if (!SAVE.d.seenRift && !this.riftQ) { this.riftQ = 1; const tryShow = (n) => setTimeout(() => { if (this.scr !== 'home' || SAVE.d.seenRift) return; const m = document.getElementById('modal'); if (m && m.style.display !== 'none' && n < 40) return tryShow(n + 1); this.riftSplash(); }, 900); tryShow(0); }
+    if (false) { this.riftQ = 1; const tryShow = (n) => setTimeout(() => { if (this.scr !== 'home' || SAVE.d.seenRift) return; const m = document.getElementById('modal'); if (m && m.style.display !== 'none' && n < 40) return tryShow(n + 1); this.riftSplash(); }, 900); tryShow(0); }
     if (this.dailyLater) { this.dailyLater = 0; setTimeout(() => { if (this.scr === 'home') this.dailyCheck(); }, 600); }
     const s = SAVE.d, d = BY_ID[s.sel], p = SAVE.pilot(s.sel), md = MODES[s.mode], nPods = podCount();
     const pathPend = pathClaimable(), roadPend = roadClaimable();
@@ -14927,8 +14925,7 @@ const UI = {
     this.set(`${this.bar()}<div class="page"><div class="phead"><button class="btn ghost sm" data-a="home">← Back</button><h1>Choose a mode</h1></div>
       <div class="modes">${Object.entries(MODES).map(([k, m], mi) => `<button class="mode pan pop tilt ${s.mode === k ? 'on' : ''}" data-a="mode" data-v="${k}" style="--c:${m.c};--i:${mi}"><span class="mico big">${modeIco(k)}</span><span class="mprev"><img src="${mapPreview(k, s.mapI[k] || 0)}" alt=""></span><b>${m.n}</b><p>${m.d}</p><small>${k === 'orbit' ? 'Solo · 10 pilots' : k === 'practice' ? 'Training' : k === 'raid' ? `Co-op · Titan Mk.${(s.raidTier || 0) + 1}` : k === 'duel' ? '1 vs 1 · bots only' : k === 'swarm' ? `Co-op · ${SWARM_WAVES} waves` : k === 'ball' ? '3 vs 3 · bots only' : '3 vs 3'} · ${MAP_NAMES[k][(s.mapI[k] || 0) % MAP_NAMES[k].length]}</small></button>`).join('')}
       <button class="mode pan pop tilt forgecard" data-a="f:open" style="--c:#ffb43a;--i:${Object.keys(MODES).length}"><span class="mico big"><svg viewBox="0 0 24 24" class="svg"><path d="M3 21l8-8M13 3l8 8-3 3-8-8zM9 7l8 8"/></svg></span><b>Arena Forge</b><p>Paint your own arena (mirrored for fairness), save it, share the code, and battle bots on it.</p><small>Creative · Friendly</small></button>
-      <button class="mode pan pop tilt gauntcard" data-a="gaunt" style="--c:#ff7af0;--i:${Object.keys(MODES).length + 1}"><span class="mico big"><svg viewBox="0 0 24 24" class="svg"><path d="M12 2l2.4 6.6L21 9l-5 4.6L17.5 21 12 17.3 6.5 21 8 13.6 3 9l6.6-.4z"/></svg></span><b>Rift Gauntlet</b><p>A roguelike run of duels. Keep every augment, draft a new one each win, topple Rift Champions. 3 lives.</p><small>Solo run · Best ${s.gBest || 0} rounds</small></button>
-      ${(() => { const D = gauntDaily(), a = AUG[D.start], DB = s.gDay && s.gDay.d === D.day ? s.gDay : { b: 0, rw: 0 }; return `<button class="mode pan pop tilt gauntcard daily" data-a="gauntD" style="--c:#7dffef;--i:${Object.keys(MODES).length + 2}"><span class="mico big">${augIco(a, 30)}</span><b>Daily Rift Run</b><p>Today's seeded Gauntlet. Everyone starts with <b style="color:${a.c}">${a.n}</b>. Clear 3 rounds for a Super Pod.</p><small>Today's best ${DB.b} rounds${DB.rw ? ' · reward claimed ✔' : ''}</small></button>`; })()}<button class="mode pan pop tilt gauntcard rush" data-a="gauntR" style="--c:#c9a2ff;--i:${Object.keys(MODES).length + 3}"><span class="mico big">${modeIco('raid')}</span><b>Titan Rush</b><p>Five Titans back to back. Draft augments between fights with two Rift Echoes at your side. Clear all five for a Hyper Pod.</p><small>${s.gRushW ? 'Cleared ' + s.gRushW + '×' : 'Not cleared yet'}</small></button></div>
+      </div>
       <p class="mut center">Want real players? Open <a href="#" data-a="online">Online arenas</a> for live 3v3 with friends (bots fill empty seats).</p></div>`, 'modes');
   },
   // ---------- PLAY ----------
@@ -15181,8 +15178,7 @@ const UI = {
         <label class="rng">Music <input type="range" id="vm" min="0" max="1" step="0.05" value="${s.vol.mus}"></label></section>
       <section class="scard pan pop" style="--i:2;--c:#ffd23a"><h3>⚔ Bot matches</h3>
         <div class="fl">Bot difficulty<div class="seg" id="bd">${BOT_DIFF.map((d, i) => `<button class="btn sm ${(s.botD || 0) === i ? 'on' : ''}" data-d="${i}" title="${d.t}">${d.n}</button>`).join('')}</div><small class="mut" id="bdt">${BOT_DIFF[s.botD || 0].t}</small></div>
-        <label class="chk"><input type="checkbox" id="gbrief" ${s.briefOff ? '' : 'checked'}> Pre-match briefing (line-ups, Resonance, reactions)</label>
-        <label class="chk"><input type="checkbox" id="gaug" ${s.augOff ? '' : 'checked'}> Rift Augments (draft run-changing upgrades mid-match)</label></section>
+        <label class="chk"><input type="checkbox" id="gbrief" ${s.briefOff ? '' : 'checked'}> Pre-match briefing (line-ups, Resonance, reactions)</label></section>
       <section class="scard pan pop" style="--i:3;--c:#30f0ff"><h3>✦ Graphics</h3>
         <div class="fl">Quality<div class="seg" id="gq">${[['auto', 'Auto'], [0, 'Low'], [1, 'Medium'], [2, 'High']].map(([v, n]) => `<button class="btn sm ${String(gfx().q) === String(v) ? 'on' : ''}" data-q="${v}">${n}</button>`).join('')}</div></div>
         <label class="rng">Screen shake <input type="range" id="gsh" min="0" max="1" step="0.1" value="${gfx().shake}"></label>
@@ -15215,7 +15211,6 @@ const UI = {
     document.getElementById('gsens').addEventListener('input', e => { s.camSens = +e.target.value; document.getElementById('gsensv').textContent = s.camSens.toFixed(1) + '×'; SAVE.save(); });
     const gs = document.getElementById('gsh'); gs.addEventListener('input', () => { gfx().shake = +gs.value; SAVE.save(); });
     document.getElementById('gbrief').addEventListener('change', e => { s.briefOff = e.target.checked ? 0 : 1; SAVE.save(); AU.play('click'); });
-    document.getElementById('gaug').addEventListener('change', e => { s.augOff = e.target.checked ? 0 : 1; SAVE.save(); AU.play('click'); });
     const cg = document.getElementById('chatg'); cg.addEventListener('change', () => { s.chatG = cg.checked ? 1 : 0; if (!s.chatG) SOC.unread.g = 0; SAVE.save(); SOC.badge(); });
   },
   // ---------- NOVA PODS ----------
@@ -15466,7 +15461,7 @@ function playBox() {
   const mchip = inP ? '' : `<button class="mutchip${mOn ? ' on' : ''}" data-a="mut" style="--c:${mt.c}" title="${mt.d}"><i></i><span><small>Daily Mutator · ${mOn ? 'ON +30% Flux' : s.mutOn ? 'not in this mode' : 'tap to enable'}</small><b>${mt.n}</b></span></button>`;
   const gd = typeof gauntDaily === 'function' ? gauntDaily() : null, gDB = gd && s.gDay && s.gDay.d === gd.day ? s.gDay : { b: 0, rw: 0 };
   const rchip = inP ? '' : `<button class="riftchip${gDB.rw ? '' : ' hot'}" data-a="gaunt"><i></i><span><small>${gDB.rw ? 'Best run · ' + (s.gBest || 0) + ' rounds' : 'Daily Rift Run · ' + Math.min(3, gDB.b) + '/3'}</small><b>Rift Gauntlet</b></span></button>`;
-  return rchip + mchip + `<button class="modebtn pan" data-a="modes" style="--c:${md.c}"><span class="mico">${modeIco(mode)}</span><span><small>${inP && !lead ? 'Leader picks' : 'Mode'}</small><b>${md.n}</b><em class="mmap">${MAP_NAMES[mode] ? MAP_NAMES[mode][(s.mapI[mode] || 0) % MAP_NAMES[mode].length] : ''}</em></span></button>${btn}${s.firstWinDay !== SAVE.today() && !inP ? '<span class="fwin" title="Your first win today drops a bonus Rare Pod">★ First win: bonus pod</span>' : ''}`;
+  return mchip + `<button class="modebtn pan" data-a="modes" style="--c:${md.c}"><span class="mico">${modeIco(mode)}</span><span><small>${inP && !lead ? 'Leader picks' : 'Mode'}</small><b>${md.n}</b><em class="mmap">${MAP_NAMES[mode] ? MAP_NAMES[mode][(s.mapI[mode] || 0) % MAP_NAMES[mode].length] : ''}</em></span></button>${btn}${s.firstWinDay !== SAVE.today() && !inP ? '<span class="fwin" title="Your first win today drops a bonus Rare Pod">★ First win: bonus pod</span>' : ''}`;
 }
 function netPill() { const st = NET.status; const n = NET.lobbyPeers.length; return st === 'online' ? `<i class="dot on"></i>${n} online` : st === 'connecting' ? '<i class="dot"></i>Bots ready · linking online' : '<i class="dot off"></i>Offline play'; }
 function atkDesc(d) {
@@ -16008,20 +16003,6 @@ const maxLvl = () => Math.max(...Object.values(SAVE.d.p).map(p => p.lvl || 1));
 const maxMast = () => Math.max(0, ...Object.values(SAVE.d.p).map(p => mastTier(p.m)));
 const ownedN = () => BRAWLERS.filter(b => SAVE.own(b.id)).length;
 const TROPHIES = [
-  { id: 'cx10', n: 'Rift Scholar', d: 'Discover 10 Rift Augments', v: s => s.codex && s.codex.a ? Object.keys(s.codex.a).length : 0, g: 10, r: { k: 'prisms', v: 30 } },
-  { id: 'cxall', n: 'Rift Master', d: 'Discover every Rift Augment', v: s => s.codex && s.codex.a ? Object.keys(s.codex.a).length : 0, g: 44, r: { k: 'prisms', v: 120 } },
-  { id: 'fus3', n: 'Alchemist', d: 'Discover 3 Augment Fusions', v: s => s.codex && s.codex.f ? Object.keys(s.codex.f).length : 0, g: 3, r: { k: 'cores', v: 200 } },
-  { id: 'fusall', n: 'Grand Alchemist', d: 'Discover all 21 Augment Fusions', v: s => s.codex && s.codex.f ? Object.keys(s.codex.f).length : 0, g: 21, r: { k: 'prisms', v: 150 } },
-  { id: 'leg10', n: 'Legend Drafter', d: 'Draft 10 Legendary augments', v: s => (s.codex && s.codex.leg) || 0, g: 10, r: { k: 'flux', v: 3000 } },
-  { id: 'dodge50', n: 'Untouchable', d: 'Dodge 50 hits with Rift Dash', v: s => s.dodges || 0, g: 50, r: { k: 'flux', v: 1200 } },
-  { id: 'dodge500', n: 'Ghost in the Rift', d: 'Dodge 500 hits with Rift Dash', v: s => s.dodges || 0, g: 500, r: { k: 'prisms', v: 80 } },
-  { id: 'gnt5', n: 'Gauntlet Runner', d: 'Clear 5 rounds in one Rift Gauntlet run', v: s => s.gBest || 0, g: 5, r: { k: 'flux', v: 1500 } },
-  { id: 'gnt10', n: 'Champion Slayer', d: 'Clear 10 rounds in one Rift Gauntlet run', v: s => s.gBest || 0, g: 10, r: { k: 'prisms', v: 60 } },
-  { id: 'gnt20', n: 'Rift Unbroken', d: 'Clear 20 rounds in one Rift Gauntlet run', v: s => s.gBest || 0, g: 20, r: { k: 'prisms', v: 150 } },
-  { id: 'evo10', n: 'Evolutionist', d: 'Evolve 10 augments to tier II in the Rift Gauntlet', v: s => s.evoN || 0, g: 10, r: { k: 'prisms', v: 40 } },
-  { id: 'wraith5', n: 'Wraithslayer', d: 'Land the final blow on 5 Void Wraiths', v: s => s.wrK || 0, g: 5, r: { k: 'flux', v: 400 } },
-  { id: 'rush1', n: 'Titan Breaker', d: 'Clear a Titan Rush', v: s => s.gRushW || 0, g: 1, r: { k: 'prisms', v: 100 } },
-  { id: 'gtitan', n: 'Titanfall', d: 'Slay the Rift Titan in a Rift Gauntlet run', v: s => s.gTitans || 0, g: 1, r: { k: 'prisms', v: 60 } },
   { id: 'duel5', n: 'Duelist', d: 'Win 5 Duels', v: s => s.duelW || 0, g: 5, r: { k: 'prisms', v: 25 } },
   { id: 'duel25', n: 'Undefeated', d: 'Win 25 Duels', v: s => s.duelW || 0, g: 25, r: { k: 'prisms', v: 80 } },
   { id: 'orbs20', n: 'Orb Hoarder', d: 'Grab 20 power orbs', v: s => s.orbsT || 0, g: 20, r: { k: 'cores', v: 150 } },
@@ -16074,7 +16055,7 @@ Object.assign(UI, {
       <div class="trbar pan pop"><div class="trsum">${[1, 2, 3].map(tr => { const L = st.filter(t => trophyTier(t.x) === tr); return `<span>${trophyIco(tr, 1)}<b>${L.filter(t => t.got).length}/${L.length}</b><small>${['Bronze', 'Silver', 'Gold'][tr - 1]}</small></span>`; }).join('')}</div>
         <div class="trp"><small>${got} unlocked · ${st.filter(t => t.done && !t.got).length} ready to claim</small><div class="mbar"><i style="width:${Math.round(got / TROPHIES.length * 100)}%"></i></div></div>
         ${st.some(t => t.done && !t.got) ? `<button class="btn gold" data-a="claimAchAll">Claim all (${st.filter(t => t.done && !t.got).length})</button>` : ''}</div>
-      ${codexHtml()}
+
       <div class="trgrid">${st.map((t, i) => { const tier = trophyTier(t.x), f = clamp(t.v / t.g, 0, 1); return `<div class="tro pan pop ${t.got ? 'got' : t.done ? 'ready' : ''}" style="--i:${i % 12}">${trophyIco(tier, t.got || t.done)}<div class="tri"><b>${t.x.n}</b><p>${t.x.d}</p>${t.got ? '<span class="chip">Unlocked</span>' : t.done ? `<button class="btn gold sm" data-a="claimAch" data-v="${t.x.id}">Claim ${rewChip(t.x.r)}</button>` : `<div class="mbar"><i style="width:${Math.round(f * 100)}%"></i></div><span class="mut">${fmt(Math.min(t.v, t.g))}/${fmt(t.g)} · ${rewChip(t.x.r)}</span>`}</div></div>`; }).join('')}</div></div>`, 'trophies');
   },
   claimAchAll() { const s = SAVE.d; s.ach = s.ach || {}; let n = 0; for (const x of TROPHIES) if (!s.ach[x.id] && x.v(s) >= trGoal(x)) { s.ach[x.id] = 1; give(x.r); n++; } if (!n) return; SAVE.save(); AU.play('upgrade'); AU.play('reveal', 2); this.toast(`${n} trophies unlocked`); this.trophies(); },

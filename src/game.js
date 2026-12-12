@@ -877,7 +877,8 @@ function updPicks(dt) {
 const RD_CD = 4.5;
 function rdCd(e) { return RD_CD * (e.aug && e.aug.fleet ? 0.75 : 1) * (e.aug && e.aug.dcd ? 0.6 : 1) * (e.setB && e.setB.mob ? 0.75 : 1); }
 function rDashReady(e) { return e && e.alive && !e.dash && !e.leap && !(e.st.stun > 0) && (e.rdT || 0) <= G.t && G.cd <= 0 && !G.over; }
-function rDash(e, ang) {
+function rDash(e, ang) { return; // Rift Dash retired
+
   if (!rDashReady(e)) return false;
   e.rdT = G.t + rdCd(e); e.dodgeT = G.t + 0.24; if (e.aug && e.aug.slipg) e.slipT = G.t + 1.5;
   if (e.aug) { if (e.aug.dreload && e.auth) e.ammo = Math.min(e.maxAmmo, e.ammo + 1); if (e.aug.dcd) e.st.haste = Math.max(e.st.haste || 0, 1.2);
@@ -891,7 +892,8 @@ function rDash(e, ang) {
 }
 function rDashMe() { const me = G.me; if (!me) return; const a = Math.hypot(INP.mx, INP.my) > 0.15 ? Math.atan2(INP.my, INP.mx) : (INP.aimAng != null ? INP.aimAng : me.aim || 0); rDash(me, a); }
 // bots sidestep incoming shots
-function rdTick(dt) {
+function rdTick(dt) { return;
+
   if (!G.on || G.cd > 0 || G.over) return;
   for (const e of G.ents) { if (!e.bot || !e.auth || !e.alive || e.type !== 'b' || e.dummy || (e.rdT || 0) > G.t) continue;
     e.rdChk = (e.rdChk || 0) - dt; if (e.rdChk > 0) continue; e.rdChk = 0.12;
