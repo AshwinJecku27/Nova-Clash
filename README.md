@@ -213,6 +213,7 @@ Rift Shards: a contested bonus draft lands mid-arena
 - Augment Sets: collect 3 Offense/Defense/Mobility/Elemental/Super augments for a set bonus; draft cards show progress
 - HUD shows augment set progress
 Rift Merchant: earn shards in the Gauntlet and spend them on extra lives, bonus drafts or curse purges
+Rift Titan: every 10th Gauntlet round you and two augmented Rift Echoes face the Rift Titan, which tears singularity strikes at you
 - **Settings:** graphics quality (Auto, Low, Medium or High), screen shake, damage numbers, weather and an FPS counter.
 - **Presentation:** VS intros, KO-streak popups, hit-stop and slow-mo finishers, Super cast banners with camera punch, spawn beams, KO ghosts, level-up celebrations, a synthwave music sequencer and WebAudio SFX. Plays on desktop and touch.
 

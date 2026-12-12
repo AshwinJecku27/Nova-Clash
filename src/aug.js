@@ -47,7 +47,7 @@ const AUG_NOECHO = { dash: 1, leap: 1, blink: 1, hook: 1, cloak: 1, rewind: 1, d
 const AUG = {}; AUGS.forEach((a, i) => { a.idx = i; AUG[a.id] = a; });
 const AUG_AT = [20, 52, 88], AUG_AT_P = [4, 14, 26], AUG_AT_R = [12, 37, 62, 87, 112, 137], AUG_LIFE = 10;
 function augLeg(n) { return G.mut === 'rift' ? n === 3 || n === 6 : n >= 3; }
-function augOn() { return (!(SAVE.d && SAVE.d.augOff) || !!(G.cfg && G.cfg.gaunt)) && G.mode !== 'raid' && !G.trial; }
+function augOn() { return (!(SAVE.d && SAVE.d.augOff) || !!(G.cfg && G.cfg.gaunt)) && (G.mode !== 'raid' || !!(G.cfg && G.cfg.gaunt)) && !G.trial; }
 function augHas(e, id) { return !!(e && e.aug && e.aug[id]); }
 // augment schools: collect 3 of one school for a set bonus
 const AUG_SETS = {
@@ -360,9 +360,11 @@ function gauntDaily() { const t = SAVE.today(); let h = 7; for (const c of t) h 
 function gauntStartDaily() { const D = gauntDaily(); gauntStart.hold = 1; gauntStart(); gauntStart.hold = 0; GNT.seed = D.seed; GNT.daily = D.day; GNT.augs = [D.start]; gauntLaunch(); }
 function gauntStart() { GNT = { round: 1, lives: 3, augs: [], cleared: 0, flux: 0, pods: 0, draft: 0, owed: 0, path: 'norm', seed: (Math.random() * 1e6) | 0 }; AU.play('reveal', 1.3); if (!gauntStart.hold) gauntLaunch(); }
 function gauntChamp(r) { return r % 5 === 0; }
+function gauntTitan(r) { return r % 10 === 0; }
 function gauntLaunch(path) {
   if (!GNT) return; if (path && GNT.choose) { GNT.path = path; GNT.choose = 0; if (path === 'elite') GNT.owed++; } const n = MAP_NAMES.duel.length;
-  UI.launch(Object.assign(UI.cfgFor(), { mode: 'duel', mapIdx: (GNT.round - 1 + GNT.seed) % n, gaunt: GNT, mut: null, tip: -1 }));
+  const ti = gauntTitan(GNT.round), mode = ti ? 'raid' : 'duel';
+  UI.launch(Object.assign(UI.cfgFor(), { mode, mapIdx: (GNT.round - 1 + GNT.seed) % (ti ? MAP_NAMES.raid.length : n), tier: ti ? Math.min(4, GNT.round / 10 - 1) : 0, gaunt: GNT, mut: null, tip: -1 }));
 }
 // called from startMatch once the duel is set up
 function gauntSetup(cfg) {
@@ -380,11 +382,30 @@ function gauntSetup(cfg) {
   if (gold) { R.twist = R.twist || ['blood', 'fast', 'sup'][(R.seed + r) % 3]; if (R.twist === 'blood') G.warBlood = 1e9; else if (R.twist === 'fast') G.warFast = 1e9; else G.warSup = 1e9; }
   G.mapName = `Gauntlet · Round ${r}`; R.draft = R.owed;
 }
+// every 10th round: the Rift Titan. You and two Rift Echo allies (each carrying a few augments) take it down
+function gauntSetupTitan(cfg) {
+  const R = cfg.gaunt, me = G.me, b = G.boss; if (!me || !b) return; const r = R.round, k = r / 10, elite = R.path === 'elite', rnd = mulberry(R.seed + r * 97);
+  for (const id of R.augs) augGive(me, id, true);
+  for (const e of G.ents) if (e.type === 'b' && e.team === 0 && e !== me) { e.name = 'Rift Echo ' + e.name.replace(' [BOT]', ''); e.echo = 1; for (let i = 0; i < 1 + k; i++) { const o = augOffer(e, rnd, false); if (o.length) augGive(e, augBotPick(e, o), true); } }
+  const hk = (0.85 + (k - 1) * 0.35) * (elite ? 1.25 : 1); b.maxHp = Math.round(b.maxHp * hk); b.hp = b.maxHp; b.dm *= 1 + (k - 1) * 0.15 + (elite ? 0.1 : 0);
+  b.name = 'RIFT TITAN · ' + b.name.toUpperCase(); b.gT = 6;
+  if (R.path === 'gold') { R.twist = R.twist || ['blood', 'fast', 'sup'][(R.seed + r) % 3]; if (R.twist === 'blood') G.warBlood = 1e9; else if (R.twist === 'fast') G.warFast = 1e9; else G.warSup = 1e9; }
+  G.mapName = `Gauntlet · Round ${r} · Titan`; R.draft = R.owed + 1;
+}
+// the Rift Titan rips open singularities and drops curse-free Rift Shards for whoever grabs them
+function gTitan(b, dt) {
+  if (!b.alive || G.over || !b.auth) return; b.gT -= dt; if (b.gT > 0) return; const ps = G.ents.filter(e => e.type === 'b' && e.team === 0 && e.alive); if (!ps.length) return;
+  b.gT = b.phase >= 3 ? 5 : b.phase === 2 ? 6.5 : 8; const t = ps[(Math.random() * ps.length) | 0];
+  for (let i = 0; i < (b.phase >= 2 ? 2 : 1); i++) { const a = Math.random() * TAU, d = i ? rnd(140, 260) : 40; gStrike(t.x + Math.cos(a) * d, t.y + Math.sin(a) * d, 110, 700 * b.dm, '#b98aff', 1.3 + i * 0.3, b); }
+  if (augNear(b)) { addP({ k: 'beam', x: b.x, y: b.y - 60, x2: t.x, y2: t.y - 20, life: 0.25, c: '#b98aff', w: 10 }); AU.play('warn', 0.8); }
+}
 function gauntTick(dt) {
   const R = G.cfg.gaunt;
   if (R.draft > 0 && G.augClk > (R.draft < R.owed ? 0.2 : 0.6) && !G.draft) { R.draft--; R.owed = Math.max(0, R.owed - 1); const opts = augOffer(G.me, Math.random, R.round % 3 === 0); if (opts.length) { G.draft = { opts, t: 0, life: AUG_LIFE + 4, n: 0, lab: `GAUNTLET · ROUND ${R.round}${R.round % 3 === 0 ? ' · LEGENDARY' : ''}` }; augShow(); AU.play('superReady'); } }
   const D = G.draft; if (D) { D.t += dt; augBar(); if (D.t >= D.life) augPick(0, true); }
   if (G.augClk > 3) for (const e of G.ents) if (e.champ && e.auth) gChamp(e, dt);
+  if (G.boss && G.augClk > 4) gTitan(G.boss, dt);
+  if (G.boss && G.augClk > 2.5 && G.augClk - dt <= 2.5) { (G.pops = G.pops || []).push({ txt: 'THE RIFT TITAN', c: '#b98aff', t: 0, life: 2.6, size: 44 }, { txt: 'Bring it down with your Rift Echoes before time runs out!', c: '#ffffff', t: 0, life: 2.4, size: 16, y: 0.36, small: 1 }); AU.play('alarm'); G.shake = Math.max(G.shake || 0, 12); }
   if (G.augClk > 2.5 && G.augClk - dt <= 2.5 && G.me) { const rv = G.ents.find(e => e.type === 'b' && e.team === 1); if (rv && rv.champ) { (G.pops = G.pops || []).push({ txt: 'RIFT CHAMPION · ' + rv.champ.n.toUpperCase(), c: rv.champ.c, t: 0, life: 2.4, size: 36 }, { txt: rv.champ.d, c: '#ffffff', t: 0, life: 2.2, size: 16, y: 0.36, small: 1 }); AU.play('alarm'); G.shake = Math.max(G.shake || 0, 8); } }
 }
 function gauntLives(n) { return '<span class="glives">' + [0, 1, 2].map(i => `<i class="${i < n ? 'on' : ''}">♥</i>`).join('') + '</span>'; }
@@ -394,16 +415,16 @@ function gauntRes(ui) {
   const R = G.cfg.gaunt, me = G.me, r = G.result || { res: 'lose' }, s = SAVE.d; G.on = false; NET.lobbyPresence();
   R.augs = (me.augL || []).slice(); let head, body = '', btns, col;
   if (r.res === 'win') {
-    R.cleared++; R.owed++; R.sh = (R.sh || 0) + (gauntChamp(R.round) ? 3 : R.path === 'elite' ? 2 : 1); let f = 30 + R.round * 12 + (gauntChamp(R.round) ? 80 : 0) + (R.path === 'gold' ? 120 : 0); const healed = R.path === 'rest' && R.lives < 3; if (healed) R.lives++; else if (R.path === 'rest') f += 60; R.twist = null; R.flux += f; s.flux += f; const pod = GNT_PODS[R.cleared]; let podTxt = '';
+    R.cleared++; R.owed++; const wasTi = gauntTitan(R.round); R.sh = (R.sh || 0) + (wasTi ? 5 : gauntChamp(R.round) ? 3 : R.path === 'elite' ? 2 : 1); if (wasTi) R.titans = (R.titans || 0) + 1, s.gTitans = (s.gTitans || 0) + 1; let f = 30 + R.round * 12 + (wasTi ? 220 : gauntChamp(R.round) ? 80 : 0) + (R.path === 'gold' ? 120 : 0); const healed = R.path === 'rest' && R.lives < 3; if (healed) R.lives++; else if (R.path === 'rest') f += 60; R.twist = null; R.flux += f; s.flux += f; const pod = GNT_PODS[R.cleared]; let podTxt = '';
     if (pod != null) { s.pods[pod] = (s.pods[pod] || 0) + 1; R.pods++; podTxt = `<div class="quest-done pop">Milestone: ${['Nova Pod', 'Super Pod', 'Mega Pod', 'Hyper Pod'][pod] || 'Pod'} earned!</div>`; }
     s.gBest = Math.max(s.gBest || 0, R.cleared); R.round++; col = '#ffd23a';
     if (R.daily) { const DB = s.gDay && s.gDay.d === R.daily ? s.gDay : (s.gDay = { d: R.daily, b: 0, rw: 0 }); DB.b = Math.max(DB.b, R.cleared); if (DB.b >= 3 && !DB.rw) { DB.rw = 1; s.pods[1] = (s.pods[1] || 0) + 1; podTxt += '<div class="quest-done pop">Daily Rift Run: 3 rounds cleared · Super Pod earned!</div>'; } }
-    const nx = gauntChamp(R.round);
-    head = `<h1 class="rt">Round ${R.round - 1} cleared!</h1><p class="gsub">${gauntLives(R.lives)}${healed ? ' <b style="color:#4dff9a">+1 life</b>' : ''} · +${f} Flux${nx ? ' · <b style="color:#ff9a3c">A RIFT CHAMPION awaits</b>' : ''}</p>`;
+    const nx = gauntChamp(R.round), nt = gauntTitan(R.round);
+    head = `<h1 class="rt">${wasTi ? 'Titan slain!' : `Round ${R.round - 1} cleared!`}</h1><p class="gsub">${gauntLives(R.lives)}${healed ? ' <b style="color:#4dff9a">+1 life</b>' : ''} · +${f} Flux${nt ? ' · <b style="color:#b98aff">THE RIFT TITAN awaits</b>' : nx ? ' · <b style="color:#ff9a3c">A RIFT CHAMPION awaits</b>' : ''}</p>`;
     R.choose = 1; const tw = ['Blood Moon', 'Hyperspeed', 'Supercharge'][(R.seed + R.round) % 3];
     const path = (k, c, ic, n, d, rw) => `<button class="gpath" data-a="gNext" data-v="${k}" style="--c:${c}"><span>${ic}</span><b>${n}</b><p>${d}</p><em>${rw}</em></button>`;
     body = podTxt + gauntShop(R) + `<p class="mut center gpick">Choose your route to Round ${R.round}${R.round % 3 === 0 ? ' · Legendary draft guaranteed' : ''}</p><div class="gpaths">`
-      + path('elite', '#ff3d6e', '☠', 'Elite Rival', 'A tougher rival: +25% health and 2 extra augments.', 'Reward: a bonus draft')
+      + path('elite', '#ff3d6e', '☠', 'Elite Rival', nt ? 'A tougher Titan: +25% health, harder hits.' : 'A tougher rival: +25% health and 2 extra augments.', 'Reward: a bonus draft')
       + path('rest', '#4dff9a', '✚', 'Safe Harbor', 'A standard rival. Catch your breath.', R.lives < 3 ? 'Reward: +1 life' : 'Reward: +60 Flux')
       + path('gold', '#ffd23a', '◆', 'Rift Cache', `The whole round runs under ${tw}.`, 'Reward: +120 Flux') + '</div>';
     btns = `<button class="btn ghost" data-a="gEnd">Cash out</button>`;
@@ -416,7 +437,7 @@ function gauntRes(ui) {
   ui.set(`<div class="results gaunt ${r.res}" style="--c:${col}"><div class="gtag">${R.daily ? 'DAILY RIFT RUN · ' + R.daily : 'RIFT GAUNTLET'}</div>${head}
     <div class="grow">${gauntTrack(R)}</div>${gauntBuild(R.augs)}${body}<div class="row">${btns}</div></div>`, 'results');
 }
-function gauntTrack(R) { const n = Math.max(10, Math.ceil((R.cleared + 2) / 5) * 5), out = []; for (let i = 1; i <= n; i++) out.push(`<i class="${i <= R.cleared ? 'ok' : i === R.round && GNT ? 'gcur' : ''}${gauntChamp(i) ? ' ch' : ''}" title="Round ${i}">${gauntChamp(i) ? '♛' : i}</i>`); return `<div class="gtrack">${out.join('')}</div>`; }
+function gauntTrack(R) { const n = Math.max(10, Math.ceil((R.cleared + 2) / 5) * 5), out = []; for (let i = 1; i <= n; i++) out.push(`<i class="${i <= R.cleared ? 'ok' : i === R.round && GNT ? 'gcur' : ''}${gauntTitan(i) ? ' ti' : gauntChamp(i) ? ' ch' : ''}" title="Round ${i}${gauntTitan(i) ? ' · Rift Titan' : gauntChamp(i) ? ' · Champion' : ''}">${gauntTitan(i) ? '♜' : gauntChamp(i) ? '♛' : i}</i>`); return `<div class="gtrack">${out.join('')}</div>`; }
 
 // Singularity: black holes from Supers (spawned on every client, damage dealt by the owner)
 function augHole(e, x, y) {
@@ -427,7 +448,7 @@ function augHoles(dt) {
   const H = G.holes; if (!H || !H.length) return;
   for (let i = H.length - 1; i >= 0; i--) { const h = H[i]; h.t += dt; if (h.t >= h.life) { if (augNear(h.owner)) { explosion(h.x, h.y, '#c08aff', 140); } H.splice(i, 1); continue; }
     const o = h.owner, k = Math.min(1, h.t * 3) * Math.min(1, (h.life - h.t) * 3); h.tk -= dt; const hit = h.tk <= 0; if (hit) h.tk = 0.25;
-    for (const n of targetsOf(o.team)) { if (!n.alive || n.type === 'boss') continue; const dx = h.x - n.x, dy = h.y - n.y, d = Math.hypot(dx, dy) || 1; if (d > h.r) continue;
+    for (const n of targetsOf(o.team)) { if (!n.alive) continue; const dx = h.x - n.x, dy = h.y - n.y, d = Math.hypot(dx, dy) || 1; if (d > h.r) continue;
       if (n.auth && n.type === 'b') { const pull = (1 - d / h.r) * 340 * k * dt, nx = n.x + dx / d * Math.min(pull, d), ny = n.y + dy / d * Math.min(pull, d); if (!solidAt(nx, ny)) { n.x = nx; n.y = ny; } }
       if (hit && o.auth && d < h.r * 0.8) hurt(n, 120 * (o.dmgMul || 1), o, { aug: 1, noCrit: true }); }
     if (G.me && dist2(h.x, h.y, G.me.x, G.me.y) < (12 * T) ** 2) { for (let j = 0; j < 3; j++) { const a = Math.random() * TAU, r = h.r * (0.5 + Math.random() * 0.5) * k; addP({ k: 'spark', x: h.x + Math.cos(a) * r, y: h.y + Math.sin(a) * r, vx: -Math.cos(a) * r * 2.2 + Math.sin(a) * 160, vy: -Math.sin(a) * r * 2.2 - Math.cos(a) * 160, life: 0.4, c: j ? '#9a5aff' : '#ffffff', s: 2.5, drag: 0 }); }

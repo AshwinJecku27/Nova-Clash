@@ -83,6 +83,7 @@ const TROPHIES = [
   { id: 'gnt5', n: 'Gauntlet Runner', d: 'Clear 5 rounds in one Rift Gauntlet run', v: s => s.gBest || 0, g: 5, r: { k: 'flux', v: 1500 } },
   { id: 'gnt10', n: 'Champion Slayer', d: 'Clear 10 rounds in one Rift Gauntlet run', v: s => s.gBest || 0, g: 10, r: { k: 'prisms', v: 60 } },
   { id: 'gnt20', n: 'Rift Unbroken', d: 'Clear 20 rounds in one Rift Gauntlet run', v: s => s.gBest || 0, g: 20, r: { k: 'prisms', v: 150 } },
+  { id: 'gtitan', n: 'Titanfall', d: 'Slay the Rift Titan in a Rift Gauntlet run', v: s => s.gTitans || 0, g: 1, r: { k: 'prisms', v: 60 } },
   { id: 'duel5', n: 'Duelist', d: 'Win 5 Duels', v: s => s.duelW || 0, g: 5, r: { k: 'prisms', v: 25 } },
   { id: 'duel25', n: 'Undefeated', d: 'Win 25 Duels', v: s => s.duelW || 0, g: 25, r: { k: 'prisms', v: 80 } },
   { id: 'orbs20', n: 'Orb Hoarder', d: 'Grab 20 power orbs', v: s => s.orbsT || 0, g: 20, r: { k: 'cores', v: 150 } },

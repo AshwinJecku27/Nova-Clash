@@ -1064,6 +1064,7 @@ img.ico{object-fit:contain;-webkit-user-drag:none;user-select:none}
 .gtrack i.ok{background:linear-gradient(160deg,#ffd23a,#ff8a2a);color:#2a1000;box-shadow:0 0 12px #ffb43a88}
 .gtrack i.gcur{background:#ff7af033;color:#fff;box-shadow:inset 0 0 0 2px #ff7af0,0 0 14px #ff7af0;animation:augPulse 1.2s ease-in-out infinite}
 .gtrack i.ch{color:#ff9a3c;font-size:16px}.gtrack i.ch.ok{color:#2a1000}
+.gtrack i.ti{color:#c9a2ff;font-size:16px;border-color:#b98aff;box-shadow:0 0 12px #b98aff88}.gtrack i.ti.ok{color:#1a0a30;background:#c9a2ff}
 
 .gpaths{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin:6px auto 12px}
 .gpath{width:190px;padding:12px 14px;border-radius:16px;border:0;cursor:pointer;color:#fff;text-align:left;font-family:"Baloo 2";background:radial-gradient(120% 90% at 50% 0%,color-mix(in srgb,var(--c) 34%,#1d0d36) 0%,#140828 70%);box-shadow:inset 0 0 0 2px var(--c),0 0 18px color-mix(in srgb,var(--c) 40%,transparent),0 6px 0 #0008;transition:transform .15s;animation:augCard .45s cubic-bezier(.2,1.4,.4,1) both}
