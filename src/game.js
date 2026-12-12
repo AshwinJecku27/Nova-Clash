@@ -191,7 +191,7 @@ function visibleTo(e, team) {
 function netCtl(x) { if (!x) return ''; const o = (x.type === 'd' || x.decoy) && x.owner ? x.owner : x; return o.local ? 'me' : o.remote ? 'rem' : ''; }
 function hurt(t, amt, src, o = {}) {
   if (!t.alive || G.over) return;
-  if (t.type === 'b' && (t.st.spawnProt > 0 || t.dodgeT > G.t)) { if (t.local && t.dodgeT > G.t && !o.dot && SAVE.d) SAVE.d.dodges = (SAVE.d.dodges || 0) + 1; if (t.dodgeT > G.t && !o.dot && (t.local || src === G.me) && Math.random() < 0.5) addP({ k: 'text', x: t.x, y: t.y - 90, vx: 0, vy: -70, drag: 1.6, life: 0.6, txt: 'DODGE', c: '#7dffef', s: 14 }); return; }
+  if (t.type === 'b' && (t.st.spawnProt > 0 || t.dodgeT > G.t)) { if (t.dodgeT > G.t && !o.dot) { t.dodN = (t.dodN || 0) + 1; if (t.local && SAVE.d) SAVE.d.dodges = (SAVE.d.dodges || 0) + 1; } if (t.dodgeT > G.t && !o.dot && (t.local || src === G.me) && Math.random() < 0.5) addP({ k: 'text', x: t.x, y: t.y - 90, vx: 0, vy: -70, drag: 1.6, life: 0.6, txt: 'DODGE', c: '#7dffef', s: 14 }); return; }
   const tb = t.type === 'b' || t.type === 'boss';
   if (G.net && !o.net && !o.dot && tb && t.auth && !t.decoy && netCtl(src) === 'rem') return;
   if (t.bot && src && src.type === 'b' && src.team !== t.team) { t.bot.hitBy = src; t.bot.hitT = G.t; }
@@ -880,7 +880,7 @@ function rDash(e, ang) {
   e.dash = { vx: Math.cos(ang) * 1150, vy: Math.sin(ang) * 1150, t: 0.15, dmg: 0, dodge: 1, hit: new Set() };
   const c = palOf(e.def, e.skin).c2; ring(e.x, e.y - 10, c, 60, 0.3, 4); for (let i = 0; i < 8; i++) addP({ k: 'spark', x: e.x, y: e.y - 20, vx: -Math.cos(ang) * rnd(200, 420) + rnd(-90, 90), vy: -Math.sin(ang) * rnd(200, 420) + rnd(-90, 90), life: 0.3, c, s: 2.5, drag: 2 });
   if (typeof R3 !== 'undefined' && R3.fx3 && (e.local || (G.me && dist2(e.x, e.y, G.me.x, G.me.y) < (10 * T) ** 2))) R3.fx3('tor', e.x, e.y, { r0: 0.4, r: 1.3, c, life: 0.3 });
-  AU.play('pad', 1.6, e.local ? 0.8 : 0.3 * soundFalloff(e)); if (e.local) { hap(10); G.rdN = (G.rdN || 0) + 1; }
+  AU.play('pad', 1.6, e.local ? 0.5 : 0.2 * soundFalloff(e)); if (e.local) { AU.play('whoosh'); hap(10); G.rdN = (G.rdN || 0) + 1; }
   return true;
 }
 function rDashMe() { const me = G.me; if (!me) return; const a = Math.hypot(INP.mx, INP.my) > 0.15 ? Math.atan2(INP.my, INP.mx) : (INP.aimAng != null ? INP.aimAng : me.aim || 0); rDash(me, a); }

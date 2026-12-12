@@ -209,6 +209,7 @@ Rift Shards: a contested bonus draft lands mid-arena
 - 3 Rift Dash augments (Quickdraw Step, Afterimage, Phase Runner) + Warp Drive fusion
 - Bots use Rift Dash tactically (escape when low, pounce on weak foes); Untouchable dodge trophies
 - One-time 'The Rift Is Open' season splash introducing augments, Gauntlet, Rift Dash and arena events
+- Results highlight the pilot with the most dodges
 - **Settings:** graphics quality (Auto, Low, Medium or High), screen shake, damage numbers, weather and an FPS counter.
 - **Presentation:** VS intros, KO-streak popups, hit-stop and slow-mo finishers, Super cast banners with camera punch, spawn beams, KO ghosts, level-up celebrations, a synthwave music sequencer and WebAudio SFX. Plays on desktop and touch.
 
