@@ -202,6 +202,7 @@ function hurt(t, amt, src, o = {}) {
     if (src.aug && src.aug.crit && !o.noCrit && !o.crit && !o.dot && Math.random() < (src.aug.crit > 1 ? 0.3 : 0.18)) { d *= 2; o.crit = true; }
     if (G.omen === 'crit' && !o.noCrit && !o.crit && !o.dot && Math.random() < 0.25) { d *= 2; o.crit = true; }
     if (G.omen === 'glass') d *= 1.4;
+    if (src.aug && src.aug.exec && t.maxHp && t.hp < t.maxHp * 0.25) d *= 1.6;
     if (!o.dot) d = kitOut(src, t, d);
     if (src.mods && src.mods.includes('amp') && src.hp < src.maxHp * 0.5) d *= 1.15;
     if (src.st && src.st.buff > 0) d *= 1.3;
@@ -219,6 +220,7 @@ function hurt(t, amt, src, o = {}) {
     if (t.st.mark > 0) d *= 1.15;
     if (o.fx && o.fx.exec && t.hp < t.maxHp * 0.35) d *= 1 + o.fx.exec;
     if (t.st.shield > 0) d *= (1 - (t.st.shieldV || 0.6));
+    if (t.slipT > G.t) d *= 0.65;
     if (t.trait === 'stand' && t.hp < t.maxHp * 0.4) d *= 0.75;
     if (t.odT > 0) d *= 0.85;
     if (t.st.bubble > 0) { const ab = Math.min(t.st.bubble, d); t.st.bubble -= ab; d -= ab; if (t.st.bubble <= 0) t.st.bubbleT = 0; }
@@ -279,7 +281,7 @@ function healBy(src, a, v, k = 1) {
   if (src && src.type === 'b' && src.auth && src.alive && src !== a && a.team === src.team && miss > 0 && !G.over && G.cd <= 0) { const g = Math.min(v, miss); supGain(src, g / 4500 * k);
     if (src.local && G.t - (src.hcT || -9) > 0.9) { src.hcT = G.t; addP({ k: 'text', x: src.x + 22, y: src.y - 58, vx: 0, vy: -55, drag: 1.5, life: 0.9, txt: '+SUPER', c: '#4dff9a', s: 13, rx: '#ffd23a' }); } }
 }
-function heal(e, v) { if (!e.alive || e.type !== 'b') return; const was = e.hp; e.hp = Math.min(e.maxHp, e.hp + v); if (e.hp - was > 30 && (e.local || !G.net) && Math.random() < 0.5) dmgText(e.x, e.y - 74, '+' + Math.round(e.hp - was), '#4dff9a'); }
+function heal(e, v) { if (!e.alive || e.type !== 'b') return; const was = e.hp; if (e.aug && e.aug.overheal && e.auth && was + v > e.maxHp) { const cap = e.maxHp * 0.3, ex = was + v - e.maxHp; e.st.bubble = Math.min(cap, (e.st.bubble || 0) + ex); e.st.bubbleT = Math.max(e.st.bubbleT || 0, 5); } e.hp = Math.min(e.maxHp, e.hp + v); if (e.hp - was > 30 && (e.local || !G.net) && Math.random() < 0.5) dmgText(e.x, e.y - 74, '+' + Math.round(e.hp - was), '#4dff9a'); }
 
 function kill(t, src) {
   if (t.type === 'boss') return bossDown(t, src);
@@ -840,6 +842,7 @@ function updEnt(e, dt) {
 function respawn(e) {
   e.alive = true; e.hp = e.maxHp; e.ammo = e.maxAmmo; e.x = e.spawn.x; e.y = e.spawn.y; e.st = { spawnProt: 2 }; e.dash = e.leap = null; e.z = 0; e.q = []; e.hist = [];
   flash(e.x, e.y - 30, '#7dffef', 120, 0.5); ring(e.x, e.y, '#7dffef', 100, 0.5, 6); spawnBeam(e); kitSpawn(e);
+  if (e.aug && e.aug.cap) e.sup = Math.max(e.sup || 0, 0.4);
 }
 function updDeploy(e, dt) {
   if (!e.alive) return;
@@ -876,7 +879,7 @@ function rdCd(e) { return RD_CD * (e.aug && e.aug.fleet ? 0.75 : 1) * (e.aug && 
 function rDashReady(e) { return e && e.alive && !e.dash && !e.leap && !(e.st.stun > 0) && (e.rdT || 0) <= G.t && G.cd <= 0 && !G.over; }
 function rDash(e, ang) {
   if (!rDashReady(e)) return false;
-  e.rdT = G.t + rdCd(e); e.dodgeT = G.t + 0.24;
+  e.rdT = G.t + rdCd(e); e.dodgeT = G.t + 0.24; if (e.aug && e.aug.slipg) e.slipT = G.t + 1.5;
   if (e.aug) { if (e.aug.dreload && e.auth) e.ammo = Math.min(e.maxAmmo, e.ammo + 1); if (e.aug.dcd) e.st.haste = Math.max(e.st.haste || 0, 1.2);
     if (e.aug.dtrail) { const x0 = e.x, y0 = e.y, x1 = e.x + Math.cos(ang) * 172, y1 = e.y + Math.sin(ang) * 172, wp = augFus(e, 'warp'); addP({ k: 'beam', x: x0, y: y0 - 20, x2: x1, y2: y1 - 20, life: 0.35, c: '#ff7af0', w: 22 }); for (let i = 0; i <= 4; i++) burst(x0 + (x1 - x0) * i / 4, y0 + (y1 - y0) * i / 4 - 16, '#ff7af0', 5, 220, 0.35, 3);
       if (e.auth) for (const t of targetsOf(e.team)) { if (!t.alive) continue; const L = 172, u = clamp(((t.x - x0) * (x1 - x0) + (t.y - y0) * (y1 - y0)) / (L * L), 0, 1), px = x0 + (x1 - x0) * u, py = y0 + (y1 - y0) * u; if (dist2(px, py, t.x, t.y) < ((t.r || 24) + 36) ** 2) hurt(t, 600 * (wp ? 2 : 1) * (e.dmgMul || 1), e, { aug: 1, noCrit: true, stun: wp ? 0.4 : 0 }); } } }

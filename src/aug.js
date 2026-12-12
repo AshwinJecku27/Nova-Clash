@@ -41,6 +41,11 @@ const AUGS = [
   { id: 'dreload', n: 'Quickdraw Step', r: 0, c: '#ffe14d', d: 'Rift Dash reloads 1 ammo.', i: '<path d="M3 12h8M7 8l4 4-4 4"/><rect x="14" y="6" width="6" height="12" rx="1.5"/>' },
   { id: 'dtrail', n: 'Afterimage', r: 1, c: '#ff7af0', d: 'Rift Dash leaves a searing trail that blasts foes for 600.', i: '<path d="M2 16h6M4 12h8M2 8h6"/><circle cx="17" cy="12" r="4"/>' },
   { id: 'dcd', n: 'Phase Runner', r: 2, c: '#7dffef', d: 'Rift Dash recharges 40% faster and gives a burst of speed.', i: '<path d="M4 18l6-6-6-6M12 18l6-6-6-6"/>' },
+  { id: 'exec', n: 'Executioner', r: 1, c: '#ff4a6a', d: 'Hits on foes below 25% health deal 60% more damage.', i: '<path d="M5 19L15 9M15 9l2-5 3 3-5 2"/><path d="M3 21l3-1-2-2z"/><circle cx="17" cy="17" r="3"/>' },
+  { id: 'overheal', n: 'Overflow', r: 1, c: '#7dffc8', d: 'Healing beyond full health becomes a shield (up to 30% health).', i: '<path d="M12 20s-7-4.4-7-10a4 4 0 017-2.6A4 4 0 0119 10c0 5.6-7 10-7 10z"/><path d="M4 4h16" />' },
+  { id: 'static', n: 'Static Charge', r: 1, c: '#bff4ff', d: 'Every 4th hit on a foe stuns it for 0.5s.', i: '<path d="M13 2L6 13h5l-1 9 8-12h-5z"/><circle cx="19" cy="5" r="1.5"/>' },
+  { id: 'cap', n: 'Capacitor', r: 0, c: '#ffe14d', d: 'Every life starts with 40% Super charge.', i: '<rect x="5" y="7" width="14" height="10" rx="2"/><path d="M9 7V4M15 7V4M9 12h6"/>' },
+  { id: 'slipg', n: 'Slip Guard', r: 0, c: '#9dfcff', d: 'Rift Dash grants 1.5s of 35% damage reduction.', i: '<path d="M12 3l7 3v5c0 4.6-3 7.8-7 9-4-1.2-7-4.4-7-9V6z"/><path d="M8 12h8M13 9l3 3-3 3"/>' },
   { id: 'crit', n: 'Lucky Star', r: 1, c: '#ffd23a', d: '18% chance for any hit to deal double damage.', i: '<path d="M12 2.4l2.9 6 6.6.8-4.8 4.6 1.2 6.6L12 17.2l-5.9 3.2 1.2-6.6-4.8-4.6 6.6-.8z"/><path d="M12 8v5M12 15.4v.1"/>' },
 ];
 const AUG_NOECHO = { dash: 1, leap: 1, blink: 1, hook: 1, cloak: 1, rewind: 1, decoy: 1, shield: 1, turret: 1, wall: 1 };
@@ -56,11 +61,11 @@ function augEvoOk(e, id) { return !!(AUG_EVO[id] && augLv(e, id) === 1 && G.cfg 
 function augHas(e, id) { return !!(e && e.aug && e.aug[id]); }
 // augment schools: collect 3 of one school for a set bonus
 const AUG_SETS = {
-  off: { n: 'Onslaught', c: '#ff5a6a', ico: '⚔', d: '+12% damage', ids: ['twin', 'crit', 'glass', 'big', 'sniper', 'gamble', 'berserk', 'over', 'bounce', 'ammo'] },
-  def: { n: 'Bulwark', c: '#4dff9a', ico: '⛨', d: '+18% max health', ids: ['heart', 'guard', 'thorns', 'regen', 'ssh', 'chrono', 'colossus', 'vamp', 'pact'] },
-  mob: { n: 'Slipstream', c: '#7dffef', ico: '»', d: '+10% speed, Rift Dash recharges 25% faster', ids: ['fleet', 'hunt', 'ghost', 'dreload', 'dtrail', 'dcd', 'overclock'] },
-  ele: { n: 'Overload', c: '#ffb43a', ico: 'ϟ', d: '+20% damage to slowed, burning or stunned foes', ids: ['chain', 'frost', 'burn', 'storm', 'bounty', 'halo'] },
-  sup: { n: 'Overcharge', c: '#b98aff', ico: '★', d: '+25% Super charge', ids: ['siphon', 'echo', 'nova', 'od', 'hole', 'phoenix', 'martyr'] },
+  off: { n: 'Onslaught', c: '#ff5a6a', ico: '⚔', d: '+12% damage', ids: ['twin', 'crit', 'glass', 'big', 'sniper', 'gamble', 'berserk', 'over', 'bounce', 'ammo', 'exec'] },
+  def: { n: 'Bulwark', c: '#4dff9a', ico: '⛨', d: '+18% max health', ids: ['heart', 'guard', 'thorns', 'regen', 'ssh', 'chrono', 'colossus', 'vamp', 'pact', 'overheal'] },
+  mob: { n: 'Slipstream', c: '#7dffef', ico: '»', d: '+10% speed, Rift Dash recharges 25% faster', ids: ['fleet', 'hunt', 'ghost', 'dreload', 'dtrail', 'dcd', 'overclock', 'slipg'] },
+  ele: { n: 'Overload', c: '#ffb43a', ico: 'ϟ', d: '+20% damage to slowed, burning or stunned foes', ids: ['chain', 'frost', 'burn', 'storm', 'bounty', 'halo', 'static'] },
+  sup: { n: 'Overcharge', c: '#b98aff', ico: '★', d: '+25% Super charge', ids: ['siphon', 'echo', 'nova', 'od', 'hole', 'phoenix', 'martyr', 'cap'] },
 };
 const AUG_SET_OF = {}; for (const k in AUG_SETS) for (const id of AUG_SETS[k].ids) AUG_SET_OF[id] = k;
 function augSetN(e, k) { return (e.augL || []).filter(id => AUG_SET_OF[id] === k).length; }
@@ -86,6 +91,7 @@ function augGive(e, id, quiet) {
   if (e.auth) switch (id) {
     case 'od': e.hasOD = true; break;
     case 'martyr': e.maxHp = Math.round(e.maxHp * 0.8); e.hp = Math.min(e.hp, e.maxHp); break;
+    case 'cap': e.sup = Math.max(e.sup || 0, 0.4); break;
     default: augStat(e, id); break;
     case 'colossus': e.maxHp = Math.round(e.maxHp * 1.4); e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.4); e.dmgMul *= 1.3; e.spdK = (e.spdK || 1) * 0.9; break;
   }
@@ -237,6 +243,7 @@ function augHurt(t, d, src, o) {
   if (src.aug.pact && src.alive && src.hp < src.maxHp && d > 0 && !o.dot) heal(src, d * 0.32);
   if (src.aug.vamp && src.alive && src.hp < src.maxHp && d > 0) heal(src, d * (augFus(src, 'blood') ? 0.26 : 0.14) * (src.aug.vamp > 1 ? 1.7 : 1));
   if (src.aug.frost && t.type === 'b' && !o.dot && !o.reflect && d > 0) { if (augNear(t) && Math.random() < 0.6) for (let i = 0; i < 4; i++) addP({ k: 'spark', x: t.x + rnd(-10, 10), y: t.y - 26, vx: rnd(-260, 260), vy: rnd(-300, 40), life: 0.35, c: i % 2 ? '#ffffff' : '#9fe8ff', s: 2.4, drag: 2 }); const fz = src.aug.frost > 1; t.st.slow = Math.max(t.st.slow || 0, fz ? 1.6 : 1); t.st.slowV = Math.max(t.st.slowV || 0, fz ? 0.45 : 0.3); if (augFus(src, 'cryo') && !o.aug && Math.random() < 0.15) t.st.stun = Math.max(t.st.stun || 0, 0.4); }
+  if (src.aug.static && t.type === 'b' && !o.dot && !o.reflect && !o.aug && d > 0) { t.stc = (t.stc || 0) + 1; if (t.stc >= 4) { t.stc = 0; t.st.stun = Math.max(t.st.stun || 0, 0.5); if (augNear(t)) { for (let i = 0; i < 3; i++) addP({ k: 'zap', x: t.x + rnd(-30, 30), y: t.y - 60, x2: t.x + rnd(-14, 14), y2: t.y - 10, life: 0.16, c: '#bff4ff' }); dmgText(t.x, t.y - 80, 'STATIC!', '#bff4ff'); } } }
   if (src.aug.burn && t.type === 'b' && !o.dot && !o.reflect && d > 0) { t.st.burn = src.aug.burn > 1 ? 3.5 : 2; t.st.burnBy = src; }
   if (o.crit && augFus(src, 'fortune')) supGain(src, 0.06 / Math.max(0.2, (src.supK || 1)));
   if (src.aug.chain && !o.aug && !o.dot && d > 0) { const N = augFus(src, 'super') ? 3 : 1, hit = [t]; let from = t;
