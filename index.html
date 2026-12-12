@@ -12265,6 +12265,11 @@ R3.decals = function () {
       A.line(x - c * 9 - s * 11, y - s * 9 + c * 11, x, y, 4, '#bfffe8', al, { round: 1 }); A.line(x - c * 9 + s * 11, y - s * 9 - c * 11, x, y, 4, '#bfffe8', al, { round: 1 }); }
     A.circle(p.tx, p.ty, 22, '#7dffef', 0.35, { w: 2, dash: 8, off: t * 0.4 });
   }
+  // Singularity black holes: dark swirling disc with spinning dashed rings
+  if (G.holes) for (const h of G.holes) { const k = Math.min(1, h.t * 3) * Math.min(1, (h.life - h.t) * 3), r = h.r * k;
+    A.circle(h.x, h.y, r, '#2a0a5a', 0.45 * k, { grad: 0.2 }); N.circle(h.x, h.y, r * 0.32, '#000008', 0.8 * k);
+    for (let j = 0; j < 3; j++) A.circle(h.x, h.y, r * (0.45 + j * 0.2), j === 1 ? '#c08aff' : '#9a5aff', 0.6 * k, { w: 3 - j * 0.6, dash: 14 + j * 6, off: t * (2.4 - j * 0.6) });
+    R3.sa.add(h.x / T, 0.6, h.y / T, 1.4 * k, 1.4 * k, t * 4, '#c08aff', 1.6, 0.9 * k, 7); }
   // Titan telegraphs
   if (G.tele) for (const q of G.tele) {
     const f = clamp(q.t / q.dur, 0, 1), pulse = 0.5 + Math.sin(t * 18) * 0.5;
