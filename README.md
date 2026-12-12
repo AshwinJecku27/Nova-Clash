@@ -183,6 +183,7 @@ Online: delta-encoded relay, leaner bot sync and a live pre-match briefing
 Rift Augments: every match you draft 3 of 18 run-changing upgrades — twin fire, chain sparks, super echoes, death novas and more
 Legendary augments: orbiting Star Halo, Thunderhead lightning, Phoenix Core rebirth
 Augment Fusions: pair augments for named power spikes; read enemy builds on their nameplates
+Swarm Siege is now a roguelike: a Rift draft every wave, Legendaries on waves 4 and 7
 - **Settings:** graphics quality (Auto, Low, Medium or High), screen shake, damage numbers, weather and an FPS counter.
 - **Presentation:** VS intros, KO-streak popups, hit-stop and slow-mo finishers, Super cast banners with camera punch, spawn beams, KO ghosts, level-up celebrations, a synthwave music sequencer and WebAudio SFX. Plays on desktop and touch.
 
