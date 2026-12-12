@@ -207,6 +207,7 @@ Rift Shards: a contested bonus draft lands mid-arena
 - Picking a Cursed augment gets its own dramatic feedback
 - RIFT DASH: every pilot can dodge-hop (Shift / » button) with brief invulnerability; bots sidestep incoming shots
 - 3 Rift Dash augments (Quickdraw Step, Afterimage, Phase Runner) + Warp Drive fusion
+- Bots use Rift Dash tactically (escape when low, pounce on weak foes); Untouchable dodge trophies
 - **Settings:** graphics quality (Auto, Low, Medium or High), screen shake, damage numbers, weather and an FPS counter.
 - **Presentation:** VS intros, KO-streak popups, hit-stop and slow-mo finishers, Super cast banners with camera punch, spawn beams, KO ghosts, level-up celebrations, a synthwave music sequencer and WebAudio SFX. Plays on desktop and touch.
 

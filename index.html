@@ -6889,7 +6889,7 @@ function visibleTo(e, team) {
 function netCtl(x) { if (!x) return ''; const o = (x.type === 'd' || x.decoy) && x.owner ? x.owner : x; return o.local ? 'me' : o.remote ? 'rem' : ''; }
 function hurt(t, amt, src, o = {}) {
   if (!t.alive || G.over) return;
-  if (t.type === 'b' && (t.st.spawnProt > 0 || t.dodgeT > G.t)) { if (t.dodgeT > G.t && !o.dot && (t.local || src === G.me) && Math.random() < 0.5) addP({ k: 'text', x: t.x, y: t.y - 90, vx: 0, vy: -70, drag: 1.6, life: 0.6, txt: 'DODGE', c: '#7dffef', s: 14 }); return; }
+  if (t.type === 'b' && (t.st.spawnProt > 0 || t.dodgeT > G.t)) { if (t.local && t.dodgeT > G.t && !o.dot && SAVE.d) SAVE.d.dodges = (SAVE.d.dodges || 0) + 1; if (t.dodgeT > G.t && !o.dot && (t.local || src === G.me) && Math.random() < 0.5) addP({ k: 'text', x: t.x, y: t.y - 90, vx: 0, vy: -70, drag: 1.6, life: 0.6, txt: 'DODGE', c: '#7dffef', s: 14 }); return; }
   const tb = t.type === 'b' || t.type === 'boss';
   if (G.net && !o.net && !o.dot && tb && t.auth && !t.decoy && netCtl(src) === 'rem') return;
   if (t.bot && src && src.type === 'b' && src.team !== t.team) { t.bot.hitBy = src; t.bot.hitT = G.t; }
@@ -7587,7 +7587,11 @@ function rdTick(dt) {
   if (!G.on || G.cd > 0 || G.over) return;
   for (const e of G.ents) { if (!e.bot || !e.auth || !e.alive || e.type !== 'b' || e.dummy || (e.rdT || 0) > G.t) continue;
     e.rdChk = (e.rdChk || 0) - dt; if (e.rdChk > 0) continue; e.rdChk = 0.12;
-    const sk = e.bot.sk || 0.5;
+    const sk = e.bot.sk || 0.5, tg = e.bot.tgt;
+    // escape when nearly dead, pounce on a fleeing low-health target
+    if (tg && tg.alive && sk > 0.4) { const d = Math.hypot(tg.x - e.x, tg.y - e.y), a = Math.atan2(tg.y - e.y, tg.x - e.x);
+      if (e.hp < e.maxHp * 0.28 && d < 230 && Math.random() < sk * 0.5) { const b = a + Math.PI + rnd(-0.5, 0.5); if (!solidAt(e.x + Math.cos(b) * 170, e.y + Math.sin(b) * 170)) { rDash(e, b); continue; } }
+      if (tg.hp < tg.maxHp * 0.25 && d > 190 && d < 360 && e.ammo >= 1 && Math.random() < sk * 0.35) { if (!solidAt(e.x + Math.cos(a) * 170, e.y + Math.sin(a) * 170)) { rDash(e, a); continue; } } }
     for (const p of G.projs) { if (p.team === e.team || p.life <= 0 || !p.vx && !p.vy) continue; const dx = e.x - p.x, dy = e.y - p.y, d2 = dx * dx + dy * dy; if (d2 > 170 * 170) continue;
       const sp = Math.hypot(p.vx, p.vy) || 1, dot = (dx * p.vx + dy * p.vy) / sp; if (dot < 20) continue; const perp = Math.abs(dx * p.vy - dy * p.vx) / sp; if (perp > (e.r || 24) + (p.r || 8) + 10) continue;
       if (Math.random() < 0.35 + sk * 0.45) { const side = (dx * p.vy - dy * p.vx) > 0 ? 1 : -1, a = Math.atan2(p.vy, p.vx) + side * Math.PI / 2; const nx = e.x + Math.cos(a) * 170, ny = e.y + Math.sin(a) * 170; rDash(e, solidAt(nx, ny) ? a + Math.PI : a); } else e.rdT = G.t + 0.8; break; }
@@ -15617,6 +15621,8 @@ const TROPHIES = [
   { id: 'fus3', n: 'Alchemist', d: 'Discover 3 Augment Fusions', v: s => s.codex && s.codex.f ? Object.keys(s.codex.f).length : 0, g: 3, r: { k: 'cores', v: 200 } },
   { id: 'fusall', n: 'Grand Alchemist', d: 'Discover all 16 Augment Fusions', v: s => s.codex && s.codex.f ? Object.keys(s.codex.f).length : 0, g: 16, r: { k: 'prisms', v: 150 } },
   { id: 'leg10', n: 'Legend Drafter', d: 'Draft 10 Legendary augments', v: s => (s.codex && s.codex.leg) || 0, g: 10, r: { k: 'flux', v: 3000 } },
+  { id: 'dodge50', n: 'Untouchable', d: 'Dodge 50 hits with Rift Dash', v: s => s.dodges || 0, g: 50, r: { k: 'flux', v: 1200 } },
+  { id: 'dodge500', n: 'Ghost in the Rift', d: 'Dodge 500 hits with Rift Dash', v: s => s.dodges || 0, g: 500, r: { k: 'prisms', v: 80 } },
   { id: 'gnt5', n: 'Gauntlet Runner', d: 'Clear 5 rounds in one Rift Gauntlet run', v: s => s.gBest || 0, g: 5, r: { k: 'flux', v: 1500 } },
   { id: 'gnt10', n: 'Champion Slayer', d: 'Clear 10 rounds in one Rift Gauntlet run', v: s => s.gBest || 0, g: 10, r: { k: 'prisms', v: 60 } },
   { id: 'gnt20', n: 'Rift Unbroken', d: 'Clear 20 rounds in one Rift Gauntlet run', v: s => s.gBest || 0, g: 20, r: { k: 'prisms', v: 150 } },
