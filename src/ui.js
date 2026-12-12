@@ -57,19 +57,18 @@ function drawPortrait(cv, def, skin, opt = {}) {
 // home news ticker: what's on today, each item a shortcut
 function newsTicker() {
   const mt = todayMut(), tp = trialPilot();
-  const items = [`<button data-a="mode" data-v="duel"><i style="--c:#ff5ab4"></i>NEW MODE <b>Duel</b> · 1v1, first to 3</button>`,
+  const W = typeof WAR_EV !== 'undefined' ? WAR_EV : [], ev = W.length ? W[Math.floor(Date.now() / 3.6e6) % W.length] : null;
+  const items = [`<button data-a="pilots"><i style="--c:#ff7a2e"></i>ELEMENTS <b>7 elements · 28 reactions</b> · stack two on a foe to set them off</button>`,
     `<button data-a="mut"><i style="--c:${mt.c}"></i>TODAY'S MUTATOR <b>${mt.n}</b> · ${mt.d}</button>`,
     tp ? `<button data-a="pilots"><i style="--c:#ffd23a"></i>PILOT OF THE DAY <b>${tp.name}</b> · try free</button>` : '',
-    `<button data-a="pilots"><i style="--c:#7dffef"></i>BALANCE UPDATE <b>13 pilots tuned</b> · Spectra, Echo, Nova up · Pulsar, Quasar down</button>`,
+    `<button data-a="modes"><i style="--c:#ff3d6e"></i>WAR ZONE <b>arena events mid-match</b> · ${ev ? `${ev[0][0] + ev[0].slice(1).toLowerCase()} and more` : 'storms, quakes, barrages'} · cover regrows</button>`,
+    `<button data-a="pilots"><i style="--c:#c04dff"></i>PILOT KITS <b>every pilot has a quirk</b> · plus a rival and a signature reaction</button>`,
+    `<button data-a="pilots"><i style="--c:#30f0ff"></i>RESONANCE <b>team up elements</b> · every 2–3 element mix gives a named team bonus</button>`,
+    `<button data-a="modes"><i style="--c:#9dfcff"></i>ARENA CAM <b>wider, smarter framing</b> · leans toward the fight · swings on supers</button>`,
     `<button data-a="pods"><i style="--c:#c04dff"></i>NOVA PODS <b>new pilot guaranteed</b> · within 10 pods</button>`,
-    `<button data-a="pilots"><i style="--c:#ff9d2e"></i>NEW PILOT <b>CORSAIR</b> · grapples foes and reels them in · free to try</button>`,
-    `<button data-a="pilots"><i style="--c:#2affc8"></i>NEW PILOT <b>TESSER</b> · opens portals for the whole team · free to try</button>`,
-    `<button data-a="mode" data-v="ball"><i style="--c:#ffb43a"></i>NEW MODE <b>Comet Ball</b> · grab the comet, kick it into their goal</button>`,
-    `<button data-a="modes"><i style="--c:#c04dff"></i>WARP GATES <b>linked portals on most arenas</b> · flank across the map in a blink</button>`,
-    `<button data-a="modes"><i style="--c:#9ab0ff"></i>NEON NIGHT <b>lightning storms &amp; fireflies</b> · golden hour arenas too · each with its own music</button>`,
-    `<button data-a="modes"><i style="--c:#ffb43a"></i>ARENA FORGE <b>build &amp; share your own arenas</b></button>`,
-    `<button data-a="modes"><i style="--c:#ffd23a"></i>ORBITAL CACHE <b>crashes in mid-match</b> · first to grab it is OVERCHARGED</button>`,
-    `<button data-a="modes"><i style="--c:#4dff9a"></i>POWER ORBS <b>drop mid-match</b> · in bot games</button>`].filter(Boolean).join('');
+    `<button data-a="path"><i style="--c:#4dff9a"></i>ENDLESS STARPATH <b>keeps going past tier 30</b> · every block, new rewards</button>`,
+    `<button data-a="mode" data-v="ball"><i style="--c:#ffb43a"></i>COMET BALL <b>grab the comet</b> · kick it into their goal</button>`,
+    `<button data-a="modes"><i style="--c:#ffd23a"></i>ARENA FORGE <b>build &amp; share your own arenas</b></button>`].filter(Boolean).join('');
   return `<div class="news"><div class="ntrack">${items}${items}</div></div>`;
 }
 // Pilot of the Day: one locked pilot anyone can take into a bot match for free, rotating daily
@@ -177,6 +176,7 @@ const UI = {
       case 'home': this.home(); break;
       case 'pilots': this.pilots(); break;
       case 'pilot': this.pilot(v); break;
+      case 'pnext': this.cyclePilot(+v); break;
       case 'pf': { const f = this.pf(), [k, x] = v.split(':'), val = k === 'rar' ? +x : x, none = k === 'own' ? 'all' : k === 'rar' ? -1 : ''; f[k] = f[k] === val ? none : val; SAVE.save(); AU.play('click'); this.el.querySelectorAll(`.fchip[data-v^="${k}:"]`).forEach(c => c.classList.toggle('on', c.dataset.v === k + ':' + f[k])); this.pilotGrid(); break; }
       case 'lbtab': this.lbTab = v; AU.play('click'); this.el.querySelectorAll('.lbtabs [data-a=lbtab]').forEach(x => x.classList.toggle('on', x.dataset.v === v)); this.lbDraw(); break;
       case 'lbref': AU.play('click'); this.lbRows = null; this.lbLoad(); break;
@@ -292,7 +292,7 @@ const UI = {
   canvasTap(x, y) {
     if (this.scr === 'home' && this.sc && Math.abs(x - this.sc.cx) < 110 * this.sc.s && y < this.sc.cy + 30 && y > this.sc.cy - 260 * this.sc.s) {
       const d = BY_ID[SAVE.d.sel]; this.emo = { t0: performance.now() / 1000, d }; AU.play('super');
-      const b = document.createElement('div'); this.say(LINES[d.role][Math.random() * 3 | 0]);
+      const b = document.createElement('div'); this.say(homeLine(d));
       const bb = document.querySelector('.bubble'); if (bb) { bb.style.top = Math.max(110, this.sc.cy - 330 * this.sc.s) + 'px'; bb.style.left = this.sc.cx + 'px'; }
       return;
     }
@@ -422,12 +422,7 @@ const UI = {
       <div class="side">
         ${navBtn('pilots', 'Pilots', 'pilots', 0)}${navBtn('shop', 'Shop', 'shop', s.shopBought.includes(0) ? 0 : 1)}${navBtn('path', 'Starpath', 'path', pathPend)}${navBtn('road', 'Rank Road', 'road', roadPend)}${navBtn('online', 'Online', 'online', 0)}${navBtn('trophies', 'Trophies', 'trophy', trophyPend())}${navBtn('board', 'Leaderboard', 'board', 0)}
       </div>
-      <div class="showcase-info slideR">
-        <div class="pname" style="--c:${d.c1}">${esc(d.name)}</div>
-        <div class="pmeta"><span class="rar" style="--c:${RARITIES[d.rar].c}">${RARITIES[d.rar].n}</span><span class="diff" style="--c:${DIFF_C[d.diff]}">${DIFFS[d.diff]}</span><span>${d.role}</span></div>
-        <div class="pwr">Power ${p.lvl} · ◆ ${p.g} <span class="mut">${rankOf(p.g)[1]}</span></div>
-        <button class="btn ghost sm" data-a="pilot" data-v="${d.id}">Loadout &amp; upgrades</button>
-      </div>
+      <div class="showcase-info slideR">${showInfo()}</div>
       <div class="bottom">
         <button class="pods pan slideU ${nPods ? 'has' : ''}" data-a="pods">${ico('pod')}<span><b>${nPods}</b> Nova Pods${pityLeft() && pityLeft() <= 3 ? `<small class="pity">New pilot in ≤${pityLeft()}</small>` : ''}</span></button>
         <div class="playbox slideU" style="--i:2">${playBox()}</div>
@@ -437,6 +432,14 @@ const UI = {
     AU.music('menu'); AU.ambient(null);
     warmPortraits();
   },
+  // flip through owned pilots right on the home stage (arrows, or ← → keys); the 3D stage follows SAVE.d.sel
+  cyclePilot(dir) {
+    const s = SAVE.d, own = BRAWLERS.filter(b => SAVE.own(b.id)); if (own.length < 2) { this.toast('Unlock more pilots from Nova Pods'); return; }
+    const i = own.findIndex(b => b.id === s.sel); s.sel = own[(i + dir + own.length) % own.length].id; SAVE.save(); AU.play('hover', 1.2); AU.play('click');
+    const box = document.querySelector('.showcase-info'); if (box) { box.innerHTML = showInfo(); box.classList.remove('flip'); void box.offsetWidth; box.classList.add('flip'); }
+    const pb = document.querySelector('.playbox'); if (pb) pb.innerHTML = playBox(); NET.lobbyPresence && NET.lobbyPresence(); this.emo = { t0: performance.now() / 1000, d: BY_ID[s.sel] };
+  },
+  homeKey(e) { if (this.scr !== 'home' || document.getElementById('modal') || /INPUT|TEXTAREA|SELECT/.test((e.target && e.target.tagName) || '')) return; if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { this.cyclePilot(e.key === 'ArrowLeft' ? -1 : 1); e.preventDefault(); } else if (e.key === 'Enter' && !e.repeat) { this.act('play'); e.preventDefault(); } },
   netChanged() { this.partyChanged(); },
   partySig() { return JSON.stringify([NET.status, NET.lobbyPeers.length, SOC.code, SOC.ready, SOC.mSig, SAVE.d.mode]); },
   // live party / presence refresh without re-running the screen's entrance animations
@@ -1087,6 +1090,17 @@ function roadClaimable() { const s = SAVE.d, g = SAVE.glory(); return ROAD.filte
 function rewTxt(r) { return r.k === 'pod' ? `${POD[r.r].n} Pod` : `${r.v} ${{ flux: 'Flux', cores: 'Cores', signal: 'Signal', prisms: 'Prisms' }[r.k]}`; }
 function rewIco(r) { return `<span class="ri" style="--c:${r.k === 'pod' ? POD[r.r].c : ''}">${ico(r.k)}</span>`; }
 let navI = 0; function navBtn(a, n, ic, badge) { return `<button class="nav pan slideL" style="--i:${navI++ % 5}" data-a="${a}"><span class="icw">${ico(ic)}</span><span>${n}</span>${badge ? `<i class="badge">${badge}</i>` : ''}</button>`; }
+// home showcase text: name with prev/next arrows, rarity/difficulty/role, element + quirk, power and mastery title
+function homeLine(d) { const K = typeof kitOf === 'function' && kitOf(d), L = LINES[d.role].slice(0, 3); if (K) L.push(K.home, K.home, K.wl, K.kl); return L[Math.random() * L.length | 0]; }
+function showInfo() {
+  const s = SAVE.d, d = BY_ID[s.sel], p = SAVE.pilot(s.sel), K = typeof kitOf === 'function' ? kitOf(d) : null, E = typeof EL !== 'undefined' && EL[elemOf(d)];
+  const mt = typeof mastTier === 'function' ? mastTitle(d, mastTier(p.m || 0)) : '';
+  return `<div class="pnrow"><button class="pnav" data-a="pnext" data-v="-1" aria-label="Previous pilot">‹</button><div class="pname" style="--c:${d.c1}">${esc(d.name)}</div><button class="pnav" data-a="pnext" data-v="1" aria-label="Next pilot">›</button></div>
+        <div class="pmeta"><span class="rar" style="--c:${RARITIES[d.rar].c}">${RARITIES[d.rar].n}</span><span class="diff" style="--c:${DIFF_C[d.diff]}">${DIFFS[d.diff]}</span><span>${d.role}</span></div>
+        ${E && K ? `<div class="hkit" style="--c:${E.c};--c2:${E.c2}"><span class="hel"><i></i>${E.n}</span><span class="hq" title="${esc(K.qd)}"><b>${esc(K.qn)}</b><small>${esc(K.qd)}</small></span></div>` : ''}
+        <div class="pwr">Power ${p.lvl} · ◆ ${p.g} <span class="mut">${rankOf(p.g)[1]}</span>${mt ? ` · <em class="mtit">${esc(mt)}</em>` : ''}</div>
+        <button class="btn ghost sm" data-a="pilot" data-v="${d.id}">Loadout &amp; upgrades</button>`;
+}
 function netRow() {
   const on = NET.status === 'online', n = SOC.code ? SOC.members().length : 0;
   return `<button class="netpill" data-a="online">${netPill()}</button>${on ? (SOC.code ? `<button class="ppill on" data-a="online">${ico('party')}<b>Party</b><span>${Math.min(n, PARTY_MAX)}/${PARTY_MAX}</span></button>` : `<button class="ppill" data-a="pCreate">${ico('party')}<b>Create party</b></button>`) : ''}`;
@@ -1105,9 +1119,9 @@ function playBox() {
   else btn = `<button class="btn play green${SOC.ready ? ' rdy' : ''}" data-a="play">${SOC.ready ? 'READY ✔' : 'READY'}<small>${SOC.ready ? 'Tap to cancel' : 'Leader starts'}</small></button>`;
   const mt = todayMut(), mOn = !!s.mutOn && mode !== 'practice' && mode !== 'raid';
   const mchip = inP ? '' : `<button class="mutchip${mOn ? ' on' : ''}" data-a="mut" style="--c:${mt.c}" title="${mt.d}"><i></i><span><small>Daily Mutator · ${mOn ? 'ON +30% Flux' : s.mutOn ? 'not in this mode' : 'tap to enable'}</small><b>${mt.n}</b></span></button>`;
-  return mchip + `<button class="modebtn pan" data-a="modes" style="--c:${md.c}"><span class="mico">${modeIco(mode)}</span><span><small>${inP && !lead ? 'Leader picks' : 'Mode'}</small><b>${md.n}</b></span></button>${btn}`;
+  return mchip + `<button class="modebtn pan" data-a="modes" style="--c:${md.c}"><span class="mico">${modeIco(mode)}</span><span><small>${inP && !lead ? 'Leader picks' : 'Mode'}</small><b>${md.n}</b><em class="mmap">${MAP_NAMES[mode] ? MAP_NAMES[mode][(s.mapI[mode] || 0) % MAP_NAMES[mode].length] : ''}</em></span></button>${btn}${s.firstWinDay !== SAVE.today() && !inP ? '<span class="fwin" title="Your first win today drops a bonus Rare Pod">★ First win: bonus pod</span>' : ''}`;
 }
-function netPill() { const st = NET.status; const n = NET.lobbyPeers.length; return st === 'online' ? `<i class="dot on"></i>${n} online` : st === 'connecting' ? '<i class="dot"></i>Connecting' : '<i class="dot off"></i>Offline play'; }
+function netPill() { const st = NET.status; const n = NET.lobbyPeers.length; return st === 'online' ? `<i class="dot on"></i>${n} online` : st === 'connecting' ? '<i class="dot"></i>Bots ready · linking online' : '<i class="dot off"></i>Offline play'; }
 function atkDesc(d) {
   const A = d.atk; const m = {
     spread: `Fires ${A.n} photon pellets in a fan. Devastating up close.`, bolt: 'A single heavy bolt with long reach.', burst: `Rattles off ${A.n} quick shots in a line.`,

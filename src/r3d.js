@@ -2141,6 +2141,9 @@ function mkMenuScene(th) {
   const pad = new TH3.Mesh(new TH3.CylinderGeometry(0.85, 0.9, 0.08, 28), mToon(mixHex(th.line, '#ffffff', 0.35))); pad.position.y = 0.04; pad.receiveShadow = true; isl.add(pad);
   M.lights = [0, 1].map(i => { const g = new TH3.CylinderGeometry(0.15, 2.6, 22, 24, 1, true).translate(0, 11, 0), b = new TH3.Mesh(g, mAdd(i ? th.neon : '#30f0ff', { opacity: 0.08, side: TH3.DoubleSide })); b.position.set(i ? 2.6 : -2.6, -3, -5); sc.add(b); return b; });
   const ringM = new TH3.Mesh(new TH3.TorusGeometry(0.88, 0.035, 8, 48), mNeon(th.neon, 1.6)); ringM.rotation.x = Math.PI / 2; ringM.position.y = 0.09; isl.add(ringM); M.ring = ringM;
+  // element aura: the pad ring takes the pilot's element colour and three element motes orbit them
+  M.aura = new TH3.Mesh(new TH3.RingGeometry(0.2, 1.0, 48).rotateX(-Math.PI / 2), mAdd('#ffffff', { opacity: 0.16 })); M.aura.position.y = 0.095; isl.add(M.aura);
+  M.motes = [0, 1, 2].map(() => { const m = new TH3.Mesh(geo().oct, mAdd('#ffffff', { opacity: 0.9 })); m.scale.setScalar(0.07); isl.add(m); return m; });
   const fern = fernGeo(th), fm = mToon('#ffffff', { vertexColors: true, emissive: new TH3.Color(th.bush[0]), emissiveIntensity: 0.08 });
   [[-1.95, 0.8, 0.6], [-0.75, -1.8, 0.66], [2.05, -1.25, 0.62], [2.0, 0.8, 0.55]].forEach(([x, z, s], i) => isl.add(add(fern, fm, x, 0, z, s, i)));
   const cg = crystalGeo(th), cm = mToon('#ffffff', { vertexColors: true, flatShading: true, emissive: new TH3.Color(th.crys), emissiveIntensity: 0.35 });
@@ -2186,6 +2189,9 @@ R3.menu = function (o) {
     S.ring.scale.setScalar(Q ? 1 : 0.85 + Math.sin(t * 3 + i) * 0.06);
     if (Q) { Q.root.rotation.y = -Math.PI / 2 + 0.55 + Math.sin(t * 0.45 + i * 2) * 0.2; animPilot(Q, t + 1.7 * (i + 1), 0, 0, 0, 0, 0, null); }
   });
+  if (o.d && M.elK !== o.d.id) { M.elK = o.d.id; const E = typeof EL !== 'undefined' && EL[elemOf(o.d)], c = new TH3.Color(E ? E.c : th.neon); M.ring.material.color.copy(c); M.ring.material.emissive.copy(c); M.aura.material.color.copy(c); for (const m of M.motes) m.material.color.set(E ? E.c2 : th.neon); }
+  M.aura.visible = !!o.d; M.aura.material.opacity = 0.12 + Math.sin(t * 2.2) * 0.05 + (AU.beat ? AU.beat() * 0.08 : 0);
+  M.motes.forEach((m, i) => { m.visible = !!o.d && !o.pod; const a = t * 0.9 + i * 2.094; m.position.set(Math.cos(a) * 0.95, 0.35 + Math.sin(t * 1.7 + i * 2) * 0.28 + i * 0.25, Math.sin(a) * 0.95); m.rotation.y = t * 3; m.rotation.x = t * 2; });
   // world motion
   M.isl.position.y = Math.sin(t * 0.8) * 0.08; M.isl.rotation.y = Math.sin(t * 0.2) * 0.08; M.ring.rotation.z = t * 0.5;
   if (M.lights) M.lights.forEach((b, i) => { b.rotation.z = Math.sin(t * 0.45 + i * 2.6) * 0.55 + (i ? 0.35 : -0.35); b.material.opacity = 0.07 + Math.sin(t * 1.3 + i) * 0.025 + (AU.beat ? AU.beat() * 0.04 : 0); });

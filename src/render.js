@@ -976,7 +976,7 @@ function autoFire(isSuper) {
 }
 function setupInput() {
   const key = (e, v) => {
-    if (!G.on) return; const k = e.key.toLowerCase(); INP.keys[k] = v; if (k === 'tab') e.preventDefault();
+    if (!G.on) { if (v && UI.homeKey) UI.homeKey(e); return; } const k = e.key.toLowerCase(); INP.keys[k] = v; if (k === 'tab') e.preventDefault();
     if (v && !e.repeat) {
       if (k === ' ') { autoFire(false); e.preventDefault(); }
       if (k === 'q') doTech(G.me, INP.aimAng);
