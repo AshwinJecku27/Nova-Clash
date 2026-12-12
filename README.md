@@ -187,6 +187,7 @@ Swarm Siege is now a roguelike: a Rift draft every wave, Legendaries on waves 4 
 Polish pass on Rift drafts
 Rift Codex: collect all 21 augments and 10 fusions, with 5 new trophies
 Rift onboarding in the briefing, news ticker and loading tips
+Legendary auras: see a Thunderhead cloud or Phoenix embers on a pilot
 - **Settings:** graphics quality (Auto, Low, Medium or High), screen shake, damage numbers, weather and an FPS counter.
 - **Presentation:** VS intros, KO-streak popups, hit-stop and slow-mo finishers, Super cast banners with camera punch, spawn beams, KO ghosts, level-up celebrations, a synthwave music sequencer and WebAudio SFX. Plays on desktop and touch.
 

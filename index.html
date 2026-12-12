@@ -12586,7 +12586,14 @@ R3.superK3 = function (k, e, x, y, tx, ty, a, col, c1, ec) {
 // Star Halo: three solid stars spinning around their pilot, each with a hot glow and a short comet tail
 R3.halo3 = function () {
   const F = R3.f3; if (!F || typeof haloPos !== 'function') return; const iT = 1 / T, P = F.orb, A = R3.sa;
-  for (const e of G.ents) { if (e.type !== 'b' || !e.alive || !e.aug || !e.aug.halo) continue;
+  for (const e of G.ents) { if (e.type !== 'b' || !e.alive || !e.aug) continue; const ex = e.x * iT, ez = (e.y + PZ) * iT;
+    // Thunderhead: a little storm cloud rides above the pilot, flickering before each strike
+    if (e.aug.storm) { const ch = clamp(((e.stormT || 0) - 1.6) / 0.8, 0, 1), bob = Math.sin(G.t * 2 + e.x) * 0.05; for (let k = 0; k < 4; k++) R3.sn.add(ex + (k - 1.5) * 0.36, 3.05 + bob + (k === 1 || k === 2 ? 0.16 : 0), ez - 0.55, 0.95, 0.7, 0, k === 1 ? '#9a9ad0' : k === 2 ? '#8282b8' : '#6a6aa0', 1, 0.95, 4);
+      R3.sa.add(ex, 2.95 + bob, ez - 0.55, 1.8, 0.9, 0, '#7ab8ff', 1, 0.25 + ch * 0.5, 0);
+      if (Math.random() < 0.05 + ch * 0.35) { A.add(ex + rnd(-0.4, 0.4), 3 + bob, ez - 0.55, 1.6, 1, 0, '#e8f8ff', 2.2, 0.7 + ch * 0.3, 0); A.add(ex + rnd(-0.3, 0.3), 2.4 + bob, ez - 0.5, 0.12, 0.7, rnd(-0.4, 0.4), '#ffffff', 2.4, 0.9, 6); } }
+    // Phoenix not yet spent: embers lift off the pilot
+    if (e.aug.phoenix && !e.phx) { if (Math.random() < 0.6) addP({ k: 'dot', x: e.x + rnd(-18, 18), y: e.y - rnd(0, 30), vx: rnd(-12, 12), vy: -rnd(60, 110), life: rnd(0.45, 0.8), c: Math.random() < 0.5 ? '#ff9a3c' : '#ffd23a', s: rnd(3, 5) }); R3.gn && R3.gn.circle && 0; A.add(ex, 0.3, ez - PZ * iT, 1.6, 1.6, 0, '#ff7a2a', 1, 0.18 + Math.sin(G.t * 6) * 0.06, 0); }
+    if (!e.aug.halo) continue;
     for (let i = 0, hn = haloN(e); i < hn; i++) { const [hx, hy] = haloPos(e, i), x = hx * iT, z = (hy + PZ) * iT, y = 0.75 + Math.sin(G.t * 5 + i) * 0.08;
       A.add(x, y, z, 0.9, 0.9, 0, '#ffb43a', 1.4, 0.55, 0); A.add(x, y + 0.01, z, 0.55, 0.55, G.t * 6 + i, '#ffffff', 2, 0.9, 7);
       for (let k = 1; k < 5; k++) { const [tx, ty] = haloPos(e, i, k * 0.11); A.add(tx * iT, y, (ty + PZ) * iT, 0.42 - k * 0.07, 0.42 - k * 0.07, 0, '#ffe14d', 1.6, 0.5 - k * 0.1, 0); }
