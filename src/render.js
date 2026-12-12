@@ -481,6 +481,19 @@ function drawSupCine(g, dt) {
 // the Orbital Cache, when it is off screen: a gold chevron on the edge of the view pointing the way, with the distance
 // threat arrows: enemies you could see but who are off screen (behind you, usually) get a red marker on the
 // edge of the view with their face, pulsing harder the closer they are; only foes you're allowed to see
+// camera affordances: a glowing chevron sweep while the cursor is orbiting the view from a screen edge,
+// and a recenter button under the minimap whenever the view is turned away from its home angle
+function drawCamUI(g) {
+  if (!R3.ok || !G.me) return; const ek = R3.edgeK || 0;
+  if (Math.abs(ek) > 0.04) { const side = ek > 0 ? 1 : -1, a = Math.min(1, Math.abs(ek) * 1.4), x = side > 0 ? VW - 26 : 26, y = VH / 2; g.save(); g.globalAlpha = a;
+    const gr = g.createLinearGradient(side > 0 ? VW : 0, 0, side > 0 ? VW - 90 : 90, 0); gr.addColorStop(0, 'rgba(125,255,239,0.35)'); gr.addColorStop(1, 'rgba(125,255,239,0)'); g.fillStyle = gr; g.fillRect(side > 0 ? VW - 90 : 0, 70, 90, VH - 130);
+    g.strokeStyle = '#7dffef'; g.lineWidth = 4; g.lineCap = 'round'; g.lineJoin = 'round'; for (let i = 0; i < 3; i++) { const o = ((G.t * 2.2 + i / 3) % 1), xx = x - side * o * 26; g.globalAlpha = a * (1 - o) * 0.9; g.beginPath(); g.moveTo(xx - side * 9, y - 16); g.lineTo(xx, y); g.lineTo(xx - side * 9, y + 16); g.stroke(); }
+    g.restore(); }
+  const u = INP.camU || 0, off = Math.abs(Math.atan2(Math.sin(u), Math.cos(u))); const r = G.miniR;
+  if (off > 0.35 && r && !G.over) { const cx = r.x0 + 16, cy = r.y0 + r.h + 26; BTN.rec = { cx, cy, r: 15 }; g.save(); g.fillStyle = 'rgba(11,4,32,0.82)'; g.beginPath(); g.arc(cx, cy, 15, 0, TAU); g.fill(); g.strokeStyle = '#7dffef'; g.lineWidth = 2; g.stroke();
+    g.translate(cx, cy); g.rotate(-u); g.fillStyle = '#7dffef'; g.beginPath(); g.moveTo(0, -9); g.lineTo(6, 4); g.lineTo(0, 1); g.lineTo(-6, 4); g.closePath(); g.fill(); g.restore();
+    g.font = '700 11px "Baloo 2"'; g.textAlign = 'left'; g.fillStyle = 'rgba(255,255,255,0.8)'; g.fillText('Recenter', cx + 21, cy + 4); } else BTN.rec = null;
+}
 function drawThreats(g) {
   const me = G.me; if (!me || !me.alive || !R3.ok || G.over || G.cd > 0) return; const L = [];
   for (const e of G.ents) { if (e.type !== 'b' || !e.alive || e.team === me.team || e.decoy || !visibleTo(e, me.team)) continue; const d = Math.hypot(e.x - me.x, e.y - me.y); if (d > 16 * T) continue;
@@ -672,7 +685,7 @@ function drawHUD(g, dt) {
     g.font = '700 18px "Russo One"'; g.fillStyle = '#fff'; g.fillText(`${MODES[G.mode].n.toUpperCase()}  ·  ${G.mapName.toUpperCase()}`, VW / 2, VH * 0.42 + 80);
     g.font = '500 15px "Baloo 2"'; g.fillStyle = 'rgba(255,255,255,0.75)'; g.fillText(MODES[G.mode].d, VW / 2, VH * 0.42 + 108);
   } else if (G.t - G.goT < 0.9) { const f = (G.t - G.goT) / 0.9; g.save(); g.globalAlpha = 1 - Math.max(0, f - 0.6) / 0.4; g.translate(VW / 2, VH * 0.42); g.rotate(-0.05); g.scale(f < 0.12 ? 1.9 - f / 0.12 * 0.9 : 1, f < 0.12 ? 1.9 - f / 0.12 * 0.9 : 1); hype(g, 'FIGHT!', Math.min(100, VW * 0.09), '#ffd23a', f * 0.9); g.restore(); }
-  drawThreats(g); drawOcArrow(g); drawBallArrow(g); drawPings(g); drawPops(g, dt); drawScoreboard(g);
+  drawThreats(g); drawCamUI(g); drawOcArrow(g); drawBallArrow(g); drawPings(g); drawPops(g, dt); drawScoreboard(g);
   // practice bay: live damage-per-second readout (resets after 4s without hitting anything)
   if (G.mode === 'practice' && !G.over) { const L = G.dps || []; while (L.length && G.t - L[0][0] > 3) L.shift(); if (!L.length && G.dpsTot && G.t - (G.dpsLast || 0) > 4) G.dpsTot = 0; if (L.length) G.dpsLast = G.t;
     const dps = L.reduce((a, x) => a + x[1], 0) / 3; g.save(); g.textAlign = 'center'; g.fillStyle = 'rgba(8,3,24,0.72)'; rr(g, VW / 2 - 110, 92, 220, 44, 12); g.fill();
@@ -856,7 +869,8 @@ function drawMinimap(g, sc) {
   g.drawImage(G.miniC, x0, y0, w, h); g.globalAlpha = 1;
   if (m.warps && m.warps.length === 2) { const [a, b] = m.warps, ax = x0 + a.x / T * s, ay = y0 + a.y / T * s, bx = x0 + b.x / T * s, by = y0 + b.y / T * s; g.strokeStyle = 'rgba(192,77,255,0.55)'; g.lineWidth = 1.5; g.setLineDash([3, 4]); g.lineDashOffset = -G.t * 8; g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.stroke(); g.setLineDash([]); for (const [px, py] of [[ax, ay], [bx, by]]) { g.fillStyle = '#c04dff'; g.strokeStyle = '#fff'; g.lineWidth = 1; g.beginPath(); g.arc(px, py, 3.2, 0, TAU); g.fill(); g.stroke(); } }
   // what the camera sees
-  { const tanH = Math.tan(R3.ok ? R3.cam.fov * Math.PI / 360 : 0.35), cd = R3.cd || 14, hw = R3.ok ? cd * tanH * VW / VH : VW / CAM.z / T / 2, hh = R3.ok ? cd * tanH / Math.sin(R3.PITCH) : VH / CAM.z / T / 2; g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = 1; g.strokeRect(x0 + (CAM.x / T - hw) * s, y0 + (CAM.y / T - hh) * s, hw * 2 * s, hh * 2 * s); }
+  if (R3.ok && R3.cam) { const q = [[0, 0], [VW, 0], [VW, VH], [0, VH]].map(([a, b]) => R3.s2w(a, b)); g.fillStyle = 'rgba(255,255,255,0.08)'; g.strokeStyle = 'rgba(255,255,255,0.5)'; g.lineWidth = 1; g.beginPath(); q.forEach((p, i) => { const px = x0 + p.x / T * s, py = y0 + (p.y + PZ) / T * s; i ? g.lineTo(px, py) : g.moveTo(px, py); }); g.closePath(); g.fill(); g.stroke(); }
+  else { const tanH = Math.tan(R3.ok ? R3.cam.fov * Math.PI / 360 : 0.35), cd = R3.cd || 14, hw = R3.ok ? cd * tanH * VW / VH : VW / CAM.z / T / 2, hh = R3.ok ? cd * tanH / Math.sin(R3.PITCH) : VH / CAM.z / T / 2; g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = 1; g.strokeRect(x0 + (CAM.x / T - hw) * s, y0 + (CAM.y / T - hh) * s, hw * 2 * s, hh * 2 * s); }
   for (const e of G.ents) { if (!e.alive || e.type !== 'b' || !visibleTo(e, G.me.team) || e === G.me) continue; g.fillStyle = teamCol(e); g.strokeStyle = '#0b0420'; g.lineWidth = 1.5; g.beginPath(); g.arc(x0 + e.x / T * s, y0 + e.y / T * s, 2.8, 0, TAU); g.fill(); g.stroke(); }
   for (const p of G.picks) if (p.k === 'orb') { const oc = ORBS[p.pw].c, ox = x0 + p.x / T * s, oy = y0 + p.y / T * s, pu = 4 + Math.sin(G.t * 6 + p.id) * 1.5; g.fillStyle = hexA(oc, 0.35); g.beginPath(); g.arc(ox, oy, pu + 3, 0, TAU); g.fill(); g.fillStyle = oc; g.strokeStyle = '#fff'; g.lineWidth = 1.2; g.beginPath(); g.arc(ox, oy, 3.5, 0, TAU); g.fill(); g.stroke(); }
   if (G.ball && !G.ball.gone) { const b = G.ball, bx = x0 + b.x / T * s, by = y0 + b.y / T * s; g.fillStyle = '#ffd23a'; g.strokeStyle = '#0b0420'; g.lineWidth = 1.5; g.beginPath(); g.arc(bx, by, 4 + Math.sin(G.t * 8), 0, TAU); g.fill(); g.stroke(); }
@@ -915,7 +929,7 @@ function drawButtons(g, sc) {
     actBtn(g, ox, oy, orr, '#ff3df2', me.odT > 0 ? me.odT / 5.5 : me.od, me.od >= 1 || me.odT > 0, (x, y) => { g.font = '900 11px "Russo One"'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.fillText('OVR', x, y + 1); }, touch ? '' : 'F');
   } else BTN.od = null;
   g.textBaseline = 'alphabetic';
-  if (!touch && G.t < 25) { g.globalAlpha = clamp((25 - G.t) / 3, 0, 1) * 0.7; g.font = '600 12px "Baloo 2"'; g.textAlign = 'center'; g.fillStyle = '#fff'; g.fillText('WASD move · Mouse aim · Click attack · Space auto-aim · Wheel zoom · 1-6 quick chat · G ping (or click the minimap) · C camera · Tab scores', VW / 2, VH - 14); g.globalAlpha = 1; }
+  if (!touch && G.t < 25) { g.globalAlpha = clamp((25 - G.t) / 3, 0, 1) * 0.7; g.font = '600 12px "Baloo 2"'; g.textAlign = 'center'; g.fillStyle = '#fff'; g.fillText('WASD move · Mouse aim · Click attack · Space auto-aim · Wheel zoom · 1-6 quick chat · G ping · Push the cursor to a screen edge (or two-finger swipe) to orbit 360° · Tab scores', VW / 2, VH - 14); g.globalAlpha = 1; }
   // quick chat
   const cx = VW - 36, cy = port ? 170 : 160; BTN.chat = { cx, cy, r: 22 };
   actBtn(g, cx, cy, 20, '#7dffef', 0, INP.chatOpen, (x, y) => { g.fillStyle = '#ffffff'; rr(g, x - 10, y - 8, 20, 14, 5); g.fill(); g.beginPath(); g.moveTo(x - 4, y + 5); g.lineTo(x - 7, y + 10); g.lineTo(x + 2, y + 5); g.fill(); });
@@ -952,7 +966,7 @@ function setupInput() {
       if (k === 'escape') UI.confirmExit();
       if (k >= '1' && k <= '6' && G.cd <= 0) quickChat(G.me, +k - 1);
       if (k === 'g' && G.cd <= 0 && G.me && G.me.alive) doPing(INP.mouse.wx, INP.mouse.wy, G.me);
-      if (k === 'c' && SAVE.d) { SAVE.d.cam = SAVE.d.cam === 'classic' ? 'act' : 'classic'; SAVE.save(); G.pops.push({ txt: SAVE.d.cam === 'classic' ? 'CLASSIC CAM' : 'ACTION CAM', c: '#9dfcff', t: 0, life: 1.1, size: 22, y: 0.3 }); }
+      if (k === 'v') { INP.camU = 0; INP.camP = 0; G.pops.push({ txt: 'CAMERA RESET', c: '#9dfcff', t: 0, life: 0.9, size: 20, y: 0.3 }); }
     }
     if (!v && k === 'e' && INP.aimMode === 'super') { INP.aimMode = null; doSuper(G.me, INP.aimAng, INP.aimDist); }
   };
@@ -969,6 +983,9 @@ function setupInput() {
     else if (hitBtn(BTN.chat, x, y)) { INP.chatOpen = true; AU.play('hover'); return; }
     if (e.pointerType === 'touch') {
       INP.touchOn = true; INP.touch = INP.touch || {};
+      // the strip along the top of the screen orbits the camera: drag sideways to look all the way round
+      if (hitBtn(BTN.rec, x, y)) { INP.camU = Math.round((INP.camU || 0) / TAU) * TAU; INP.camP = 0; return; }
+      if (y < VH * 0.2 && y > 70) { INP.touch.cam = { id: e.pointerId, lx: x, ly: y }; return; }
       if (hitBtn(BTN.sup, x, y)) { INP.touch.sup = { id: e.pointerId, ox: BTN.sup.cx, oy: BTN.sup.cy, dx: 0, dy: 0 }; INP.aimMode = 'super'; return; }
       if (hitBtn(BTN.tech, x, y)) { doTech(G.me, G.me.aim); return; }
       if (hitBtn(BTN.od, x, y)) { doOD(G.me); return; }
@@ -977,14 +994,17 @@ function setupInput() {
       return;
     }
     INP.hasMouse = true; INP.touchOn = false;
+    if (hitBtn(BTN.rec, x, y)) { INP.camU = Math.round((INP.camU || 0) / TAU) * TAU; INP.camP = 0; AU.play('click'); return; }
     if (hitBtn(BTN.sup, x, y)) { INP.aimMode = 'super'; INP.btnSup = true; return; }
     if (hitBtn(BTN.tech, x, y)) { doTech(G.me, INP.aimAng); return; }
     if (hitBtn(BTN.od, x, y)) { doOD(G.me); return; }
+    if (e.button === 1) { INP.camDrag = { lx: x, ly: y }; e.preventDefault(); return; }
     if (e.button === 2) { INP.aimMode = 'super'; return; }
     if (e.button === 0) { INP.mouse.down = true; doAttack(G.me, INP.aimAng, INP.aimDist); }
   });
   CV.addEventListener('pointermove', e => {
     INP.mouse.x = e.clientX; INP.mouse.y = e.clientY;
+    { const cd = INP.camDrag || (e.pointerType === 'touch' && INP.touch && INP.touch.cam && INP.touch.cam.id === e.pointerId ? INP.touch.cam : null); if (cd) { INP.camU = (INP.camU || 0) - (e.clientX - cd.lx) * 0.0075; INP.camP = clamp((INP.camP || 0) + (e.clientY - cd.ly) * 0.003, -0.32, 0.42); cd.lx = e.clientX; cd.ly = e.clientY; if (e.pointerType === 'touch') return; } }
     if (e.pointerType === 'touch' && INP.touch) {
       for (const k of ['mv', 'atk', 'sup']) { const t = INP.touch[k]; if (t && t.id === e.pointerId) { let dx = e.clientX - t.ox, dy = e.clientY - t.oy; const l = Math.hypot(dx, dy), mx = 64; if (l > mx) { dx = dx / l * mx; dy = dy / l * mx; } t.dx = dx; t.dy = dy; } }
     } else if (e.pointerType === 'mouse') INP.hasMouse = true;
@@ -994,11 +1014,13 @@ function setupInput() {
     if (e.pointerType === 'touch' && INP.touch) {
       const T2 = INP.touch;
       if (T2.mv && T2.mv.id === e.pointerId) T2.mv = null;
+      if (T2.cam && T2.cam.id === e.pointerId) T2.cam = null;
       if (T2.atk && T2.atk.id === e.pointerId) { const t = T2.atk; T2.atk = null; INP.aimMode = null; if (Math.hypot(t.dx, t.dy) < 14) autoFire(false); else doAttack(G.me, INP.aimAng, INP.aimDist); }
       if (T2.sup && T2.sup.id === e.pointerId) { const t = T2.sup; T2.sup = null; INP.aimMode = null; if (Math.hypot(t.dx, t.dy) < 14) autoFire(true); else doSuper(G.me, INP.aimAng, INP.aimDist); }
       return;
     }
     if (e.button === 0) INP.mouse.down = false;
+    if (e.button === 1) INP.camDrag = null;
     if ((e.button === 2 || INP.btnSup) && INP.aimMode === 'super') { INP.aimMode = null; INP.btnSup = false; doSuper(G.me, INP.aimAng, INP.aimDist); }
   };
   addEventListener('pointerup', up); addEventListener('pointercancel', up);
@@ -1009,7 +1031,10 @@ function updInput() {
   if (k['w'] || k['arrowup']) my -= 1; if (k['s'] || k['arrowdown']) my += 1; if (k['a'] || k['arrowleft']) mx -= 1; if (k['d'] || k['arrowright']) mx += 1;
   if (INP.touch && INP.touch.mv) { mx = INP.touch.mv.dx / 64; my = INP.touch.mv.dy / 64; }
   // stick and keys are screen-relative: rotate them into the world by the camera's current turn
-  { const r = R3.ok ? (R3.inRot || 0) : (G.flip ? Math.PI : 0), c = Math.cos(r), s = Math.sin(r), x = mx * c - my * s; my = mx * s + my * c; mx = x; }
+  // movement basis latch: while you hold a direction and the view orbits, your path stays straight and eases onto the new view
+  { const r0 = R3.ok ? (R3.inRot || 0) : (G.flip ? Math.PI : 0); let r = r0;
+    if (mx || my) { if (INP.mvRot == null) INP.mvRot = r0; else INP.mvRot += Math.atan2(Math.sin(r0 - INP.mvRot), Math.cos(r0 - INP.mvRot)) * 0.035; r = INP.mvRot; } else INP.mvRot = null;
+    const c = Math.cos(r), s = Math.sin(r), x = mx * c - my * s; my = mx * s + my * c; mx = x; }
   INP.mx = mx; INP.my = my;
   // aim
   if (INP.touchOn && INP.touch) {

@@ -254,13 +254,18 @@ const MAP_NAMES = {
 };
 const BOT_NAMES = ['Kora-7','Vex','Zyra','Talon','Juno','Mako','Ryx','Lyra','Orin','Sable','Quill','Nix','Echo-2','Fenn','Halo','Iris','Jett','Kade','Lux','Mira','Nero','Pax','Rho','Sora','Tycho','Uma','Vale','Wren','Xan','Yuki'];
 
-// Starpath: 30 tiers, free + prism track
-const PATH = [];
-for (let i = 1; i <= 30; i++) {
-  const f = i % 10 === 0 ? { k: 'pod', r: 3 } : i % 5 === 0 ? { k: 'signal', v: 120 } : i % 3 === 0 ? { k: 'cores', v: 60 + i * 4 } : i % 2 ? { k: 'flux', v: 120 + i * 15 } : { k: 'pod', r: 1 };
-  const p = i % 10 === 0 ? { k: 'prisms', v: 60 } : i % 4 === 0 ? { k: 'pod', r: 4 } : i % 3 === 0 ? { k: 'signal', v: 250 } : { k: 'flux', v: 300 + i * 25 };
-  PATH.push({ xp: 110 + i * 12, f, p });
-}
+// Starpath: endless. Tiers come in seasons of 30; each season's Prism track is bought on its own.
+// Later seasons pay more (values grow 15% a season, pods climb a rarity every two seasons) and cost a little more XP.
+const PATH_N = 30, PATH_C = [], PATH_SUM = [];
+function pathAt(i) { let t = PATH_C[i]; if (t) return t; const j = i % PATH_N + 1, b = Math.floor(i / PATH_N), m = 1 + b * 0.15, R = r => Math.min(5, r + Math.floor(b / 2)), V = v => Math.round(v * m / 5) * 5;
+  const f = j % 10 === 0 ? { k: 'pod', r: R(3) } : j % 5 === 0 ? { k: 'signal', v: V(120) } : j % 3 === 0 ? { k: 'cores', v: V(60 + j * 4) } : j % 2 ? { k: 'flux', v: V(120 + j * 15) } : { k: 'pod', r: R(1) };
+  const p = j % 10 === 0 ? { k: 'prisms', v: V(60) } : j % 4 === 0 ? { k: 'pod', r: R(4) } : j % 3 === 0 ? { k: 'signal', v: V(250) } : { k: 'flux', v: V(300 + j * 25) };
+  return (PATH_C[i] = { xp: 110 + Math.min(j + b * 6, 90) * 12, f, p }); }
+// total XP needed to finish tier i (0-based)
+function pathSum(i) { for (let k = PATH_SUM.length; k <= i; k++) PATH_SUM[k] = (k ? PATH_SUM[k - 1] : 0) + pathAt(k).xp; return PATH_SUM[i]; }
+// tiers completed with this much XP
+function pathTiers(xp) { let i = 0; while (pathSum(i) <= xp && i < 100000) i++; return i; }
+const PATH_COST = b => 150 + Math.min(b, 6) * 25; // Prism-track price for season b (0-based)
 // Rank road milestones (total glory)
 const ROAD = [];
 for (let i = 1; i <= 40; i++) {

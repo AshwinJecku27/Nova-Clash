@@ -166,6 +166,7 @@ A neon sci-fi arena brawler, 3v3 and battle royale, playable in the browser. It'
 - **Action camera:** low, close chase view where walls and bushes tower around you and turn see-through when they block a pilot; Classic camera in Settings (C in a match). Attacks come from the weapon itself: muzzle blasts, slash ribbons, throw arcs and cast sigils.
 - **Skins:** a Skins view in Pilots shows every pilot's wardrobe with collection progress; reward cards from pods are now 3D.
 - **Leaderboard:** podium for the top three, tabs for Glory, Wins, Takedowns and your own pilots, search, and your rank pinned with the gap to the next spot.
+- **Look & camera:** neutral tone mapping, biome white balance, split-tone grade, clarity, cel rim and toon specular on pilots, ribbon trails and richer impacts; floor decals always draw above grass. The chase camera orbits a full 360° with the mouse alone (cursor at a screen edge, two-finger trackpad swipe, middle-drag), swings toward off-screen attackers, frames fights adaptively and has a Recenter button. Starpath is endless with a Prism track per 30-tier season; retired cosmetics and capped Starpath XP are paid back through a claim screen on launch.
 - **Settings:** graphics quality (Auto, Low, Medium or High), screen shake, damage numbers, weather and an FPS counter.
 - **Presentation:** VS intros, KO-streak popups, hit-stop and slow-mo finishers, Super cast banners with camera punch, spawn beams, KO ghosts, level-up celebrations, a synthwave music sequencer and WebAudio SFX. Plays on desktop and touch.
 

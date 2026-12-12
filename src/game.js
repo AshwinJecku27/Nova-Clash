@@ -219,6 +219,7 @@ function hurt(t, amt, src, o = {}) {
   if (src && src.local && G.mode === 'practice') { (G.dps = G.dps || []).push([G.t, d]); G.dpsTot = (G.dpsTot || 0) + d; }
   if (src && src.local) { G.hitN = G.t - (G.hitLT || -9) < 0.7 ? Math.min(8, (G.hitN || 0) + 1) : 0; G.hitLT = G.t; AU.play('hit', 1 + G.hitN * 0.035, 0.8); if (o.crit) AU.play('crit'); G.hitMk = { t: 0, crit: !!o.crit, big: d > 900 }; }
   if (d > 0 && (mine || Math.random() < 0.4)) for (let i = 0; i < (o.crit ? 4 : 2); i++) { const a = rnd(0, TAU), v = rnd(120, 260); addP({ k: 'hstar', x: t.x + rnd(-10, 10), y: t.y - 40 + rnd(-14, 14), vx: Math.cos(a) * v, vy: Math.sin(a) * v - 60, life: rnd(0.3, 0.5), c: o.crit ? '#ffd23a' : '#ffffff', s: rnd(6, 10) * (o.crit ? 1.4 : 1), drag: 5, rot: rnd(0, 3) }); }
+  if (t.local && d > 0 && src && src.type === 'b') { G.lastHitBy = src.id; G.lastHitT = performance.now(); }
   if (t.local && d > 0) { hap(d > 900 ? 24 : 12); AU.play('hurt'); G.shake = Math.max(G.shake, Math.min(12, 3 + d / 300)); G.dmgFlash = 0.35;
     // where did that come from? an arc on the HUD points at the shooter
     if (src && src !== t && src.x != null) { const dd = G.dmgDirs || (G.dmgDirs = []); const old = dd.find(q => q.src === src); if (old) { old.t = 0; old.x = src.x; old.y = src.y; old.k = Math.min(1.6, old.k + 0.3); } else { if (dd.length > 5) dd.shift(); dd.push({ src, x: src.x, y: src.y, t: 0, k: 1 }); } } }
@@ -277,7 +278,6 @@ function kill(t, src) {
     // callouts: ending a streak, or paying back whoever last took you down
     if (killer.local && t.type === 'b') { const tag = wasSpree >= 3 ? 'SHUTDOWN!' : G.killedBy && t.id === G.killedBy ? 'REVENGE!' : null;
       if (tag) { (G.pops = G.pops || []).push({ txt: tag + (wasSpree >= 3 ? ` · ${wasSpree} STREAK ENDED` : ''), c: wasSpree >= 3 ? '#ff8a2a' : '#ff3df2', t: 0, life: 1.6, size: 38, y: 0.36 }); if (tag === 'REVENGE!') G.killedBy = null; } }
-    if (killer.kfx && t.type === 'b') koFx(killer.kfx, t.x, t.y);
     if (t.type === 'b' && typeof DIR !== 'undefined') DIR.anyKill(t, killer);
     if (killer.local) { if (!G.net) G.hitstop = Math.max(G.hitstop || 0, 0.06); AU.play('kill'); G.myKillFlash = 1; G.myKoT = G.t; G.hitMk = { t: 0, big: true }; G.impact = 1; ring(t.x, t.y, '#ffd23a', 220, 0.55, 12); ring(t.x, t.y, '#ffffff', 140, 0.4, 6); R3.flash && R3.flash(t.x, t.y, '#ffd23a', 220, 1.4); koPopup(); G.hitstop = 0.09; G.zoomP = Math.max(G.zoomP || 0, 0.07); if (typeof DIR !== 'undefined') DIR.onKill(t, killer); }
     else if (killer.bot && Math.random() < 0.3) quickChat(killer, [0, 3, 5][Math.random() * 3 | 0]);

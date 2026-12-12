@@ -1,15 +1,25 @@
 // ===================== SAVE / PROGRESSION =====================
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = n => n >= 10000 ? (n / 1000).toFixed(1) + 'K' : String(Math.floor(n));
+const COMP_FN = {}; // extra claim actions for compensation entries (filled by the systems that need them)
 const SAVE = {
   key: 'novaclash.save.v1', d: null,
   fresh() {
     const p = {}; p.nova = { lvl: 1, g: 0, own: 1, skins: [0], skin: 0, tech: null, trait: null, mods: [], techs: [], traits: [], modsOwn: [], od: 0 };
     return { name: 'Pilot-' + (1000 + Math.random() * 9000 | 0), flux: 600, cores: 100, signal: 150, prisms: 80, sel: 'nova', p, xp: 0, tier: 0, prem: 0, claimF: [], claimP: [], road: [], pods: [2, 1, 1], podQ: [], streak: 0, streakDay: '', lastDrop: 0, kos: 0, dmgT: 0, best: 0, winStreak: 0, firstWinDay: '', wins: 0, games: 0, mode: 'hunt', mapI: {}, day: '', daily: 0, shopBought: [], first: 1, vol: { sfx: 0.8, mus: 0.6 }, volV: 2 };
   },
-  load() { try { const s = localStorage.getItem(this.key); this.d = s ? Object.assign(this.fresh(), JSON.parse(s)) : this.fresh(); } catch (e) { this.d = this.fresh(); } if (!this.d.p[this.d.sel]) this.d.sel = 'nova'; },
+  load() { try { const s = localStorage.getItem(this.key); this.d = s ? Object.assign(this.fresh(), JSON.parse(s)) : this.fresh(); } catch (e) { this.d = this.fresh(); } if (!this.d.p[this.d.sel]) this.d.sel = 'nova'; this.fixup(); },
+  // one-time migrations. Retired cosmetics (trails, takedown effects) are refunded in full, in the currency they cost
+  fixup() { const s = this.d; if (!s) return;
+    if (!s.pathV) { s.pathV = 1; s.premB = s.premB || []; if (s.prem && !s.premB.includes(0)) s.premB.push(0); const over = Math.max(0, (s.xp || 0) - pathSum(29)), n = Math.max(0, pathTiers(s.xp || 0) - 30);
+      if (over > 0 && n > 0) (s.comp = s.comp || []).push({ id: 'path1', t: 'Starpath is now endless', d: over + ' XP you earned after the old tier-30 cap was kept. It unlocks ' + n + ' new tier' + (n > 1 ? 's' : '') + ' ready to claim on the Starpath.', tiers: n }); }
+    if (s.rfTrail) return; s.rfTrail = 1; const back = { flux: 0, prisms: 0 };
+    for (const k of s.trails || []) { const t = TRAILS[k]; if (t) back[t.cur] += t.cost; }
+    for (const k of s.kfxs || []) { const t = KOFX[k]; if (t) back[t.cur] += t.cost; }
+    s.trails = []; s.kfxs = []; s.trail = null; s.kfx = null;
+    if (back.flux || back.prisms) (s.comp = s.comp || []).push({ id: 'cos1', t: 'Trails & takedown effects retired', d: 'Every one you bought is refunded in full, in the currency you paid.', flux: back.flux, prisms: back.prisms }); },
   save() { if (typeof ACCT !== 'undefined' && ACCT.user) { ACCT.queue(); return; } try { localStorage.setItem(this.key, JSON.stringify(this.d)); } catch (e) { } },
-  adopt(d) { const f = this.fresh(); this.d = Object.assign(f, d && typeof d === 'object' ? d : {}); if (!this.d.p || typeof this.d.p !== 'object') this.d.p = f.p; if (!this.d.p.nova) this.d.p.nova = f.p.nova; if (!this.d.p[this.d.sel]) this.d.sel = 'nova'; if (!this.d.vol) this.d.vol = f.vol; if (this.d.volV !== 2) { this.d.volV = 2; const v = this.d.vol; if (v.sfx === 0.7) v.sfx = 0.8; if (v.mus === 0.45) v.mus = 0.6; } },
+  adopt(d) { const f = this.fresh(); this.d = Object.assign(f, d && typeof d === 'object' ? d : {}); if (!this.d.p || typeof this.d.p !== 'object') this.d.p = f.p; if (!this.d.p.nova) this.d.p.nova = f.p.nova; if (!this.d.p[this.d.sel]) this.d.sel = 'nova'; this.fixup(); if (this.d.comp && this.d.comp.length && typeof UI !== 'undefined' && UI.scr && UI.scr !== 'title' && !G.on) setTimeout(() => UI.compModal(), 800); if (!this.d.vol) this.d.vol = f.vol; if (this.d.volV !== 2) { this.d.volV = 2; const v = this.d.vol; if (v.sfx === 0.7) v.sfx = 0.8; if (v.mus === 0.45) v.mus = 0.6; } },
   loadGuest() { this.load(); },
   pilot(id) { return this.d.p[id]; },
   own(id) { return !!(this.d.p[id] && this.d.p[id].own); },
@@ -190,18 +200,12 @@ const UI = {
       case 'rejoin': if (NET.lastArena && NET.status === 'online') this.joinOnline(NET.lastArena); else this.online(); break;
       case 'shop': this.shop(); break;
       case 'buy': this.buyShop(+v); break;
-      case 'kfx': { const fx = KOFX[v]; if (!fx) break; s.kfxs = s.kfxs || [];
-        if (!s.kfxs.includes(v)) { if ((s[fx.cur] || 0) < fx.cost) { this.deny('Not enough ' + (fx.cur === 'prisms' ? 'Prisms' : 'Flux')); break; } s[fx.cur] -= fx.cost; s.kfxs.push(v); s.kfx = v; AU.play('coin'); AU.play('reveal', 3); this.toast(`${fx.n} unlocked and equipped`); }
-        else { s.kfx = s.kfx === v ? null : v; AU.play('click'); }
-        SAVE.save(); this.shop(); break; }
-      case 'trail': { const tr = TRAILS[v]; if (!tr) break; s.trails = s.trails || [];
-        if (!s.trails.includes(v)) { if ((s[tr.cur] || 0) < tr.cost) { this.deny('Not enough ' + (tr.cur === 'prisms' ? 'Prisms' : 'Flux')); break; } s[tr.cur] -= tr.cost; s.trails.push(v); s.trail = v; AU.play('coin'); AU.play('reveal', 3); this.toast(`${tr.n} trail unlocked and equipped`); }
-        else { s.trail = s.trail === v ? null : v; AU.play('click'); }
-        SAVE.save(); this.shop(); break; }
+      case 'claimComp': this.claimComp(); break;
       case 'path': this.path(); break;
       case 'claimF': case 'claimP': this.claimPath(a, +v); break;
       case 'claimAll': this.claimAllPath(); break;
-      case 'unlockPrem': if (s.prisms >= 150) { s.prisms -= 150; s.prem = 1; SAVE.save(); AU.play('reveal', 4); this.path(); } else this.deny('Need 150 Prisms'); break;
+      case 'unlockPrem': { const b = Math.max(0, +v || 0), c = PATH_COST(b); if (premOwn(b)) break; if (s.prisms >= c) { s.prisms -= c; (s.premB = s.premB || []).push(b); SAVE.save(); AU.play('reveal', 4); this.path(b); } else this.deny('Need ' + c + ' Prisms'); break; }
+      case 'pathB': this.path(+v); break;
       case 'road': this.road(); break;
       case 'claimRoad': this.claimRoad(+v); break;
       case 'pods': this.openPods(); break;
@@ -302,8 +306,19 @@ const UI = {
   dailyCheck() {
     const s = SAVE.d, t = SAVE.today();
     if (s.day !== t) { s.day = t; s.daily = 0; s.shopBought = []; SAVE.save(); }
-    if (s.streakDay !== t) setTimeout(() => this.streakModal(), 500);
+    if (s.comp && s.comp.length) setTimeout(() => this.compModal(), 450);
+    else if (s.streakDay !== t) setTimeout(() => this.streakModal(), 500);
   },
+  // compensation for changed or removed features: shown up front on load, claimed with one tap
+  compModal() {
+    const s = SAVE.d, L = s.comp || []; if (!L.length) return; const tot = {}; for (const c of L) for (const k of ['flux', 'cores', 'signal', 'prisms']) if (c[k]) tot[k] = (tot[k] || 0) + c[k];
+    this.modal(`<div class="compm"><div class="comph"><span class="bigico">${ico('gift')}</span><div><h2>Compensation waiting</h2><p class="mut">Some things changed in this update. You get back 100% of what you put into them.</p></div></div>
+      <div class="compl">${L.map(c => `<div class="compi"><b>${esc(c.t)}</b><small class="mut">${esc(c.d || '')}</small><span class="compv">${['flux', 'cores', 'signal', 'prisms'].filter(k => c[k]).map(k => `${ico(k)} ${fmt(c[k])}`).join(' ')}${c.tiers ? ` ${ico('path')} ${c.tiers} tiers` : ''}</span></div>`).join('')}</div>
+      <div class="compt">${Object.entries(tot).map(([k, v]) => `<span>${ico(k)}<b>+${fmt(v)}</b></span>`).join('')}</div>
+      <button class="btn big green" data-a="claimComp">Claim all</button></div>`);
+  },
+  claimComp() { const s = SAVE.d, L = s.comp || []; for (const c of L) { for (const k of ['flux', 'cores', 'signal', 'prisms']) if (c[k]) s[k] = (s[k] || 0) + c[k]; if (c.fn && COMP_FN[c.fn]) COMP_FN[c.fn](c); }
+    s.comp = []; SAVE.save(); AU.play('coin'); AU.play('reveal', 3); this.closeModal(); this.toast('Compensation claimed'); if (this.scr === 'home') this.home(); const ds = s.streakDay !== SAVE.today(); if (ds) setTimeout(() => this.streakModal(), 700); },
   streakModal() {
     const s = SAVE.d, y = new Date(Date.now() - 864e5), yd = `${y.getFullYear()}-${y.getMonth() + 1}-${y.getDate()}`;
     const day = (s.streakDay === yd ? (s.streak || 0) : 0) % 7;
@@ -727,12 +742,7 @@ const UI = {
         return `<button class="offer pan pop tilt ${bought || ownSkin ? 'sold' : ''} ${it.cur === 'free' ? 'free' : ''}" style="--i:${i}" data-a="buy" data-v="${i}" ${bought || ownSkin ? 'disabled' : ''}>
         <div class="oi">${it.k === 'skin' ? `<canvas data-p="${it.b}" data-s="${it.sk}" width="110" height="110"></canvas>` : `<span class="bigico">${ico(it.k === 'gift' ? 'gift' : it.k === 'pod' ? 'pod' : it.k)}</span>`}</div>
         <b>${esc(it.n)}</b><p>${it.d}</p><span class="price">${bought || ownSkin ? 'Claimed' : it.cur === 'free' ? 'Free' : ico(it.cur) + it.cost}</span></button>`; }).join('')}</div>
-      <h2 class="shead">Takedown effects <span class="mut">play when you eliminate an enemy</span></h2>
-      <div class="shop trails">${Object.entries(KOFX).map(([k, fx], i) => { const own = (s.kfxs || []).includes(k), on = s.kfx === k;
-        return `<button class="offer pan pop tilt trailo ${on ? 'on' : ''}" style="--i:${i}" data-a="kfx" data-v="${k}"><div class="oi"><span class="kfxsw" style="--g:${fx.css}"></span></div><b>${fx.n}</b><p>${own ? (on ? 'Equipped. Tap to take it off.' : 'Owned. Tap to equip.') : 'Cosmetic takedown effect'}</p><span class="price">${on ? 'Equipped' : own ? 'Equip' : ico(fx.cur) + fx.cost}</span></button>`; }).join('')}</div>
-      <h2 class="shead">Trails <span class="mut">streak behind your pilot while you move</span></h2>
-      <div class="shop trails">${Object.entries(TRAILS).map(([k, tr], i) => { const own = (s.trails || []).includes(k), on = s.trail === k;
-        return `<button class="offer pan pop tilt trailo ${on ? 'on' : ''}" style="--i:${i}" data-a="trail" data-v="${k}"><div class="oi"><span class="tsw" style="--g:${tr.css}"><i></i></span></div><b>${tr.n}</b><p>${own ? (on ? 'Equipped. Tap to take it off.' : 'Owned. Tap to equip.') : 'Cosmetic trail'}</p><span class="price">${on ? 'Equipped' : own ? 'Equip' : ico(tr.cur) + tr.cost}</span></button>`; }).join('')}</div></div>`, 'shop');
+</div>`, 'shop');
   },
   buyShop(i) {
     const s = SAVE.d, it = this.shopItems()[i]; if (!it || s.shopBought.includes(i)) return;
@@ -742,24 +752,26 @@ const UI = {
     if (g.skin) { const p = SAVE.pilot(g.skin[0]); if (!p.skins.includes(g.skin[1])) p.skins.push(g.skin[1]); }
     s.shopBought.push(i); SAVE.save(); AU.play('coin'); AU.play('reveal', 2); this.toast(`${it.n} acquired`); this.shop();
   },
-  // ---------- STARPATH ----------
-  path() {
-    const s = SAVE.d; let acc = 0; const tierOf = []; for (const t of PATH) { acc += t.xp; tierOf.push(acc); }
-    const cur = tierOf.filter(x => s.xp >= x).length;
-    const cell = (r, kind, i, reached) => { const claimed = (kind === 'claimF' ? s.claimF : s.claimP).includes(i); const can = reached && !claimed && (kind === 'claimF' || s.prem);
+  // ---------- STARPATH (endless, one Prism track per 30-tier season) ----------
+  path(view) {
+    const s = SAVE.d, cur = pathTiers(s.xp), curB = Math.floor(Math.min(cur, cur) / PATH_N), B = view != null ? Math.max(0, view | 0) : (this.pathB != null ? this.pathB : curB); this.pathB = B;
+    const i0 = B * PATH_N, own = premOwn(B);
+    const cell = (r, kind, i, reached) => { const claimed = (kind === 'claimF' ? s.claimF : s.claimP).includes(i); const can = reached && !claimed && (kind === 'claimF' || premOwn(Math.floor(i / PATH_N)));
       return `<button class="pc pan ${kind === 'claimP' ? 'prem' : ''} ${claimed ? 'got' : ''} ${can ? 'can' : ''}" data-a="${can ? kind : 'noop'}" data-v="${i}">${rewIco(r)}<span>${rewTxt(r)}</span>${claimed ? '<i>✓</i>' : ''}</button>`; };
-    const prevX = cur > 0 ? tierOf[cur - 1] : 0, nextX = tierOf[cur] || acc, f = cur >= 30 ? 1 : (s.xp - prevX) / (nextX - prevX);
-    this.set(`${this.bar()}<div class="page"><div class="phead"><button class="btn ghost sm" data-a="home">← Back</button><h1>Starpath <span class="mut">Season 1 · Neon Drift</span></h1></div>
-      <div class="pathhead"><div class="tierbadge">${cur}</div><div class="xpbar"><i style="width:${Math.round(f * 100)}%"></i><span>${cur >= 30 ? 'Max tier' : `${s.xp - prevX} / ${nextX - prevX} XP to tier ${cur + 1}`}</span></div>
-      ${pathClaimable() ? `<button class="btn green claimall" data-a="claimAll">Claim all <i class="badge">${pathClaimable()}</i></button>` : ''}
-      ${s.prem ? '<span class="chip gold">Prism track active</span>' : `<button class="btn gold" data-a="unlockPrem">Unlock Prism track · ${ico('prisms')}150</button>`}</div>
-      <div class="pathrow scroll">${PATH.map((t, i) => `<div class="pt ${i < cur ? 'done' : ''}"><div class="pn">${i + 1}</div>${cell(t.f, 'claimF', i, i < cur)}${cell(t.p, 'claimP', i, i < cur)}</div>`).join('')}</div>
-      <p class="mut small">Earn XP from every match: more for wins and takedowns.</p></div>`, 'path');
-    const row = this.el.querySelector('.pathrow'); if (row) row.scrollLeft = Math.max(0, cur - 2) * 118;
+    const prevX = cur > 0 ? pathSum(cur - 1) : 0, nextX = pathSum(cur), f = (s.xp - prevX) / Math.max(1, nextX - prevX), pend = pathClaimable();
+    const tiers = []; for (let i = i0; i < i0 + PATH_N; i++) tiers.push(i);
+    this.set(`${this.bar()}<div class="page"><div class="phead"><button class="btn ghost sm" data-a="home">← Back</button><h1>Starpath <span class="mut">endless · Season ${B + 1}</span></h1></div>
+      <div class="pathhead"><div class="tierbadge">${cur}</div><div class="xpbar"><i style="width:${Math.round(f * 100)}%"></i><span>${s.xp - prevX} / ${nextX - prevX} XP to tier ${cur + 1}</span></div>
+      ${pend ? `<button class="btn green claimall" data-a="claimAll">Claim all <i class="badge">${pend}</i></button>` : ''}
+      ${own ? `<span class="chip gold">Season ${B + 1} Prism track active</span>` : `<button class="btn gold" data-a="unlockPrem" data-v="${B}">Unlock Season ${B + 1} Prism track · ${ico('prisms')}${PATH_COST(B)}</button>`}</div>
+      <div class="pseas"><button class="btn ghost sm" data-a="pathB" data-v="${B - 1}" ${B ? '' : 'disabled'}>◀</button><span><b>Tiers ${i0 + 1}–${i0 + PATH_N}</b> <small class="mut">${B < curB ? 'completed' : B === curB ? 'you are here' : 'up next'}</small></span><button class="btn ghost sm" data-a="pathB" data-v="${B + 1}" ${B <= curB ? '' : 'disabled'}>▶</button></div>
+      <div class="pathrow scroll">${tiers.map(i => { const t = pathAt(i); return `<div class="pt ${i < cur ? 'done' : ''} ${i === cur ? 'now' : ''}"><div class="pn">${i + 1}</div>${cell(t.f, 'claimF', i, i < cur)}${cell(t.p, 'claimP', i, i < cur)}</div>`; }).join('')}</div>
+      <p class="mut small">Earn XP from every match, more for wins and takedowns. The path never ends: each season of 30 tiers has its own Prism track.</p></div>`, 'path');
+    const row = this.el.querySelector('.pathrow'); if (row) row.scrollLeft = B === curB ? Math.max(0, cur - i0 - 2) * 118 : 0;
   },
   claimAllPath() {
     const s = SAVE.d; let acc = 0; const got = [];
-    PATH.forEach((t, i) => { acc += t.xp; if (s.xp < acc) return; if (!s.claimF.includes(i)) { s.claimF.push(i); got.push(t.f); } if (s.prem && !s.claimP.includes(i)) { s.claimP.push(i); got.push(t.p); } });
+    const cur = pathTiers(s.xp); for (let i = 0; i < cur; i++) { const t = pathAt(i); if (!s.claimF.includes(i)) { s.claimF.push(i); got.push(t.f); } if (premOwn(Math.floor(i / PATH_N)) && !s.claimP.includes(i)) { s.claimP.push(i); got.push(t.p); } }
     if (!got.length) return this.toast('Nothing to claim yet', 1);
     const tot = {}; for (const r of got) { if (r.k === 'pod') s.pods[r.r] = (s.pods[r.r] || 0) + 1; else s[r.k] += r.v; const k = r.k === 'pod' ? 'pod' + r.r : r.k; tot[k] = (tot[k] || 0) + (r.k === 'pod' ? 1 : r.v); }
     SAVE.save(); AU.play('coin'); AU.play('reveal', 3); hap([20, 30, 40]); this.path();
@@ -771,7 +783,7 @@ const UI = {
       m.querySelectorAll('.ca b').forEach((b, i) => { const n = +b.dataset.n, pre = b.textContent[0], t0 = performance.now() + 250 + i * 140; const step = () => { const f = clamp((performance.now() - t0) / 700, 0, 1); b.textContent = pre + Math.round(n * (1 - Math.pow(1 - f, 3))); if (f < 1 && document.body.contains(b)) requestAnimationFrame(step); else if (f >= 1) AU.play('coin', 1 + i * 0.1); }; requestAnimationFrame(step); });
       for (let i = 0; i < 40; i++) addP({ k: 'conf', x: Math.random() * VW, y: -20 - Math.random() * 200, vx: rnd(-60, 60), vy: rnd(120, 260), life: rnd(2.5, 4), c: ['#30f0ff', '#ff3df2', '#ffd23a', '#4dff9a', '#ffffff'][i % 5], s: rnd(6, 12), rot: rnd(0, 6), vr: rnd(-8, 8) }); }
   },
-  claimPath(kind, i) { const s = SAVE.d, list = kind === 'claimF' ? s.claimF : s.claimP; if (list.includes(i)) return; list.push(i); grant(kind === 'claimF' ? PATH[i].f : PATH[i].p); SAVE.save(); this.path(); },
+  claimPath(kind, i) { const s = SAVE.d, list = kind === 'claimF' ? s.claimF : s.claimP; if (list.includes(i)) return; list.push(i); grant(kind === 'claimF' ? pathAt(i).f : pathAt(i).p); SAVE.save(); this.path(); },
   road() {
     const s = SAVE.d, g = SAVE.glory();
     this.set(`${this.bar()}<div class="page"><div class="phead"><button class="btn ghost sm" data-a="home">← Back</button><h1>Rank Road <span class="mut">◆ ${g} total Glory</span></h1></div>
@@ -790,7 +802,9 @@ const UI = {
       <h3>Graphics</h3>
       <div class="setgrid"><div class="fl">Quality<div class="seg" id="gq">${[['auto', 'Auto'], [0, 'Low'], [1, 'Medium'], [2, 'High']].map(([v, n]) => `<button class="btn sm ${String(gfx().q) === String(v) ? 'on' : ''}" data-q="${v}">${n}</button>`).join('')}</div></div>
       <label class="fl">Screen shake<input type="range" id="gsh" min="0" max="1" step="0.1" value="${gfx().shake}"></label></div>
-      <div class="fl">Camera<div class="seg" id="gcam">${[['act', 'Action'], ['classic', 'Classic']].map(([v, n]) => `<button class="btn sm ${(s.cam === 'classic' ? 'classic' : 'act') === v ? 'on' : ''}" data-c="${v}">${n}</button>`).join('')}</div><small class="mut" id="gcamt">${s.cam === 'classic' ? 'High tactical view of the whole arena.' : 'Close chase view that turns gently with your aim. Walls go see-through when they block a pilot, and red edge markers show enemies off screen.'}</small></div>
+      <div class="fl">Camera<small class="mut">One adaptive chase camera, all mouse or trackpad. Nudge the cursor into the left or right edge of the screen to orbit a full 360°, swipe sideways with two fingers on a trackpad, or drag with the middle button. Pinch or scroll to zoom. It swings toward whoever hits you from off screen, and walls go see-through when they block a pilot.</small></div>
+      <label class="chk"><input type="checkbox" id="gedge" ${s.camEdge !== 0 ? 'checked' : ''}> Edge orbit (cursor at the screen edge turns the view)</label>
+      <label class="chk"><input type="checkbox" id="gturn" ${s.camTurn !== 0 ? 'checked' : ''}> Auto-turn toward attackers</label>
       <label class="chk"><input type="checkbox" id="gdmg" ${gfx().dmg ? 'checked' : ''}> Show damage numbers</label>
       <label class="chk"><input type="checkbox" id="gfps" ${gfx().fps ? 'checked' : ''}> Show frame rate</label>
       <label class="chk"><input type="checkbox" id="gwx" ${gfx().wx ? 'checked' : ''}> Weather and ambient particles</label>
@@ -808,7 +822,8 @@ const UI = {
     document.getElementById('gq').addEventListener('click', e => { const b = e.target.closest('[data-q]'); if (!b) return; const v = b.dataset.q; gfx().q = v === 'auto' ? 'auto' : +v; SAVE.save(); applyGfx(); this.el.querySelectorAll('#gq .btn').forEach(x => x.classList.toggle('on', x === b)); });
     const gb = (id, k) => { const el = document.getElementById(id); el.addEventListener('change', () => { gfx()[k] = el.checked ? 1 : 0; SAVE.save(); applyGfx(); }); };
     gb('gdmg', 'dmg'); gb('gfps', 'fps'); gb('gwx', 'wx'); gb('gvib', 'vib');
-    document.getElementById('gcam').addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (!b) return; s.cam = b.dataset.c; SAVE.save(); AU.play('click'); this.el.querySelectorAll('#gcam .btn').forEach(x => x.classList.toggle('on', x === b)); document.getElementById('gcamt').textContent = s.cam === 'classic' ? 'High tactical view of the whole arena.' : 'Close chase view that turns gently with your aim. Walls go see-through when they block a pilot, and red edge markers show enemies off screen.'; });
+    document.getElementById('gedge').addEventListener('change', e => { s.camEdge = e.target.checked ? 1 : 0; SAVE.save(); AU.play('click'); });
+    document.getElementById('gturn').addEventListener('change', e => { s.camTurn = e.target.checked ? 1 : 0; SAVE.save(); AU.play('click'); });
     const gs = document.getElementById('gsh'); gs.addEventListener('input', () => { gfx().shake = +gs.value; SAVE.save(); });
     const cg = document.getElementById('chatg'); cg.addEventListener('change', () => { s.chatG = cg.checked ? 1 : 0; if (!s.chatG) SOC.unread.g = 0; SAVE.save(); SOC.badge(); });
   },
@@ -1023,7 +1038,8 @@ function grant(r) {
   else { s[r.k] += r.v; UI.toast(`+${r.v} ${{ flux: 'Flux', cores: 'Power Cores', signal: 'Signal', prisms: 'Prisms' }[r.k]}`); }
   AU.play('coin'); AU.play('reveal', 2);
 }
-function pathClaimable() { const s = SAVE.d; let acc = 0, n = 0; PATH.forEach((t, i) => { acc += t.xp; if (s.xp >= acc) { if (!s.claimF.includes(i)) n++; if (s.prem && !s.claimP.includes(i)) n++; } }); return n; }
+function premOwn(b) { const s = SAVE.d; return !!((s.premB || []).includes(b)); }
+function pathClaimable() { const s = SAVE.d, cur = pathTiers(s.xp), F = new Set(s.claimF), Pp = new Set(s.claimP); let n = 0; for (let i = 0; i < cur; i++) { if (!F.has(i)) n++; if (premOwn(Math.floor(i / PATH_N)) && !Pp.has(i)) n++; } return n; }
 function roadClaimable() { const s = SAVE.d, g = SAVE.glory(); return ROAD.filter((r, i) => g >= r.g && !s.road.includes(i)).length; }
 function rewTxt(r) { return r.k === 'pod' ? `${POD[r.r].n} Pod` : `${r.v} ${{ flux: 'Flux', cores: 'Cores', signal: 'Signal', prisms: 'Prisms' }[r.k]}`; }
 function rewIco(r) { return `<span class="ri" style="--c:${r.k === 'pod' ? POD[r.r].c : ''}">${ico(r.k)}</span>`; }
