@@ -66,6 +66,7 @@ function startMatch(cfg) {
   } else if (mode === 'duel') {
     G.me = mkBrawler(cfg.def, { team: 0, lvl: cfg.lvl, lo: cfg.lo, skin: cfg.skin, x: sp[0][1].x, y: sp[0][1].y, name: cfg.name, local: true }); G.ents.push(G.me);
     const rv = mkBot(1, sp[1][1], 0); rv.bot.sk = Math.min(1, rv.bot.sk + 0.08); G.ents.push(rv);
+    if (cfg.gaunt) gauntSetup(cfg);
   } else if (mode === 'practice') {
     G.me = mkBrawler(cfg.def, { team: 0, lvl: cfg.lvl, lo: cfg.lo, skin: cfg.skin, x: sp[0][1].x, y: sp[0][1].y, name: cfg.name, local: true }); G.ents.push(G.me);
     const m = G.map;
@@ -221,7 +222,7 @@ function updMode(dt) {
     G.score = [G.wave, G.lives];
     if (G.time <= 0) return endMatch(1);
   } else if (G.mode === 'duel') {
-    if (G.score[0] >= 3 || G.score[1] >= 3) return endMatch(G.score[0] > G.score[1] ? 0 : 1);
+    const dk = G.cfg && G.cfg.gaunt ? 2 : 3; if (G.score[0] >= dk || G.score[1] >= dk) return endMatch(G.score[0] > G.score[1] ? 0 : 1);
     if (G.ot && G.score[0] !== G.score[1]) return endMatch(G.score[0] > G.score[1] ? 0 : 1);
     if (G.time <= 0 && !G.ot && G.score[0] === G.score[1]) { G.ot = 1; G.time = 30; (G.pops = G.pops || []).push({ txt: 'OVERTIME · NEXT TAKEDOWN WINS', c: '#ff8a2a', t: 0, life: 2.4, size: 40 }); AU.play('go'); G.shake = Math.max(G.shake || 0, 8); }
     if (G.time <= 0) return endMatch(G.score[0] > G.score[1] ? 0 : G.score[1] > G.score[0] ? 1 : -1);

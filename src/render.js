@@ -817,7 +817,7 @@ function drawTopBar(g, sc) {
   // centre: clock + mode
   glass(g, cx - pw / 2, y, pw, ph, 16, mode.c);
   if (G.mode === 'orbit') { const alive = G.ents.filter(e => e.type === 'b' && e.alive && !e.decoy).length; otext(g, String(alive), cx, y + ph * 0.42, 24 * sc, '#ff3d6e', 5); g.font = `800 ${9.5 * sc}px "Russo One"`; g.fillStyle = 'rgba(255,255,255,0.8)'; g.fillText('PILOTS LEFT', cx, y + ph * 0.8); }
-  else { const hurry = G.time < 20 && G.mode !== 'practice'; const pulse = hurry ? 1 + Math.max(0, Math.sin(G.t * 8)) * 0.08 : 1; g.save(); g.translate(cx, y + ph * 0.4); g.scale(pulse, pulse); otext(g, timeTxt, 0, 0, 22 * sc, hurry ? '#ff3d6e' : '#ffffff', 5); g.restore(); g.font = `800 ${9.5 * sc}px "Russo One"`; g.fillStyle = hexA(mode.c, 0.95); if (G.surge && !G.over) g.fillStyle = `hsl(${20 + Math.sin(G.t * 6) * 12},100%,62%)`; g.fillText(G.surge && !G.over ? (G.ot ? 'OVERTIME SURGE' : 'FINAL SURGE') : (G.mode === 'practice' ? 'PRACTICE BAY' : mode.n).toUpperCase(), cx, y + ph * 0.8); }
+  else { const hurry = G.time < 20 && G.mode !== 'practice'; const pulse = hurry ? 1 + Math.max(0, Math.sin(G.t * 8)) * 0.08 : 1; g.save(); g.translate(cx, y + ph * 0.4); g.scale(pulse, pulse); otext(g, timeTxt, 0, 0, 22 * sc, hurry ? '#ff3d6e' : '#ffffff', 5); g.restore(); g.font = `800 ${9.5 * sc}px "Russo One"`; g.fillStyle = hexA(mode.c, 0.95); if (G.surge && !G.over) g.fillStyle = `hsl(${20 + Math.sin(G.t * 6) * 12},100%,62%)`; g.fillText(G.surge && !G.over ? (G.ot ? 'OVERTIME SURGE' : 'FINAL SURGE') : (G.mode === 'practice' ? 'PRACTICE BAY' : G.cfg && G.cfg.gaunt ? 'GAUNTLET · R' + G.cfg.gaunt.round : mode.n).toUpperCase(), cx, y + ph * 0.8); }
   // scores + rosters
   const roster = t => G.ents.filter(e => e.type === 'b' && e.team === t && !e.decoy && !e.minion && !e.pending).slice(0, 5);
   const wide = VW >= 620, R = 13 * sc;
@@ -835,7 +835,7 @@ function drawTopBar(g, sc) {
     }
     if (G.mode === 'uplink') { const bw = pw - 24, sA = G.score[myT] | 0, sB = G.score[1 - myT] | 0, by = y + ph + 6; g.fillStyle = 'rgba(8,3,24,0.75)'; rr(g, cx - bw / 2 - 2, by - 2, bw + 4, 9, 4); g.fill(); g.fillStyle = '#3aa0ff'; rr(g, cx - bw / 2, by, bw / 2 * sA / 100, 5, 2.5); g.fill(); g.fillStyle = '#ff3d6e'; rr(g, cx + bw / 2 - bw / 2 * sB / 100, by, bw / 2 * sB / 100, 5, 2.5); g.fill(); }
     if (G.mode === 'swarm') { g.font = `800 ${10 * sc}px "Russo One"`; g.fillStyle = 'rgba(214,255,200,0.9)'; g.fillText(`WAVE ${G.wave || 0}/${SWARM_WAVES}  ·  ${G.lives} LIVES`, cx, y + ph + 12 * sc); }
-    if (G.mode === 'skirmish' || G.mode === 'duel' || G.mode === 'ball') { g.font = `800 ${10 * sc}px "Russo One"`; g.fillStyle = 'rgba(214,206,255,0.9)'; g.fillText(`FIRST TO ${G.mode === 'duel' ? 3 : G.mode === 'ball' ? BALL_GOALS + ' GOALS' : SKIRM_GOAL}`, cx, y + ph + 12 * sc); }
+    if (G.mode === 'skirmish' || G.mode === 'duel' || G.mode === 'ball') { g.font = `800 ${10 * sc}px "Russo One"`; g.fillStyle = 'rgba(214,206,255,0.9)'; g.fillText(`FIRST TO ${G.mode === 'duel' ? (G.cfg && G.cfg.gaunt ? 2 : 3) : G.mode === 'ball' ? BALL_GOALS + ' GOALS' : SKIRM_GOAL}`, cx, y + ph + 12 * sc); }
     if (G.mode === 'rush' && G.hold) { const mine = G.hold.team === myT; otext(g, `${mine ? 'HOLD ON' : 'STOP THEM'}  ${Math.ceil(G.hold.t)}`, cx, y + ph + 22 * sc, 19 * sc, mine ? '#3aa0ff' : '#ff3d6e', 5); }
   }
   g.textBaseline = 'alphabetic';

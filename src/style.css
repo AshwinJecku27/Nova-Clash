@@ -1053,3 +1053,14 @@ img.ico{object-fit:contain;-webkit-user-drag:none;user-select:none}
 #augd .augc p s{display:block;text-decoration:none;margin-top:5px;color:#ff6a8a;font-weight:800;font-size:.92em}
 @keyframes augCurse{0%,100%{box-shadow:0 0 0 2px #ff2a5a,0 0 18px #ff2a5a66,0 10px 24px #000a}50%{box-shadow:0 0 0 2px #ff6a8a,0 0 34px #ff2a5acc,0 10px 24px #000a}}
 .cx.r4{background:linear-gradient(160deg,#4a0618,#1c0410);box-shadow:inset 0 0 0 1.5px #ff2a5a,0 0 14px #ff2a5a44}
+
+.gauntcard{background:linear-gradient(160deg,#4a1050,#1c0838)!important;box-shadow:inset 0 0 0 2px #ff7af0,0 0 26px #ff7af055!important}
+.gauntcard .mico{color:#ff7af0;filter:drop-shadow(0 0 8px #ff7af0)}
+.results.gaunt .gtag{font:800 13px "Russo One";letter-spacing:3px;color:#ff7af0;text-shadow:0 0 10px #ff7af0;margin-bottom:4px;text-align:center}
+.results.gaunt .gsub{text-align:center;font:700 17px "Baloo 2";color:#fff;margin:2px 0 10px}
+.glives i{font-style:normal;color:#ffffff30;font-size:20px;margin:0 1px}.glives i.on{color:#ff3d6e;text-shadow:0 0 10px #ff3d6e}
+.gtrack{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin:6px auto 12px;max-width:640px}
+.gtrack i{font:800 13px "Russo One";font-style:normal;width:34px;height:34px;display:grid;place-items:center;border-radius:10px;background:#ffffff12;color:#ffffff70;box-shadow:inset 0 0 0 1.5px #ffffff22}
+.gtrack i.ok{background:linear-gradient(160deg,#ffd23a,#ff8a2a);color:#2a1000;box-shadow:0 0 12px #ffb43a88}
+.gtrack i.cur{background:#ff7af033;color:#fff;box-shadow:inset 0 0 0 2px #ff7af0,0 0 14px #ff7af0;animation:augPulse 1.2s ease-in-out infinite}
+.gtrack i.ch{color:#ff9a3c;font-size:16px}.gtrack i.ch.ok{color:#2a1000}
