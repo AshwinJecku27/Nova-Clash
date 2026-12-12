@@ -1105,59 +1105,46 @@ function modeIco(k) {
   return `<svg viewBox="0 0 24 24" class="svg">${c}</svg>`;
 }
 function ico(k) {
-  // chunky cartoon icons: flat colour, a dark ink outline, a shadow side and a white shine (no gradients, so
-  // they render the same everywhere, even inside hidden or cloned markup)
-  const O = 'stroke="#0b0420" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"', H = 'fill="#fff" opacity=".55"', S = 'fill="#0b0420" opacity=".22"';
-  const P = {
-    flux: `<circle cx="12" cy="12" r="9.2" fill="#ffb21f" ${O}/><circle cx="12" cy="12" r="6.6" fill="#ffd84a" stroke="#d98a00" stroke-width="1"/><path d="M12 7.6v8.8M9.6 9.6h3.6a1.9 1.9 0 010 3.8H9.6" fill="none" stroke="#8a5200" stroke-width="2" stroke-linecap="round"/><path d="M6.2 9.5a6.4 6.4 0 014-3.6" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" opacity=".8"/>`,
-    cores: `<path d="M12 2.2l7.6 5v9.6L12 21.8l-7.6-5V7.2z" fill="#2fe07e" ${O}/><path d="M12 2.2l7.6 5L12 12 4.4 7.2z" fill="#8dffbf"/><path d="M12 12v9.8l7.6-5V7.2z" ${S}/><path d="M12 2.2l7.6 5v9.6L12 21.8l-7.6-5V7.2z" fill="none" ${O}/><path d="M7 7.6l3-1.8" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/>`,
-    signal: `<path d="M5 12.5a9.5 9.5 0 0114 0M2.2 9a13.6 13.6 0 0119.6 0" fill="none" stroke="#0b0420" stroke-width="4.6" stroke-linecap="round"/><path d="M5 12.5a9.5 9.5 0 0114 0M2.2 9a13.6 13.6 0 0119.6 0" fill="none" stroke="#3ad7ff" stroke-width="2.4" stroke-linecap="round"/><path d="M8.2 15.6a5 5 0 017.6 0" fill="none" stroke="#0b0420" stroke-width="4.6" stroke-linecap="round"/><path d="M8.2 15.6a5 5 0 017.6 0" fill="none" stroke="#8eecff" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="19" r="2.4" fill="#fff" ${O}/>`,
-    prisms: `<path d="M12 2l8.4 7L12 22 3.6 9z" fill="#ff4dc4" ${O}/><path d="M3.6 9h16.8L12 2z" fill="#ff9be0"/><path d="M12 9v13l8.4-13z" ${S}/><path d="M12 2l8.4 7L12 22 3.6 9zM3.6 9h16.8M9 9l3-7 3 7-3 13z" fill="none" ${O}/><path d="M6.6 8.2l2.4-3" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/>`,
-    pod: `<ellipse cx="12" cy="13" rx="7.6" ry="8.6" fill="#a24dff" ${O}/><path d="M12 4.4a7.6 8.6 0 017.6 8.6H4.4A7.6 8.6 0 0112 4.4z" fill="#c98aff"/><rect x="3.8" y="11.4" width="16.4" height="3.4" rx="1.2" fill="#2a1878" ${O}/><circle cx="8" cy="13.1" r=".9" fill="#30f0ff"/><circle cx="12" cy="13.1" r=".9" fill="#30f0ff"/><circle cx="16" cy="13.1" r=".9" fill="#30f0ff"/><path d="M12 6.2l.9 1.9 2 .2-1.5 1.3.5 2-1.9-1.1-1.9 1.1.5-2-1.5-1.3 2-.2z" fill="#fff"/><path d="M6.4 9a6.6 6.6 0 012.8-3" stroke="#fff" stroke-width="1.5" stroke-linecap="round" opacity=".85"/>`,
-    pilots: `<path d="M3.6 21.4c.7-4.6 3.9-6.8 8.4-6.8s7.7 2.2 8.4 6.8z" fill="#3a8cff" ${O}/><circle cx="12" cy="9" r="6" fill="#30f0ff" ${O}/><rect x="7.4" y="7.4" width="9.2" height="3.8" rx="1.9" fill="#1a0f3a" ${O}/><path d="M9 8.6h2.6" stroke="#8eecff" stroke-width="1.3" stroke-linecap="round"/><path d="M12 3v-1.4" ${O}/><circle cx="12" cy="1.6" r="1.1" fill="#ff4dc4"/><path d="M8 5.6a5 5 0 012.2-1.4" stroke="#fff" stroke-width="1.4" stroke-linecap="round" opacity=".8"/>`,
-    shop: `<path d="M8.4 9V6.6a3.6 3.6 0 017.2 0V9" fill="none" stroke="#0b0420" stroke-width="3.6" stroke-linecap="round"/><path d="M8.4 9V6.6a3.6 3.6 0 017.2 0V9" fill="none" stroke="#ffd23a" stroke-width="1.8" stroke-linecap="round"/><path d="M4.2 8.6h15.6l-1.4 12.2H5.6z" fill="#ff4dc4" ${O}/><path d="M12.6 8.6h7.2l-1.4 12.2h-5.8z" ${S}/><path d="M4.2 8.6h15.6l-1.4 12.2H5.6z" fill="none" ${O}/><path d="M12 12.2l1 2.1 2.2.3-1.6 1.5.4 2.2-2-1.1-2 1.1.4-2.2-1.6-1.5 2.2-.3z" fill="#fff"/><path d="M6.4 11v4" stroke="#fff" stroke-width="1.5" stroke-linecap="round" opacity=".7"/>`,
-    path: `<path d="M3.4 20.4C7 19 6 14 10.6 13.6S14 8 18 6.6" fill="none" stroke="#0b0420" stroke-width="4" stroke-linecap="round"/><path d="M3.4 20.4C7 19 6 14 10.6 13.6S14 8 18 6.6" fill="none" stroke="#c04dff" stroke-width="2" stroke-linecap="round" stroke-dasharray="2.4 2.2"/><path d="M18 1.6l1.5 3.1 3.4.4-2.5 2.3.7 3.4-3.1-1.8-3 1.8.7-3.4-2.5-2.3 3.4-.4z" fill="#ffd23a" ${O}/><circle cx="3.6" cy="20.4" r="1.8" fill="#30f0ff" ${O}/>`,
-    road: `<path d="M5 22c1.5-5 9-4 9.6-8.6S8.4 8.6 10.4 4" fill="none" stroke="#0b0420" stroke-width="6" stroke-linecap="round"/><path d="M5 22c1.5-5 9-4 9.6-8.6S8.4 8.6 10.4 4" fill="none" stroke="#7a62d8" stroke-width="3.8" stroke-linecap="round"/><path d="M5 22c1.5-5 9-4 9.6-8.6S8.4 8.6 10.4 4" fill="none" stroke="#ffd23a" stroke-width="1" stroke-dasharray="1.6 1.8"/><path d="M11 5V1.4" ${O}/><path d="M11 1.4h7l-1.6 1.8L18 5h-7z" fill="#ff3d6e" ${O}/>`,
-    online: `<circle cx="12" cy="12" r="9.2" fill="#3a8cff" ${O}/><path d="M5 7.6c2.4.4 3.4 2.2 2.6 3.8S8.8 15 10.4 15.6s.6 3.4-.4 4.8M15.4 3.6c-.6 1.6.2 3.2 2 3.4s2.4 2 1.6 3.2-.2 3 1.8 3.4" fill="none" stroke="#4dff9a" stroke-width="2.4" stroke-linecap="round"/><path d="M12 12a9.2 9.2 0 00-9.2 0" fill="none" stroke="#0b0420" opacity=".0"/><path d="M12 21.2a9.2 9.2 0 009.2-9.2" fill="none" stroke="#0b0420" stroke-width="2.6" opacity=".2"/><circle cx="12" cy="12" r="9.2" fill="none" ${O}/><path d="M6.2 6.6a7.4 7.4 0 013.4-2.2" stroke="#fff" stroke-width="1.6" stroke-linecap="round" opacity=".85"/>`,
-    atk: `<path d="M4 20L16.4 7.6" stroke="#0b0420" stroke-width="5" stroke-linecap="round"/><path d="M4 20L16.4 7.6" stroke="#ff7a2a" stroke-width="3" stroke-linecap="round"/><path d="M13 3.4h7.6V11z" fill="#ffd23a" ${O}/>`,
-    star: `<path d="M12 1.8l3.1 6.4 7 .9-5.1 4.9 1.3 7-6.3-3.4-6.3 3.4 1.3-7-5.1-4.9 7-.9z" fill="#ffd23a" ${O}/><path d="M12 1.8l3.1 6.4 7 .9-5.1 4.9 1.3 7-6.3-3.4z" ${S}/><path d="M12 1.8l3.1 6.4 7 .9-5.1 4.9 1.3 7-6.3-3.4-6.3 3.4 1.3-7-5.1-4.9 7-.9z" fill="none" ${O}/><path d="M9.6 8.4l1.4-2.8" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/>`,
-    xp: `<path d="M12 1.8l3.1 6.4 7 .9-5.1 4.9 1.3 7-6.3-3.4-6.3 3.4 1.3-7-5.1-4.9 7-.9z" fill="#7dffef" ${O}/><path d="M12 1.8l3.1 6.4 7 .9-5.1 4.9 1.3 7-6.3-3.4z" ${S}/><path d="M9.6 8.4l1.4-2.8" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/>`,
-    trophy: `<path d="M7 5.2H3.6c0 3.4 1.6 5.2 4 5.2M17 5.2h3.4c0 3.4-1.6 5.2-4 5.2" fill="none" stroke="#0b0420" stroke-width="3.4"/><path d="M7 5.2H3.6c0 3.4 1.6 5.2 4 5.2M17 5.2h3.4c0 3.4-1.6 5.2-4 5.2" fill="none" stroke="#ffd23a" stroke-width="1.6"/><path d="M6.6 2.6h10.8v6a5.4 5.4 0 01-10.8 0z" fill="#ffc21a" ${O}/><path d="M12 2.6h5.4v6A5.4 5.4 0 0112 14z" ${S}/><rect x="10.4" y="13.8" width="3.2" height="3.4" fill="#e09a00" ${O}/><rect x="7.4" y="17.2" width="9.2" height="3.8" rx="1" fill="#7a4dff" ${O}/><path d="M8.8 4.4v4" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/>`,
-    board: `<rect x="9" y="5.4" width="6" height="15.6" rx="1" fill="#ffd23a" ${O}/><rect x="2.6" y="10" width="6.4" height="11" rx="1" fill="#d8e4ff" ${O}/><rect x="15" y="12.6" width="6.4" height="8.4" rx="1" fill="#ff9d5a" ${O}/><path d="M12 7.4l.7 1.5 1.6.2-1.2 1.1.3 1.6-1.4-.8-1.4.8.3-1.6-1.2-1.1 1.6-.2z" fill="#fff"/><path d="M1.6 21h20.8" ${O}/>`,
-    party: `<circle cx="8" cy="8" r="3.4" fill="#30f0ff" ${O}/><circle cx="16" cy="8" r="3.4" fill="#ff4dc4" ${O}/><path d="M2.4 19.6c.6-4 2.8-6 5.6-6s5 2 5.6 6zM10.4 19.6c.6-4 2.8-6 5.6-6s5 2 5.6 6z" fill="#7a62d8" ${O}/><path d="M6.6 6.6l1-1M14.6 6.6l1-1" stroke="#fff" stroke-width="1.3" stroke-linecap="round"/>`,
-    gift: `<rect x="4" y="10" width="16" height="11" rx="1.6" fill="#a24dff" ${O}/><rect x="12" y="10" width="8" height="11" ${S}/><rect x="3" y="7" width="18" height="4" rx="1.2" fill="#ff4dc4" ${O}/><path d="M12 7v14" stroke="#0b0420" stroke-width="4"/><path d="M12 7v14" stroke="#ffd23a" stroke-width="2.2"/><path d="M12 7c-1.6-3.6-5.6-3.6-4.8-1 .5 1.4 3 1 4.8 1zm0 0c1.6-3.6 5.6-3.6 4.8-1-.5 1.4-3 1-4.8 1z" fill="#ffd23a" ${O}/>`,
-  };
-  if (!ICO_SRC) ICO_SRC = P; const kk = P[k] ? k : 'flux';
+  // neon line icons: thin round-capped strokes in each item's colour; at boot they are baked into PNGs with a
+  // white-hot core and a soft glow (icoPrep). Until then the plain coloured strokes show.
+  const kk = ICO_G[k] ? k : 'flux';
   if (ICO_IMG[kk]) return `<img class="ico" src="${ICO_IMG[kk]}" alt="" draggable="false">`;
-  return `<svg viewBox="0 0 24 24" class="ico" data-k="${kk}">${P[kk]}</svg>`;
+  return `<svg viewBox="0 0 24 24" class="ico" data-k="${kk}">${icoSvg(kk, ICO_GLOW[kk], 1.9)}</svg>`;
 }
-// Premium icons: every vector icon is baked once at boot into a high-res PNG with real lighting a plain inline SVG can't
-// do reliably in hidden or cloned menus: a top-lit body gradient, a glossy specular sweep, a crisp rim light,
-// a halo in the icon's own colour, a soft drop shadow, and a sparkle on the valuable ones.
-let ICO_SRC = null; const ICO_IMG = {};
-const ICO_GLOW = { flux: '#ffb21f', cores: '#2fe07e', signal: '#3ad7ff', prisms: '#ff4dc4', pod: '#a24dff', pilots: '#30f0ff', shop: '#ff4dc4', path: '#c04dff', road: '#ffd23a', online: '#3a8cff', atk: '#ff7a2a', star: '#ffd23a', xp: '#7dffef', trophy: '#ffc21a', board: '#ffd23a', party: '#30f0ff', gift: '#ff4dc4' };
-const ICO_SPARK = { flux: 1, cores: 1, prisms: 1, star: 1, trophy: 1, gift: 1, pod: 1, xp: 1 };
+const ICO_G = {
+  flux: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="6.2" opacity=".45"/><path d="M12 7.8v8.4M10 9.8h3a1.8 1.8 0 010 3.6h-3"/>',
+  cores: '<path d="M12 2.6l8 4.6v9.6l-8 4.6-8-4.6V7.2z"/><path d="M4 7.2l8 4.6 8-4.6M12 11.8v9.6"/>',
+  signal: '<path d="M2.8 9a13 13 0 0118.4 0M5.8 12.2a8.6 8.6 0 0112.4 0M8.8 15.4a4.2 4.2 0 016.4 0"/><circle cx="12" cy="19" r="1.2"/>',
+  prisms: '<path d="M7 3.4h10l4 5.4-9 12.2L3 8.8z"/><path d="M3 8.8h18M9.4 3.4L8 8.8l4 12.2 4-12.2-1.4-5.4"/>',
+  pod: '<path d="M12 3c4.6 0 7.6 3.8 7.6 8.6S16.6 21 12 21s-7.6-4.6-7.6-9.4S7.4 3 12 3z"/><path d="M4.6 11.6h14.8"/><circle cx="12" cy="11.6" r="2.2"/><path d="M9 6.4l1.4-1"/>',
+  pilots: '<circle cx="12" cy="9" r="5.4"/><path d="M8.6 9.2h6.8M4 21c.8-4 3.8-6.2 8-6.2s7.2 2.2 8 6.2M12 3.6V1.8"/>',
+  shop: '<path d="M4.6 8.4h14.8l-1.4 12.4H6z"/><path d="M8.6 10.6V7a3.4 3.4 0 016.8 0v3.6"/><path d="M12 13.2l.9 1.8 2 .3-1.4 1.4.3 2-1.8-.9-1.8.9.3-2-1.4-1.4 2-.3z"/>',
+  path: '<path d="M3.2 20.6c3.6-1.4 3-6 7.2-6.6s3.6-5.6 7-7" stroke-dasharray="2.2 2.4"/><path d="M18 2l1.3 2.7 3 .4-2.2 2 .6 3-2.7-1.5-2.7 1.5.6-3-2.2-2 3-.4z"/><circle cx="3.4" cy="20.6" r="1.2"/>',
+  road: '<path d="M4.4 22c1.6-5 9.6-4 10.2-8.8S8 8.6 10.6 4"/><path d="M10.6 4V1.4l5 1.4-5 1.6" /><circle cx="4.4" cy="22" r=".4"/>',
+  online: '<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3.4 9h17.2M3.4 15h17.2"/>',
+  atk: '<path d="M4 20L18.4 5.6"/><path d="M11.6 4.6h7.8v7.8"/><path d="M4 15.4v4.6h4.6M7.4 12.4v4.2h4.2" opacity=".65"/>',
+  star: '<path d="M12 2.4l2.9 6 6.6.8-4.8 4.6 1.2 6.6L12 17.2l-5.9 3.2 1.2-6.6-4.8-4.6 6.6-.8z"/>',
+  xp: '<path d="M12 2.4l2.9 6 6.6.8-4.8 4.6 1.2 6.6L12 17.2l-5.9 3.2 1.2-6.6-4.8-4.6 6.6-.8z"/><path d="M12 8.6v5.4M9.3 11.3h5.4"/>',
+  trophy: '<path d="M7 3h10v5.6a5 5 0 01-10 0z"/><path d="M7 5H3.6c0 3 1.4 4.8 3.8 5M17 5h3.4c0 3-1.4 4.8-3.8 5M12 13.6v3.6M8 21h8M9.4 17.2h5.2V21H9.4z"/>',
+  board: '<path d="M9 21V5.6h6V21M3 21v-9.6h6M15 21v-7h6V21M2 21h20"/><path d="M12 8.2v3.2" opacity=".7"/>',
+  party: '<circle cx="8" cy="8.4" r="3.2"/><circle cx="16.4" cy="8.4" r="3.2"/><path d="M2.6 19.6c.6-3.6 2.6-5.6 5.4-5.6 1.6 0 2.9.6 3.8 1.8M12.6 15.8c.9-1.2 2.2-1.8 3.8-1.8 2.8 0 4.8 2 5.4 5.6"/>',
+  gift: '<path d="M4.6 11h14.8v10H4.6zM3.4 7.4h17.2V11H3.4zM12 7.4V21"/><path d="M12 7.4C10.6 3.8 6.6 3.6 7.2 6c.4 1.4 3 1.4 4.8 1.4zm0 0c1.4-3.6 5.4-3.8 4.8-1.4-.4 1.4-3 1.4-4.8 1.4z"/>',
+};
+function icoSvg(k, col, w) { return `<g fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${ICO_G[k]}</g>`; }
+const ICO_IMG = {};
+const ICO_GLOW = { flux: '#ffc23a', cores: '#3dffa0', signal: '#3ad7ff', prisms: '#ff5ad0', pod: '#b86aff', pilots: '#30f0ff', shop: '#ff5ad0', path: '#c76aff', road: '#ffd23a', online: '#4da6ff', atk: '#ff8a3a', star: '#ffd23a', xp: '#7dffef', trophy: '#ffd23a', board: '#ffd23a', party: '#30f0ff', gift: '#ff5ad0' };
+// bake: a wide soft glow, a tight bright glow, the coloured stroke, then a thin white-hot core down the middle
 function icoPrep(done) {
-  ico('flux'); const keys = Object.keys(ICO_SRC); let left = keys.length;
-  for (const k of keys) { const im = new Image(), S = 192, I = 168, o = (S - I) / 2;
-    im.onload = () => { try {
-      const c = mkCanvas(S, S), g = c.getContext('2d'), col = ICO_GLOW[k] || '#ffffff';
-      // body + lighting, built on a separate layer clipped to the icon's own shape
-      const L = mkCanvas(S, S), l = L.getContext('2d'); l.drawImage(im, o, o, I, I); l.globalCompositeOperation = 'source-atop';
-      let gr = l.createLinearGradient(0, o, 0, o + I); gr.addColorStop(0, 'rgba(255,255,255,0.28)'); gr.addColorStop(0.42, 'rgba(255,255,255,0)'); gr.addColorStop(0.62, 'rgba(10,4,40,0)'); gr.addColorStop(1, 'rgba(10,4,40,0.32)'); l.fillStyle = gr; l.fillRect(0, 0, S, S);
-      gr = l.createRadialGradient(S * 0.36, S * 0.28, 2, S * 0.36, S * 0.28, S * 0.36); gr.addColorStop(0, 'rgba(255,255,255,0.5)'); gr.addColorStop(0.5, 'rgba(255,255,255,0.12)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); l.fillStyle = gr; l.fillRect(0, 0, S, S);
-      l.globalAlpha = 0.18; l.fillStyle = '#ffffff'; l.beginPath(); l.ellipse(S * 0.42, S * 0.3, S * 0.3, S * 0.11, -0.5, 0, TAU); l.fill(); l.globalAlpha = 1;
-      // rim light: the top-left sliver of the silhouette
-      const R = mkCanvas(S, S), rg = R.getContext('2d'); rg.drawImage(im, o, o, I, I); rg.globalCompositeOperation = 'destination-out'; rg.drawImage(im, o + 3, o + 3, I, I); rg.globalCompositeOperation = 'source-in'; rg.fillStyle = mixHex(col, '#ffffff', 0.7); rg.fillRect(0, 0, S, S);
-      // compose: colour halo, drop shadow, body, rim, sparkle
-      g.save(); g.shadowColor = hexA(col, 0.55); g.shadowBlur = 16; g.drawImage(L, 0, 0); g.restore();
-      g.save(); g.shadowColor = 'rgba(8,2,26,0.6)'; g.shadowBlur = 7; g.shadowOffsetY = 6; g.drawImage(L, 0, 0); g.restore();
-      g.drawImage(L, 0, 0); g.globalAlpha = 0.4; g.drawImage(R, 0, 0); g.globalAlpha = 1;
-      if (ICO_SPARK[k]) { const sx = S * 0.76, sy = S * 0.22, r = S * 0.085; g.save(); g.shadowColor = '#ffffff'; g.shadowBlur = 10; g.fillStyle = '#ffffff'; g.beginPath(); for (let i = 0; i < 8; i++) { const a = i / 8 * TAU - Math.PI / 2, rr = i % 2 ? r * 0.28 : r; g.lineTo(sx + Math.cos(a) * rr, sy + Math.sin(a) * rr); } g.closePath(); g.fill(); g.restore(); }
-      ICO_IMG[k] = c.toDataURL('image/png');
-    } catch (e) { } if (--left === 0 && done) done(); };
-    im.onerror = () => { if (--left === 0 && done) done(); };
-    im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="${I}" height="${I}">${ICO_SRC[k]}</svg>`); }
+  const keys = Object.keys(ICO_G); let left = keys.length;
+  const load = (svg, cb) => { const im = new Image(); im.onload = () => cb(im); im.onerror = () => cb(null); im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="168" height="168">${svg}</svg>`); };
+  for (const k of keys) { const col = ICO_GLOW[k], S = 192, o = 12;
+    load(icoSvg(k, col, 1.9), body => load(icoSvg(k, mixHex(col, '#ffffff', 0.78), 0.7), core => { try {
+      if (body) { const c = mkCanvas(S, S), g = c.getContext('2d');
+        g.save(); g.shadowColor = hexA(col, 0.9); g.shadowBlur = 22; g.globalAlpha = 0.75; g.drawImage(body, o, o); g.restore();
+        g.save(); g.shadowColor = col; g.shadowBlur = 7; g.drawImage(body, o, o); g.restore();
+        g.drawImage(body, o, o); if (core) { g.globalAlpha = 0.95; g.drawImage(core, o, o); g.globalAlpha = 1; }
+        ICO_IMG[k] = c.toDataURL('image/png'); }
+    } catch (e) { } if (--left === 0 && done) done(); })); }
 }
 
 // ===================== POD OPENING FX =====================

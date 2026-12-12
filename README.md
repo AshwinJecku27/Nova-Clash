@@ -169,6 +169,7 @@ A neon sci-fi arena brawler, 3v3 and battle royale, playable in the browser. It'
 - **Look & camera:** neutral tone mapping, biome white balance, split-tone grade, clarity, cel rim and toon specular on pilots, ribbon trails and richer impacts; floor decals always draw above grass. The chase camera orbits a full 360° with the mouse alone (cursor at a screen edge, two-finger trackpad swipe, middle-drag), swings toward off-screen attackers, frames fights adaptively and has a Recenter button. Starpath is endless with a Prism track per 30-tier season; retired cosmetics and capped Starpath XP are paid back through a claim screen on launch.
 - **Icons:** every icon is baked at launch into a glossy, top-lit, rim-lit image with a colour halo and sparkles on valuables. Filter chips wrap instead of running off the edge, and the phone Online screen stacks cleanly.
 - **Elements:** every pilot fights with one of 7 elements. Hits leave a visible status; a second element sets off one of 28 named reactions (same-element overloads included), and every team mix of 2-3 elements forms its own named Resonance with stat bonuses and aura sigils.
+- **Icons:** clean neon line icons with a white-hot core and soft glow.
 - **Settings:** graphics quality (Auto, Low, Medium or High), screen shake, damage numbers, weather and an FPS counter.
 - **Presentation:** VS intros, KO-streak popups, hit-stop and slow-mo finishers, Super cast banners with camera punch, spawn beams, KO ghosts, level-up celebrations, a synthwave music sequencer and WebAudio SFX. Plays on desktop and touch.
 

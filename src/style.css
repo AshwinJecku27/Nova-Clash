@@ -23,7 +23,7 @@ button:disabled{cursor:default;filter:saturate(.4) brightness(.8)}
 a{color:var(--cy)}
 .mut{color:var(--mut)}.small{font-size:14px}.center{text-align:center}
 .svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linejoin:round;stroke-linecap:round;filter:drop-shadow(0 2px 0 var(--ol))}
-.ico{width:1.2em;height:1.2em;vertical-align:-.22em;margin-right:4px;flex:none;filter:drop-shadow(0 2px 0 var(--ol))}
+.ico{width:1.2em;height:1.2em;vertical-align:-.22em;margin-right:4px;flex:none}
 /* cartoon text: ink stroke + drop */
 .tx,h1,h2,h3,.btn,.nav,.pname,.dname,.rt,.c,.cn,.pods,.modebtn b,.mode b,.arena b,.offer b,.price,.lvl,.tierbadge,.logo span,.podtxt b,.chip,.tabs button,.pn,.rg{paint-order:stroke fill;-webkit-text-stroke:var(--sw,4px) var(--ol);text-shadow:0 var(--sd,3px) 0 var(--ol)}
 h1,h2,h3{font-family:var(--disp);font-weight:400;margin:0;line-height:1.05;text-wrap:balance;letter-spacing:.01em}
