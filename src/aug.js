@@ -1,7 +1,7 @@
 // ---------- Rift Augments: a run-changing draft inside every match ----------
 // Three times a match the Rift opens and every pilot drafts one of three augments. Picks stack, bots draft too,
 // and the set travels in presence so remote clients replay twin volleys, bouncing shots and super echoes exactly.
-const AUG_R = [{ n: 'Common', c: '#7dffef' }, { n: 'Rare', c: '#b98aff' }, { n: 'Epic', c: '#ffd23a' }];
+const AUG_R = [{ n: 'Common', c: '#7dffef' }, { n: 'Rare', c: '#b98aff' }, { n: 'Epic', c: '#ffd23a' }, { n: 'Legendary', c: '#ff7af0' }];
 const AUGS = [
   { id: 'twin', n: 'Twin Fire', r: 1, c: '#30f0ff', d: 'Every third attack fires a second, half-power volley.', i: '<path d="M3 8h11M3 16h11"/><path d="M12 4l6 4-6 4M12 12l6 4-6 4"/>' },
   { id: 'vamp', n: 'Vampiric Rounds', r: 1, c: '#ff3d6e', d: 'Heal for 14% of all damage you deal.', i: '<path d="M12 21s-7-4.6-7-10a4 4 0 017-2.6A4 4 0 0119 11c0 5.4-7 10-7 10z"/><path d="M10 10l2 3 2-3" />' },
@@ -20,6 +20,9 @@ const AUGS = [
   { id: 'od', n: 'Overdrive Junkie', r: 2, c: '#ff3df2', d: 'Unlocks Overdrive and fills it 70% faster.', i: '<path d="M4 18L10 6l3 7 3-5 4 10"/><circle cx="10" cy="6" r="1.6"/>' },
   { id: 'nova', n: 'Death Nova', r: 2, c: '#ffe14d', d: 'When you fall, you explode for 1400 damage.', i: '<circle cx="12" cy="12" r="4"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4M5 5l2.8 2.8M16.2 16.2L19 19M5 19l2.8-2.8M16.2 7.8L19 5"/>' },
   { id: 'regen', n: 'Nanoweave', r: 0, c: '#4dff9a', d: 'Out of combat you heal twice as fast, and start 1s sooner.', i: '<path d="M12 4v16M4 12h16"/><circle cx="12" cy="12" r="9" opacity=".6"/>' },
+  { id: 'halo', n: 'Star Halo', r: 3, c: '#ffe14d', d: 'Three blazing stars orbit you, shredding any foe they touch.', i: '<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8.5" stroke-dasharray="3 4"/><path d="M12 1.6l1 2 2 .3-1.5 1.4.4 2-1.9-1-1.9 1 .4-2-1.5-1.4 2-.3z"/>' },
+  { id: 'storm', n: 'Thunderhead', r: 3, c: '#9ad8ff', d: 'A storm follows you: lightning strikes the nearest foe every 2.4s.', i: '<path d="M6 10a5 5 0 019.6-1.8A3.6 3.6 0 1117 15H7a3 3 0 01-1-5.8z"/><path d="M12 15l-2 4h3l-1.6 3.4"/>' },
+  { id: 'phoenix', n: 'Phoenix Core', r: 3, c: '#ff7a2a', d: 'The first time you fall, you rise in flames at 60% health.', i: '<path d="M12 21c-4 0-6-3-6-6 0-4 4-5 3-10 3 1 4 4 4 6 1-1 1.6-2.6 1.4-4 2.4 2 3.6 4.6 3.6 8 0 3-2 6-6 6z"/><path d="M12 21c-1.6 0-2.6-1.2-2.6-2.6 0-1.8 2.6-3.4 2.6-3.4s2.6 1.6 2.6 3.4c0 1.4-1 2.6-2.6 2.6z"/>' },
   { id: 'crit', n: 'Lucky Star', r: 1, c: '#ffd23a', d: '18% chance for any hit to deal double damage.', i: '<path d="M12 2.4l2.9 6 6.6.8-4.8 4.6 1.2 6.6L12 17.2l-5.9 3.2 1.2-6.6-4.8-4.6 6.6-.8z"/><path d="M12 8v5M12 15.4v.1"/>' },
 ];
 const AUG_NOECHO = { dash: 1, leap: 1, blink: 1, hook: 1, cloak: 1, rewind: 1, decoy: 1, shield: 1, turret: 1, wall: 1 };
@@ -59,8 +62,10 @@ function augFx(e, a) {
 // three distinct offers, weighted toward commons, never something you already own
 function augOffer(e, rnd01) {
   const pool = AUGS.filter(a => !augHas(e, a.id) && !(a.id === 'od' && e.hasOD && !e.aug) && !(G.mode === 'practice' && a.id === 'nova')), out = [];
-  const w = a => [6, 4, 1.6][a.r] * (a.id === 'heal' ? 0 : 1);
+  const w = a => [6, 4, 1.6, 0][a.r];
   for (let k = 0; k < 3 && pool.length; k++) { let s = 0; for (const a of pool) s += w(a); let x = rnd01() * s, pick = pool[0]; for (const a of pool) { x -= w(a); if (x <= 0) { pick = a; break; } } out.push(pick.id); pool.splice(pool.indexOf(pick), 1); }
+  // the last draft of a match always holds one Legendary
+  if (e.local ? (G.augN || 0) >= 3 : (e.augN || 0) >= 3) { const leg = AUGS.filter(a => a.r === 3 && !augHas(e, a.id)); if (leg.length && out.length) out[0] = leg[Math.floor(rnd01() * leg.length)].id; }
   return out;
 }
 // bots value what suits their kit
@@ -80,6 +85,7 @@ function augTick(dt) {
     G.augN = (G.augN || 0) + 1; let s = (G.seed || 7) * 31 + G.augN * 977 + (me.def.idx || 0); const r01 = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
     const opts = augOffer(me, r01); if (opts.length) { G.draft = { opts, t: 0, life: AUG_LIFE, n: G.augN }; augShow(); AU.play('pickup', 0.7); AU.play('superReady'); }
   }
+  augLegend(dt);
   if (G.draft) { G.draft.t += dt; augBar(); if (G.draft.t >= G.draft.life) augPick(0, true); }
   // bots this machine controls draft on the same beat, a touch staggered
   for (const e of G.ents) if (e.type === 'b' && e.bot && e.auth && !e.minion && !e.local) {
@@ -130,4 +136,29 @@ function augGuard(t) {
   if (!t.aug || !t.aug.guard || t.hp <= 0 || t.hp > t.maxHp * 0.4 || G.t < (t.guardT || -99) + 18) return;
   t.guardT = G.t; t.st.bubble = Math.round(t.maxHp * 0.3); t.st.bubbleT = 4; ring(t.x, t.y - 20, '#7ad8ff', 90, 0.45, 6); if (typeof R3 !== 'undefined' && R3.fx3) R3.fx3('dome', t.x, t.y, { r0: 0.6, r: 1.2, c: '#7ad8ff', life: 0.6 });
   if (t.local) { AU.play('shield'); (G.pops = G.pops || []).push({ txt: 'LAST BASTION!', c: '#7ad8ff', t: 0, life: 1, size: 24, small: 1 }); }
+}
+// ---- legendary engines ----
+const HALO_R = 74, HALO_N = 3;
+function haloPos(e, i) { const a = G.t * 3.4 + i / HALO_N * TAU; return [e.x + Math.cos(a) * HALO_R, e.y - 10 + Math.sin(a) * HALO_R * 0.9]; }
+function augLegend(dt) {
+  for (const e of G.ents) { if (e.type !== 'b' || !e.alive || !e.aug || !e.auth) continue;
+    if (e.aug.halo) { const H = e.haloHit || (e.haloHit = {}); for (let i = 0; i < HALO_N; i++) { const [hx, hy] = haloPos(e, i);
+      for (const t of targetsOf(e.team)) { if (!t.alive || (H[t.id] || 0) > G.t) continue; const rr = (t.r || 24) + 16; if (dist2(t.x, t.y - 10, hx, hy) < rr * rr) { H[t.id] = G.t + 0.42; hurt(t, 300 * e.dmgMul, e, { aug: 1, noCrit: true, kb: { x: (t.x - e.x) * 0.6, y: (t.y - e.y) * 0.6 } }); burst(hx, hy - 14, '#ffe14d', 8, 260, 0.3, 3); } } } }
+    if (e.aug.storm) { e.stormT = (e.stormT || 0) + dt; if (e.stormT >= 2.4) { let best = null, bd = (6 * T) ** 2; for (const t of targetsOf(e.team)) { if (!t.alive || (t.type === 'b' && !visibleTo(t, e.team))) continue; const q = dist2(t.x, t.y, e.x, e.y); if (q < bd && los(e.x, e.y, t.x, t.y)) { bd = q; best = t; } }
+      if (best) { e.stormT = 0; hurt(best, 650 * e.dmgMul, e, { aug: 1, noCrit: true, stun: 0.25 }); augBolt(best.x, best.y); } else e.stormT = 2.0; } }
+  }
+}
+function augBolt(x, y) {
+  addP({ k: 'pillar', x, y, life: 0.32, c: '#9ad8ff', r: 22 }); addP({ k: 'pillar', x, y, life: 0.22, c: '#ffffff', r: 10 }); ring(x, y, '#9ad8ff', 90, 0.35, 5); burst(x, y - 20, '#e8f8ff', 14, 360, 0.4, 3);
+  if (typeof R3 !== 'undefined' && R3.fx3) { R3.fx3('col', x, y, { r: 0.35, h: 12, c: '#9ad8ff', life: 0.35 }); R3.fx3('spk', x, y, { r: 0.7, h: 0.6, c: '#e8f8ff', life: 0.5 }); }
+  if (G.me && dist2(x, y, G.me.x, G.me.y) < (12 * T) ** 2) { AU.play('beam', 1.7, 0.45); G.shake = Math.max(G.shake || 0, 3); }
+}
+// Phoenix: called from kill() before the pilot actually falls; returns true to cancel the takedown
+function augPhoenix(t) {
+  if (!t.aug || !t.aug.phoenix || t.phx || !t.auth) return false; t.phx = 1; t.alive = true; t.hp = Math.round(t.maxHp * 0.6); t.st.spawnProt = 1.2; t.st.haste = 2.5;
+  explosion(t.x, t.y - 20, '#ff7a2a', 120); for (let i = 0; i < 3; i++) ring(t.x, t.y - 20, i ? '#ffd23a' : '#ff3d1a', 80 + i * 60, 0.5 + i * 0.12, 8);
+  if (typeof R3 !== 'undefined' && R3.fx3) { R3.fx3('col', t.x, t.y, { r: 0.9, h: 9, c: '#ff7a2a', life: 0.9 }); R3.fx3('dome', t.x, t.y, { r0: 0.4, r: 2.6, c: '#ffb43a', life: 0.6 }); }
+  if (t.local) { AU.play('superReady'); (G.pops = G.pops || []).push({ txt: 'PHOENIX REBIRTH!', c: '#ff7a2a', t: 0, life: 1.5, size: 32 }); G.shake = Math.max(G.shake || 0, 10); }
+  else addP({ k: 'text', x: t.x, y: t.y - 90, vx: 0, vy: -60, drag: 1.5, life: 1.2, txt: 'REBIRTH!', c: '#ff7a2a', s: 20 });
+  return true;
 }

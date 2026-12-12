@@ -1013,3 +1013,8 @@ img.ico{object-fit:contain;-webkit-user-drag:none;user-select:none}
 @keyframes augPick{30%{transform:translateY(-14px) scale(1.12);box-shadow:0 0 0 3px #fff,0 0 60px var(--c)}100%{opacity:0;transform:translateY(-60px) scale(.6)}}
 @keyframes augShine{from{background-position:120% 0}to{background-position:-120% 0}}
 @media (max-width:700px),(pointer:coarse){#augd{bottom:8px;gap:5px}#augd .augr{gap:7px}#augd .augc{width:min(17vw,142px);padding:7px 8px}#augd .augc p{font-size:10.5px}#augd .augc b{font-size:12px}#augd .augi{width:34px;height:34px}#augd .augi svg{width:26px;height:26px}#augd .augt{width:220px}}
+#augd .augc.r3{background:radial-gradient(120% 90% at 50% 0%,color-mix(in srgb,var(--c) 42%,#3a0a3a) 0%,#22082e 62%,#0c0522 100%);box-shadow:0 0 0 2px transparent,0 0 30px color-mix(in srgb,var(--c) 60%,transparent),0 10px 24px #0008}
+#augd .augc.r3::after{content:"";position:absolute;inset:-2px;border-radius:18px;padding:2px;background:conic-gradient(from var(--ang,0deg),#ff3d6e,#ffd23a,#4dff9a,#30f0ff,#b98aff,#ff3d6e);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;animation:augSpin 2.4s linear infinite;pointer-events:none}
+#augd .augc.r3 em{background:linear-gradient(90deg,#ff7af0,#ffd23a,#7dffef);-webkit-background-clip:text;background-clip:text;color:transparent}
+@property --ang{syntax:'<angle>';initial-value:0deg;inherits:false}
+@keyframes augSpin{to{--ang:360deg}}

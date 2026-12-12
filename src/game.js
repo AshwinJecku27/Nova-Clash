@@ -276,6 +276,7 @@ function heal(e, v) { if (!e.alive || e.type !== 'b') return; const was = e.hp; 
 
 function kill(t, src) {
   if (t.type === 'boss') return bossDown(t, src);
+  if (t.type === 'b' && t.aug && typeof augPhoenix === 'function' && augPhoenix(t)) return;
   t.alive = false; t.hp = 0; if (typeof augKill === 'function') augKill(t, src);
   if (t.type === 'b') { if (t.local) hap([60, 40, 90]); else if (src && (src.local || (src.owner && src.owner.local))) hap([18, 30, 28]); }
   const col = t.type === 'b' ? palOf(t.def, t.skin).c1 : '#ffb020';

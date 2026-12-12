@@ -1437,7 +1437,7 @@ R3.syncProjs = function () {
     }
     if (p.boss) N.add(x, 0.05, z - PZ * iT * 0.2, p.r * 2 * iT, p.r * 0.9 * iT, 0, '#05010f', 1, 0.3, 4);
   }
-  R3.core3Flush(); R3.projLights();
+  R3.halo3(); R3.core3Flush(); R3.projLights();
 };
 R3.projLights = function () {
   const L = R3.pp, C = R3.lc; if (!L || !L[0].visible) return; const used = R3.lcU || (R3.lcU = [0, 0, 0, 0]);
@@ -2332,4 +2332,13 @@ R3.superK3 = function (k, e, x, y, tx, ty, a, col, c1, ec) {
     case 'wall': case 'turret': case 'drones': R3.fx3('spk', tx, ty, { r: 1, h: 0.9, c: ec, life: 0.7, delay: 0.1 }); break;
     case 'hook': along(5, Math.min(d, 7 * T), (px, py, u) => R3.fx3('rv', px, py + PZ, { r0: 0.2, r: 0.55, rot: a, y0: PH, c: col, life: 0.3, delay: u * 0.1 })); break;
   }
+};
+// Star Halo: three solid stars spinning around their pilot, each with a hot glow and a short comet tail
+R3.halo3 = function () {
+  const F = R3.f3; if (!F || typeof haloPos !== 'function') return; const iT = 1 / T, P = F.orb, A = R3.sa;
+  for (const e of G.ents) { if (e.type !== 'b' || !e.alive || !e.aug || !e.aug.halo) continue;
+    for (let i = 0; i < HALO_N; i++) { const [hx, hy] = haloPos(e, i), x = hx * iT, z = (hy + PZ) * iT, y = 0.75 + Math.sin(G.t * 5 + i) * 0.08;
+      A.add(x, y, z, 0.9, 0.9, 0, '#ffb43a', 1.4, 0.55, 0); A.add(x, y + 0.01, z, 0.55, 0.55, G.t * 6 + i, '#ffffff', 2, 0.9, 7);
+      for (let k = 1; k < 5; k++) { const [tx, ty] = (() => { const a = G.t * 3.4 + i / HALO_N * TAU - k * 0.11; return [e.x + Math.cos(a) * HALO_R, e.y - 10 + Math.sin(a) * HALO_R * 0.9]; })(); A.add(tx * iT, y, (ty + PZ) * iT, 0.42 - k * 0.07, 0.42 - k * 0.07, 0, '#ffe14d', 1.6, 0.5 - k * 0.1, 0); }
+      if (P.n < P.N && R3.q > 0) { const j = P.n++; F.q.setFromEuler(F.e.set(G.t * 4, G.t * 7 + i, 0)); F.mx.compose(F.p.set(x, y, z), F.q, F.s.setScalar(0.16)); P.im.setMatrixAt(j, F.mx); const c = lin('#ffd23a'); F.c.setRGB(c[0], c[1], c[2]); P.im.setColorAt(j, F.c); } } }
 };
