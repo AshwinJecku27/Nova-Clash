@@ -196,6 +196,7 @@ Rift Shards: a contested bonus draft lands mid-arena
 - 5 Cursed augments (Berserker, Overclock, Gambler, Blood Pact, Martyr): big power with a catch
 - NEW MODE Rift Gauntlet: a roguelike run of duels. Augments carry over, draft one per win, Rift Champions every 5th round, 3 lives, milestone pods, trophies
 - Rift Gauntlet routes after each win: Elite Rival (bonus draft), Safe Harbor (+1 life), Rift Cache (twist round, +Flux)
+- Clear visual feedback for every new augment (Gambler jackpot rolls, Thorns spikes, Frost shards, Berserker aura)
 - **Settings:** graphics quality (Auto, Low, Medium or High), screen shake, damage numbers, weather and an FPS counter.
 - **Presentation:** VS intros, KO-streak popups, hit-stop and slow-mo finishers, Super cast banners with camera punch, spawn beams, KO ghosts, level-up celebrations, a synthwave music sequencer and WebAudio SFX. Plays on desktop and touch.
 

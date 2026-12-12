@@ -205,7 +205,7 @@ function hurt(t, amt, src, o = {}) {
     if (src.st && src.st.buff > 0) d *= 1.3;
     if (src.st && src.st.giant > 0) d *= 1.35;
     if (src.fus && src.fus.titan) d *= 1.1;
-    if (src.aug) { if (src.aug.berserk && src.hp < src.maxHp * 0.5) d *= 1.5; if (src.aug.gamble && !o.dot && !o.aug) { const r = 0.3 + Math.random() * 2.1; d *= r; if (r > 2 && src.local) o.crit = true; } }
+    if (src.aug) { if (src.aug.berserk && src.hp < src.maxHp * 0.5) d *= 1.5; if (src.aug.gamble && !o.dot && !o.aug) { const r = 0.3 + Math.random() * 2.1; d *= r; if (r > 2 && src.local) o.crit = true; if ((r > 1.9 || r < 0.5) && (src.local || t.local)) addP({ k: 'text', x: t.x + rnd(-14, 14), y: t.y - 96, vx: 0, vy: -70, drag: 1.6, life: 0.8, txt: r > 1.9 ? 'JACKPOT ×' + r.toFixed(1) : '×' + r.toFixed(1), c: r > 1.9 ? '#ffd23a' : '#9a8ab8', s: r > 1.9 ? 18 : 13 }); } }
     if (src.odT > 0) d *= 1.15;
     d *= 1 + (src.cells || 0) * 0.1;
   }
@@ -577,7 +577,7 @@ function castSuper(e, ang, dist, seed, od, echo) {
   AU.play('super'); AU.sk = k; AU.play('supk', 1, e.local ? 1 : 0.4 * soundFalloff(e)); ring(e.x, e.y - 20, col, 90, 0.4, 5);
   { const sg = G.sigils || (G.sigils = []); if (sg.length > 8) sg.shift(); sg.push({ k, x: e.x, y: e.y, tx, ty, a: ang, c: col, c1, t: 0, life: 1.25 }); }
   if (R3.wave) R3.wave(e.x, e.y, e.local ? 1 : 0.55, e.local ? 0.55 : 0.4, e.local ? 0.8 : 0.6);
-  if (e.aug && e.aug.ssh && !echo && e.auth) { e.st.bubble = Math.max(e.st.bubble || 0, Math.round(e.maxHp * 0.3)); e.st.bubbleT = Math.max(e.st.bubbleT || 0, 4); }
+  if (e.aug && e.aug.ssh && !echo) { if (e.auth) { e.st.bubble = Math.max(e.st.bubble || 0, Math.round(e.maxHp * 0.3)); e.st.bubbleT = Math.max(e.st.bubbleT || 0, 4); } ring(e.x, e.y - 20, '#7ad8ff', 80, 0.4, 5); if (typeof R3 !== 'undefined' && R3.fx3) R3.fx3('dome', e.x, e.y, { r0: 0.6, r: 1.6, c: '#7ad8ff', life: 0.45 }); }
   if (e.aug && e.aug.echo && !echo && !AUG_NOECHO[k]) e.q.push({ at: G.t + 0.8, fn: () => { if (e.alive) { castSuper(e, ang, dist, seed + 101, false, true); if (e.local || !G.net) addP({ k: 'text', x: e.x, y: e.y - 90, vx: 0, vy: -70, drag: 1.5, life: 1, txt: 'ECHO!', c: '#ff3df2', s: 22 }); } } });
   if (e.local && !echo) { if (typeof DIR !== 'undefined') DIR.onSuper(e); G.shake = Math.max(G.shake, 6); e.supN = (e.supN || 0) + 1; G.supCine = { t: 0, n: supName(e.def), p: e.def.name, c: col, c1, d: e.def, sk: e.skin }; G.zoomP = 0.14; G.hitstop = Math.max(G.hitstop || 0, 0.06); for (let i = 0; i < 2; i++) ring(e.x, e.y - 20, i ? c1 : '#ffffff', 160 + i * 60, 0.45, 8); }
   e.supT = G.t; if (R3.super3) R3.super3(e, col, c1, od, k, tx, ty, ang); R3.flash(e.x, e.y, col, 130, 0.9); elemSuper(e.x, e.y, elemOf(e.def), col);
