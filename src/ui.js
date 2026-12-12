@@ -389,7 +389,7 @@ const UI = {
         <div class="sgrid"><span><b>${s.games}</b>Matches</span><span><b>${s.wins}</b>Wins</span><span><b>${wr}%</b>Win rate</span><span><b>${fmt(s.kos || 0)}</b>Takedowns</span><span><b>${s.best || 0}</b>Best match KOs</span><span><b>${fmt(s.dmgT || 0)}</b>Damage</span><span><b>${ownN}/${BRAWLERS.length}</b>Pilots</span><span><b>${s.streak || 0}</b>Login streak</span></div>
         ${fav ? `<div class="fav"><canvas data-p="${fav[0]}" data-s="${fav[1].skin || 0}" width="90" height="90"></canvas><div><small>Top pilot</small><b>${esc(BY_ID[fav[0]].name)}</b><span class="glory">◆ ${fav[1].g || 0}</span></div></div>` : ''}
         ${ACCT.user ? '' : '<button class="btn green sm" data-a="toAcct">Create an account to save progress</button>'}</div>
-      <div class="lb pan slideR" id="lb"><div class="lbtabs">${[['g', '◆ Glory'], ['w', 'Wins'], ['k', 'Takedowns'], ['p', 'My pilots']].map(([k, n]) => `<button class="${(this.lbTab || 'g') === k ? 'on' : ''}" data-a="lbtab" data-v="${k}">${n}</button>`).join('')}<label class="psearch lbq">${SEARCH_IC}<input id="lbq" type="text" placeholder="Find a pilot…" value="${esc(this.lbQ || '')}" autocomplete="off" spellcheck="false"></label><button class="lbref" data-a="lbref" title="Refresh">⟳</button></div><div id="lbbody"><div class="lbload"><i></i><i></i><i></i></div></div></div></div></div>`, 'board');
+      <div class="lb pan slideR" id="lb"><div class="lbtabs">${[['g', '◆ Glory'], ['w', 'Wins'], ['k', 'Takedowns'], ['r', '★ Gauntlet'], ['p', 'My pilots']].map(([k, n]) => `<button class="${(this.lbTab || 'g') === k ? 'on' : ''}" data-a="lbtab" data-v="${k}">${n}</button>`).join('')}<label class="psearch lbq">${SEARCH_IC}<input id="lbq" type="text" placeholder="Find a pilot…" value="${esc(this.lbQ || '')}" autocomplete="off" spellcheck="false"></label><button class="lbref" data-a="lbref" title="Refresh">⟳</button></div><div id="lbbody"><div class="lbload"><i></i><i></i><i></i></div></div></div></div></div>`, 'board');
     const q = document.getElementById('lbq'); q.addEventListener('input', () => { this.lbQ = q.value; this.lbDraw(); });
     if (this.lbRows && Date.now() - this.lbAt < 60000) this.lbDraw(); else this.lbLoad();
   },
@@ -404,9 +404,9 @@ const UI = {
     const crown = c => `<svg viewBox="0 0 24 16" class="crown"><path d="M2 14L1 3l6 5 5-7 5 7 6-5-1 11z" fill="${c}" stroke="#0b0420" stroke-width="1.6" stroke-linejoin="round"/><circle cx="12" cy="9" r="1.6" fill="#fff"/></svg>`;
     let L;
     if (tab === 'p') L = Object.entries(s.p).filter(([id]) => BY_ID[id] && SAVE.own(id)).map(([id, p]) => ({ n: BY_ID[id].name, id, sk: p.skin || 0, v: p.g || 0, sub: `Power ${p.lvl}`, rk: rankOf(p.g || 0), me: 0 }));
-    else { const rows = this.lbRows || []; L = rows.map(r => ({ n: r.n, id: BRAWLERS[r.b].id, sk: r.s || 0, v: tab === 'w' ? r.w : tab === 'k' ? r.k : r.g, sub: tab === 'g' ? `${fmt(r.w)} wins` : `◆ ${fmt(r.g)}`, rk: rankOf((r.g || 0) / 10), me: r.me })); }
+    else { const rows = this.lbRows || []; L = rows.map(r => ({ n: r.n, id: BRAWLERS[r.b].id, sk: r.s || 0, v: tab === 'w' ? r.w : tab === 'k' ? r.k : tab === 'r' ? (r.rg || 0) : r.g, sub: tab === 'g' ? `${fmt(r.w)} wins` : `◆ ${fmt(r.g)}`, rk: rankOf((r.g || 0) / 10), me: r.me })); }
     L.sort((a, b) => b.v - a.v); L.forEach((r, i) => r.pos = i + 1);
-    const unit = tab === 'w' ? 'wins' : tab === 'k' ? 'KOs' : '◆', top = Math.max(1, L.length ? L[0].v : 1), val = r => tab === 'g' || tab === 'p' ? `◆ ${fmt(r.v)}` : `${fmt(r.v)} ${unit}`;
+    const unit = tab === 'w' ? 'wins' : tab === 'k' ? 'KOs' : tab === 'r' ? 'rounds' : '◆', top = Math.max(1, L.length ? L[0].v : 1), val = r => tab === 'g' || tab === 'p' ? `◆ ${fmt(r.v)}` : `${fmt(r.v)} ${unit}`;
     const shown = qq ? L.filter(r => r.n.toLowerCase().includes(qq)) : L;
     if (!L.length) { el.innerHTML = `<div class="lbmsg"><b>No pilots here yet</b><span class="mut">${tab === 'p' ? 'Unlock pilots to rank them.' : 'Create an account and win a few matches to be the first!'}</span></div>`; return; }
     const chip = rk => `<i class="rkc" style="--c:${rk[2]}">${rk[1]}</i>`;

@@ -146,14 +146,14 @@ const ACCT = {
     if (this.pend && !(typeof G !== 'undefined' && G.on)) { const d = this.pend; this.pend = null; if (await this.adoptNewer(d, 'live')) return; }
     this.busy = true; this.dirty = false;
     const user = this.user, id = this.id, salt = this.salt, ver = this.ver, s = SAVE.d, gl = SAVE.glory(), sel = BY_ID[s.sel];
-    const row = { n: user, g: gl, b: sel ? sel.idx : 0, s: (s.p[s.sel] || {}).skin || 0, w: s.wins || 0, k: s.kos || 0, t: Date.now() };
+    const row = { n: user, g: gl, b: sel ? sel.idx : 0, s: (s.p[s.sel] || {}).skin || 0, w: s.wins || 0, k: s.kos || 0, rg: s.gBest || 0, t: Date.now() };
     let synced = false;
     try {
       const sealed = await this.seal(s), t = Date.now();
       const ld = this.localDoc(id), base = (ld && ld.b) || 0, gm = s.games || 0;
       const doc = { v: 2, u: user, salt, ver, iv: sealed.iv, ct: sealed.ct, z: sealed.z, g: gl, n: gm, t, b: base };
       this.setLocal(doc);
-      const sig = [row.g, row.b, row.s, row.w].join(','), boardNew = sig !== this.lastBoard || force;
+      const sig = [row.g, row.b, row.s, row.w, row.rg].join(','), boardNew = sig !== this.lastBoard || force;
       const jobs = [];
       if (this.db && this.dbOk) jobs.push((async () => {
         await this.timeout(this.db.doc('accounts/' + id).set(doc), 12000); synced = true;
@@ -230,7 +230,7 @@ const ACCT = {
     if (this.db) jobs.push(this.timeout(this.db.collection('board').orderBy('g', 'desc').limit(50).get(), 10000).then(q => q.docs.forEach(d => add(d.data()))).catch(() => { }));
     if (this.relayUp()) jobs.push(RELAY.kv.get(RELAY.NS + 'board/+', 400, 5000).then(m => { if (m) for (const [tp, xs] of m) { const id = tp.slice(tp.lastIndexOf('/') + 1); for (const x of xs) { const r = this.parse(x.u8); if (r && this.idOf(r.n) === id) add(r); } } }).catch(() => { }));
     await Promise.all(jobs);
-    if (!jobs.length) { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('novaclash.acct.')) { const d = this.localDoc(k.slice(15)); if (d) add({ n: d.u, g: d.g, b: 0, w: 0 }); } } if (!this.user) add({ n: SAVE.d.name, g: SAVE.glory(), b: BY_ID[SAVE.d.sel].idx, w: SAVE.d.wins, me: 1 }); }
-    return [...rows.values()].filter(r => r && r.n).map(r => ({ n: String(r.n).slice(0, 16), g: n(r.g), b: n(r.b) % BRAWLERS.length, s: n(r.s) % SKINS.length, w: n(r.w), k: n(r.k), me: r.me || (this.user && this.idOf(r.n) === this.id) })).sort((a, b) => b.g - a.g).slice(0, 50);
+    if (!jobs.length) { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('novaclash.acct.')) { const d = this.localDoc(k.slice(15)); if (d) add({ n: d.u, g: d.g, b: 0, w: 0 }); } } if (!this.user) add({ n: SAVE.d.name, g: SAVE.glory(), b: BY_ID[SAVE.d.sel].idx, w: SAVE.d.wins, k: SAVE.d.kos || 0, rg: SAVE.d.gBest || 0, me: 1 }); }
+    return [...rows.values()].filter(r => r && r.n).map(r => ({ n: String(r.n).slice(0, 16), g: n(r.g), b: n(r.b) % BRAWLERS.length, s: n(r.s) % SKINS.length, w: n(r.w), k: n(r.k), rg: n(r.rg), me: r.me || (this.user && this.idOf(r.n) === this.id) })).sort((a, b) => b.g - a.g).slice(0, 50);
   },
 };
