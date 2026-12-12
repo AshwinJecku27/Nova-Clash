@@ -1,5 +1,6 @@
 // ===================== BOOT =====================
 performance.mark('b0'); SAVE.load();
+try { icoPrep(() => document.querySelectorAll('svg.ico[data-k]').forEach(s => { const u = ICO_IMG[s.dataset.k]; if (!u) return; const im = document.createElement('img'); im.className = s.getAttribute('class'); im.src = u; im.alt = ''; im.draggable = false; s.replaceWith(im); })); } catch (e) { }
 CV = document.getElementById('cv'); CX = CV.getContext('2d');
 performance.mark('b1'); R3.init(); performance.mark('b2');
 resize(); addEventListener('resize', () => { resize(); R3.resize(); });

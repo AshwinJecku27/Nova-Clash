@@ -858,6 +858,13 @@ body.showfps #fps{display:block}
 .pseas{display:flex;align-items:center;justify-content:center;gap:14px;margin:4px 0 8px}.pseas span{display:flex;flex-direction:column;align-items:center;min-width:170px}
 .pt.now .pn{background:#ffd23a;color:#2a1600;box-shadow:0 0 0 3px rgba(255,210,58,.35),0 0 18px rgba(255,210,58,.6)}
 .pt.now .pn{color:#2a1600;-webkit-text-stroke:0;text-shadow:none;font-weight:900}
+img.ico{object-fit:contain;-webkit-user-drag:none;user-select:none}
+/* filter chips wrap instead of running off the edge; tight, even rhythm */
+.pfrow.chips{flex-wrap:wrap!important;overflow:visible!important;row-gap:6px;column-gap:6px;mask-image:none!important;-webkit-mask-image:none!important}
+.pfrow.chips .fchip{min-height:30px;padding:2px 10px;font-size:12.5px}
+@media (max-width:700px){.pfrow.chips{flex-wrap:nowrap!important;overflow-x:auto!important;scrollbar-width:none}.pfrow.chips::-webkit-scrollbar{display:none}}
+@media (min-width:701px){.pfrow.chips>:last-child{margin-right:0!important}}
+@media (max-width:900px){.onl{grid-template-columns:minmax(0,1fr)!important}.onl>*{min-width:0}}
 </style></head><body>
 <div id="boot"><div class="bplan"><i></i><b></b></div><div class="blogo">NOVA<span>CLASH</span></div><div class="bbar"><i></i></div><div class="btip">Warming up the arena…</div></div>
 <canvas id="cv"></canvas><div id="ui"></div>
@@ -13463,7 +13470,37 @@ function ico(k) {
     party: `<circle cx="8" cy="8" r="3.4" fill="#30f0ff" ${O}/><circle cx="16" cy="8" r="3.4" fill="#ff4dc4" ${O}/><path d="M2.4 19.6c.6-4 2.8-6 5.6-6s5 2 5.6 6zM10.4 19.6c.6-4 2.8-6 5.6-6s5 2 5.6 6z" fill="#7a62d8" ${O}/><path d="M6.6 6.6l1-1M14.6 6.6l1-1" stroke="#fff" stroke-width="1.3" stroke-linecap="round"/>`,
     gift: `<rect x="4" y="10" width="16" height="11" rx="1.6" fill="#a24dff" ${O}/><rect x="12" y="10" width="8" height="11" ${S}/><rect x="3" y="7" width="18" height="4" rx="1.2" fill="#ff4dc4" ${O}/><path d="M12 7v14" stroke="#0b0420" stroke-width="4"/><path d="M12 7v14" stroke="#ffd23a" stroke-width="2.2"/><path d="M12 7c-1.6-3.6-5.6-3.6-4.8-1 .5 1.4 3 1 4.8 1zm0 0c1.6-3.6 5.6-3.6 4.8-1-.5 1.4-3 1-4.8 1z" fill="#ffd23a" ${O}/>`,
   };
-  return `<svg viewBox="0 0 24 24" class="ico">${P[k] || P.flux}</svg>`;
+  if (!ICO_SRC) ICO_SRC = P; const kk = P[k] ? k : 'flux';
+  if (ICO_IMG[kk]) return `<img class="ico" src="${ICO_IMG[kk]}" alt="" draggable="false">`;
+  return `<svg viewBox="0 0 24 24" class="ico" data-k="${kk}">${P[kk]}</svg>`;
+}
+// Premium icons: every vector icon is baked once at boot into a high-res PNG with real lighting a plain inline SVG can't
+// do reliably in hidden or cloned menus: a top-lit body gradient, a glossy specular sweep, a crisp rim light,
+// a halo in the icon's own colour, a soft drop shadow, and a sparkle on the valuable ones.
+let ICO_SRC = null; const ICO_IMG = {};
+const ICO_GLOW = { flux: '#ffb21f', cores: '#2fe07e', signal: '#3ad7ff', prisms: '#ff4dc4', pod: '#a24dff', pilots: '#30f0ff', shop: '#ff4dc4', path: '#c04dff', road: '#ffd23a', online: '#3a8cff', atk: '#ff7a2a', star: '#ffd23a', xp: '#7dffef', trophy: '#ffc21a', board: '#ffd23a', party: '#30f0ff', gift: '#ff4dc4' };
+const ICO_SPARK = { flux: 1, cores: 1, prisms: 1, star: 1, trophy: 1, gift: 1, pod: 1, xp: 1 };
+function icoPrep(done) {
+  ico('flux'); const keys = Object.keys(ICO_SRC); let left = keys.length;
+  for (const k of keys) { const im = new Image(), S = 192, I = 168, o = (S - I) / 2;
+    im.onload = () => { try {
+      const c = mkCanvas(S, S), g = c.getContext('2d'), col = ICO_GLOW[k] || '#ffffff';
+      // body + lighting, built on a separate layer clipped to the icon's own shape
+      const L = mkCanvas(S, S), l = L.getContext('2d'); l.drawImage(im, o, o, I, I); l.globalCompositeOperation = 'source-atop';
+      let gr = l.createLinearGradient(0, o, 0, o + I); gr.addColorStop(0, 'rgba(255,255,255,0.28)'); gr.addColorStop(0.42, 'rgba(255,255,255,0)'); gr.addColorStop(0.62, 'rgba(10,4,40,0)'); gr.addColorStop(1, 'rgba(10,4,40,0.32)'); l.fillStyle = gr; l.fillRect(0, 0, S, S);
+      gr = l.createRadialGradient(S * 0.36, S * 0.28, 2, S * 0.36, S * 0.28, S * 0.36); gr.addColorStop(0, 'rgba(255,255,255,0.5)'); gr.addColorStop(0.5, 'rgba(255,255,255,0.12)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); l.fillStyle = gr; l.fillRect(0, 0, S, S);
+      l.globalAlpha = 0.18; l.fillStyle = '#ffffff'; l.beginPath(); l.ellipse(S * 0.42, S * 0.3, S * 0.3, S * 0.11, -0.5, 0, TAU); l.fill(); l.globalAlpha = 1;
+      // rim light: the top-left sliver of the silhouette
+      const R = mkCanvas(S, S), rg = R.getContext('2d'); rg.drawImage(im, o, o, I, I); rg.globalCompositeOperation = 'destination-out'; rg.drawImage(im, o + 3, o + 3, I, I); rg.globalCompositeOperation = 'source-in'; rg.fillStyle = mixHex(col, '#ffffff', 0.7); rg.fillRect(0, 0, S, S);
+      // compose: colour halo, drop shadow, body, rim, sparkle
+      g.save(); g.shadowColor = hexA(col, 0.55); g.shadowBlur = 16; g.drawImage(L, 0, 0); g.restore();
+      g.save(); g.shadowColor = 'rgba(8,2,26,0.6)'; g.shadowBlur = 7; g.shadowOffsetY = 6; g.drawImage(L, 0, 0); g.restore();
+      g.drawImage(L, 0, 0); g.globalAlpha = 0.4; g.drawImage(R, 0, 0); g.globalAlpha = 1;
+      if (ICO_SPARK[k]) { const sx = S * 0.76, sy = S * 0.22, r = S * 0.085; g.save(); g.shadowColor = '#ffffff'; g.shadowBlur = 10; g.fillStyle = '#ffffff'; g.beginPath(); for (let i = 0; i < 8; i++) { const a = i / 8 * TAU - Math.PI / 2, rr = i % 2 ? r * 0.28 : r; g.lineTo(sx + Math.cos(a) * rr, sy + Math.sin(a) * rr); } g.closePath(); g.fill(); g.restore(); }
+      ICO_IMG[k] = c.toDataURL('image/png');
+    } catch (e) { } if (--left === 0 && done) done(); };
+    im.onerror = () => { if (--left === 0 && done) done(); };
+    im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="${I}" height="${I}">${ICO_SRC[k]}</svg>`); }
 }
 
 // ===================== POD OPENING FX =====================
@@ -14168,6 +14205,7 @@ const ACCT = {
 
 // ===================== BOOT =====================
 performance.mark('b0'); SAVE.load();
+try { icoPrep(() => document.querySelectorAll('svg.ico[data-k]').forEach(s => { const u = ICO_IMG[s.dataset.k]; if (!u) return; const im = document.createElement('img'); im.className = s.getAttribute('class'); im.src = u; im.alt = ''; im.draggable = false; s.replaceWith(im); })); } catch (e) { }
 CV = document.getElementById('cv'); CX = CV.getContext('2d');
 performance.mark('b1'); R3.init(); performance.mark('b2');
 resize(); addEventListener('resize', () => { resize(); R3.resize(); });
