@@ -165,6 +165,7 @@ A neon sci-fi arena brawler, 3v3 and battle royale, playable in the browser. It'
 - **3D Nova Pods + sound:** the pod is now a real 3D toon model on the lobby island: ink outline, hex plating, glowing studs and gem, thruster feet, cracks that glow through the shell, an inner light and a 3D tap meter. Audio is about 30 dB louder through a new mix bus (compressor, makeup gain, limiter), with a sub-bass punch layer on shots, hits, kills, blasts and supers. It also plays on iPhone with the silent switch on.
 - **Action camera:** low, close chase view where walls and bushes tower around you and turn see-through when they block a pilot; Classic camera in Settings (C in a match). Attacks come from the weapon itself: muzzle blasts, slash ribbons, throw arcs and cast sigils.
 - **Skins:** a Skins view in Pilots shows every pilot's wardrobe with collection progress; reward cards from pods are now 3D.
+- **Leaderboard:** podium for the top three, tabs for Glory, Wins, Takedowns and your own pilots, search, and your rank pinned with the gap to the next spot.
 - **Settings:** graphics quality (Auto, Low, Medium or High), screen shake, damage numbers, weather and an FPS counter.
 - **Presentation:** VS intros, KO-streak popups, hit-stop and slow-mo finishers, Super cast banners with camera punch, spawn beams, KO ghosts, level-up celebrations, a synthwave music sequencer and WebAudio SFX. Plays on desktop and touch.
 
