@@ -37,6 +37,7 @@ function augSet(e, s) {
   for (const ch of s.slice(0, 6)) { const a = AUGS[parseInt(ch, 36)]; if (a && !L.includes(a.id)) L.push(a.id); }
   const add = L.filter(id => !(e.augL || []).includes(id)); e.augL = L; e.aug = {}; for (const id of L) e.aug[id] = 1;
   for (const id of add) augFx(e, AUG[id]);
+  augFusCheck(e);
 }
 function augGive(e, id) {
   const a = AUG[id]; if (!a || augHas(e, id)) return; e.aug = e.aug || {}; e.augL = e.augL || []; e.aug[id] = 1; e.augL.push(id); e.augS = augStr(e);
@@ -49,7 +50,7 @@ function augGive(e, id) {
     case 'big': e.dmgMul *= 1.1; break;
     case 'od': e.hasOD = true; break;
   }
-  augFx(e, a);
+  augFx(e, a); augFusCheck(e);
   if (e.local && G.net && NET.publish) try { NET.publish(true); } catch (er) { }
 }
 function augFx(e, a) {
@@ -72,7 +73,7 @@ function augOffer(e, rnd01) {
 function augBotPick(e, opts) {
   const sc = id => { let v = AUG[id].r * 1.2 + Math.random() * 1.5; const k = e.def.atk.k, role = e.def.role || '';
     if (id === 'heart' && e.def.hp > 4500) v += 1.4; if (id === 'glass' && e.def.hp < 3200) v += 1.2; if (id === 'bounce' && (k === 'bolt' || k === 'ricochet' || k === 'burst')) v += 1.3;
-    if (id === 'chain' && (k === 'spread' || k === 'flame')) v += 1; if (id === 'vamp' && (k === 'cone' || k === 'flame')) v += 1.5; if (id === 'echo') v += 0.8; if (/sup/i.test(role) && id === 'siphon') v += 1.2; return v; };
+    if (id === 'chain' && (k === 'spread' || k === 'flame')) v += 1; if (id === 'vamp' && (k === 'cone' || k === 'flame')) v += 1.5; if (id === 'echo') v += 0.8; if (/sup/i.test(role) && id === 'siphon') v += 1.2; if (AUG_FUS.some(f => (f.a === id && augHas(e, f.b)) || (f.b === id && augHas(e, f.a)))) v += 2.2; return v; };
   return opts.slice().sort((a, b) => sc(b) - sc(a))[0];
 }
 function augReset() { G.augClk = 0; G.augN = 0; G.draft = null; const d = document.getElementById('augd'); if (d) d.remove(); }
@@ -104,10 +105,11 @@ function augShow() {
   const D = G.draft; let el = document.getElementById('augd'); if (el) el.remove(); el = document.createElement('div'); el.id = 'augd';
   const touch = matchMedia('(pointer: coarse)').matches;
   el.innerHTML = `<div class="augh"><b>RIFT DRAFT</b><span>${D.n}/3 · ${touch ? 'tap' : 'press 1 2 3 or click'} to pick</span></div><div class="augr">${D.opts.map((id, k) => { const a = AUG[id], R = AUG_R[a.r];
-    return `<button class="augc r${a.r}" data-k="${k}" style="--c:${a.c};--rc:${R.c};animation-delay:${k * 70}ms">${touch ? '' : `<i>${k + 1}</i>`}<div class="augi">${augIco(a, 34)}</div><b>${a.n}</b><em>${R.n}</em><p>${a.d}</p></button>`; }).join('')}</div><div class="augt"><div></div></div>`;
+    return `<button class="augc r${a.r}" data-k="${k}" style="--c:${a.c};--rc:${R.c};animation-delay:${k * 70}ms">${touch ? '' : `<i>${k + 1}</i>`}<div class="augi">${augIco(a, 34)}</div><b>${a.n}</b><em>${R.n}</em><p>${a.d}</p>${augFusHint(G.me, id)}</button>`; }).join('')}</div><div class="augt"><div></div></div>`;
   el.addEventListener('pointerdown', ev => { const b = ev.target.closest('.augc'); if (b) { ev.stopPropagation(); ev.preventDefault(); augPick(+b.dataset.k); } });
   document.body.appendChild(el);
 }
+function augFusHint(e, id) { const F = AUG_FUS.find(f => (f.a === id && augHas(e, f.b)) || (f.b === id && augHas(e, f.a))); return F ? `<u style="--fc:${F.c}">FUSION · ${F.n}</u>` : ''; }
 function augBar() { const D = G.draft, b = D && document.querySelector('#augd .augt div'); if (b) b.style.transform = `scaleX(${Math.max(0, 1 - D.t / D.life)})`; }
 // HUD: your augments as little glowing chips over the player card
 function augHud(g) {
@@ -120,29 +122,32 @@ function augImg(a) { let im = AUG_IMG[a.id]; if (!im) { im = AUG_IMG[a.id] = new
 // ---- gameplay hooks (called from game.js) ----
 function augHurt(t, d, src, o) {
   if (!src || !src.aug || src === t || o.reflect) return;
-  if (src.aug.vamp && src.alive && src.hp < src.maxHp && d > 0) heal(src, d * 0.14);
-  if (src.aug.chain && !o.aug && !o.dot && d > 0) { let best = null, bd = (3.2 * T) ** 2; for (const n of targetsOf(src.team)) { if (n === t || !n.alive) continue; const q = dist2(n.x, n.y, t.x, t.y); if (q < bd) { bd = q; best = n; } }
-    if (best) { addP({ k: 'zap', x: t.x, y: t.y - 30, x2: best.x, y2: best.y - 30, life: 0.18, c: '#fffbe0' }); hurt(best, d * 0.35, src, { aug: 1, noCrit: true }); } }
+  if (src.aug.vamp && src.alive && src.hp < src.maxHp && d > 0) heal(src, d * (augFus(src, 'blood') ? 0.26 : 0.14));
+  if (o.crit && augFus(src, 'fortune')) supGain(src, 0.06 / Math.max(0.2, (src.supK || 1)));
+  if (src.aug.chain && !o.aug && !o.dot && d > 0) { const N = augFus(src, 'super') ? 3 : 1, hit = [t]; let from = t;
+    for (let j = 0; j < N; j++) { let best = null, bd = (3.2 * T) ** 2; for (const n of targetsOf(src.team)) { if (hit.includes(n) || !n.alive) continue; const q = dist2(n.x, n.y, from.x, from.y); if (q < bd) { bd = q; best = n; } }
+      if (!best) break; hit.push(best); addP({ k: 'zap', x: from.x, y: from.y - 30, x2: best.x, y2: best.y - 30, life: 0.18, c: '#fffbe0' }); hurt(best, d * 0.35, src, { aug: 1, noCrit: true }); from = best; } }
 }
 function augKill(t, src) {
   if (t.type !== 'b') return;
   if (src && src.aug && src.alive) {
-    if (src.aug.bounty) { explosion(t.x, t.y - 20, '#ff7a2a', 130); for (const n of targetsOf(src.team)) if (n !== t && n.alive && dist2(n.x, n.y, t.x, t.y) < 130 * 130) hurt(n, 1000, src, { aug: 1, noCrit: true, kb: { x: n.x - t.x, y: n.y - t.y } }); }
-    if (src.aug.hunt) { src.ammo = src.maxAmmo; src.st.haste = Math.max(src.st.haste || 0, 3); if (src.local || !G.net) ring(src.x, src.y - 20, '#ff3d3d', 80, 0.35, 5); }
+    if (src.aug.bounty) { const R = augFus(src, 'chainr') ? 208 : 130; explosion(t.x, t.y - 20, '#ff7a2a', R); for (const n of targetsOf(src.team)) if (n !== t && n.alive && dist2(n.x, n.y, t.x, t.y) < R * R) hurt(n, augFus(src, 'chainr') ? 1300 : 1000, src, { aug: 1, noCrit: true, kb: { x: n.x - t.x, y: n.y - t.y } }); }
+    if (src.aug.hunt) { src.ammo = src.maxAmmo; src.st.haste = Math.max(src.st.haste || 0, augFus(src, 'apex') ? 6 : 3); if (augFus(src, 'apex')) src.st.buff = Math.max(src.st.buff || 0, 3); if (src.local || !G.net) ring(src.x, src.y - 20, '#ff3d3d', 80, 0.35, 5); }
   }
-  if (t.aug && t.aug.nova) { explosion(t.x, t.y - 20, '#ffe14d', 160); for (const n of targetsOf(t.team)) if (n.alive && dist2(n.x, n.y, t.x, t.y) < 160 * 160) hurt(n, 1400, t, { aug: 1, noCrit: true }); }
+  if (t.aug && t.aug.nova) { const R = augFus(t, 'chainr') ? 256 : 160; explosion(t.x, t.y - 20, '#ffe14d', R); for (const n of targetsOf(t.team)) if (n.alive && dist2(n.x, n.y, t.x, t.y) < R * R) hurt(n, augFus(t, 'chainr') ? 1800 : 1400, t, { aug: 1, noCrit: true }); }
 }
 function augGuard(t) {
   if (!t.aug || !t.aug.guard || t.hp <= 0 || t.hp > t.maxHp * 0.4 || G.t < (t.guardT || -99) + 18) return;
-  t.guardT = G.t; t.st.bubble = Math.round(t.maxHp * 0.3); t.st.bubbleT = 4; ring(t.x, t.y - 20, '#7ad8ff', 90, 0.45, 6); if (typeof R3 !== 'undefined' && R3.fx3) R3.fx3('dome', t.x, t.y, { r0: 0.6, r: 1.2, c: '#7ad8ff', life: 0.6 });
+  t.guardT = G.t; t.st.bubble = Math.round(t.maxHp * (augFus(t, 'fort') ? 0.5 : 0.3)); t.st.bubbleT = 4; ring(t.x, t.y - 20, '#7ad8ff', 90, 0.45, 6); if (typeof R3 !== 'undefined' && R3.fx3) R3.fx3('dome', t.x, t.y, { r0: 0.6, r: 1.2, c: '#7ad8ff', life: 0.6 });
   if (t.local) { AU.play('shield'); (G.pops = G.pops || []).push({ txt: 'LAST BASTION!', c: '#7ad8ff', t: 0, life: 1, size: 24, small: 1 }); }
 }
 // ---- legendary engines ----
 const HALO_R = 74, HALO_N = 3;
-function haloPos(e, i) { const a = G.t * 3.4 + i / HALO_N * TAU; return [e.x + Math.cos(a) * HALO_R, e.y - 10 + Math.sin(a) * HALO_R * 0.9]; }
+function haloN(e) { return augFus(e, 'sun') ? 5 : 3; }
+function haloPos(e, i, lag) { const R = augFus(e, 'sun') ? 96 : HALO_R, a = G.t * 3.4 + i / haloN(e) * TAU - (lag || 0); return [e.x + Math.cos(a) * R, e.y - 10 + Math.sin(a) * R * 0.9]; }
 function augLegend(dt) {
   for (const e of G.ents) { if (e.type !== 'b' || !e.alive || !e.aug || !e.auth) continue;
-    if (e.aug.halo) { const H = e.haloHit || (e.haloHit = {}); for (let i = 0; i < HALO_N; i++) { const [hx, hy] = haloPos(e, i);
+    if (e.aug.halo) { const H = e.haloHit || (e.haloHit = {}); for (let i = 0, hn = haloN(e); i < hn; i++) { const [hx, hy] = haloPos(e, i);
       for (const t of targetsOf(e.team)) { if (!t.alive || (H[t.id] || 0) > G.t) continue; const rr = (t.r || 24) + 16; if (dist2(t.x, t.y - 10, hx, hy) < rr * rr) { H[t.id] = G.t + 0.42; hurt(t, 300 * e.dmgMul, e, { aug: 1, noCrit: true, kb: { x: (t.x - e.x) * 0.6, y: (t.y - e.y) * 0.6 } }); burst(hx, hy - 14, '#ffe14d', 8, 260, 0.3, 3); } } } }
     if (e.aug.storm) { e.stormT = (e.stormT || 0) + dt; if (e.stormT >= 2.4) { let best = null, bd = (6 * T) ** 2; for (const t of targetsOf(e.team)) { if (!t.alive || (t.type === 'b' && !visibleTo(t, e.team))) continue; const q = dist2(t.x, t.y, e.x, e.y); if (q < bd && los(e.x, e.y, t.x, t.y)) { bd = q; best = t; } }
       if (best) { e.stormT = 0; hurt(best, 650 * e.dmgMul, e, { aug: 1, noCrit: true, stun: 0.25 }); augBolt(best.x, best.y); } else e.stormT = 2.0; } }
@@ -158,7 +163,46 @@ function augPhoenix(t) {
   if (!t.aug || !t.aug.phoenix || t.phx || !t.auth) return false; t.phx = 1; t.alive = true; t.hp = Math.round(t.maxHp * 0.6); t.st.spawnProt = 1.2; t.st.haste = 2.5;
   explosion(t.x, t.y - 20, '#ff7a2a', 120); for (let i = 0; i < 3; i++) ring(t.x, t.y - 20, i ? '#ffd23a' : '#ff3d1a', 80 + i * 60, 0.5 + i * 0.12, 8);
   if (typeof R3 !== 'undefined' && R3.fx3) { R3.fx3('col', t.x, t.y, { r: 0.9, h: 9, c: '#ff7a2a', life: 0.9 }); R3.fx3('dome', t.x, t.y, { r0: 0.4, r: 2.6, c: '#ffb43a', life: 0.6 }); }
+  if (augFus(t, 'inferno')) { t.od = 1; t.odT = 5.5; }
   if (t.local) { AU.play('superReady'); (G.pops = G.pops || []).push({ txt: 'PHOENIX REBIRTH!', c: '#ff7a2a', t: 0, life: 1.5, size: 32 }); G.shake = Math.max(G.shake || 0, 10); }
   else addP({ k: 'text', x: t.x, y: t.y - 90, vx: 0, vy: -60, drag: 1.5, life: 1.2, txt: 'REBIRTH!', c: '#ff7a2a', s: 20 });
   return true;
+}
+// ---- Fusions: two augments that click together unlock a named bonus ----
+const AUG_FUS = [
+  { id: 'mirror', a: 'twin', b: 'echo', n: 'Mirror Storm', c: '#ff9af4', d: 'Twin volleys fire at full power.' },
+  { id: 'super', a: 'chain', b: 'storm', n: 'Superconductor', c: '#bfefff', d: 'Arcs leap to two extra foes.' },
+  { id: 'blood', a: 'vamp', b: 'glass', n: 'Blood Pact', c: '#ff3d6e', d: 'Lifesteal rises to 26%.' },
+  { id: 'sun', a: 'halo', b: 'big', n: 'Supernova Halo', c: '#ffe14d', d: 'Five larger stars, wider orbit.' },
+  { id: 'chainr', a: 'bounty', b: 'nova', n: 'Chain Reaction', c: '#ff9a3c', d: 'Your blasts are 60% bigger and hit harder.' },
+  { id: 'fort', a: 'guard', b: 'heart', n: 'Fortress', c: '#7ad8ff', d: 'Last Bastion shields for half your health.' },
+  { id: 'apex', a: 'fleet', b: 'hunt', n: 'Apex Predator', c: '#ff5a3d', d: 'Takedowns grant 6s of speed and +25% damage.' },
+  { id: 'fortune', a: 'crit', b: 'siphon', n: 'Fortune Engine', c: '#ffd23a', d: 'Every crit charges 6% Super.' },
+  { id: 'inferno', a: 'phoenix', b: 'od', n: 'Inferno Heart', c: '#ff7a2a', d: 'Rebirth fills Overdrive and ignites it.' },
+  { id: 'ricoshock', a: 'bounce', b: 'chain', n: 'Pinball Wizard', c: '#c6ff6a', d: 'Shots bounce twice more.' },
+];
+function augFus(e, id) { return !!(e && e.fus && e.fus[id]); }
+function augFusCheck(e) {
+  e.fus = e.fus || {}; for (const F of AUG_FUS) { if (e.fus[F.id] || !augHas(e, F.a) || !augHas(e, F.b)) continue; e.fus[F.id] = 1;
+    if (!e.alive || !G.on) continue; const near = e.local || (G.me && dist2(e.x, e.y, G.me.x, G.me.y) < (9 * T) ** 2); if (!near) continue;
+    for (let i = 0; i < 3; i++) ring(e.x, e.y - 20, i === 1 ? '#ffffff' : F.c, 90 + i * 50, 0.45 + i * 0.1, 7);
+    if (typeof R3 !== 'undefined' && R3.fx3) { R3.fx3('dome', e.x, e.y, { r0: 0.4, r: 2.2, c: F.c, life: 0.55 }); R3.fx3('spk', e.x, e.y, { r: 1.1, h: 1, c: F.c, life: 0.8 }); R3.fx3('col', e.x, e.y, { r: 0.7, h: 9, c: F.c, life: 0.8 }); }
+    if (e.local) { AU.play('super'); G.fusBan = { t: 0, n: F.n, d: F.d, c: F.c }; hap([30, 40, 60]); }
+    else addP({ k: 'text', x: e.x, y: e.y - 100, vx: 0, vy: -50, drag: 1.4, life: 1.4, txt: 'FUSION: ' + F.n, c: F.c, s: 18 }); }
+}
+// a fusion banner slides in under the timer
+function augFusBanner(g, dt) {
+  const B = G.fusBan; if (!B) return; B.t += dt; if (B.t > 3) { G.fusBan = null; return; }
+  const a = B.t < 0.25 ? B.t / 0.25 : B.t > 2.5 ? (3 - B.t) / 0.5 : 1, s = B.t < 0.25 ? 0.7 + 0.3 * easeOutBack(B.t / 0.25) : 1, cx = VW / 2, cy = VH * 0.24;
+  g.save(); g.globalAlpha = a; g.translate(cx, cy); g.scale(s, s); g.textAlign = 'center'; g.textBaseline = 'middle';
+  const w = 360, gr = g.createLinearGradient(-w / 2, 0, w / 2, 0); gr.addColorStop(0, hexA(B.c, 0)); gr.addColorStop(0.2, hexA(B.c, 0.45)); gr.addColorStop(0.8, hexA(B.c, 0.45)); gr.addColorStop(1, hexA(B.c, 0));
+  g.fillStyle = gr; g.fillRect(-w / 2, -30, w, 60);
+  g.font = '800 11px "Russo One"'; g.fillStyle = '#ffffff'; g.fillText('AUGMENT FUSION', 0, -16);
+  g.font = '400 24px Bungee'; g.lineWidth = 5; g.strokeStyle = '#140628'; g.strokeText(B.n.toUpperCase(), 0, 5); g.fillStyle = B.c; g.shadowColor = B.c; g.shadowBlur = 14; g.fillText(B.n.toUpperCase(), 0, 5); g.shadowBlur = 0;
+  g.font = '700 12px "Baloo 2"'; g.fillStyle = '#f2ecff'; g.fillText(B.d, 0, 24); g.restore();
+}
+// tiny build icons under nameplates, so you can read a foe's run at a glance
+function augPlate(g, e, y) {
+  if (!e.augL || !e.augL.length) return; const n = e.augL.length, s = 13, w = n * (s + 2) - 2; let x = -w / 2;
+  for (const id of e.augL) { const a = AUG[id], im = augImg(a); g.fillStyle = 'rgba(11,4,32,0.85)'; g.beginPath(); g.arc(x + s / 2, y + s / 2, s / 2 + 1.5, 0, TAU); g.fill(); if (im.complete) g.drawImage(im, x + 1.5, y + 1.5, s - 3, s - 3); x += s + 2; }
 }

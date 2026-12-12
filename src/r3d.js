@@ -2026,6 +2026,7 @@ function overheadAt(g, e) {
   g.fillStyle = gr; rr(g, x0, y0, Math.max(4, w * e.hpF), 10, 4); g.fill();
   if (e.type !== 'b') return;
   g.textAlign = 'center'; g.font = '800 10px "Russo One", sans-serif'; g.fillStyle = '#fff'; g.fillText(Math.ceil(e.hp), 0, y0 + 9);
+  if (e.augL && e !== G.me) augPlate(g, e, y0 + 14);
   if (e === G.me) { const n = e.maxAmmo, sw = (w - (n - 1) * 3) / n, ash = G.ammoShk > 0 ? Math.sin(G.t * 80) * G.ammoShk * 12 : 0; for (let i = 0; i < n; i++) { const fx = x0 + ash + i * (sw + 3), fy = y0 + 15; g.fillStyle = 'rgba(5,1,12,0.85)'; g.fillRect(fx, fy, sw, 6); const fill = i < Math.floor(e.ammo) ? 1 : i === Math.floor(e.ammo) ? e.rl : 0; g.fillStyle = fill >= 1 ? '#ffb020' : '#7a5a20'; g.fillRect(fx, fy, sw * fill, 6); } }
   const bx = w / 2 + 12; g.strokeStyle = '#0b0420'; g.lineWidth = 4;
   if (G.mode === 'hunt') { drawStar(g, bx, y0 + 4, 9, '#ffd23a'); g.fillStyle = '#05010c'; g.font = '900 10px "Russo One"'; g.fillText(e.bounty, bx, y0 + 8); }
@@ -2337,8 +2338,8 @@ R3.superK3 = function (k, e, x, y, tx, ty, a, col, c1, ec) {
 R3.halo3 = function () {
   const F = R3.f3; if (!F || typeof haloPos !== 'function') return; const iT = 1 / T, P = F.orb, A = R3.sa;
   for (const e of G.ents) { if (e.type !== 'b' || !e.alive || !e.aug || !e.aug.halo) continue;
-    for (let i = 0; i < HALO_N; i++) { const [hx, hy] = haloPos(e, i), x = hx * iT, z = (hy + PZ) * iT, y = 0.75 + Math.sin(G.t * 5 + i) * 0.08;
+    for (let i = 0, hn = haloN(e); i < hn; i++) { const [hx, hy] = haloPos(e, i), x = hx * iT, z = (hy + PZ) * iT, y = 0.75 + Math.sin(G.t * 5 + i) * 0.08;
       A.add(x, y, z, 0.9, 0.9, 0, '#ffb43a', 1.4, 0.55, 0); A.add(x, y + 0.01, z, 0.55, 0.55, G.t * 6 + i, '#ffffff', 2, 0.9, 7);
-      for (let k = 1; k < 5; k++) { const [tx, ty] = (() => { const a = G.t * 3.4 + i / HALO_N * TAU - k * 0.11; return [e.x + Math.cos(a) * HALO_R, e.y - 10 + Math.sin(a) * HALO_R * 0.9]; })(); A.add(tx * iT, y, (ty + PZ) * iT, 0.42 - k * 0.07, 0.42 - k * 0.07, 0, '#ffe14d', 1.6, 0.5 - k * 0.1, 0); }
+      for (let k = 1; k < 5; k++) { const [tx, ty] = haloPos(e, i, k * 0.11); A.add(tx * iT, y, (ty + PZ) * iT, 0.42 - k * 0.07, 0.42 - k * 0.07, 0, '#ffe14d', 1.6, 0.5 - k * 0.1, 0); }
       if (P.n < P.N && R3.q > 0) { const j = P.n++; F.q.setFromEuler(F.e.set(G.t * 4, G.t * 7 + i, 0)); F.mx.compose(F.p.set(x, y, z), F.q, F.s.setScalar(0.16)); P.im.setMatrixAt(j, F.mx); const c = lin('#ffd23a'); F.c.setRGB(c[0], c[1], c[2]); P.im.setColorAt(j, F.c); } } }
 };

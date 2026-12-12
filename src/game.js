@@ -309,7 +309,7 @@ function pushFeed(k, v) { G.feed.unshift({ k: k ? k.name : 'The Void', kc: k ? t
 function teamCol(e) { if (!G.me) return '#fff'; if (e === G.me) return '#7dffef'; return e.team === G.me.team ? '#3aa0ff' : '#ff3d6e'; }
 
 // ---------- projectiles ----------
-function addProj(o) { const ow = o.owner; if (ow && ow.aug) { if (ow.aug.big) o.r = (o.r || 8) * 1.45; if (ow.aug.bounce && (!o.kind || o.kind === 'bolt')) o.bounce = (o.bounce || 0) + 1; } o.hit = o.hit || new Set(); o.t = 0; G.projs.push(o); return o; }
+function addProj(o) { const ow = o.owner; if (ow && ow.aug) { if (ow.aug.big) o.r = (o.r || 8) * 1.45; if (ow.aug.bounce && (!o.kind || o.kind === 'bolt')) o.bounce = (o.bounce || 0) + (ow.fus && ow.fus.ricoshock ? 3 : 1); } o.hit = o.hit || new Set(); o.t = 0; G.projs.push(o); return o; }
 function atkRange(e) { return e.def.atk.rng * T * e.rngMul; }
 function canAttack(e) { return e.alive && e.ammo >= 1 && e.cd <= 0 && !(e.st.stun > 0); }
 
@@ -359,7 +359,7 @@ function fireAtk(e, ang, dist, seed, echo) {
   if (odA) { ring(mx, my, OD_COL, 34, 0.18, 3); addP({ k: 'mflash', x: mx, y: my, a: ang, life: 0.1, c: OD_COL, s: 26 + (A.r || 8) }); }
   if (emp) { ring(e.x, e.y - 24, col, 70, 0.3, 5); if (e.local) G.shake = Math.max(G.shake, 4); }
   if (M.echo && !echo) e.q.push({ at: G.t + 0.24, fn: () => fireAtk(e, ang, dist, seed + 7, M.echo) });
-  if (e.aug && e.aug.twin && !echo && seed % 3 === 1) e.q.push({ at: G.t + 0.14, fn: () => { if (e.alive) fireAtk(e, ang + 0.05, dist, seed + 11, 0.5); } });
+  if (e.aug && e.aug.twin && !echo && seed % 3 === 1) e.q.push({ at: G.t + 0.14, fn: () => { if (e.alive) fireAtk(e, ang + 0.05, dist, seed + 11, e.fus && e.fus.mirror ? 1 : 0.5); } });
   const v = A.v * (emp ? 1.25 : 1), r0 = A.r * (emp ? 1.5 : 1);
   const straight = (a, extra) => {
     let life = rng / v; if (M.accel) life = (Math.sqrt(1 + 2 * M.accel * rng / v) - 1) / M.accel;

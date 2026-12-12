@@ -568,6 +568,7 @@ function drawScoreboard(g) {
       g.textAlign = 'left'; g.font = `400 ${solo ? 13 : 15}px Bungee`; g.fillStyle = e === me ? '#7dffef' : '#fff'; g.fillText(String(e.name).replace(' [BOT]', '').slice(0, 14), x + 20 + ps, solo ? cy : cy - 8);
       if (!solo) { g.font = '700 11px "Baloo 2"'; g.fillStyle = pal.c2; g.fillText(e.def.name + (e.alive ? '' : e.rsp > 0 ? ` · back in ${Math.ceil(e.rsp)}` : ' · down'), x + 20 + ps, cy + 10); }
       if (e.sup >= 1 && e.alive && (mine || solo)) drawStar(g, x + cw - 186, cy, 8, '#ffd23a');
+      if (e.augL && e.augL.length && !solo) { g.save(); g.translate(x + cw - 228 - (e.augL.length - 1) * 7.5, cy + 3); augPlate(g, e, -6); g.restore(); }
       g.textAlign = 'center'; g.font = '800 15px "Russo One"'; g.fillStyle = '#fff'; g.fillText(String(e.kills || 0), cK, cy); g.fillStyle = '#ff8aa8'; g.fillText(String(e.deaths || 0), cD, cy); g.fillStyle = '#ffd23a'; g.fillText(kf(e.dmgDone || 0), cG, cy);
       g.globalAlpha = 1; }); });
   g.textAlign = 'center'; g.font = '700 12px "Baloo 2"'; g.fillStyle = '#b9a8ff'; g.fillText(INP.touchOn ? 'Tap anywhere to close' : 'Release Tab to close', VW / 2, y0 + H + 16);
@@ -691,7 +692,7 @@ function drawHUD(g, dt) {
   // ---- exit ----
   BTN.exit = { x: 14, y: 14, w: 42, h: 42 };
   glass(g, 14, 14, 42, 42, 13); g.strokeStyle = '#fff'; g.lineWidth = 3; g.lineCap = 'round'; g.beginPath(); g.moveTo(28, 28); g.lineTo(42, 42); g.moveTo(42, 28); g.lineTo(28, 42); g.stroke(); g.lineCap = 'butt';
-  drawPlayerCard(g, sc); augHud(g);
+  drawPlayerCard(g, sc); augHud(g); augFusBanner(g, dt);
   drawButtons(g, sc);
   // ---- countdown ----
   if (G.cd > 3.2 && G.vs) { briefTick(); cineBars(g); }
