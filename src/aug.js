@@ -78,7 +78,7 @@ function augBotPick(e, opts) {
     if (id === 'chain' && (k === 'spread' || k === 'flame')) v += 1; if (id === 'vamp' && (k === 'cone' || k === 'flame')) v += 1.5; if (id === 'echo') v += 0.8; if (/sup/i.test(role) && id === 'siphon') v += 1.2; if (AUG_FUS.some(f => (f.a === id && augHas(e, f.b)) || (f.b === id && augHas(e, f.a)))) v += 2.2; return v; };
   return opts.slice().sort((a, b) => sc(b) - sc(a))[0];
 }
-function augReset() { G.augClk = 0; G.augN = 0; G.augW = 0; G.augRR = 1; G.draft = null; const d = document.getElementById('augd'); if (d) d.remove(); }
+function augReset() { G.shardDone = 0; G.augClk = 0; G.augN = 0; G.augW = 0; G.augRR = 1; G.draft = null; const d = document.getElementById('augd'); if (d) d.remove(); }
 function augTick(dt) {
   if (!G.on || G.over || G.cd > 0 || !augOn()) { if (G.draft && (G.over || !G.on)) augClose(); return; }
   G.augClk = (G.augClk || 0) + dt; const AT = G.mode === 'practice' ? AUG_AT_P : G.mut === 'rift' ? AUG_AT_R : AUG_AT;
@@ -89,7 +89,7 @@ function augTick(dt) {
     G.augN = (G.augN || 0) + 1; let s = 1 + Math.floor(Math.random() * 2147483000); const r01 = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
     const opts = augOffer(me, r01, augLeg(G.augN)); if (opts.length) { G.draft = { opts, t: 0, life: AUG_LIFE, n: G.augN, lab: G.augN + '/' + AT.length }; augShow(); AU.play('pickup', 0.7); AU.play('superReady'); }
   }
-  augLegend(dt);
+  augLegend(dt); augShardTick(dt);
   if (G.draft) { G.draft.t += dt; augBar(); if (G.draft.t >= G.draft.life) augPick(0, true); }
   // bots this machine controls draft on the same beat, a touch staggered
   for (const e of G.ents) if (e.type === 'b' && e.bot && e.auth && !e.minion && !e.local) {
@@ -236,4 +236,24 @@ function codexHtml() {
     return `<div class="cf ${got ? '' : 'locked'}" style="--c:${f.c}"><b>${got ? esc(f.n) : '??? Fusion'}</b><span>${ka || got ? esc(A.n) : '???'} + ${kb || got ? esc(B.n) : '???'}</span><small>${got ? esc(f.d) : 'Draft both to discover'}</small></div>`; };
   return `<div class="codex pan pop"><div class="cxh"><h2>Rift Codex</h2><span class="mut">${na}/${AUGS.length} augments · ${nf}/${AUG_FUS.length} fusions · ${C.leg || 0} Legendaries drafted</span></div>
     <div class="cxg">${AUGS.slice().sort((a, b) => a.r - b.r).map(cell).join('')}</div><h3>Fusions</h3><div class="cfg">${AUG_FUS.map(fus).join('')}</div></div>`;
+}
+// ---- Rift Shards: a contested bonus draft that crashes into the middle of the arena ----
+const SHARD_AT = 70;
+function augShardTick(dt) {
+  if (G.net || G.shardDone || !augOn() || G.mode === 'practice' || G.mode === 'swarm' || G.mode === 'orbit' || (G.augClk || 0) < SHARD_AT) return;
+  const m = G.map; let px = m.W * T / 2, py = m.H * T / 2;
+  for (let k = 0; k < 40; k++) { const x = Math.floor(m.W / 2 + rnd(-k * 0.15, k * 0.15)), y = Math.floor(m.H / 2 + rnd(-k * 0.15, k * 0.15)), tt = m.t[y * m.W + x]; if (!SOLID[tt] && tt !== 6) { px = x * T + T / 2; py = y * T + T / 2; break; } }
+  G.shardDone = 1; G.picks.push({ k: 'shard', x: px, y: py, vx: 0, vy: 0, t: 0, id: G.uid++ });
+  explosion(px, py, '#ff7af0', 120); if (typeof R3 !== 'undefined' && R3.fx3) { R3.fx3('col', px, py, { r: 1.2, h: 14, c: '#ff7af0', life: 1 }); R3.fx3('spk', px, py, { r: 1.4, h: 1.2, c: '#b98aff', life: 1 }); }
+  (G.pops = G.pops || []).push({ txt: 'RIFT SHARD LANDED', c: '#ff7af0', t: 0, life: 2, size: 30 }); (G.pops).push({ txt: 'grab it for a bonus draft', c: '#ffd6fb', t: 0, life: 2, size: 16, y: 0.36 }); AU.play('reveal', 1.4); G.shake = Math.max(G.shake || 0, 6);
+  // bots know about it
+  for (const e of G.ents) if (e.bot && e.alive && e.type === 'b') e.bot.shard = { x: px, y: py };
+}
+function augShardGet(e, p) {
+  ring(p.x, p.y, '#ff7af0', 140, 0.6, 8); burst(p.x, p.y - 20, '#ff7af0', 30, 420, 0.6, 5); if (typeof R3 !== 'undefined' && R3.fx3) R3.fx3('dome', p.x, p.y, { r0: 0.5, r: 3, c: '#ff7af0', life: 0.6 });
+  for (const b of G.ents) if (b.bot) b.bot.shard = null;
+  const mine = e === G.me, ally = G.me && e.team === G.me.team;
+  (G.pops = G.pops || []).push({ txt: mine ? 'BONUS DRAFT!' : `${e.name.replace(' [BOT]', '')} TOOK THE SHARD`, c: ally ? '#7dffef' : '#ff3d6e', t: 0, life: 1.6, size: 24 });
+  if (mine) { const opts = augOffer(e, Math.random, true); if (opts.length) { if (G.draft) augPick(0, true); G.draft = { opts, t: 0, life: AUG_LIFE, n: 0, lab: 'RIFT SHARD · BONUS' }; augShow(); AU.play('superReady'); } }
+  else { const opts = augOffer(e, Math.random, true); if (opts.length) augGive(e, augBotPick(e, opts)); }
 }

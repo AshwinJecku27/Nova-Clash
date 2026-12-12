@@ -849,6 +849,7 @@ function updPicks(dt) {
     if (solidAt(p.x, p.y)) { p.x -= p.vx * dt * 2; p.y -= p.vy * dt * 2; p.vx = p.vy = 0; }
     if (p.t < 0.4 || (G.net && !G.host)) continue;
     for (const e of G.ents) if (e.alive && e.type === 'b' && !e.decoy && dist2(e.x, e.y, p.x, p.y) < 48 * 48) {
+      if (p.k === 'shard') { augShardGet(e, p); G.picks.splice(i, 1); break; }
       if (p.k === 'core') e.cores++; else if (p.k === 'cell') { e.cells++; e.maxHp = Math.round(e.maxHp * 1.08); heal(e, e.maxHp * 0.1); }
       else if (p.k === 'orb') { const O = ORBS[p.pw]; e.orbs = (e.orbs || 0) + 1;
         if (p.pw === 'heal') heal(e, e.maxHp * 0.45); else if (p.pw === 'sup') e.sup = Math.min(1, e.sup + 0.5); else if (p.pw === 'speed') e.st.haste = Math.max(e.st.haste || 0, 5); else if (p.pw === 'titan') { e.st.giant = 8; heal(e, e.maxHp * 0.4); G.shake = Math.max(G.shake || 0, 10); ring(p.x, p.y, '#ffb43a', 220, 0.6, 12); } else e.st.buff = Math.max(e.st.buff || 0, 5);

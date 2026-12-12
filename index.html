@@ -7511,6 +7511,7 @@ function updPicks(dt) {
     if (solidAt(p.x, p.y)) { p.x -= p.vx * dt * 2; p.y -= p.vy * dt * 2; p.vx = p.vy = 0; }
     if (p.t < 0.4 || (G.net && !G.host)) continue;
     for (const e of G.ents) if (e.alive && e.type === 'b' && !e.decoy && dist2(e.x, e.y, p.x, p.y) < 48 * 48) {
+      if (p.k === 'shard') { augShardGet(e, p); G.picks.splice(i, 1); break; }
       if (p.k === 'core') e.cores++; else if (p.k === 'cell') { e.cells++; e.maxHp = Math.round(e.maxHp * 1.08); heal(e, e.maxHp * 0.1); }
       else if (p.k === 'orb') { const O = ORBS[p.pw]; e.orbs = (e.orbs || 0) + 1;
         if (p.pw === 'heal') heal(e, e.maxHp * 0.45); else if (p.pw === 'sup') e.sup = Math.min(1, e.sup + 0.5); else if (p.pw === 'speed') e.st.haste = Math.max(e.st.haste || 0, 5); else if (p.pw === 'titan') { e.st.giant = 8; heal(e, e.maxHp * 0.4); G.shake = Math.max(G.shake || 0, 10); ring(p.x, p.y, '#ffb43a', 220, 0.6, 12); } else e.st.buff = Math.max(e.st.buff || 0, 5);
@@ -7793,6 +7794,8 @@ function botDecide(e, ai) {
 }
 function botObjective(e, ai) {
   const m = G.map, cx = m.W * T / 2, cy = m.H * T / 2;
+  // a Rift Shard on the field is worth a detour: the nearest bots and roughly half the rest race for it
+  { const sh = G.picks.find(p => p.k === 'shard'); if (sh && !(G.hold && G.hold.team === e.team && e.cores > 0)) { const d = Math.hypot(sh.x - e.x, sh.y - e.y); if (d < 8 * T || (e.def.idx + (e.team || 0)) % 2 === 0) return { x: sh.x, y: sh.y, prio: d < 5 * T }; } }
   if (G.mode === 'rush') {
     const my = teamCores(e.team), en = teamCores(1 - e.team);
     if (e.cores > 0 && my >= 10 && my > en) { const sp = e.spawn; return { x: lerp(cx, sp.x, 0.85), y: lerp(cy, sp.y, 0.85), prio: e.cores >= 3 }; }
@@ -8488,7 +8491,7 @@ function augBotPick(e, opts) {
     if (id === 'chain' && (k === 'spread' || k === 'flame')) v += 1; if (id === 'vamp' && (k === 'cone' || k === 'flame')) v += 1.5; if (id === 'echo') v += 0.8; if (/sup/i.test(role) && id === 'siphon') v += 1.2; if (AUG_FUS.some(f => (f.a === id && augHas(e, f.b)) || (f.b === id && augHas(e, f.a)))) v += 2.2; return v; };
   return opts.slice().sort((a, b) => sc(b) - sc(a))[0];
 }
-function augReset() { G.augClk = 0; G.augN = 0; G.augW = 0; G.augRR = 1; G.draft = null; const d = document.getElementById('augd'); if (d) d.remove(); }
+function augReset() { G.shardDone = 0; G.augClk = 0; G.augN = 0; G.augW = 0; G.augRR = 1; G.draft = null; const d = document.getElementById('augd'); if (d) d.remove(); }
 function augTick(dt) {
   if (!G.on || G.over || G.cd > 0 || !augOn()) { if (G.draft && (G.over || !G.on)) augClose(); return; }
   G.augClk = (G.augClk || 0) + dt; const AT = G.mode === 'practice' ? AUG_AT_P : G.mut === 'rift' ? AUG_AT_R : AUG_AT;
@@ -8499,7 +8502,7 @@ function augTick(dt) {
     G.augN = (G.augN || 0) + 1; let s = 1 + Math.floor(Math.random() * 2147483000); const r01 = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
     const opts = augOffer(me, r01, augLeg(G.augN)); if (opts.length) { G.draft = { opts, t: 0, life: AUG_LIFE, n: G.augN, lab: G.augN + '/' + AT.length }; augShow(); AU.play('pickup', 0.7); AU.play('superReady'); }
   }
-  augLegend(dt);
+  augLegend(dt); augShardTick(dt);
   if (G.draft) { G.draft.t += dt; augBar(); if (G.draft.t >= G.draft.life) augPick(0, true); }
   // bots this machine controls draft on the same beat, a touch staggered
   for (const e of G.ents) if (e.type === 'b' && e.bot && e.auth && !e.minion && !e.local) {
@@ -8646,6 +8649,26 @@ function codexHtml() {
     return `<div class="cf ${got ? '' : 'locked'}" style="--c:${f.c}"><b>${got ? esc(f.n) : '??? Fusion'}</b><span>${ka || got ? esc(A.n) : '???'} + ${kb || got ? esc(B.n) : '???'}</span><small>${got ? esc(f.d) : 'Draft both to discover'}</small></div>`; };
   return `<div class="codex pan pop"><div class="cxh"><h2>Rift Codex</h2><span class="mut">${na}/${AUGS.length} augments · ${nf}/${AUG_FUS.length} fusions · ${C.leg || 0} Legendaries drafted</span></div>
     <div class="cxg">${AUGS.slice().sort((a, b) => a.r - b.r).map(cell).join('')}</div><h3>Fusions</h3><div class="cfg">${AUG_FUS.map(fus).join('')}</div></div>`;
+}
+// ---- Rift Shards: a contested bonus draft that crashes into the middle of the arena ----
+const SHARD_AT = 70;
+function augShardTick(dt) {
+  if (G.net || G.shardDone || !augOn() || G.mode === 'practice' || G.mode === 'swarm' || G.mode === 'orbit' || (G.augClk || 0) < SHARD_AT) return;
+  const m = G.map; let px = m.W * T / 2, py = m.H * T / 2;
+  for (let k = 0; k < 40; k++) { const x = Math.floor(m.W / 2 + rnd(-k * 0.15, k * 0.15)), y = Math.floor(m.H / 2 + rnd(-k * 0.15, k * 0.15)), tt = m.t[y * m.W + x]; if (!SOLID[tt] && tt !== 6) { px = x * T + T / 2; py = y * T + T / 2; break; } }
+  G.shardDone = 1; G.picks.push({ k: 'shard', x: px, y: py, vx: 0, vy: 0, t: 0, id: G.uid++ });
+  explosion(px, py, '#ff7af0', 120); if (typeof R3 !== 'undefined' && R3.fx3) { R3.fx3('col', px, py, { r: 1.2, h: 14, c: '#ff7af0', life: 1 }); R3.fx3('spk', px, py, { r: 1.4, h: 1.2, c: '#b98aff', life: 1 }); }
+  (G.pops = G.pops || []).push({ txt: 'RIFT SHARD LANDED', c: '#ff7af0', t: 0, life: 2, size: 30 }); (G.pops).push({ txt: 'grab it for a bonus draft', c: '#ffd6fb', t: 0, life: 2, size: 16, y: 0.36 }); AU.play('reveal', 1.4); G.shake = Math.max(G.shake || 0, 6);
+  // bots know about it
+  for (const e of G.ents) if (e.bot && e.alive && e.type === 'b') e.bot.shard = { x: px, y: py };
+}
+function augShardGet(e, p) {
+  ring(p.x, p.y, '#ff7af0', 140, 0.6, 8); burst(p.x, p.y - 20, '#ff7af0', 30, 420, 0.6, 5); if (typeof R3 !== 'undefined' && R3.fx3) R3.fx3('dome', p.x, p.y, { r0: 0.5, r: 3, c: '#ff7af0', life: 0.6 });
+  for (const b of G.ents) if (b.bot) b.bot.shard = null;
+  const mine = e === G.me, ally = G.me && e.team === G.me.team;
+  (G.pops = G.pops || []).push({ txt: mine ? 'BONUS DRAFT!' : `${e.name.replace(' [BOT]', '')} TOOK THE SHARD`, c: ally ? '#7dffef' : '#ff3d6e', t: 0, life: 1.6, size: 24 });
+  if (mine) { const opts = augOffer(e, Math.random, true); if (opts.length) { if (G.draft) augPick(0, true); G.draft = { opts, t: 0, life: AUG_LIFE, n: 0, lab: 'RIFT SHARD · BONUS' }; augShow(); AU.play('superReady'); } }
+  else { const opts = augOffer(e, Math.random, true); if (opts.length) augGive(e, augBotPick(e, opts)); }
 }
 
 // ===================== WAR ZONE =====================
@@ -11630,6 +11653,7 @@ R3.syncPicks = function () {
   for (const p of G.picks) {
     let o = R3.picks.get(p);
     if (!o) { o = new TH3.Group(); if (p.k === 'core') part(o, G3.oct, mNeon('#d06bff', 1.8), 0.17, 0.26, 0.17, 0, 0, 0);
+      else if (p.k === 'shard') { const cr = part(o, G3.oct, mNeon('#ff7af0', 2.8), 0.26, 0.5, 0.26, 0, 0.3, 0); o.userData.cr = cr; part(o, G3.oct, mNeon('#ffffff', 2.4), 0.12, 0.26, 0.12, 0, 0.3, 0, false); for (let k = 0; k < 3; k++) { const s2 = part(o, G3.oct, mNeon(['#9dfcff', '#ffd23a', '#b98aff'][k], 2.4), 0.08, 0.16, 0.08, Math.cos(k / 3 * TAU) * 0.55, 0.3, Math.sin(k / 3 * TAU) * 0.55, false); s2.userData.k = k; } }
       else if (p.k === 'orb') { const oc = ORBS[p.pw].c; part(o, G3.ico, mNeon(oc, 2.6), 0.3, 0.3, 0.3, 0, 0.1, 0); part(o, G3.sph, mNeon('#ffffff', 2), 0.13, 0.13, 0.13, 0, 0.1, 0, false);
         const rg = part(o, G3.tor, mNeon(mixHex(oc, '#ffffff', 0.5), 2), 0.5, 0.5, 0.5, 0, 0.1, 0, false); rg.rotation.x = Math.PI / 2; o.userData.rg = rg;
         const gr = part(o, G3.tor, mNeon(oc, 1.8), 0.62, 0.62, 0.3, 0, -0.5, 0, false); gr.rotation.x = Math.PI / 2; o.userData.gr = gr; }
@@ -11641,6 +11665,10 @@ R3.syncPicks = function () {
       R3.sn.add(p.x / T, 0.65, p.y / T, 1.9 * sp, 1.9 * sp, G.t, oc, 1, 0.4 + pu * 0.2, 0); R3.sa.add(p.x / T, 0.65, p.y / T, 1.2, 1.2, 0, '#ffffff', 1, 0.5, 0);
       for (let k = 0; k < 3; k++) { const hy = ((G.t * 0.9 + k / 3 + p.id * 0.37) % 1); R3.sn.add(p.x / T, 0.2 + hy * 2.2, p.y / T, 0.7 * (1 - hy * 0.5), 0.7 * (1 - hy * 0.5), hy * 3, oc, 1, 0.45 * (1 - hy), 4); }
       if (Math.random() < 0.5) R3.sn.add(p.x / T + rnd(-0.4, 0.4), 0.3 + Math.random() * 1.1, p.y / T + rnd(-0.4, 0.4), 0.16, 0.16, G.t, oc, 1, 0.9, 11); }
+    else if (p.k === 'shard') { const pu = 0.5 + 0.5 * Math.sin(G.t * 6), sp = Math.min(1, p.t * 1.5); o.position.y = 0.6 + Math.sin(G.t * 2.4) * 0.12; o.scale.setScalar(sp * (1 + pu * 0.1)); o.rotation.y = G.t * 1.6;
+      R3.sa.add(p.x / T, 0.8, p.y / T, 2.6 * sp, 2.6 * sp, 0, '#ff7af0', 1, 0.35 + pu * 0.2, 0); R3.sa.add(p.x / T, 0.8, p.y / T, 1.2, 1.2, G.t, '#ffffff', 1.4, 0.5, 7);
+      R3.gn.circle(p.x, p.y, 70 + pu * 10, '#ff7af0', 0.5, { w: 3, dash: 10, off: G.t * 0.3, glow: 8 }); R3.ga.circle(p.x, p.y, 110, '#ff7af0', 0.22, { grad: 0.8 });
+      for (let k = 0; k < 4; k++) { const hy = ((G.t * 0.7 + k / 4) % 1); R3.sa.add(p.x / T, 0.2 + hy * 3.2, p.y / T, 0.5 * (1 - hy), 0.5 * (1 - hy), 0, k % 2 ? '#9dfcff' : '#ff7af0', 1.4, 0.7 * (1 - hy), 0); } }
     else R3.sa.add(p.x / T, 0.45, p.y / T, 1.1, 1.1, 0, p.k === 'core' ? '#c04dff' : '#4dff9a', 1, 0.6, 0);
   }
   for (const [p, o] of R3.picks) if (!seen.has(p)) { R3.world.remove(o); R3.picks.delete(p); }

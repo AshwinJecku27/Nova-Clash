@@ -1363,6 +1363,7 @@ R3.syncPicks = function () {
   for (const p of G.picks) {
     let o = R3.picks.get(p);
     if (!o) { o = new TH3.Group(); if (p.k === 'core') part(o, G3.oct, mNeon('#d06bff', 1.8), 0.17, 0.26, 0.17, 0, 0, 0);
+      else if (p.k === 'shard') { const cr = part(o, G3.oct, mNeon('#ff7af0', 2.8), 0.26, 0.5, 0.26, 0, 0.3, 0); o.userData.cr = cr; part(o, G3.oct, mNeon('#ffffff', 2.4), 0.12, 0.26, 0.12, 0, 0.3, 0, false); for (let k = 0; k < 3; k++) { const s2 = part(o, G3.oct, mNeon(['#9dfcff', '#ffd23a', '#b98aff'][k], 2.4), 0.08, 0.16, 0.08, Math.cos(k / 3 * TAU) * 0.55, 0.3, Math.sin(k / 3 * TAU) * 0.55, false); s2.userData.k = k; } }
       else if (p.k === 'orb') { const oc = ORBS[p.pw].c; part(o, G3.ico, mNeon(oc, 2.6), 0.3, 0.3, 0.3, 0, 0.1, 0); part(o, G3.sph, mNeon('#ffffff', 2), 0.13, 0.13, 0.13, 0, 0.1, 0, false);
         const rg = part(o, G3.tor, mNeon(mixHex(oc, '#ffffff', 0.5), 2), 0.5, 0.5, 0.5, 0, 0.1, 0, false); rg.rotation.x = Math.PI / 2; o.userData.rg = rg;
         const gr = part(o, G3.tor, mNeon(oc, 1.8), 0.62, 0.62, 0.3, 0, -0.5, 0, false); gr.rotation.x = Math.PI / 2; o.userData.gr = gr; }
@@ -1374,6 +1375,10 @@ R3.syncPicks = function () {
       R3.sn.add(p.x / T, 0.65, p.y / T, 1.9 * sp, 1.9 * sp, G.t, oc, 1, 0.4 + pu * 0.2, 0); R3.sa.add(p.x / T, 0.65, p.y / T, 1.2, 1.2, 0, '#ffffff', 1, 0.5, 0);
       for (let k = 0; k < 3; k++) { const hy = ((G.t * 0.9 + k / 3 + p.id * 0.37) % 1); R3.sn.add(p.x / T, 0.2 + hy * 2.2, p.y / T, 0.7 * (1 - hy * 0.5), 0.7 * (1 - hy * 0.5), hy * 3, oc, 1, 0.45 * (1 - hy), 4); }
       if (Math.random() < 0.5) R3.sn.add(p.x / T + rnd(-0.4, 0.4), 0.3 + Math.random() * 1.1, p.y / T + rnd(-0.4, 0.4), 0.16, 0.16, G.t, oc, 1, 0.9, 11); }
+    else if (p.k === 'shard') { const pu = 0.5 + 0.5 * Math.sin(G.t * 6), sp = Math.min(1, p.t * 1.5); o.position.y = 0.6 + Math.sin(G.t * 2.4) * 0.12; o.scale.setScalar(sp * (1 + pu * 0.1)); o.rotation.y = G.t * 1.6;
+      R3.sa.add(p.x / T, 0.8, p.y / T, 2.6 * sp, 2.6 * sp, 0, '#ff7af0', 1, 0.35 + pu * 0.2, 0); R3.sa.add(p.x / T, 0.8, p.y / T, 1.2, 1.2, G.t, '#ffffff', 1.4, 0.5, 7);
+      R3.gn.circle(p.x, p.y, 70 + pu * 10, '#ff7af0', 0.5, { w: 3, dash: 10, off: G.t * 0.3, glow: 8 }); R3.ga.circle(p.x, p.y, 110, '#ff7af0', 0.22, { grad: 0.8 });
+      for (let k = 0; k < 4; k++) { const hy = ((G.t * 0.7 + k / 4) % 1); R3.sa.add(p.x / T, 0.2 + hy * 3.2, p.y / T, 0.5 * (1 - hy), 0.5 * (1 - hy), 0, k % 2 ? '#9dfcff' : '#ff7af0', 1.4, 0.7 * (1 - hy), 0); } }
     else R3.sa.add(p.x / T, 0.45, p.y / T, 1.1, 1.1, 0, p.k === 'core' ? '#c04dff' : '#4dff9a', 1, 0.6, 0);
   }
   for (const [p, o] of R3.picks) if (!seen.has(p)) { R3.world.remove(o); R3.picks.delete(p); }

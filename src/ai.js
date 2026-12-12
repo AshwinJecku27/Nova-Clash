@@ -270,6 +270,8 @@ function botDecide(e, ai) {
 }
 function botObjective(e, ai) {
   const m = G.map, cx = m.W * T / 2, cy = m.H * T / 2;
+  // a Rift Shard on the field is worth a detour: the nearest bots and roughly half the rest race for it
+  { const sh = G.picks.find(p => p.k === 'shard'); if (sh && !(G.hold && G.hold.team === e.team && e.cores > 0)) { const d = Math.hypot(sh.x - e.x, sh.y - e.y); if (d < 8 * T || (e.def.idx + (e.team || 0)) % 2 === 0) return { x: sh.x, y: sh.y, prio: d < 5 * T }; } }
   if (G.mode === 'rush') {
     const my = teamCores(e.team), en = teamCores(1 - e.team);
     if (e.cores > 0 && my >= 10 && my > en) { const sp = e.spawn; return { x: lerp(cx, sp.x, 0.85), y: lerp(cy, sp.y, 0.85), prio: e.cores >= 3 }; }
