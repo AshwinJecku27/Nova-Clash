@@ -1430,7 +1430,7 @@ function briefCard(e, side, i) {
     <div class="bport"><canvas width="150" height="150" data-bp="${d.id}" data-bs="${e.skin || 0}"></canvas>${me ? '<span class="btag">YOU</span>' : ''}<span class="bpow">P${e.lvl}</span></div>
     <div class="binfo"><b class="bpn">${esc(d.name)}</b><small class="bplr">${esc(String(e.name).slice(0, 16))}</small>
       <div class="bchips"><span class="bel"><i></i>${E.n}</span><span class="brole">${d.role}</span></div>
-      ${K ? `<div class="bq"><b>${esc(K.qn)}</b><span>${esc(K.qd)}</span></div>` : ''}</div></div>`;
+      ${K ? `<div class="bq"><b>${esc(K.qn)}</b><span>${esc(K.qd)}</span></div>` : ''}${e.augL && e.augL.length && typeof AUG !== 'undefined' ? `<div class="baug">${e.augL.slice(0, 10).map(id => AUG[id] ? `<i class="r${AUG[id].r}" style="--c:${AUG[id].c}" title="${esc(AUG[id].n)}">${augIco(AUG[id], 13)}</i>` : '').join('')}${e.augL.length > 10 ? `<small>+${e.augL.length - 10}</small>` : ''}</div>` : ''}</div></div>`;
 }
 function briefCombos(team) {
   const els = team.map(e => elemOf(e.def)), u = [...new Set(els)], out = [];
@@ -1447,7 +1447,11 @@ function briefTeam(team, side, R) {
 }
 function briefFoe() {
   const md = MODES[G.mode];
-  if (G.mode === 'raid') return `<div class="bteam s1 bfoe" style="--tc:#ff8a2a"><h3>TARGET</h3><div class="bbig">${modeIco('raid')}<b>THE TITAN</b><p>A colossal war machine. Dodge its slams, shoot its glowing weak points, revive each other.</p></div></div>`;
+  if (G.mode === 'raid') { const B = G.boss, gt = G.cfg && G.cfg.gaunt, AT = { ring: 'Nova Ring', fan: 'Scatter Fan', slam: 'Ground Slam', laser: 'Sweep Laser', spiral: 'Spiral Storm', summon: 'Drone Swarm', rain: 'Meteor Rain' };
+    const ph = ['Phase I · Awakened', 'Phase II · Overclocked (66%)', 'Phase III · Enraged (33%)'], atk = B ? [...new Set(RAID_PAT.flat())].map(k => `<span>${AT[k] || k}</span>`).join('') + (gt ? '<span class="rift">Rift Strikes</span>' : '') : '';
+    return `<div class="bteam s1 bfoe" style="--tc:${gt ? '#b98aff' : '#ff8a2a'}"><h3>${gt ? 'RIFT TITAN' : 'TARGET'}</h3><div class="bbig titan" style="--b1:${B ? B.c1 : '#ff8a2a'};--b2:${B ? B.c2 : '#ffd23a'}">${modeIco('raid')}<b>${B ? esc(B.name.replace('RIFT TITAN · ', '')) : 'THE TITAN'}</b>
+      <div class="bthp"><i></i><em>${B ? (B.maxHp / 1000).toFixed(1) + 'K' : ''} HP</em></div><div class="btph">${ph.map((t, i) => `<span style="--i:${i}">${t}</span>`).join('')}</div><div class="btatk">${atk}</div>
+      <p>${gt ? 'The Rift itself fights for it. You and two augmented Rift Echoes have three minutes.' : 'A colossal war machine. Dodge its slams, shoot its glowing weak points, revive each other.'}</p></div></div>`; }
   if (G.mode === 'swarm') return `<div class="bteam s1 bfoe" style="--tc:#9dff3d"><h3>INCOMING</h3><div class="bbig">${modeIco('swarm')}<b>${typeof SWARM_WAVES !== 'undefined' ? SWARM_WAVES : 8} WAVES</b><p>Invaders pour in from the far side. Your team shares its lives: hold the line together.</p></div></div>`;
   return '';
 }
@@ -1461,9 +1465,9 @@ function briefShow() {
   const mu = G.mut && typeof MUTATORS !== 'undefined' ? MUTATORS.find(m => m.id === G.mut) : null;
   const el = document.createElement('div'); el.id = 'brief'; el.style.setProperty('--mc', md.c);
   el.innerHTML = `<div class="bbg"><i class="bl"></i><i class="br"></i><i class="bscan"></i></div>
-    <div class="bhead"><span class="bmico">${modeIco(G.mode)}</span><div><b>${md.n}</b><small>${esc(G.mapName || '')}${G.tod === 1 ? ' · ☀ Golden hour' : G.tod === 2 ? ' · ☾ Neon night' : ''}</small></div><p>${md.d}</p>${mu ? `<span class="bmut" style="--c:${mu.c}">MUTATOR · <b>${mu.n}</b> · ${mu.d}</span>` : ''}</div>
+    <div class="bhead"><span class="bmico">${modeIco(G.mode)}</span><div><b>${md.n}</b><small>${esc(G.mapName || '')}${G.tod === 1 ? ' · ☀ Golden hour' : G.tod === 2 ? ' · ☾ Neon night' : ''}</small></div><p>${G.cfg && G.cfg.gaunt ? (G.mode === 'raid' ? 'The Rift Titan has come for your run. Bring it down in three minutes!' : `Rift Gauntlet: first to 2 takedowns wins.${G.cfg.gaunt.path === 'elite' ? ' An Elite rival: tougher, with extra augments.' : ''}`) : md.d}</p>${mu ? `<span class="bmut" style="--c:${mu.c}">MUTATOR · <b>${mu.n}</b> · ${mu.d}</span>` : ''}</div>
     <div class="bbody">${briefBody()}</div>
-    ${typeof augOn === 'function' && augOn() ? `<div class="brift"><b>RIFT DRAFTS</b> ${G.mode === 'swarm' ? 'every wave from wave 2 · Legendary on waves 4 & 7' : G.mode === 'practice' ? 'arrive fast in Practice' : (G.mut === 'rift' ? 'every 25s · six drafts · Legendaries on the 3rd and 6th' : '20s, 52s and 88s into the fight · the last one holds a Legendary')} <span>· pick with 1 2 3</span></div>` : ''}
+    ${typeof augOn === 'function' && augOn() ? `<div class="brift"><b>RIFT DRAFTS</b> ${G.cfg && G.cfg.gaunt ? 'your run build carries over · a new draft opens as the fight begins' : G.mode === 'swarm' ? 'every wave from wave 2 · Legendary on waves 4 & 7' : G.mode === 'practice' ? 'arrive fast in Practice' : (G.mut === 'rift' ? 'every 25s · six drafts · Legendaries on the 3rd and 6th' : '20s, 52s and 88s into the fight · the last one holds a Legendary')} <span>· pick with 1 2 3</span></div>` : ''}
     <div class="bfoot"><div class="bbar"><i></i></div><span class="bcd">${G.net ? 'Deploying in' : 'Battle in'} <b>${Math.ceil(G.briefLen || BRIEF_T)}</b></span><button class="bskip">Skip ▸ <small>Space</small></button></div>`;
   document.body.appendChild(el); G.briefOn = 1; G.briefT0 = performance.now(); G.briefSig = briefSig();
   el.addEventListener('pointerdown', ev => { ev.stopPropagation(); briefSkip(); });

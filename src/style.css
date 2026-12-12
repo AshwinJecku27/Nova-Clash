@@ -1115,3 +1115,16 @@ img.ico{object-fit:contain;-webkit-user-drag:none;user-select:none}
 @media (max-height:520px){.grt{gap:4px}.grt>div{padding:4px 2px}.grt b{font-size:16px}.grt i{font-size:13px}}
 .grsets .augset{font:800 11px "Baloo 2";color:var(--c);border:1.5px solid color-mix(in srgb,var(--c) 60%,transparent);border-radius:8px;padding:1px 8px;background:color-mix(in srgb,var(--c) 14%,transparent)}
 .results.gaunt .grow{flex:0 0 auto}.results.gaunt>:first-child{margin-top:auto}.results.gaunt>:last-child{margin-bottom:auto}
+.bbig.titan{background:radial-gradient(circle at 85% 20%,color-mix(in srgb,var(--b1) 30%,transparent),transparent 60%),#100630d0}
+.bbig.titan>svg{filter:drop-shadow(0 0 12px var(--b1));color:var(--b1)}
+.bthp{width:min(360px,100%);height:14px;border-radius:8px;background:#05010f;border:2px solid var(--ol);position:relative;overflow:hidden}
+.bthp i{position:absolute;inset:0;background:linear-gradient(90deg,var(--b1),var(--b2));animation:bthp 1.2s .6s cubic-bezier(.2,1,.3,1) both;transform-origin:left}
+.bthp em{position:absolute;right:8px;top:-2px;font:800 11px "Russo One";font-style:normal;color:#fff;text-shadow:0 1px 2px #000}
+@keyframes bthp{from{transform:scaleX(0)}}
+.btph,.btatk{display:flex;flex-wrap:wrap;gap:5px;justify-content:flex-end;max-width:380px}
+.btph span{font:800 11px "Baloo 2";color:#fff;background:color-mix(in srgb,var(--b1) calc(25% + var(--i)*20%),#1a0a3a);border-radius:7px;padding:1px 8px;animation:popIn .4s calc(.7s + var(--i)*.12s) backwards}
+.btatk span{font:700 11px "Baloo 2";color:#e8e4ff;border:1.5px solid #ffffff30;border-radius:7px;padding:0 7px}.btatk span.rift{border-color:#b98aff;color:#d9c2ff;box-shadow:0 0 8px #b98aff66}
+.baug{display:flex;flex-wrap:wrap;gap:3px;justify-content:center;margin-top:5px}
+.baug i{width:20px;height:20px;border-radius:6px;display:grid;place-items:center;background:color-mix(in srgb,var(--c) 22%,#140a30);border:1.5px solid color-mix(in srgb,var(--c) 70%,transparent);color:var(--c)}.baug i.r3{box-shadow:0 0 8px var(--c)}.baug i.r4{border-color:#ff2a5a}
+.baug small{font:800 10px "Baloo 2";color:#cfc6ff;align-self:center}
+@media (max-height:520px){.btatk,.btph{display:none}.baug i{width:16px;height:16px}}
