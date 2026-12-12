@@ -408,10 +408,10 @@ function quickChat(e, i) { if (!e || (e.chat && G.t - e.chat.t < 1.2)) return; e
 function spawnBeam(e) { addP({ k: 'pillar', x: e.x, y: e.y, life: 0.55, c: e.local ? '#7dffef' : teamCol(e) }); ring(e.x, e.y, '#ffffff', 80, 0.35, 5); }
 function drawChats(g) {
   for (const e of G.ents) {
-    if (!e.chat || e.type !== 'b' || !e.alive) continue; const el = G.t - e.chat.t; if (el > 2.2 || el < 0) continue; if (!visibleTo(e, G.me.team)) continue;
-    const q = QC[e.chat.i] || QC[0], s = el < 0.15 ? el / 0.15 * 1.15 : el < 0.25 ? 1.15 - (el - 0.15) * 1.5 : 1, a = el > 1.9 ? (2.2 - el) / 0.3 : 1;
+    if (!e.chat || e.type !== 'b' || !e.alive) continue; const el = G.t - e.chat.t; if (el > (e.chat.d || 2.2) || el < 0) continue; if (!visibleTo(e, G.me.team)) continue;
+    const CD = e.chat.d || 2.2, q = e.chat.txt ? [e.chat.txt, e.chat.c || '#ff3d6e'] : QC[e.chat.i] || QC[0], s = el < 0.15 ? el / 0.15 * 1.15 : el < 0.25 ? 1.15 - (el - 0.15) * 1.5 : 1, a = el > CD - 0.3 ? (CD - el) / 0.3 : 1;
     upright(g, e.x, e.y, () => { g.save(); g.translate(e.x, e.y - 150 - (e.z || 0)); g.scale(s, s); g.globalAlpha = a;
-      g.font = '22px Bungee, "Russo One"'; const w = g.measureText(q[0]).width + 30;
+      g.font = e.chat.txt ? '16px Bungee, "Russo One"' : '22px Bungee, "Russo One"'; const w = g.measureText(q[0]).width + 30;
       g.fillStyle = '#0b0420'; rr(g, -w / 2 - 3, -22, w + 6, 44, 18); g.fill(); g.beginPath(); g.moveTo(-10, 18); g.lineTo(0, 34); g.lineTo(12, 18); g.fill();
       g.fillStyle = '#ffffff'; rr(g, -w / 2, -19, w, 38, 15); g.fill(); g.beginPath(); g.moveTo(-6, 17); g.lineTo(0, 27); g.lineTo(8, 17); g.fill();
       g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = mixHex(q[1], '#000000', 0.25); g.fillText(q[0], 0, 1); g.textBaseline = 'alphabetic'; g.restore(); });

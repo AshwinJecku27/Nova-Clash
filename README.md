@@ -217,6 +217,7 @@ Rift Titan: every 10th Gauntlet round you and two augmented Rift Echoes face the
 Completed Augment Sets now glow around your pilot, and hype pop-ups stack neatly instead of overlapping
 Run Recap: ending a Gauntlet run shows your damage, takedowns, dodges, champions and titans slain, and the sets you completed
 Match briefing: Titan dossier with health, phases and attacks; every pilot card shows its augments; Gauntlet rules shown correctly
+Rival personalities: Gauntlet rivals taunt you in speech bubbles (cocky, stoic, hype or mystic) and leave a parting quote when beaten
 - **Settings:** graphics quality (Auto, Low, Medium or High), screen shake, damage numbers, weather and an FPS counter.
 - **Presentation:** VS intros, KO-streak popups, hit-stop and slow-mo finishers, Super cast banners with camera punch, spawn beams, KO ghosts, level-up celebrations, a synthwave music sequencer and WebAudio SFX. Plays on desktop and touch.
 

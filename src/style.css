@@ -1128,3 +1128,4 @@ img.ico{object-fit:contain;-webkit-user-drag:none;user-select:none}
 .baug i{width:20px;height:20px;border-radius:6px;display:grid;place-items:center;background:color-mix(in srgb,var(--c) 22%,#140a30);border:1.5px solid color-mix(in srgb,var(--c) 70%,transparent);color:var(--c)}.baug i.r3{box-shadow:0 0 8px var(--c)}.baug i.r4{border-color:#ff2a5a}
 .baug small{font:800 10px "Baloo 2";color:#cfc6ff;align-self:center}
 @media (max-height:520px){.btatk,.btph{display:none}.baug i{width:16px;height:16px}}
+.gquote{text-align:center;font:italic 700 15px "Baloo 2";color:#ffd0dc;margin:-6px 0 4px;animation:popIn .5s .5s backwards}.gquote small{font:700 12px "Baloo 2";color:#b9a8ff;font-style:normal}
