@@ -182,7 +182,7 @@ function buildPilot(d, pal) {
     pr(g, rBox(0.052, 0.008, 0.052, 0.003), M.n, 0, -0.23, 0);                 // wrist light
     return g;
   };
-  P.armR = mkArm(1); P.armL = mkArm(-1); P.armLen = armL; P.two = !!TWO_HAND[d.wep]; P.gk = d.body; P.ak = d.atk.k; P.wep = d.wep;
+  P.armR = mkArm(1); P.armL = mkArm(-1); P.armLen = armL; P.two = !!TWO_HAND[d.wep]; P.gk = d.body; P.ak = d.atk.k; P.wep = d.wep; P.sk = d.sup && d.sup.k;
   // ---- weapon ----
   const wp = limbGroup(rig, 0.15, B.sh - 0.06, shz); P.wpn = wp; let muz = 0.3;
   switch (d.wep) {
@@ -224,4 +224,52 @@ function envR(r) {
   const panel = (x, y, z, w, h, c, k) => { const m = new TH3.Mesh(new TH3.PlaneGeometry(w, h), new TH3.MeshBasicMaterial({ color: new TH3.Color(c).multiplyScalar(k), side: TH3.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); sc.add(m); };
   panel(0, 8, 2, 8, 4, '#ffffff', 2.2); panel(-7, 3, 5, 3, 5, '#ffe2c4', 1.6); panel(7, 2, -5, 3, 5, '#a8d4ff', 1.4); panel(0, 2, -8, 6, 2, '#ffffff', 0.9);
   const pm = new TH3.PMREMGenerator(r), tx = pm.fromScene(sc, 0.02).texture; pm.dispose(); ENVR.set(r, tx); return tx;
+}
+
+// ---------- motion layer for the soldier rigs: speed-matched strides, strafing and backpedal legs, air tuck,
+// spring-driven recoil and hit reactions, breathing and idle fidgets, per-super stances, a real death collapse ----------
+const RECOIL = { spread: 5, bolt: 4, pierce: 3.2, ricochet: 3.2, burst: 1.8, flame: 0.9, lob: 2.2, mine: 1.6, beam: 1.4, boom: 2.2, cone: -3.4, chain: 2.2, homing: 2, split: 2.6, wave: 3.4 };
+const SPOSE = { leap: 'jump', dash: 'rush', hook: 'rush', blink: 'rush', laser: 'brace', heal: 'raise', buff: 'raise', bubble: 'raise', shield: 'raise', rewind: 'raise',
+  barrage: 'sky', missile: 'sky', orbital: 'sky', storm: 'sky', drones: 'sky', turret: 'kneel', wall: 'kneel', decoy: 'kneel', blackhole: 'throw', stun: 'throw', nova: 'throw', freeze: 'throw', rift: 'throw' };
+function animState(P) { return P.ast || (P.ast = { ph: 0, tv: 0, tx: 0, hv: 0, hx: 0, la: 9, hp: 0, fk: -1, ft: 3 + Math.random() * 3, f0: -99, wide: 0, kneel: 0, bend: 0, air: 0 }); }
+function animRealPost(P, t, m, vf, vs, fire, hit, st, an) {
+  const dt = Math.min(0.05, (typeof R3 !== 'undefined' && R3.fdt) || 0.016), Gt = GAIT[P.gk] || GAIT.mech, S = animState(P);
+  const dying = st && st.die > 0, aa = an ? an.a : 9, sa = an ? an.s : 9;
+  // stride phase runs with real speed, so feet plant instead of skating
+  if (m > 0.02) S.ph += dt * Gt[0] * (0.45 + 0.55 * m);
+  S.air += ((an && an.z > 0.12 && !dying ? 1 : 0) - S.air) * (1 - Math.exp(-dt * 12));
+  if (!P.hover && P.legs.length) {
+    const ma = Math.atan2(vs, vf), cf = Math.cos(ma), sf = Math.sin(ma), amp = Gt[2] * m * (P.gk === 'heavy' ? 0.85 : 1) * (1 - S.air);
+    P.legs.forEach((l, i) => { const o = (i % 2) * Math.PI + (i > 1 ? Math.PI : 0), w = Math.sin(S.ph + o) * amp, sd = i % 2 ? 1 : -1;
+      l.rotation.z = w * cf + S.air * (0.55 - (i % 2) * 0.35) + (dying ? S.bend * 0.6 : 0);
+      l.rotation.x = w * sf * 0.7 + S.wide * sd;
+      l.position.y = l.userData.y0 + (m > 0.02 ? Math.max(0, -Math.cos(S.ph + o)) * 0.04 * m * (1 - S.air) : 0); });
+    if (P.knees) P.knees.forEach((k, i) => { const o = (i % 2) * Math.PI;
+      k.rotation.z = -((m > 0.02 ? 0.1 + Math.max(0, Math.cos(S.ph + o)) * 1.05 * m : 0.06) * (1 - S.air) + S.air * 1.15 + S.kneel * (i % 2 ? 1.7 : 0.45) + S.bend); });
+  }
+  // spring-driven upper body: each shot kicks it, each hit knocks it, then it settles with a little overshoot
+  if (aa < S.la - 0.01 && aa < 0.12) S.tv += RECOIL[P.ak] || 2.5; S.la = aa;
+  if (hit > S.hp + 0.25 && !dying) { S.tv += 4 + Math.random() * 3; S.hv += (Math.random() - 0.5) * 16; } S.hp = hit;
+  S.tv += (-S.tx * 240 - S.tv * 17) * dt; S.tx += S.tv * dt; S.hv += (-S.hx * 170 - S.hv * 13) * dt; S.hx += S.hv * dt;
+  const kick = clamp(S.tx, -0.35, 0.35);
+  P.rig.rotation.z += kick * 0.55; P.rig.position.x -= kick * 0.12; P.head.rotation.z += clamp(S.hx, -0.4, 0.4) * 0.6 + kick * 0.3; P.head.rotation.y += clamp(S.hx, -0.4, 0.4) * 0.5;
+  // breathing: slow and deep at rest, quick when running or hurt
+  const br = m > 0.05 ? Math.sin(t * 6.5) * 0.005 : Math.sin(t * (2 + (P.hurt || 0) * 2)) * (0.012 + (P.hurt || 0) * 0.01);
+  P.tor.scale.set(1 + br * 0.6, 1 + br, 1 + br * 0.6);
+  // idle fidgets: look around, check the weapon, roll the shoulders, shift weight (never mid-fight)
+  let tx = 0, rz = 0;
+  if (m < 0.05 && aa > 2.5 && sa > 2.5 && !dying && !(an && an.ov)) {
+    S.ft -= dt; if (S.ft <= 0) { S.fk = (S.fk + 1 + (((P.seed || 0) * 7) | 0) % 2) % 4; S.ft = 4.5 + Math.random() * 3.5; S.f0 = t; }
+    const e = t - S.f0, k = clamp(Math.min(e / 0.45, (2.4 - e) / 0.6), 0, 1);
+    if (k > 0) {
+      if (S.fk === 0) { P.head.rotation.y += Math.sin(e * 2.1) * 0.75 * k; P.tor.rotation.y += Math.sin(e * 2.1) * 0.12 * k; }
+      else if (S.fk === 1) { P.wpn.rotation.x = Math.sin(e * 4.5) * 0.6 * k; P.head.rotation.z -= 0.18 * k; }
+      else if (S.fk === 2) { tx = Math.sin(e * 3.6) * 0.07 * k; P.head.rotation.z += Math.sin(e * 3.6 + 1) * 0.1 * k; }
+      else rz = Math.sin(e * 2.6) * 0.05 * k;
+    }
+  } else S.fk = S.fk < 0 ? -1 : S.fk;
+  if (!(m < 0.05 && S.fk === 1 && t - S.f0 < 2.4)) P.wpn.rotation.x *= 0.85;
+  P.tor.rotation.x = tx; if (!P.hover) P.rig.position.z = rz + Math.sin(t * 0.9 + (P.seed || 0) * 5) * 0.012 * (1 - m);
+  // stance targets from the Super pose ease back to neutral
+  const ease = 1 - Math.exp(-dt * 10); S.wide += ((S.wT || 0) - S.wide) * ease; S.kneel += ((S.kT || 0) - S.kneel) * ease; S.bend += ((S.bT || 0) - S.bend) * ease; S.wT = S.kT = S.bT = 0;
 }

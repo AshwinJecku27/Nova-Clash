@@ -330,8 +330,16 @@ function animPilot(P, t, mv, fire, hit, vf, vs, st, an) {
     }
   }
   // super: crouch, then burst into a spinning power pose
-  const sa = an ? an.s : 9;
-  if (sa < 0.75) {
+  const sa = an ? an.s : 9, spose = P.real ? SPOSE[P.sk] : null;
+  if (spose && sa < 0.95) { const S = animState(P), f = sa / 0.95, k = clamp(Math.min(f / 0.12, (1 - f) / 0.22), 0, 1);
+    if (spose === 'jump') { if (f < 0.22) { const c = f / 0.22; crouch += 0.2 * c; dy = -0.9; dx = -0.25; S.bT = 0.9 * c; } else if (f < 0.68) { const g = (f - 0.22) / 0.46; dy = 1.25; dx = 0.3; both = 3; hop += Math.sin(g * Math.PI) * 0.25; S.bT = 0.6; } else { const g = (f - 0.68) / 0.32; dy = -1; dx = 0.95; crouch += 0.18 * (1 - g); pitch -= 0.3 * (1 - g); S.bT = 0.8 * (1 - g); } }
+    else if (spose === 'rush') { lean -= 0.36 * k; dx = -0.45; dy = -0.55; crouch += 0.07 * k; S.bT = 0.35 * k; }
+    else if (spose === 'brace') { crouch += 0.12 * k; dx = 1; dy = 0; dz = 0; both = 1; wx = Math.sin(sa * 80) * 0.016 * k; pitch += 0.05 * k; S.wT = 0.3 * k; S.bT = 0.3 * k; }
+    else if (spose === 'raise') { dy = 1.25 * k - 0.4 * (1 - k); dx = 0.1; both = 3; hop += 0.07 * k; P.head.rotation.z += 0.28 * k; }
+    else if (spose === 'sky') { dy = 1.1 * k; dx = 0.35; pitch += 0.15 * k; wx -= Math.abs(Math.sin(sa * 28)) * 0.05 * k; S.wT = 0.24 * k; S.bT = 0.2 * k; }
+    else if (spose === 'kneel') { crouch += 0.22 * k; dx = 0.65; dy = -0.95; S.kT = k; }
+    else if (spose === 'throw') { if (f < 0.38) { const u = f / 0.38; dx = 0.85 - u * 1.1; dy = -0.4 + u * 1.4; wrz = u * 0.9; lean += 0.12 * u; S.bT = 0.3 * u; } else { const g = (f - 0.38) / 0.62; dx = 1; dy = -0.2 + (1 - g) * 0.3; lean -= 0.3 * Math.sin(Math.min(1, g * 1.4) * Math.PI); hop += Math.sin(Math.min(1, g * 2) * Math.PI) * 0.04; } }
+  } else if (sa < 0.75) {
     const f = sa / 0.75;
     if (f < 0.18) { crouch += 0.18 * (f / 0.18); dy = -0.7; }
     else { const g = (f - 0.18) / 0.82, k = Math.sin(Math.min(1, g * 1.3) * Math.PI * 0.5) * (1 - ease3((g - 0.6) / 0.4)); hop += k * 0.22; crouch -= k * 0.14; spinY += ease3(g / 0.6) * TAU; dx = 0.3; dy = 0.2 + k * 0.7; dz = 0.4; both = 3; }
@@ -351,6 +359,7 @@ function animPilot(P, t, mv, fire, hit, vf, vs, st, an) {
   const ov = an && an.ov ? an.ov : 0;
   if (ov > 0) { const u = Math.max(0, Math.sin(t * 6.5 + (P.seed || 0) * 9)); hop += u * u * 0.2; dx = 0.25; dy = 1; dz = 0.1 + Math.sin(t * 6.5) * 0.15; emL = [0.15, 0.95, -0.4]; P.head.rotation.z += 0.18; spinY += Math.sin(t * 2.2) * 0.35; crouch -= u * 0.04; }
   else if (ov < 0) { dx = 0.35; dy = -1; dz = 0.05; emL = [0.25, -1, -0.2]; P.head.rotation.z -= 0.38; crouch += 0.06; lean -= 0.1; P.eyes.scale.y *= 0.55; }
+  if (P.real && st && st.die > 0) { const f = Math.min(1, st.die / 0.42); dx = 0.35 - f * 0.3; dy = -0.3 + f * 1.2; dz = 0.15; both = 3; wrz = f * 0.8; }
   const d = aimLimb(P.armR, dx, dy, dz);
   P.wpn.position.set(sR.x + d.x * L + wx, sR.y + d.y * L + 0.01, sR.z + d.z * L);
   P.armR.position.copy(sR);
@@ -374,7 +383,8 @@ function animPilot(P, t, mv, fire, hit, vf, vs, st, an) {
   let sq = ((m ? Math.sin(ph * 2) * 0.03 : Math.sin(t * 2.6) * 0.018) + fire * 0.05 - hit * 0.12) * (P.real ? 0.2 : 1) + crouch * (P.real ? 0.5 : 1), sc = S;
   if (st) {
     if (st.spawn > 0) { const k = 1 - st.spawn; sc *= k < 0.6 ? easeOutBack(k / 0.6) : 1; }
-    if (st.die > 0) { const k = st.die; sc *= k < 0.25 ? 1 + k * 0.8 : Math.max(0, 1.2 * (1 - (k - 0.25) / 0.75)); spinY = k * 9; P.rig.position.y += k * 0.6; }
+    if (st.die > 0 && P.real) { const k = st.die, f = Math.min(1, k / 0.42), fall = f * f, S = animState(P); lean += fall * 1.45; P.rig.position.y += -Math.sin(f * Math.PI) * 0.14 + fall * 0.06 - Math.max(0, (k - 0.75) / 0.25) * 0.5; S.bT = (1 - f) * 1.1; spinY = 0; P.head.rotation.z += fall * 0.5; }
+    else if (st.die > 0) { const k = st.die; sc *= k < 0.25 ? 1 + k * 0.8 : Math.max(0, 1.2 * (1 - (k - 0.25) / 0.75)); spinY = k * 9; P.rig.position.y += k * 0.6; }
   }
   P.rig.rotation.y = spinY;
   P.rig.position.x = rx + push;
@@ -385,6 +395,7 @@ function animPilot(P, t, mv, fire, hit, vf, vs, st, an) {
   for (const [o, ax, sp] of P.spin) o.rotation[ax] += sp * 0.016;
   for (const w of P.wave) { const [o, k, base, amp, f] = w; const v = base + Math.sin(t * f + amp * 9) * amp; if (k === 'y') o.position.y = base + Math.sin(t * f) * amp; else if (k === 'z') o.position.z = Math.sin(t * f - amp * 20) * amp; else if (k === 'rz') o.rotation.z = v; else if (k === 'rx') o.rotation.x = v; }
   for (const o of P.orbit) { const a = o[1] + t * 2.2; o[0].position.set(Math.cos(a) * o[2], o[3] + Math.sin(t * 3 + o[1]) * 0.05, Math.sin(a) * o[2]); o[0].rotation.y += 0.05; }
+  if (P.real) animRealPost(P, t, m, vf, vs, fire, hit, st, an);
   return step;
 }
 function easeOutBack(x) { const c1 = 1.9, c3 = c1 + 1; x = clamp(x, 0, 1); return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); }
@@ -1293,7 +1304,7 @@ R3.syncEnts = function (dt) {
     v.fno = fno;
     if (e.type === 'b' && G.map.warps && G.map.warps.length) { if (v.wx != null && e.alive && Math.abs(e.x - v.wx) + Math.abs(e.y - v.wy) > 4 * T) warpFx(e, v.wx, v.wy); v.wx = e.x; v.wy = e.y; }
     // pilots pop out of existence when they fall and spring back in on respawn
-    if (v.st) { if (v.was && !e.alive && !e.pending) { v.st.die = 0.001; if (e.type === 'b' && v.pal) { const pc = [v.pal.c1, v.pal.c2, mixHex(v.pal.c1, '#ffffff', 0.5), mixHex(v.pal.c2, '#2a2050', 0.45)]; R3.chunks(e.x, e.y, 0.9 + (e.z || 0) / T, pc, 14, 3.4, 0.2, 0); R3.chunks(e.x, e.y, 1.1, ['#ffd23a', '#ffffff'], 4, 2.6, 0.16, 1); } } else if (!v.was && e.alive) { v.st.spawn = 1; v.st.die = 0; if (e.type === 'b' && G.on && G.cd <= 0) v.dropF = 0; if (e.type === 'b' && v.pal && G.on && G.cd <= 0) { R3.chunks(e.x, e.y, 0.15, [v.pal.c1, v.pal.c2, '#ffffff'], 12, 3, 0.11, 1); R3.flash(e.x, e.y, v.pal.c2, 150, 1.1); ring(e.x, e.y, v.pal.c2, 130, 0.5, 8); ring(e.x, e.y, '#ffffff', 80, 0.35, 5); } } v.was = e.alive; if (v.st.die > 0) v.st.die += dt / 0.55; if (v.st.die >= 1) v.st.die = 0; v.st.spawn = Math.max(0, v.st.spawn - dt / 0.45); }
+    if (v.st) { if (v.was && !e.alive && !e.pending) { v.st.die = 0.001; if (e.type === 'b' && v.pal) { const pc = [v.pal.c1, v.pal.c2, mixHex(v.pal.c1, '#ffffff', 0.5), mixHex(v.pal.c2, '#2a2050', 0.45)]; R3.chunks(e.x, e.y, 0.9 + (e.z || 0) / T, pc, 14, 3.4, 0.2, 0); R3.chunks(e.x, e.y, 1.1, ['#ffd23a', '#ffffff'], 4, 2.6, 0.16, 1); } } else if (!v.was && e.alive) { v.st.spawn = 1; v.st.die = 0; if (e.type === 'b' && G.on && G.cd <= 0) v.dropF = 0; if (e.type === 'b' && v.pal && G.on && G.cd <= 0) { R3.chunks(e.x, e.y, 0.15, [v.pal.c1, v.pal.c2, '#ffffff'], 12, 3, 0.11, 1); R3.flash(e.x, e.y, v.pal.c2, 150, 1.1); ring(e.x, e.y, v.pal.c2, 130, 0.5, 8); ring(e.x, e.y, '#ffffff', 80, 0.35, 5); } } v.was = e.alive; if (v.st.die > 0) v.st.die += dt / (v.P && v.P.real ? 1.3 : 0.55); if (v.st.die >= 1) v.st.die = 0; v.st.spawn = Math.max(0, v.st.spawn - dt / 0.45); }
     const vis = (e.alive || (v.st && v.st.die > 0)) && (e.type !== 'b' || visibleTo(e, G.me.team) || !e.alive) && !(e.type === 'b' && e.pending);
     const dz = vis && typeof DIR !== 'undefined' ? DIR.dropZ(e, v, dt) : 0;
     v.root.visible = vis && dz >= 0; if (!vis || dz < 0) continue;
@@ -1304,7 +1315,7 @@ R3.syncEnts = function (dt) {
     if (e.type === 'b') {
       const P = v.P, yaw = -e.aim; let dy = Math.atan2(Math.sin(yaw - P.root.rotation.y), Math.cos(yaw - P.root.rotation.y)); P.root.rotation.y += dy * (1 - Math.exp(-dt * (e.local ? 24 : 16)));
       const ca = Math.cos(e.aim), sa = Math.sin(e.aim), vf = (e.vx || 0) * ca + (e.vy || 0) * sa, vs = -(e.vx || 0) * sa + (e.vy || 0) * ca;
-      const an = v.an || (v.an = { a: 9, s: 9 }); an.a = G.t - (e.atkT != null ? e.atkT : -9); an.s = G.t - (e.supT != null ? e.supT : -9); if (e.chat) { an.em = e.chat.i; an.et = G.t - e.chat.t; } else an.em = null; an.ov = G.over && e.alive && G.result ? ((G.mode === 'orbit' ? e === G.me && G.result.res === 'win' : e.team === G.result.winTeam) ? 1 : G.result.res === 'draw' ? 0 : -1) : 0;
+      const an = v.an || (v.an = { a: 9, s: 9 }); an.z = (e.z || 0) / T; an.a = G.t - (e.atkT != null ? e.atkT : -9); an.s = G.t - (e.supT != null ? e.supT : -9); if (e.chat) { an.em = e.chat.i; an.et = G.t - e.chat.t; } else an.em = null; an.ov = G.over && e.alive && G.result ? ((G.mode === 'orbit' ? e === G.me && G.result.res === 'win' : e.team === G.result.winTeam) ? 1 : G.result.res === 'draw' ? 0 : -1) : 0;
       if (e.alive && e.hp < e.maxHp * 0.3 && Math.random() < dt * 4) { const a0 = Math.random() * TAU; for (let i = 0; i < 3; i++) addP({ k: 'spark', x: e.x + rnd(-14, 14), y: e.y - 40 - (e.z || 0) + rnd(-12, 12), vx: Math.cos(a0 + i * 0.5) * rnd(160, 320), vy: Math.sin(a0 + i * 0.5) * rnd(160, 320) - 80, life: 0.28, c: i ? '#ffe066' : '#7dffef', s: 5, drag: 3 }); } // shorting out
       if (e.alive && e.hp < e.maxHp * 0.15 && Math.random() < dt * 2.5) { const sa = Math.random() * TAU; for (let i = 0; i < 4; i++) { const a = sa + rnd(-0.6, 0.6), sp = rnd(120, 260); addP({ k: 'spark', x: e.x + rnd(-8, 8), y: e.y - 40 - (e.z || 0), vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 120, life: rnd(0.2, 0.4), c: i % 2 ? '#ffd23a' : '#9ff6ff', s: rnd(2, 3.5), g: 500 }); } } // critical: shorting-out sparks
       if (e.alive && e.hp < e.maxHp * 0.3 && Math.random() < dt * 7) addP({ k: 'smoke', x: e.x + rnd(-10, 10), y: e.y - 50 - (e.z || 0), vx: rnd(-20, 20), vy: rnd(-70, -40), life: rnd(0.6, 1), c: '#3a3050', s: rnd(9, 14) }); // battle damage
@@ -1900,20 +1911,20 @@ R3.frame = function (g, dt) {
     // free orbit: Z / X (or middle-drag, or the top strip on touch) swing the view a full 360 around your pilot; V resets
     { const K = INP.keys || {}, live = G.on && !G.over && G.cd <= 0 && me && me.alive; if (live) INP.camU = (INP.camU || 0) + ((K['x'] ? 1 : 0) - (K['z'] ? 1 : 0)) * dt * 2.2;
       // edge orbit: the cursor resting in the outer band of the screen turns the view, faster the deeper it sits (eased in so a passing flick does nothing)
-      if (live && INP.hasMouse && !INP.touchOn && SAVE.d.camEdge === 1 && document.hasFocus()) { const band = Math.min(110, VW * 0.075), x = INP.mouse.x, y = INP.mouse.y; let e = 0;
+      if (live && !INP.look && INP.hasMouse && !INP.touchOn && SAVE.d.camEdge === 1 && document.hasFocus()) { const band = Math.min(110, VW * 0.075), x = INP.mouse.x, y = INP.mouse.y; let e = 0;
         if (y > 70 && y < VH - 60) { if (x < band) e = -(1 - x / band); else if (x > VW - band) e = (x - (VW - band)) / band; }
         R3.edgeK = (R3.edgeK || 0) + (e - (R3.edgeK || 0)) * (1 - Math.exp(-dt * (e ? 3.5 : 9))); if (Math.abs(R3.edgeK) > 0.02) { INP.camU = (INP.camU || 0) + Math.sign(R3.edgeK) * Math.pow(Math.abs(R3.edgeK), 1.6) * dt * 2.6 * (SAVE.d.camSens || 1); INP.camT = performance.now(); } } else R3.edgeK = 0;
       // drag inertia: a flicked orbit glides to a stop instead of halting dead
       if (INP.camV && !INP.camDrag) { INP.camU = (INP.camU || 0) + INP.camV * dt; INP.camV *= Math.exp(-dt * 5); if (Math.abs(INP.camV) < 0.02) INP.camV = 0; INP.camT = performance.now(); }
       // magnetic angles: left alone near a clean 45-degree view, the orbit settles onto it
-      if (live && !INP.camDrag && !INP.camV && Math.abs(R3.edgeK || 0) < 0.02 && performance.now() - (INP.camT || 0) > 1200) { const q = Math.PI / 4, u = INP.camU || 0, sn = Math.round(u / q) * q; if (Math.abs(u - sn) < 0.13 && Math.abs(u - sn) > 0.0005) INP.camU = u + (sn - u) * (1 - Math.exp(-dt * 3)); }
+      if (live && !INP.look && !INP.camDrag && !INP.camV && Math.abs(R3.edgeK || 0) < 0.02 && performance.now() - (INP.camT || 0) > 1200) { const q = Math.PI / 4, u = INP.camU || 0, sn = Math.round(u / q) * q; if (Math.abs(u - sn) < 0.13 && Math.abs(u - sn) > 0.0005) INP.camU = u + (sn - u) * (1 - Math.exp(-dt * 3)); }
       // respawn: the view swings back to its home angle so you come back facing the arena
       { const al = !!(me && me.alive); if (al && R3.wasDead) { INP.camU = Math.round((INP.camU || 0) / TAU) * TAU; INP.camP = 0; INP.camV = 0; } R3.wasDead = !!(me && !me.alive && G.on); }
       // threat turn: hit from off screen and the view swings partway toward the attacker (never while you're steering it yourself)
-      if (live && SAVE.d.camTurn === 1 && G.lastHitBy && G.lastHitT > (R3.thrT || 0) && performance.now() - (INP.camT || 0) > 1500) { R3.thrT = G.lastHitT; const src = G.ents.find(q => q.id === G.lastHitBy && q.alive);
+      if (live && !INP.look && SAVE.d.camTurn === 1 && G.lastHitBy && G.lastHitT > (R3.thrT || 0) && performance.now() - (INP.camT || 0) > 1500) { R3.thrT = G.lastHitT; const src = G.ents.find(q => q.id === G.lastHitBy && q.alive);
         if (src) { const p = R3.proj(src.x, 1, src.y); if (p && (p.x < 0 || p.x > VW || p.y < 0 || p.y > VH)) { const base = G.flip ? Math.PI / 2 : -Math.PI / 2, ang = Math.atan2(src.y - me.y, src.x - me.x) - base - R3.yaw - (INP.camU || 0); const d = Math.atan2(Math.sin(ang), Math.cos(ang)); INP.camU = (INP.camU || 0) + d * 0.6; } } }
       const want = INP.camU || 0, wp = INP.camP || 0;
-      R3.uyaw = (R3.uyaw || 0) + (want - (R3.uyaw || 0)) * (1 - Math.exp(-dt * 10)); R3.upit = (R3.upit || 0) + (wp - (R3.upit || 0)) * (1 - Math.exp(-dt * 10)); }
+      R3.uyaw = (R3.uyaw || 0) + (want - (R3.uyaw || 0)) * (1 - Math.exp(-dt * (INP.look ? 32 : 10))); R3.upit = (R3.upit || 0) + (wp - (R3.upit || 0)) * (1 - Math.exp(-dt * 10)); }
     R3.inRot = (G.flip ? Math.PI : 0) + R3.yaw + R3.uyaw; }
     // adaptive framing: pull back a touch when a fight is on (nearest foe in view) or you're moving fast; tilt a little lower and closer when it's calm
   { let near = 99; if (me && me.alive && G.on) for (const e of G.ents) if (e.type === 'b' && e.alive && e.team !== me.team && visibleTo(e, me.team)) near = Math.min(near, Math.hypot(e.x - me.x, e.y - me.y) / T);

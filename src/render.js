@@ -967,7 +967,8 @@ function drawButtons(g, sc) {
     BTN.dash = { cx: dx, cy: dy, r: dr };
     actBtn(g, dx, dy, dr, '#7dffef', left > 0 ? 1 - left / cd : 1, left <= 0, (x, y) => { g.strokeStyle = '#fff'; g.lineWidth = 2.5; g.lineCap = 'round'; g.beginPath(); g.moveTo(x - 9, y - 6); g.lineTo(x - 2, y); g.lineTo(x - 9, y + 6); g.moveTo(x - 1, y - 6); g.lineTo(x + 6, y); g.lineTo(x - 1, y + 6); g.stroke(); }, touch ? '' : 'SHIFT'); }
   g.textBaseline = 'alphabetic';
-  if (!touch && G.t < 25) { g.globalAlpha = clamp((25 - G.t) / 3, 0, 1) * 0.7; g.font = '600 12px "Baloo 2"'; g.textAlign = 'center'; g.fillStyle = '#fff'; g.fillText('WASD move · Mouse aim · Click attack · Space auto-aim · Wheel zoom · 1-6 quick chat · G ping · Two-finger swipe or middle-drag to orbit · Tab scores', VW / 2, VH - 14); g.globalAlpha = 1; }
+  if (!touch && lookWant() && !INP.look && G.cd <= 0 && !G.over && G.me && G.me.alive) { const pu = 0.75 + Math.sin(G.t * 4) * 0.25; g.save(); g.globalAlpha = pu; g.textAlign = 'center'; g.font = '700 15px "Russo One"'; g.fillStyle = 'rgba(8,12,24,0.7)'; const tw = 330; g.beginPath(); g.roundRect(VW / 2 - tw / 2, VH * 0.6 - 18, tw, 34, 10); g.fill(); g.fillStyle = '#9dfcff'; g.fillText('CLICK TO LOCK CAMERA · C TO TOGGLE', VW / 2, VH * 0.6 + 5); g.restore(); }
+  if (!touch && G.t < 25) { g.globalAlpha = clamp((25 - G.t) / 3, 0, 1) * 0.7; g.font = '600 12px "Baloo 2"'; g.textAlign = 'center'; g.fillStyle = '#fff'; g.fillText((INP.look ? 'Mouse turns view · C unlock · ' : 'C lock camera · ') + 'WASD move · Mouse aim · Click attack · Space auto-aim · Wheel zoom · 1-6 quick chat · G ping · Two-finger swipe or middle-drag to orbit · Tab scores', VW / 2, VH - 14); g.globalAlpha = 1; }
   // quick chat
   const cx = VW - 36, cy = port ? 170 : 160; BTN.chat = { cx, cy, r: 22 };
   actBtn(g, cx, cy, 20, '#7dffef', 0, INP.chatOpen, (x, y) => { g.fillStyle = '#ffffff'; rr(g, x - 10, y - 8, 20, 14, 5); g.fill(); g.beginPath(); g.moveTo(x - 4, y + 5); g.lineTo(x - 7, y + 10); g.lineTo(x + 2, y + 5); g.fill(); });
@@ -1008,6 +1009,7 @@ function setupInput() {
       if (G.draft && k >= '1' && k <= '3') augPick(+k - 1); else if (k >= '1' && k <= '6' && G.cd <= 0) quickChat(G.me, +k - 1);
       if (k === 'g' && G.cd <= 0 && G.me && G.me.alive) doPing(INP.mouse.wx, INP.mouse.wy, G.me);
       if (k === 'l' && G.mode === 'practice') augLab();
+      if (k === 'c') lookToggle();
       if (k === 'v') { INP.camU = 0; INP.camP = 0; G.pops.push({ txt: 'CAMERA RESET', c: '#9dfcff', t: 0, life: 0.9, size: 20, y: 0.3 }); }
     }
     if (!v && k === 'e' && INP.aimMode === 'super') { INP.aimMode = null; doSuper(G.me, INP.aimAng, INP.aimDist); }
@@ -1018,6 +1020,8 @@ function setupInput() {
   CV.addEventListener('pointerdown', e => {
     if (!G.on) { AU.init(); UI.canvasTap(e.clientX, e.clientY); return; } AU.init();
     const x = e.clientX, y = e.clientY;
+    if (e.pointerType === 'mouse' && lookWant() && !INP.look && G.cd <= 0 && !G.over && !(BTN.exit && x < 64 && y < 64)) { lookLock(); return; } // first click grabs the mouse
+    if (INP.look && e.pointerType === 'mouse') { if (e.button === 2) { INP.aimMode = 'super'; return; } if (e.button === 0) { INP.mouse.down = true; doAttack(G.me, INP.aimAng, INP.aimDist); } return; }
     if (BTN.exit && x < 64 && y < 64) { UI.confirmExit(); return; }
     if (G.sbOpen) { G.sbOpen = false; return; } if (y < 64 && Math.abs(x - VW / 2) < 170) { G.sbOpen = true; AU.play('hover'); return; }
     { const r = G.miniR; if (r && G.cd <= 0 && G.me && x > r.x0 && y > r.y0 && x < r.x0 + r.w && y < r.y0 + r.h) { let u = (x - r.x0) / r.w, v = (y - r.y0) / r.h; if (G.flip) { u = 1 - u; v = 1 - v; } doPing(u * G.map.W * T, v * G.map.H * T, G.me); return; } }
@@ -1077,7 +1081,7 @@ function updInput() {
   // stick and keys are screen-relative: rotate them into the world by the camera's current turn
   // movement basis latch: while you hold a direction and the view orbits, your path stays straight and eases onto the new view
   { const r0 = R3.ok ? (R3.inRot || 0) : (G.flip ? Math.PI : 0); let r = r0;
-    if (mx || my) { if (INP.mvRot == null) INP.mvRot = r0; else INP.mvRot += Math.atan2(Math.sin(r0 - INP.mvRot), Math.cos(r0 - INP.mvRot)) * 0.035; r = INP.mvRot; } else INP.mvRot = null;
+    if (INP.look) { INP.mvRot = null; } else if (mx || my) { if (INP.mvRot == null) INP.mvRot = r0; else INP.mvRot += Math.atan2(Math.sin(r0 - INP.mvRot), Math.cos(r0 - INP.mvRot)) * 0.035; r = INP.mvRot; } else INP.mvRot = null;
     const c = Math.cos(r), s = Math.sin(r), x = mx * c - my * s; my = mx * s + my * c; mx = x; }
   INP.mx = mx; INP.my = my;
   // aim
@@ -1085,6 +1089,13 @@ function updInput() {
     const t = INP.touch.sup || INP.touch.atk;
     if (t && Math.hypot(t.dx, t.dy) > 10) { let a = Math.atan2(t.dy, t.dx) + (R3.ok ? (R3.inRot || 0) : (G.flip ? Math.PI : 0)); INP.aimAng = a; const rng = INP.touch.sup ? supRange(me) : atkRange(me); INP.aimDist = Math.hypot(t.dx, t.dy) / 64 * rng; me.aim = a; }
     else if (Math.hypot(mx, my) > 0.1) { me.aim = Math.atan2(my, mx); INP.aimAng = me.aim; INP.aimDist = null; }
+  } else if (INP.look && R3.ok) { // mouse-look: you shoot where the camera faces; mouse Y sets how far (for lobs and aimed supers)
+    const r = R3.inRot || 0, fa = Math.atan2(-Math.cos(r), Math.sin(r)), rng = INP.aimMode === 'super' ? supRange(me) : atkRange(me);
+    INP.lookD = clamp(INP.lookD == null ? 0.8 : INP.lookD, 0.2, 1); const d = rng * INP.lookD;
+    INP.mouse.wx = me.x + Math.cos(fa) * d; INP.mouse.wy = me.y - 24 + Math.sin(fa) * d;
+    const sp = R3.proj(INP.mouse.wx / T, 0.3, INP.mouse.wy / T); if (sp && sp.ok) { INP.mouse.x = sp.x; INP.mouse.y = sp.y; }
+    INP.aimAng = fa; INP.aimDist = d; if (me.alive) me.aim = fa;
+    if (INP.mouse.down && canAttack(me) && G.t - (me.lastAtk || 0) > 0.42) doAttack(me, INP.aimAng, INP.aimDist);
   } else {
     let w = R3.ok ? R3.s2w(INP.mouse.x, INP.mouse.y) : s2w(INP.mouse.x, INP.mouse.y);
     if (G.flip && !R3.ok) w = { x: 2 * CAM.x - w.x, y: 2 * CAM.y - w.y };
@@ -1172,3 +1183,18 @@ function frame(now, bg) {
     if (PROF.on) { const t2 = performance.now(), f = t2 - pf0; PROF.n++; PROF.upd += PROF.t1 - pf0; if (f > PROF.max) { PROF.max = f; PROF.worst = [PROF.t1 - pf0, (PROF.tg || t2) - PROF.t1, t2 - (PROF.tg || t2), G.t].map(v => +v.toFixed(1)); } if (f > 16.7) PROF.slow++; if (PROF.tg) PROF.hud += t2 - PROF.tg; PROF.tg = 0; }
   } else { if (document.body.classList.contains('xhair')) document.body.classList.remove('xhair'); if (UI.menuFrame) UI.menuFrame(dt, now / 1000); }
 }
+
+// ---------- mouse-look camera: the mouse turns the view (pointer lock). C unlocks for a free cursor and relocks ----------
+function lookWant() { return !!(SAVE.d && SAVE.d.camLock !== 0 && !INP.touchOn && R3.ok); }
+function lookLock() { try { const r = CV.requestPointerLock && CV.requestPointerLock({ unadjustedMovement: true }); if (r && r.catch) r.catch(() => { try { CV.requestPointerLock(); } catch (e) { } }); } catch (e) { try { CV.requestPointerLock(); } catch (e2) { } } }
+function lookToggle() {
+  if (!SAVE.d || INP.touchOn) return; SAVE.d.camLock = SAVE.d.camLock === 0 ? 1 : 0; SAVE.save();
+  if (SAVE.d.camLock) { lookLock(); G.pops.push({ txt: 'CAMERA LOCKED · MOUSE TURNS VIEW', c: '#9dfcff', t: 0, life: 1.4, size: 18, y: 0.3 }); }
+  else { if (document.pointerLockElement) document.exitPointerLock(); G.pops.push({ txt: 'CAMERA UNLOCKED · C TO LOCK', c: '#ffd23a', t: 0, life: 1.4, size: 18, y: 0.3 }); }
+}
+document.addEventListener('pointerlockchange', () => { INP.look = document.pointerLockElement === CV; if (!INP.look) INP.mouse.down = false; });
+document.addEventListener('mousemove', e => { if (!INP.look) return; const sens = (SAVE.d && SAVE.d.camSens) || 1;
+  INP.camU = (INP.camU || 0) + e.movementX * 0.0026 * sens * (SAVE.d && SAVE.d.camInv ? -1 : 1); INP.camT = performance.now(); INP.camV = 0;
+  INP.lookD = clamp((INP.lookD == null ? 0.8 : INP.lookD) - e.movementY * 0.0022 * sens, 0.2, 1); });
+// never keep the mouse captured outside a live match
+setInterval(() => { if (INP.look && (!G.on || G.over || (UI.el && UI.el.className !== 'scr-game') || !SAVE.d || SAVE.d.camLock === 0)) document.exitPointerLock(); }, 250);
