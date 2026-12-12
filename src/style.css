@@ -1151,6 +1151,7 @@ img.ico{object-fit:contain;-webkit-user-drag:none;user-select:none}
 #alab{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:40;width:min(880px,94vw);max-height:84vh;overflow-y:auto;padding:14px;border-radius:20px;background:linear-gradient(180deg,#24104e,#120630f0);box-shadow:0 0 0 3px #ff7af0,0 10px 0 #05010f,0 0 50px #b98aff66;animation:popIn .35s cubic-bezier(.2,1.6,.4,1)}
 #alab .alh{display:flex;align-items:center;gap:12px;margin-bottom:10px}#alab .alh b{font:22px "Lilita One","Russo One";color:#fff;text-shadow:0 0 10px #ff7af0}#alab .alh span{flex:1;font:700 13px "Baloo 2";color:#cfc6ff}
 #alab .alx{border:0;background:#ffffff1a;color:#fff;border-radius:10px;width:34px;height:34px;font-size:18px;cursor:pointer}
+#alab .alw{border:0;background:#3a1466;color:#e6d0ff;border-radius:10px;height:34px;padding:0 12px;font:700 13px "Russo One",sans-serif;cursor:pointer;box-shadow:inset 0 0 0 1.5px #b46aff;margin-right:6px;white-space:nowrap}#alab .alw:hover{background:#4d1c88}
 #alab .alg{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:7px}
 #alab .ali{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 4px;border-radius:12px;cursor:pointer;color:var(--c);border:2px solid color-mix(in srgb,var(--c) 55%,transparent);background:color-mix(in srgb,var(--c) 12%,#140a30);transition:transform .12s}
 #alab .ali:hover{transform:translateY(-2px) scale(1.03)}#alab .ali b{font:800 12px "Baloo 2";color:#fff;line-height:1.1;text-align:center}#alab .ali small{font:700 10px "Baloo 2";color:var(--rc)}

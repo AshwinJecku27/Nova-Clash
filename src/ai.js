@@ -49,6 +49,7 @@ function nearestFog(e, awayX, awayY) {
 }
 function botUpdate(e, dt) {
   const ai = e.bot; ai.th -= dt; ai.fireT -= dt; ai.strafeT -= dt; ai.pathT -= dt;
+  if (e.wraith) { if (ai.strafeT <= 0) { ai.strafe *= -1; ai.strafeT = rnd(0.6, 1.4); } return wraithAI(e, ai, dt); }
   if (e.dummy) { ai.mx = Math.sin(G.t * 0.7 + e.x) * 0.4; ai.my = 0; return; }
   // jukes: skilled bots change strafe direction more often and less predictably
   if (ai.strafeT <= 0) { if (Math.random() < 0.8) ai.strafe *= -1; ai.strafeT = rnd(0.25, 1.3) * lerp(1.3, 0.7, ai.sk); }
@@ -174,6 +175,7 @@ function botDecide(e, ai) {
     if (hunt) s += 9 + o.cores * 0.6 + (d > 13 * T ? d / T - 13 : 0); // carriers win the game for them: they come first, even across the map
     if (o.type === 'b') { s += (1 - o.hp / o.maxHp) * 4; if (o.decoy) s -= 3 * sk; if (o.cores) s += o.cores * (G.mode === 'rush' && teamCores(1 - e.team) > teamCores(e.team) ? 1.2 : 0.6); if (G.mode === 'hunt') s += o.bounty * 0.3; }
     else if (o.type === 'boss') s += 1.5; else s -= 2;
+    if (o.wraith) s += -2.5 + (1 - o.hp / o.maxHp) * 5 + (o.hp < o.maxHp * 0.3 ? 3 * sk : 0) + (ai.hitBy === o && G.t - ai.hitT < 2.5 ? 2 : 0);
     if (o === ai.tgt) s += 1.5;
     if (!vis) s -= 2;
     if (o.type === 'b') {

@@ -23,7 +23,7 @@ function startMatch(cfg) {
   // cfg: {mode, mapIdx, def, lvl, skin, lo, name, glory, net:{...} }
   if (typeof DIR !== 'undefined') DIR.reset();
   if (typeof augReset === 'function') augReset();
-  Object.assign(G, { regrow: [], warN: null, warLast: -1, warEv: null, well: null, warSup: 0, warBlood: 0, warFast: 0, holes: [], omen: null, omT: 0, gTk: null, ot: 0, hitMk: null, broken: [], brokenK: '', surge: 0, surgeV: 0, oc: null, ocDone: 0, ocReq: 0, hooks: [], sbOpen: false, fp: [], pings: [], pingN: null, pingT: -9, sigils: [], dmgDirs: [], kick: null, ammoShk: 0, hitN: 0, orbT: null, mut: !cfg.net && cfg.mut && cfg.mode !== 'practice' && cfg.mode !== 'raid' ? cfg.mut : null, tip: cfg.tip != null ? cfg.tip : -1, tipT: 0, tele: [], metW: null, mid: Math.random(), boss: null, on: true, mode: cfg.mode, ents: [], projs: [], areas: [], picks: [], twalls: [], feed: [], t: 0, score: [0, 0], prog: [0, 0], over: false, result: null, shake: 0, cd: 3.2, coreT: 3, hold: null, ring: null, uid: 1, myKillFlash: 0, dmgFlash: 0, hitstop: 0, slowT: 0, pops: [], streak: 0, lastKo: -99, vs: cfg.mode !== 'orbit' && cfg.mode !== 'practice' && !cfg.trial && !(SAVE.d && SAVE.d.briefOff), briefLen: cfg.net ? 6 : BRIEF_T, briefOn: 0, killedBy: null, netDeath: 0, net: !!cfg.net, host: !cfg.net || cfg.host, stats: null, mapDirty: true, cfg });
+  Object.assign(G, { wrS: null, wr: null, wrBless: null, wrUp: 0, wrSt: 0, wrLab: 0, regrow: [], warN: null, warLast: -1, warEv: null, well: null, warSup: 0, warBlood: 0, warFast: 0, holes: [], omen: null, omT: 0, gTk: null, ot: 0, hitMk: null, broken: [], brokenK: '', surge: 0, surgeV: 0, oc: null, ocDone: 0, ocReq: 0, hooks: [], sbOpen: false, fp: [], pings: [], pingN: null, pingT: -9, sigils: [], dmgDirs: [], kick: null, ammoShk: 0, hitN: 0, orbT: null, mut: !cfg.net && cfg.mut && cfg.mode !== 'practice' && cfg.mode !== 'raid' ? cfg.mut : null, tip: cfg.tip != null ? cfg.tip : -1, tipT: 0, tele: [], metW: null, mid: Math.random(), boss: null, on: true, mode: cfg.mode, ents: [], projs: [], areas: [], picks: [], twalls: [], feed: [], t: 0, score: [0, 0], prog: [0, 0], over: false, result: null, shake: 0, cd: 3.2, coreT: 3, hold: null, ring: null, uid: 1, myKillFlash: 0, dmgFlash: 0, hitstop: 0, slowT: 0, pops: [], streak: 0, lastKo: -99, vs: cfg.mode !== 'orbit' && cfg.mode !== 'practice' && !cfg.trial && !(SAVE.d && SAVE.d.briefOff), briefLen: cfg.net ? 6 : BRIEF_T, briefOn: 0, killedBy: null, netDeath: 0, net: !!cfg.net, host: !cfg.net || cfg.host, stats: null, mapDirty: true, cfg });
   PARTS.length = 0;
   const mode = cfg.mode; const md = MODES[mode];
   const seed = cfg.seed != null ? cfg.seed : (cfg.mapIdx || 0) + 1 + Object.keys(MODES).indexOf(mode) * 10;
@@ -108,12 +108,13 @@ function swarmWave(n) {
   (G.pops = G.pops || []).push({ txt: boss ? `WAVE ${n} · CHAMPION INCOMING` : `WAVE ${n}`, c: boss ? '#ff3d6e' : '#9dff3d', t: 0, life: 1.8, size: boss ? 38 : 46 }); AU.play(boss ? 'go' : 'beep', boss ? 1 : 1.3); G.shake = Math.max(G.shake || 0, boss ? 10 : 4);
 }
 function onKillMode(t, killer) {
+  if (t.wraith) { if (typeof wraithDown === 'function') wraithDown(t, killer); return; }
   if (G.mode === 'hunt' && t.type === 'b') {
-    if (killer && killer.team !== t.team && G.host) { G.score[killer.team] += t.bounty; if (!killer.remote) killer.bounty = Math.min(7, killer.bounty + 1); }
+    if (killer && killer.team !== t.team && G.host && !killer.wraith) { G.score[killer.team] += t.bounty; if (!killer.remote) killer.bounty = Math.min(7, killer.bounty + 1); }
     if (t.auth) t.bounty = 2;
   }
   if (G.mode === 'swarm' && t.type === 'b' && t.team === 0 && !t.decoy) { G.lives = Math.max(0, (G.lives || 0) - 1); if (G.lives <= 2 && G.lives > 0) (G.pops = G.pops || []).push({ txt: G.lives === 1 ? 'LAST LIFE!' : '2 LIVES LEFT', c: '#ff3d6e', t: 0, life: 1.4, size: 30, small: 1 }); }
-  if ((G.mode === 'skirmish' || G.mode === 'duel') && t.type === 'b' && !t.decoy && killer && killer.team !== t.team && G.host) G.score[killer.team]++;
+  if ((G.mode === 'skirmish' || G.mode === 'duel') && t.type === 'b' && !t.decoy && !t.wraith && killer && killer.team !== t.team && !killer.wraith && G.host) G.score[killer.team]++;
   if (G.mode === 'rush' && t.cores > 0 && (!G.net || G.host)) {
     for (let i = 0; i < t.cores; i++) { const a = Math.random() * TAU; G.picks.push({ k: 'core', x: t.x, y: t.y, vx: Math.cos(a) * rnd(100, 260), vy: Math.sin(a) * rnd(100, 260), t: 0, id: G.uid++ }); }
     t.cores = 0;
@@ -233,7 +234,7 @@ function updMode(dt) {
     if (G.time <= 0 && !G.net && !G.ot && G.score[0] === G.score[1]) { G.ot = 1; G.time = 30; (G.pops = G.pops || []).push({ txt: 'OVERTIME · NEXT TAKEDOWN WINS', c: '#ff8a2a', t: 0, life: 2.4, size: 40 }); AU.play('go'); G.shake = Math.max(G.shake || 0, 8); }
     if (G.time <= 0) return endMatch(G.score[0] > G.score[1] ? 0 : G.score[1] > G.score[0] ? 1 : -1);
   } else if (G.mode === 'uplink') {
-    const inZ = [0, 0]; for (const e of G.ents) if (e.type === 'b' && e.alive && !e.decoy && Math.hypot(e.x - cx, e.y - cy) < 2.4 * T) inZ[e.team]++;
+    const inZ = [0, 0]; for (const e of G.ents) if (e.type === 'b' && e.alive && !e.decoy && Math.hypot(e.x - cx, e.y - cy) < 2.4 * T && e.team < 2) inZ[e.team]++;
     G.zoneState = inZ[0] && inZ[1] ? 2 : inZ[0] ? 0 : inZ[1] ? 1 : -1;
     if (G.zoneState === 0 || G.zoneState === 1) { const tm = G.zoneState; G.prog[tm] = Math.min(100, G.prog[tm] + dt * (1.6 + 0.6 * inZ[tm])); if (G.prog[tm] >= 100) return endMatch(tm); }
     G.score = [Math.floor(G.prog[0]), Math.floor(G.prog[1])];

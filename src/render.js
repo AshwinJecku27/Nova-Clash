@@ -530,6 +530,17 @@ function drawOcArrow(g) {
   g.rotate(a); g.beginPath(); g.moveTo(31, 0); g.lineTo(23, -7); g.lineTo(23, 7); g.closePath(); g.fill(); g.restore();
   g.font = '800 10px "Russo One"'; g.textAlign = 'center'; g.fillStyle = '#ffe9a8'; g.fillText(Math.round(Math.hypot(c.x - me.x, c.y - me.y) / T) + 'm', x, y + 14);
 }
+// Void Wraith: a purple edge arrow toward the neutral giant (or where it is about to rise) while it's off screen
+function drawWrArrow(g) {
+  const W = G.wr && G.wr.alive ? G.wr : null, q = W || (G.wrS && !G.wrBless && G.t < (G.wrSt || 0) + 9 ? G.wrS : null), me = G.me; if (!q || !me || !me.alive || !R3.ok) return; const p = R3.proj(q.x, 0.8, q.y); if (!p) return;
+  const m = 46, inside = p.ok && p.x > m && p.x < VW - m && p.y > 90 && p.y < VH - 70; if (inside) return;
+  const cx = VW / 2, cy = VH / 2; let dx = p.x - cx, dy = p.y - cy; if (!p.ok) { dx = -dx; dy = -dy; } const L = Math.hypot(dx, dy) || 1; dx /= L; dy /= L;
+  const k = Math.min((VW / 2 - m) / Math.max(1e-3, Math.abs(dx)), (VH / 2 - 80) / Math.max(1e-3, Math.abs(dy))), x = cx + dx * k, y = cy + dy * k, a = Math.atan2(dy, dx), pu = 1 + Math.sin(G.t * 6) * 0.07;
+  g.save(); g.translate(x, y); g.scale(pu, pu); g.fillStyle = 'rgba(11,4,32,0.8)'; g.beginPath(); g.arc(0, 0, 21, 0, TAU); g.fill(); g.strokeStyle = '#b46aff'; g.lineWidth = 2.5; g.stroke();
+  g.fillStyle = '#d8b4ff'; g.beginPath(); g.moveTo(-9, 7); g.lineTo(-6, -6); g.quadraticCurveTo(0, -12, 6, -6); g.lineTo(9, 7); g.lineTo(4, 3); g.lineTo(0, 8); g.lineTo(-4, 3); g.closePath(); g.fill(); g.fillStyle = '#2a0a4a'; g.fillRect(-4, -4, 2.5, 3); g.fillRect(1.5, -4, 2.5, 3);
+  g.fillStyle = '#b46aff'; g.rotate(a); g.beginPath(); g.moveTo(31, 0); g.lineTo(23, -7); g.lineTo(23, 7); g.closePath(); g.fill(); g.restore();
+  if (W) { g.fillStyle = 'rgba(11,4,32,0.8)'; g.fillRect(x - 18, y + 24, 36, 4); g.fillStyle = '#b46aff'; g.fillRect(x - 18, y + 24, 36 * W.hp / W.maxHp, 4); }
+}
 // ping labels over the arena (and a chevron on the screen edge when the spot is out of view)
 // scoreboard: hold Tab (or tap the score bar on touch) for every pilot's takedowns, deaths, damage and Super
 // team resonance card: the elemental bond of each team, shown through the countdown and into the fight
@@ -707,7 +718,7 @@ function drawHUD(g, dt) {
     drawRes(g, Math.min(1, (3.2 - G.cd) * 3));
   } else if (G.t - G.goT < 0.9) { const f = (G.t - G.goT) / 0.9; g.save(); g.globalAlpha = 1 - Math.max(0, f - 0.6) / 0.4; g.translate(VW / 2, VH * 0.42); g.rotate(-0.05); g.scale(f < 0.12 ? 1.9 - f / 0.12 * 0.9 : 1, f < 0.12 ? 1.9 - f / 0.12 * 0.9 : 1); hype(g, 'FIGHT!', Math.min(100, VW * 0.09), '#ffd23a', f * 0.9); g.restore(); }
   if (G.cd <= 0 && G.t - G.goT < 3.5) drawRes(g, 1 - Math.max(0, (G.t - G.goT) - 2.8) / 0.7, 1);
-  drawThreats(g); drawCamUI(g); drawOcArrow(g); drawBallArrow(g); drawPings(g); drawPops(g, dt); drawScoreboard(g);
+  drawThreats(g); drawCamUI(g); drawOcArrow(g); drawWrArrow(g); drawBallArrow(g); drawPings(g); drawPops(g, dt); drawScoreboard(g);
   // practice bay: live damage-per-second readout (resets after 4s without hitting anything)
   if (G.mode === 'practice' && !G.over) { const L = G.dps || []; while (L.length && G.t - L[0][0] > 3) L.shift(); if (!L.length && G.dpsTot && G.t - (G.dpsLast || 0) > 4) G.dpsTot = 0; if (L.length) G.dpsLast = G.t;
     const dps = L.reduce((a, x) => a + x[1], 0) / 3; g.save(); g.textAlign = 'center'; g.fillStyle = 'rgba(8,3,24,0.72)'; rr(g, VW / 2 - 110, 92, 220, 44, 12); g.fill();
@@ -899,6 +910,7 @@ function drawMinimap(g, sc) {
   if (G.oc && G.oc.ph <= 1) { const c = G.oc, ox = x0 + c.x / T * s, oy = y0 + c.y / T * s, pu = 5 + Math.sin(G.t * 7) * 2; g.fillStyle = hexA('#ffd23a', c.ph ? 0.4 : 0.2); g.beginPath(); g.arc(ox, oy, pu + 4, 0, TAU); g.fill(); g.fillStyle = '#ffd23a'; g.strokeStyle = '#0b0420'; g.lineWidth = 1.5; g.beginPath(); for (let k = 0; k < 8; k++) { const a = k / 8 * TAU - Math.PI / 2, r = k % 2 ? 2.4 : 5.5; g.lineTo(ox + Math.cos(a) * r, oy + Math.sin(a) * r); } g.closePath(); g.fill(); g.stroke(); }
   if (G.pings) for (const p of G.pings) { const f = (G.t - p.t) / PING_LIFE; if (f >= 1 || p.team !== G.me.team) continue; const px = x0 + p.x / T * s, py = y0 + p.y / T * s, col = PING_K[p.k][0]; g.strokeStyle = col; g.lineWidth = 2; g.globalAlpha = 1 - f; g.beginPath(); g.arc(px, py, 3 + ((G.t - p.t) * 14) % 9, 0, TAU); g.stroke(); g.fillStyle = col; g.beginPath(); g.arc(px, py, 2.5, 0, TAU); g.fill(); g.globalAlpha = 1; }
   if (G.boss && G.boss.alive) { g.fillStyle = G.boss.c1; g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.beginPath(); g.arc(x0 + G.boss.x / T * s, y0 + G.boss.y / T * s, 6, 0, TAU); g.fill(); g.stroke(); }
+  { const W = G.wr && G.wr.alive ? G.wr : null, S = !W && G.wrS && !G.wrBless && G.t < (G.wrSt || 0) + 9 ? G.wrS : null; if (W || S) { const q = W || S, wx = x0 + q.x / T * s, wy = y0 + q.y / T * s, pu = 5 + Math.sin(G.t * 6) * 1.5; g.fillStyle = hexA('#b46aff', 0.35); g.beginPath(); g.arc(wx, wy, pu + 4, 0, TAU); g.fill(); g.fillStyle = W ? '#b46aff' : '#2a0a4a'; g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.beginPath(); g.arc(wx, wy, 4.5, 0, TAU); g.fill(); g.stroke(); } }
   if (G.ring) { g.strokeStyle = '#ff3d6e'; g.lineWidth = 1.5; g.beginPath(); g.arc(x0 + G.ring.x / T * s, y0 + G.ring.y / T * s, G.ring.r / T * s, 0, TAU); g.stroke(); }
   if (G.me.alive) { const mx = x0 + G.me.x / T * s, my = y0 + G.me.y / T * s; g.fillStyle = hexA('#7dffef', 0.3); g.beginPath(); g.arc(mx, my, 5 + Math.sin(G.t * 5) * 1.5, 0, TAU); g.fill(); g.save(); g.translate(mx, my); g.rotate(G.me.aim); g.fillStyle = '#7dffef'; g.strokeStyle = '#0b0420'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(5, 0); g.lineTo(-3.5, 3.5); g.lineTo(-2, 0); g.lineTo(-3.5, -3.5); g.closePath(); g.fill(); g.stroke(); g.restore(); }
   g.restore();

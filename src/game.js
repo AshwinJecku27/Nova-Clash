@@ -315,7 +315,7 @@ function kill(t, src) {
   MODE_HOOK.onKill && MODE_HOOK.onKill(t, killer);
 }
 function pushFeed(k, v) { G.feed.unshift({ k: k ? k.name : 'The Void', kc: k ? teamCol(k) : '#ff3d6e', v: v.name, vc: teamCol(v), t: 4, kd: k && k.def ? k.def : null, ks: k ? k.skin || 0 : 0, vd: v.def || null, vs: v.skin || 0, me: k === G.me || v === G.me }); G.feed.length = Math.min(G.feed.length, 5); }
-function teamCol(e) { if (!G.me) return '#fff'; if (e === G.me) return '#7dffef'; return e.team === G.me.team ? '#3aa0ff' : '#ff3d6e'; }
+function teamCol(e) { if (e && e.wraith) return '#b46aff'; if (!G.me) return '#fff'; if (e === G.me) return '#7dffef'; return e.team === G.me.team ? '#3aa0ff' : '#ff3d6e'; }
 
 // ---------- projectiles ----------
 function addProj(o) { const ow = o.owner; if (ow && ow.aug) { if (ow.aug.big) o.r = (o.r || 8) * 1.45; if (ow.aug.bounce && (!o.kind || o.kind === 'bolt')) o.bounce = (o.bounce || 0) + (ow.fus && ow.fus.ricoshock ? 3 : 1); } if (G.omen === 'bounce' && ow && ow.type === 'b' && (!o.kind || o.kind === 'bolt' || o.kind === 'orb')) o.bounce = (o.bounce || 0) + 1; o.hit = o.hit || new Set(); o.t = 0; G.projs.push(o); return o; }
@@ -860,7 +860,7 @@ function updPicks(dt) {
     const p = G.picks[i]; p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= Math.exp(-4 * dt); p.vy *= Math.exp(-4 * dt);
     if (solidAt(p.x, p.y)) { p.x -= p.vx * dt * 2; p.y -= p.vy * dt * 2; p.vx = p.vy = 0; }
     if (p.t < 0.4 || (G.net && !G.host)) continue;
-    for (const e of G.ents) if (e.alive && e.type === 'b' && !e.decoy && dist2(e.x, e.y, p.x, p.y) < 48 * 48) {
+    for (const e of G.ents) if (e.alive && e.type === 'b' && !e.decoy && !e.wraith && dist2(e.x, e.y, p.x, p.y) < 48 * 48) {
       if (p.k === 'shard') { augShardGet(e, p); G.picks.splice(i, 1); break; }
       if (p.k === 'core') e.cores++; else if (p.k === 'cell') { e.cells++; e.maxHp = Math.round(e.maxHp * 1.08); heal(e, e.maxHp * 0.1); }
       else if (p.k === 'orb') { const O = ORBS[p.pw]; e.orbs = (e.orbs || 0) + 1;

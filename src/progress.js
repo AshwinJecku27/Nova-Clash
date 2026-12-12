@@ -84,6 +84,7 @@ const TROPHIES = [
   { id: 'gnt10', n: 'Champion Slayer', d: 'Clear 10 rounds in one Rift Gauntlet run', v: s => s.gBest || 0, g: 10, r: { k: 'prisms', v: 60 } },
   { id: 'gnt20', n: 'Rift Unbroken', d: 'Clear 20 rounds in one Rift Gauntlet run', v: s => s.gBest || 0, g: 20, r: { k: 'prisms', v: 150 } },
   { id: 'evo10', n: 'Evolutionist', d: 'Evolve 10 augments to tier II in the Rift Gauntlet', v: s => s.evoN || 0, g: 10, r: { k: 'prisms', v: 40 } },
+  { id: 'wraith5', n: 'Wraithslayer', d: 'Land the final blow on 5 Void Wraiths', v: s => s.wrK || 0, g: 5, r: { k: 'flux', v: 400 } },
   { id: 'rush1', n: 'Titan Breaker', d: 'Clear a Titan Rush', v: s => s.gRushW || 0, g: 1, r: { k: 'prisms', v: 100 } },
   { id: 'gtitan', n: 'Titanfall', d: 'Slay the Rift Titan in a Rift Gauntlet run', v: s => s.gTitans || 0, g: 1, r: { k: 'prisms', v: 60 } },
   { id: 'duel5', n: 'Duelist', d: 'Win 5 Duels', v: s => s.duelW || 0, g: 5, r: { k: 'prisms', v: 25 } },

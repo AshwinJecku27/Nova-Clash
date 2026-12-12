@@ -1191,6 +1191,7 @@ img.ico{object-fit:contain;-webkit-user-drag:none;user-select:none}
 #alab{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:40;width:min(880px,94vw);max-height:84vh;overflow-y:auto;padding:14px;border-radius:20px;background:linear-gradient(180deg,#24104e,#120630f0);box-shadow:0 0 0 3px #ff7af0,0 10px 0 #05010f,0 0 50px #b98aff66;animation:popIn .35s cubic-bezier(.2,1.6,.4,1)}
 #alab .alh{display:flex;align-items:center;gap:12px;margin-bottom:10px}#alab .alh b{font:22px "Lilita One","Russo One";color:#fff;text-shadow:0 0 10px #ff7af0}#alab .alh span{flex:1;font:700 13px "Baloo 2";color:#cfc6ff}
 #alab .alx{border:0;background:#ffffff1a;color:#fff;border-radius:10px;width:34px;height:34px;font-size:18px;cursor:pointer}
+#alab .alw{border:0;background:#3a1466;color:#e6d0ff;border-radius:10px;height:34px;padding:0 12px;font:700 13px "Russo One",sans-serif;cursor:pointer;box-shadow:inset 0 0 0 1.5px #b46aff;margin-right:6px;white-space:nowrap}#alab .alw:hover{background:#4d1c88}
 #alab .alg{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:7px}
 #alab .ali{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 4px;border-radius:12px;cursor:pointer;color:var(--c);border:2px solid color-mix(in srgb,var(--c) 55%,transparent);background:color-mix(in srgb,var(--c) 12%,#140a30);transition:transform .12s}
 #alab .ali:hover{transform:translateY(-2px) scale(1.03)}#alab .ali b{font:800 12px "Baloo 2";color:#fff;line-height:1.1;text-align:center}#alab .ali small{font:700 10px "Baloo 2";color:var(--rc)}
@@ -7110,7 +7111,7 @@ function kill(t, src) {
   MODE_HOOK.onKill && MODE_HOOK.onKill(t, killer);
 }
 function pushFeed(k, v) { G.feed.unshift({ k: k ? k.name : 'The Void', kc: k ? teamCol(k) : '#ff3d6e', v: v.name, vc: teamCol(v), t: 4, kd: k && k.def ? k.def : null, ks: k ? k.skin || 0 : 0, vd: v.def || null, vs: v.skin || 0, me: k === G.me || v === G.me }); G.feed.length = Math.min(G.feed.length, 5); }
-function teamCol(e) { if (!G.me) return '#fff'; if (e === G.me) return '#7dffef'; return e.team === G.me.team ? '#3aa0ff' : '#ff3d6e'; }
+function teamCol(e) { if (e && e.wraith) return '#b46aff'; if (!G.me) return '#fff'; if (e === G.me) return '#7dffef'; return e.team === G.me.team ? '#3aa0ff' : '#ff3d6e'; }
 
 // ---------- projectiles ----------
 function addProj(o) { const ow = o.owner; if (ow && ow.aug) { if (ow.aug.big) o.r = (o.r || 8) * 1.45; if (ow.aug.bounce && (!o.kind || o.kind === 'bolt')) o.bounce = (o.bounce || 0) + (ow.fus && ow.fus.ricoshock ? 3 : 1); } if (G.omen === 'bounce' && ow && ow.type === 'b' && (!o.kind || o.kind === 'bolt' || o.kind === 'orb')) o.bounce = (o.bounce || 0) + 1; o.hit = o.hit || new Set(); o.t = 0; G.projs.push(o); return o; }
@@ -7655,7 +7656,7 @@ function updPicks(dt) {
     const p = G.picks[i]; p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= Math.exp(-4 * dt); p.vy *= Math.exp(-4 * dt);
     if (solidAt(p.x, p.y)) { p.x -= p.vx * dt * 2; p.y -= p.vy * dt * 2; p.vx = p.vy = 0; }
     if (p.t < 0.4 || (G.net && !G.host)) continue;
-    for (const e of G.ents) if (e.alive && e.type === 'b' && !e.decoy && dist2(e.x, e.y, p.x, p.y) < 48 * 48) {
+    for (const e of G.ents) if (e.alive && e.type === 'b' && !e.decoy && !e.wraith && dist2(e.x, e.y, p.x, p.y) < 48 * 48) {
       if (p.k === 'shard') { augShardGet(e, p); G.picks.splice(i, 1); break; }
       if (p.k === 'core') e.cores++; else if (p.k === 'cell') { e.cells++; e.maxHp = Math.round(e.maxHp * 1.08); heal(e, e.maxHp * 0.1); }
       else if (p.k === 'orb') { const O = ORBS[p.pw]; e.orbs = (e.orbs || 0) + 1;
@@ -7752,6 +7753,7 @@ function nearestFog(e, awayX, awayY) {
 }
 function botUpdate(e, dt) {
   const ai = e.bot; ai.th -= dt; ai.fireT -= dt; ai.strafeT -= dt; ai.pathT -= dt;
+  if (e.wraith) { if (ai.strafeT <= 0) { ai.strafe *= -1; ai.strafeT = rnd(0.6, 1.4); } return wraithAI(e, ai, dt); }
   if (e.dummy) { ai.mx = Math.sin(G.t * 0.7 + e.x) * 0.4; ai.my = 0; return; }
   // jukes: skilled bots change strafe direction more often and less predictably
   if (ai.strafeT <= 0) { if (Math.random() < 0.8) ai.strafe *= -1; ai.strafeT = rnd(0.25, 1.3) * lerp(1.3, 0.7, ai.sk); }
@@ -7877,6 +7879,7 @@ function botDecide(e, ai) {
     if (hunt) s += 9 + o.cores * 0.6 + (d > 13 * T ? d / T - 13 : 0); // carriers win the game for them: they come first, even across the map
     if (o.type === 'b') { s += (1 - o.hp / o.maxHp) * 4; if (o.decoy) s -= 3 * sk; if (o.cores) s += o.cores * (G.mode === 'rush' && teamCores(1 - e.team) > teamCores(e.team) ? 1.2 : 0.6); if (G.mode === 'hunt') s += o.bounty * 0.3; }
     else if (o.type === 'boss') s += 1.5; else s -= 2;
+    if (o.wraith) s += -2.5 + (1 - o.hp / o.maxHp) * 5 + (o.hp < o.maxHp * 0.3 ? 3 * sk : 0) + (ai.hitBy === o && G.t - ai.hitT < 2.5 ? 2 : 0);
     if (o === ai.tgt) s += 1.5;
     if (!vis) s -= 2;
     if (o.type === 'b') {
@@ -8100,7 +8103,7 @@ function startMatch(cfg) {
   // cfg: {mode, mapIdx, def, lvl, skin, lo, name, glory, net:{...} }
   if (typeof DIR !== 'undefined') DIR.reset();
   if (typeof augReset === 'function') augReset();
-  Object.assign(G, { regrow: [], warN: null, warLast: -1, warEv: null, well: null, warSup: 0, warBlood: 0, warFast: 0, holes: [], omen: null, omT: 0, gTk: null, ot: 0, hitMk: null, broken: [], brokenK: '', surge: 0, surgeV: 0, oc: null, ocDone: 0, ocReq: 0, hooks: [], sbOpen: false, fp: [], pings: [], pingN: null, pingT: -9, sigils: [], dmgDirs: [], kick: null, ammoShk: 0, hitN: 0, orbT: null, mut: !cfg.net && cfg.mut && cfg.mode !== 'practice' && cfg.mode !== 'raid' ? cfg.mut : null, tip: cfg.tip != null ? cfg.tip : -1, tipT: 0, tele: [], metW: null, mid: Math.random(), boss: null, on: true, mode: cfg.mode, ents: [], projs: [], areas: [], picks: [], twalls: [], feed: [], t: 0, score: [0, 0], prog: [0, 0], over: false, result: null, shake: 0, cd: 3.2, coreT: 3, hold: null, ring: null, uid: 1, myKillFlash: 0, dmgFlash: 0, hitstop: 0, slowT: 0, pops: [], streak: 0, lastKo: -99, vs: cfg.mode !== 'orbit' && cfg.mode !== 'practice' && !cfg.trial && !(SAVE.d && SAVE.d.briefOff), briefLen: cfg.net ? 6 : BRIEF_T, briefOn: 0, killedBy: null, netDeath: 0, net: !!cfg.net, host: !cfg.net || cfg.host, stats: null, mapDirty: true, cfg });
+  Object.assign(G, { wrS: null, wr: null, wrBless: null, wrUp: 0, wrSt: 0, wrLab: 0, regrow: [], warN: null, warLast: -1, warEv: null, well: null, warSup: 0, warBlood: 0, warFast: 0, holes: [], omen: null, omT: 0, gTk: null, ot: 0, hitMk: null, broken: [], brokenK: '', surge: 0, surgeV: 0, oc: null, ocDone: 0, ocReq: 0, hooks: [], sbOpen: false, fp: [], pings: [], pingN: null, pingT: -9, sigils: [], dmgDirs: [], kick: null, ammoShk: 0, hitN: 0, orbT: null, mut: !cfg.net && cfg.mut && cfg.mode !== 'practice' && cfg.mode !== 'raid' ? cfg.mut : null, tip: cfg.tip != null ? cfg.tip : -1, tipT: 0, tele: [], metW: null, mid: Math.random(), boss: null, on: true, mode: cfg.mode, ents: [], projs: [], areas: [], picks: [], twalls: [], feed: [], t: 0, score: [0, 0], prog: [0, 0], over: false, result: null, shake: 0, cd: 3.2, coreT: 3, hold: null, ring: null, uid: 1, myKillFlash: 0, dmgFlash: 0, hitstop: 0, slowT: 0, pops: [], streak: 0, lastKo: -99, vs: cfg.mode !== 'orbit' && cfg.mode !== 'practice' && !cfg.trial && !(SAVE.d && SAVE.d.briefOff), briefLen: cfg.net ? 6 : BRIEF_T, briefOn: 0, killedBy: null, netDeath: 0, net: !!cfg.net, host: !cfg.net || cfg.host, stats: null, mapDirty: true, cfg });
   PARTS.length = 0;
   const mode = cfg.mode; const md = MODES[mode];
   const seed = cfg.seed != null ? cfg.seed : (cfg.mapIdx || 0) + 1 + Object.keys(MODES).indexOf(mode) * 10;
@@ -8185,12 +8188,13 @@ function swarmWave(n) {
   (G.pops = G.pops || []).push({ txt: boss ? `WAVE ${n} · CHAMPION INCOMING` : `WAVE ${n}`, c: boss ? '#ff3d6e' : '#9dff3d', t: 0, life: 1.8, size: boss ? 38 : 46 }); AU.play(boss ? 'go' : 'beep', boss ? 1 : 1.3); G.shake = Math.max(G.shake || 0, boss ? 10 : 4);
 }
 function onKillMode(t, killer) {
+  if (t.wraith) { if (typeof wraithDown === 'function') wraithDown(t, killer); return; }
   if (G.mode === 'hunt' && t.type === 'b') {
-    if (killer && killer.team !== t.team && G.host) { G.score[killer.team] += t.bounty; if (!killer.remote) killer.bounty = Math.min(7, killer.bounty + 1); }
+    if (killer && killer.team !== t.team && G.host && !killer.wraith) { G.score[killer.team] += t.bounty; if (!killer.remote) killer.bounty = Math.min(7, killer.bounty + 1); }
     if (t.auth) t.bounty = 2;
   }
   if (G.mode === 'swarm' && t.type === 'b' && t.team === 0 && !t.decoy) { G.lives = Math.max(0, (G.lives || 0) - 1); if (G.lives <= 2 && G.lives > 0) (G.pops = G.pops || []).push({ txt: G.lives === 1 ? 'LAST LIFE!' : '2 LIVES LEFT', c: '#ff3d6e', t: 0, life: 1.4, size: 30, small: 1 }); }
-  if ((G.mode === 'skirmish' || G.mode === 'duel') && t.type === 'b' && !t.decoy && killer && killer.team !== t.team && G.host) G.score[killer.team]++;
+  if ((G.mode === 'skirmish' || G.mode === 'duel') && t.type === 'b' && !t.decoy && !t.wraith && killer && killer.team !== t.team && !killer.wraith && G.host) G.score[killer.team]++;
   if (G.mode === 'rush' && t.cores > 0 && (!G.net || G.host)) {
     for (let i = 0; i < t.cores; i++) { const a = Math.random() * TAU; G.picks.push({ k: 'core', x: t.x, y: t.y, vx: Math.cos(a) * rnd(100, 260), vy: Math.sin(a) * rnd(100, 260), t: 0, id: G.uid++ }); }
     t.cores = 0;
@@ -8310,7 +8314,7 @@ function updMode(dt) {
     if (G.time <= 0 && !G.net && !G.ot && G.score[0] === G.score[1]) { G.ot = 1; G.time = 30; (G.pops = G.pops || []).push({ txt: 'OVERTIME · NEXT TAKEDOWN WINS', c: '#ff8a2a', t: 0, life: 2.4, size: 40 }); AU.play('go'); G.shake = Math.max(G.shake || 0, 8); }
     if (G.time <= 0) return endMatch(G.score[0] > G.score[1] ? 0 : G.score[1] > G.score[0] ? 1 : -1);
   } else if (G.mode === 'uplink') {
-    const inZ = [0, 0]; for (const e of G.ents) if (e.type === 'b' && e.alive && !e.decoy && Math.hypot(e.x - cx, e.y - cy) < 2.4 * T) inZ[e.team]++;
+    const inZ = [0, 0]; for (const e of G.ents) if (e.type === 'b' && e.alive && !e.decoy && Math.hypot(e.x - cx, e.y - cy) < 2.4 * T && e.team < 2) inZ[e.team]++;
     G.zoneState = inZ[0] && inZ[1] ? 2 : inZ[0] ? 0 : inZ[1] ? 1 : -1;
     if (G.zoneState === 0 || G.zoneState === 1) { const tm = G.zoneState; G.prog[tm] = Math.min(100, G.prog[tm] + dt * (1.6 + 0.6 * inZ[tm])); if (G.prog[tm] >= 100) return endMatch(tm); }
     G.score = [Math.floor(G.prog[0]), Math.floor(G.prog[1])];
@@ -8746,9 +8750,9 @@ function augLabBtn() {
 function augLab() {
   let P = document.getElementById('alab'); if (P) { P.remove(); AU.play('click', 0.8); return; } const me = G.me; if (!me) return; AU.play('reveal', 1.5);
   P = document.createElement('div'); P.id = 'alab';
-  const draw = () => { P.innerHTML = `<div class="alh"><b>⚗ AUGMENT LAB</b><span>Tap any augment to equip it · ${(me.augL || []).length} equipped</span><button class="alx">✕</button></div><div class="alg">${AUGS.slice().sort((a, b) => a.r - b.r).map(a => `<button class="ali r${a.r}${augHas(me, a.id) ? ' on' : ''}" data-id="${a.id}" style="--c:${a.c};--rc:${AUG_R[a.r].c}" title="${esc(a.d)}">${augIco(a, 22)}<b>${a.n}</b><small>${AUG_R[a.r].n}</small></button>`).join('')}</div>`; };
+  const draw = () => { P.innerHTML = `<div class="alh"><b>⚗ AUGMENT LAB</b><span>Tap any augment to equip it · ${(me.augL || []).length} equipped</span><button class="alw" title="Summon a Void Wraith to test your build on">☠ Wraith</button><button class="alx">✕</button></div><div class="alg">${AUGS.slice().sort((a, b) => a.r - b.r).map(a => `<button class="ali r${a.r}${augHas(me, a.id) ? ' on' : ''}" data-id="${a.id}" style="--c:${a.c};--rc:${AUG_R[a.r].c}" title="${esc(a.d)}">${augIco(a, 22)}<b>${a.n}</b><small>${AUG_R[a.r].n}</small></button>`).join('')}</div>`; };
   draw();
-  P.addEventListener('pointerdown', ev => { ev.stopPropagation(); if (ev.target.closest('.alx')) { P.remove(); return; } const c = ev.target.closest('.ali'); if (!c || augHas(me, c.dataset.id)) { if (c) AU.play('deny'); return; } augGive(me, c.dataset.id); draw(); });
+  P.addEventListener('pointerdown', ev => { ev.stopPropagation(); if (ev.target.closest('.alx')) { P.remove(); return; } if (ev.target.closest('.alw')) { if (G.wr && G.wr.alive) { AU.play('deny'); return; } G.wrLab = 1; G.wrBless = null; const a = me.aim || 0, x = me.x + Math.cos(a) * 4 * T, y = me.y + Math.sin(a) * 4 * T; G.wrS = solidAt(x, y) ? { x: me.x, y: me.y - 3 * T } : { x, y }; wraithSpawn(); P.remove(); return; } const c = ev.target.closest('.ali'); if (!c || augHas(me, c.dataset.id)) { if (c) AU.play('deny'); return; } augGive(me, c.dataset.id); draw(); });
   document.body.appendChild(P);
 }
 function augTick(dt) {
@@ -9309,7 +9313,7 @@ function warSurge() {
 }
 const warBloodOn = () => G.warBlood && G.t < G.warBlood, warFastOn = () => G.warFast && G.t < G.warFast;
 function warTick(dt) {
-  warEvents(dt); warRegrow();
+  warEvents(dt); warRegrow(); wraithTick(dt);
   const W = G.well; if (W && G.t < W.until) {
     for (const e of G.ents) if (e.alive && e.auth && e.type === 'b') { const dx = W.x - e.x, dy = W.y - e.y, d = Math.hypot(dx, dy) || 1; if (d > 60) { const k = Math.min(1, 520 / d) * 95 * dt, nx = e.x + dx / d * k, ny = e.y + dy / d * k; if (!solidAt(nx, ny)) { e.x = nx; e.y = ny; } } }
     if (Math.random() < dt * 30) { const a = rnd(0, TAU), r = rnd(160, 420); addP({ k: 'spark', x: W.x + Math.cos(a) * r, y: W.y + Math.sin(a) * r, vx: -Math.cos(a) * r * 1.6, vy: -Math.sin(a) * r * 1.6, life: 0.6, c: Math.random() < 0.5 ? '#b46aff' : '#ff4df2', s: 3, drag: 0 }); }
@@ -9343,6 +9347,63 @@ function warChip(g, sc) {
     y += h + 4 * sc;
   }
   g.restore();
+}
+
+// ---- VOID WRAITH: a neutral giant rises at the arena's heart mid-match. It fights whoever comes close, stays near
+// its rift, and the team that lands the final blow is blessed: full heal, half a Super, +30% damage and speed for 25s.
+const WRAITH_MODES = { hunt: 1, rush: 1, uplink: 1, skirmish: 1 }, WRAITH_BLESS = 25;
+function wraithOk() { return (WRAITH_MODES[G.mode] || G.wrLab) && !G.net && G.map && MODES[G.mode] && !(G.cfg && (G.cfg.gaunt || G.cfg.trial)) && !(typeof SAVE !== 'undefined' && SAVE.d && SAVE.d.wrOff); }
+function wraithSpot() { const m = G.map, cx = m.W / 2 | 0, cy = m.H / 2 | 0; for (let r = 0; r < 6; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { const x = cx + dx, y = cy + dy; if (x > 0 && y > 0 && x < m.W - 1 && y < m.H - 1 && m.t[y * m.W + x] === 0 && !solidAt((x + 0.5) * T + 26, (y + 0.5) * T) && !solidAt((x + 0.5) * T - 26, (y + 0.5) * T)) return { x: (x + 0.5) * T, y: (y + 0.5) * T }; } return { x: cx * T, y: cy * T }; }
+function wraithTick(dt) {
+  if (!wraithOk() || G.cd > 0) return;
+  const B = G.wrBless; if (B && G.t < B.until) { for (const e of G.ents) if (e.alive && e.type === 'b' && e.team === B.team && !e.minion) e.st.buff = Math.max(e.st.buff || 0, Math.min(1.2, B.until - G.t));
+    if (Math.random() < dt * 6) for (const e of G.ents) if (e.alive && e.type === 'b' && e.team === B.team && !e.minion && Math.random() < 0.4) addP({ k: 'spark', x: e.x + rnd(-20, 20), y: e.y - rnd(10, 60), vx: rnd(-30, 30), vy: rnd(-120, -60), life: 0.6, c: '#b46aff', s: 4 }); }
+  if (G.over) return;
+  const tot = MODES[G.mode].t, el = tot - G.time, at = tot * 0.42;
+  if (!G.wrS && el >= at - 5) { G.wrS = wraithSpot(); G.wrSt = G.t; const s = G.wrS; G.tele.push({ x: s.x, y: s.y, r: 150, t: 0, dur: 5, c: '#b46aff' });
+    (G.pops = G.pops || []).push({ txt: 'THE VOID WRAITH STIRS', c: '#b46aff', t: 0, life: 2.4, size: 34, y: 0.3 }, { txt: 'Slay it to bless your team', c: '#ffffff', t: 0, life: 2.4, size: 17, y: 0.36, small: 1 }); AU.play('alarm'); }
+  if (G.wrS && !G.wrUp && el >= at) { G.wrUp = 1; wraithSpawn(); }
+  const w = G.wr; if (!w || !w.alive) return;
+  w.wrP = (w.wrP || 0) + dt; if (w.wrP > 0.09) { w.wrP = 0; const a = Math.random() * TAU; addP({ k: 'dot', x: w.x + Math.cos(a) * 46, y: w.y - 20 + Math.sin(a) * 26, vx: -Math.cos(a) * 40, vy: rnd(-140, -70), life: 0.7, c: Math.random() < 0.5 ? '#b46aff' : '#2a0a4a', s: 9 }); }
+  w.wrQ = (w.wrQ || 0) - dt; if (w.wrQ <= 0) { w.wrQ = 9; wraithNova(w); }
+}
+function wraithSpawn() {
+  const s = G.wrS, d = BY_ID.magna || BRAWLERS.find(b => b.role === 'Tank') || BRAWLERS[0];
+  const e = mkBrawler(d, { team: 2, lvl: 11, x: s.x, y: s.y, name: 'VOID WRAITH', skin: 4 });
+  e.wraith = 1; e.minion = true; e.home = { x: s.x, y: s.y }; e.maxHp = e.hp = 15000 * (G.mut === 'tank' ? 2 : 1); e.dmgMul *= 0.8; e.st.giant = 1e6; e.st.spawnProt = 1; e.sup = 0.3; e.wrQ = 6;
+  e.bot = mkAI(e, 0.85); G.ents.push(e); G.wr = e; if (typeof spawnBeam === 'function') spawnBeam(e);
+  for (let i = 0; i < 3; i++) ring(s.x, s.y, i ? '#b46aff' : '#ffffff', 180 + i * 90, 0.6 + i * 0.12, 12 - i * 3); explosion(s.x, s.y - 20, '#b46aff', 120);
+  if (typeof R3 !== 'undefined' && R3.flash) R3.flash(s.x, s.y, '#b46aff', 300, 2); G.shake = Math.max(G.shake || 0, 16); AU.play('od'); AU.play('explode', 0.8, 0.6);
+  (G.pops = G.pops || []).push({ txt: 'VOID WRAITH HAS RISEN', c: '#b46aff', t: 0, life: 2, size: 38, y: 0.3 });
+}
+// every 9s the Wraith slams the floor: a telegraphed void ring around it
+function wraithNova(w) {
+  const r = 3.2 * T; G.tele.push({ x: w.x, y: w.y, r, t: 0, dur: 1.1, c: '#b46aff', met: 1 }); const x = w.x, y = w.y;
+  warLater(1.1, () => { if (!w.alive) return; for (let i = 0; i < 3; i++) ring(x, y, i ? '#b46aff' : '#ffffff', r * (0.6 + i * 0.25), 0.5, 10); G.shake = Math.max(G.shake || 0, 8); AU.play('explode', 0.7, 0.7);
+    for (const e of G.ents) if (e.alive && e.type === 'b' && e.team !== 2 && e.auth && Math.hypot(e.x - x, e.y - y) < r + e.r) hurt(e, 900, w, { kb: { x: (e.x - x) * 3, y: (e.y - y) * 3 } }); });
+}
+// leashed fighter: chases the nearest pilot within its domain, drifts home when nobody is near
+function wraithAI(e, ai, dt) {
+  const h = e.home; let t = null, bd = 1e9; const dom = 6.5 * T;
+  for (const o of G.ents) { if (!o.alive || o.type !== 'b' || o.team === 2 || o.decoy || o.ghost) continue; const dh = Math.hypot(o.x - h.x, o.y - h.y); if (dh > dom) continue; let d = Math.hypot(o.x - e.x, o.y - e.y); if (ai.hitBy === o && G.t - ai.hitT < 3) d -= 2 * T; if (d < bd) { bd = d; t = o; } }
+  ai.tgt = t; let mx = 0, my = 0;
+  if (t) { const a = Math.atan2(t.y - e.y, t.x - e.x), rg = atkRange(e); e.aim = a; if (bd > rg * 0.7) { mx = Math.cos(a); my = Math.sin(a); } else { mx = -Math.sin(a) * ai.strafe * 0.5; my = Math.cos(a) * ai.strafe * 0.5; }
+    if (bd < rg && ai.fireT <= 0 && canAttack(e) && los(e.x, e.y, t.x, t.y)) { doAttack(e, a, bd); ai.fireT = rnd(0.5, 0.9); }
+    if (e.sup >= 1 && bd < 4 * T) castSuper(e, a, bd); }
+  else { const d = Math.hypot(h.x - e.x, h.y - e.y); if (d > 30) { mx = (h.x - e.x) / d; my = (h.y - e.y) / d; } if (e.hp < e.maxHp) e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.04 * dt); }
+  const dh = Math.hypot(e.x - h.x, e.y - h.y); if (dh > dom) { mx = (h.x - e.x) / dh; my = (h.y - e.y) / dh; }
+  ai.mx = mx; ai.my = my;
+}
+function wraithDown(t, killer) {
+  G.wr = null; const team = killer && killer.team !== 2 ? killer.team : null, x = t.x, y = t.y;
+  for (let i = 0; i < 4; i++) ring(x, y, i % 2 ? '#b46aff' : '#ffffff', 200 + i * 110, 0.6 + i * 0.1, 12); burst(x, y - 30, '#b46aff', 50, 700, 0.9, 6);
+  if (typeof R3 !== 'undefined' && R3.flash) R3.flash(x, y, '#b46aff', 360, 2.4); G.shake = Math.max(G.shake || 0, 18); G.hitstop = Math.max(G.hitstop || 0, 0.12); AU.play('win', 1.2);
+  if (team == null) return;
+  G.wrBless = { team, until: G.t + WRAITH_BLESS };
+  for (const e of G.ents) if (e.alive && e.type === 'b' && e.team === team && !e.minion) { if (e.auth) { heal(e, e.maxHp); supGain(e, 0.5); } e.st.buff = 1.2; ring(e.x, e.y, '#b46aff', 120, 0.5, 8); addP({ k: 'beam', x: e.x, y: e.y, x2: e.x, y2: e.y - 500, life: 0.4, c: '#d8b4ff' }); }
+  const mine = G.me && team === G.me.team, nm = killer.name.replace(' [BOT]', '');
+  (G.pops = G.pops || []).push({ txt: mine ? 'VOID BLESSING!' : 'ENEMY TEAM IS BLESSED', c: mine ? '#b46aff' : '#ff3d6e', t: 0, life: 2.2, size: 40, y: 0.3 }, { txt: (killer === G.me ? 'You' : nm) + ' slew the Void Wraith · +30% damage & speed for ' + WRAITH_BLESS + 's', c: '#ffffff', t: 0, life: 2.2, size: 16, y: 0.36, small: 1 });
+  if (killer === G.me && !G.wrLab && typeof SAVE !== 'undefined' && SAVE.d) { SAVE.d.wrK = (SAVE.d.wrK || 0) + 1; }
 }
 
 // ===================== TITAN RAID (co-op boss mode) =====================
@@ -10105,6 +10166,17 @@ function drawOcArrow(g) {
   g.rotate(a); g.beginPath(); g.moveTo(31, 0); g.lineTo(23, -7); g.lineTo(23, 7); g.closePath(); g.fill(); g.restore();
   g.font = '800 10px "Russo One"'; g.textAlign = 'center'; g.fillStyle = '#ffe9a8'; g.fillText(Math.round(Math.hypot(c.x - me.x, c.y - me.y) / T) + 'm', x, y + 14);
 }
+// Void Wraith: a purple edge arrow toward the neutral giant (or where it is about to rise) while it's off screen
+function drawWrArrow(g) {
+  const W = G.wr && G.wr.alive ? G.wr : null, q = W || (G.wrS && !G.wrBless && G.t < (G.wrSt || 0) + 9 ? G.wrS : null), me = G.me; if (!q || !me || !me.alive || !R3.ok) return; const p = R3.proj(q.x, 0.8, q.y); if (!p) return;
+  const m = 46, inside = p.ok && p.x > m && p.x < VW - m && p.y > 90 && p.y < VH - 70; if (inside) return;
+  const cx = VW / 2, cy = VH / 2; let dx = p.x - cx, dy = p.y - cy; if (!p.ok) { dx = -dx; dy = -dy; } const L = Math.hypot(dx, dy) || 1; dx /= L; dy /= L;
+  const k = Math.min((VW / 2 - m) / Math.max(1e-3, Math.abs(dx)), (VH / 2 - 80) / Math.max(1e-3, Math.abs(dy))), x = cx + dx * k, y = cy + dy * k, a = Math.atan2(dy, dx), pu = 1 + Math.sin(G.t * 6) * 0.07;
+  g.save(); g.translate(x, y); g.scale(pu, pu); g.fillStyle = 'rgba(11,4,32,0.8)'; g.beginPath(); g.arc(0, 0, 21, 0, TAU); g.fill(); g.strokeStyle = '#b46aff'; g.lineWidth = 2.5; g.stroke();
+  g.fillStyle = '#d8b4ff'; g.beginPath(); g.moveTo(-9, 7); g.lineTo(-6, -6); g.quadraticCurveTo(0, -12, 6, -6); g.lineTo(9, 7); g.lineTo(4, 3); g.lineTo(0, 8); g.lineTo(-4, 3); g.closePath(); g.fill(); g.fillStyle = '#2a0a4a'; g.fillRect(-4, -4, 2.5, 3); g.fillRect(1.5, -4, 2.5, 3);
+  g.fillStyle = '#b46aff'; g.rotate(a); g.beginPath(); g.moveTo(31, 0); g.lineTo(23, -7); g.lineTo(23, 7); g.closePath(); g.fill(); g.restore();
+  if (W) { g.fillStyle = 'rgba(11,4,32,0.8)'; g.fillRect(x - 18, y + 24, 36, 4); g.fillStyle = '#b46aff'; g.fillRect(x - 18, y + 24, 36 * W.hp / W.maxHp, 4); }
+}
 // ping labels over the arena (and a chevron on the screen edge when the spot is out of view)
 // scoreboard: hold Tab (or tap the score bar on touch) for every pilot's takedowns, deaths, damage and Super
 // team resonance card: the elemental bond of each team, shown through the countdown and into the fight
@@ -10282,7 +10354,7 @@ function drawHUD(g, dt) {
     drawRes(g, Math.min(1, (3.2 - G.cd) * 3));
   } else if (G.t - G.goT < 0.9) { const f = (G.t - G.goT) / 0.9; g.save(); g.globalAlpha = 1 - Math.max(0, f - 0.6) / 0.4; g.translate(VW / 2, VH * 0.42); g.rotate(-0.05); g.scale(f < 0.12 ? 1.9 - f / 0.12 * 0.9 : 1, f < 0.12 ? 1.9 - f / 0.12 * 0.9 : 1); hype(g, 'FIGHT!', Math.min(100, VW * 0.09), '#ffd23a', f * 0.9); g.restore(); }
   if (G.cd <= 0 && G.t - G.goT < 3.5) drawRes(g, 1 - Math.max(0, (G.t - G.goT) - 2.8) / 0.7, 1);
-  drawThreats(g); drawCamUI(g); drawOcArrow(g); drawBallArrow(g); drawPings(g); drawPops(g, dt); drawScoreboard(g);
+  drawThreats(g); drawCamUI(g); drawOcArrow(g); drawWrArrow(g); drawBallArrow(g); drawPings(g); drawPops(g, dt); drawScoreboard(g);
   // practice bay: live damage-per-second readout (resets after 4s without hitting anything)
   if (G.mode === 'practice' && !G.over) { const L = G.dps || []; while (L.length && G.t - L[0][0] > 3) L.shift(); if (!L.length && G.dpsTot && G.t - (G.dpsLast || 0) > 4) G.dpsTot = 0; if (L.length) G.dpsLast = G.t;
     const dps = L.reduce((a, x) => a + x[1], 0) / 3; g.save(); g.textAlign = 'center'; g.fillStyle = 'rgba(8,3,24,0.72)'; rr(g, VW / 2 - 110, 92, 220, 44, 12); g.fill();
@@ -10474,6 +10546,7 @@ function drawMinimap(g, sc) {
   if (G.oc && G.oc.ph <= 1) { const c = G.oc, ox = x0 + c.x / T * s, oy = y0 + c.y / T * s, pu = 5 + Math.sin(G.t * 7) * 2; g.fillStyle = hexA('#ffd23a', c.ph ? 0.4 : 0.2); g.beginPath(); g.arc(ox, oy, pu + 4, 0, TAU); g.fill(); g.fillStyle = '#ffd23a'; g.strokeStyle = '#0b0420'; g.lineWidth = 1.5; g.beginPath(); for (let k = 0; k < 8; k++) { const a = k / 8 * TAU - Math.PI / 2, r = k % 2 ? 2.4 : 5.5; g.lineTo(ox + Math.cos(a) * r, oy + Math.sin(a) * r); } g.closePath(); g.fill(); g.stroke(); }
   if (G.pings) for (const p of G.pings) { const f = (G.t - p.t) / PING_LIFE; if (f >= 1 || p.team !== G.me.team) continue; const px = x0 + p.x / T * s, py = y0 + p.y / T * s, col = PING_K[p.k][0]; g.strokeStyle = col; g.lineWidth = 2; g.globalAlpha = 1 - f; g.beginPath(); g.arc(px, py, 3 + ((G.t - p.t) * 14) % 9, 0, TAU); g.stroke(); g.fillStyle = col; g.beginPath(); g.arc(px, py, 2.5, 0, TAU); g.fill(); g.globalAlpha = 1; }
   if (G.boss && G.boss.alive) { g.fillStyle = G.boss.c1; g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.beginPath(); g.arc(x0 + G.boss.x / T * s, y0 + G.boss.y / T * s, 6, 0, TAU); g.fill(); g.stroke(); }
+  { const W = G.wr && G.wr.alive ? G.wr : null, S = !W && G.wrS && !G.wrBless && G.t < (G.wrSt || 0) + 9 ? G.wrS : null; if (W || S) { const q = W || S, wx = x0 + q.x / T * s, wy = y0 + q.y / T * s, pu = 5 + Math.sin(G.t * 6) * 1.5; g.fillStyle = hexA('#b46aff', 0.35); g.beginPath(); g.arc(wx, wy, pu + 4, 0, TAU); g.fill(); g.fillStyle = W ? '#b46aff' : '#2a0a4a'; g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.beginPath(); g.arc(wx, wy, 4.5, 0, TAU); g.fill(); g.stroke(); } }
   if (G.ring) { g.strokeStyle = '#ff3d6e'; g.lineWidth = 1.5; g.beginPath(); g.arc(x0 + G.ring.x / T * s, y0 + G.ring.y / T * s, G.ring.r / T * s, 0, TAU); g.stroke(); }
   if (G.me.alive) { const mx = x0 + G.me.x / T * s, my = y0 + G.me.y / T * s; g.fillStyle = hexA('#7dffef', 0.3); g.beginPath(); g.arc(mx, my, 5 + Math.sin(G.t * 5) * 1.5, 0, TAU); g.fill(); g.save(); g.translate(mx, my); g.rotate(G.me.aim); g.fillStyle = '#7dffef'; g.strokeStyle = '#0b0420'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(5, 0); g.lineTo(-3.5, 3.5); g.lineTo(-2, 0); g.lineTo(-3.5, -3.5); g.closePath(); g.fill(); g.stroke(); g.restore(); }
   g.restore();
@@ -14290,7 +14363,7 @@ function drawPortrait(cv, def, skin, opt = {}) {
 function newsTicker() {
   const mt = todayMut(), tp = trialPilot();
   const W = typeof WAR_EV !== 'undefined' ? WAR_EV : [], ev = W.length ? W[Math.floor(Date.now() / 3.6e6) % W.length] : null;
-  const items = [`<button data-a="gaunt"><i style="--c:#ffd23a"></i>NEW MODE · RIFT GAUNTLET <b>a roguelike run of duels</b> · your best: ${SAVE.d.gBest || 0} rounds · tap to start a run</button>`, `<button data-a="gaunt"><i style="--c:#c9a2ff"></i>GAUNTLET · THE RIFT TITAN <b>a boss every 10th round</b> · evolve augments to tier II · spend Rift Shards at the Merchant</button>`, `<button data-a="trophies"><i style="--c:#ff7af0"></i>NEW · RIFT AUGMENTS <b>draft 3 upgrades every match</b> · ${AUGS.length} augments, ${AUG_FUS.length} fusions, ${AUGS.filter(a => a.r === 3).length} Legendaries, ${AUGS.filter(a => a.r === 4).length} Cursed</button>`, `<button data-a="trophies"><i style="--c:#b98aff"></i>RIFT CODEX <b>${typeof augCodex === 'function' ? Object.keys(augCodex().a).length : 0}/${AUGS.length} discovered</b> · find every fusion</button>`, `<button data-a="pilots"><i style="--c:#ff7a2e"></i>ELEMENTS <b>7 elements · 28 reactions</b> · stack two on a foe to set them off</button>`,
+  const items = [`<button data-a="gauntR"><i style="--c:#c9a2ff"></i>NEW · TITAN RUSH <b>five Titans back to back</b> · draft between fights · tap to rush</button>`, `<button data-a="modes"><i style="--c:#b46aff"></i>NEW · THE VOID WRAITH <b>a neutral giant rises mid-match</b> in 3v3 modes · slay it for a team-wide blessing</button>`, `<button data-a="gaunt"><i style="--c:#ffd23a"></i>NEW MODE · RIFT GAUNTLET <b>a roguelike run of duels</b> · your best: ${SAVE.d.gBest || 0} rounds · tap to start a run</button>`, `<button data-a="gaunt"><i style="--c:#c9a2ff"></i>GAUNTLET · THE RIFT TITAN <b>a boss every 10th round</b> · evolve augments to tier II · spend Rift Shards at the Merchant</button>`, `<button data-a="trophies"><i style="--c:#ff7af0"></i>NEW · RIFT AUGMENTS <b>draft 3 upgrades every match</b> · ${AUGS.length} augments, ${AUG_FUS.length} fusions, ${AUGS.filter(a => a.r === 3).length} Legendaries, ${AUGS.filter(a => a.r === 4).length} Cursed</button>`, `<button data-a="trophies"><i style="--c:#b98aff"></i>RIFT CODEX <b>${typeof augCodex === 'function' ? Object.keys(augCodex().a).length : 0}/${AUGS.length} discovered</b> · find every fusion</button>`, `<button data-a="pilots"><i style="--c:#ff7a2e"></i>ELEMENTS <b>7 elements · 28 reactions</b> · stack two on a foe to set them off</button>`,
     `<button data-a="mut"><i style="--c:${mt.c}"></i>TODAY'S MUTATOR <b>${mt.n}</b> · ${mt.d}</button>`,
     tp ? `<button data-a="pilots"><i style="--c:#ffd23a"></i>PILOT OF THE DAY <b>${tp.name}</b> · try free</button>` : '',
     `<button data-a="modes"><i style="--c:#ff3d6e"></i>WAR ZONE <b>arena events mid-match</b> · ${ev ? `${ev[0][0] + ev[0].slice(1).toLowerCase()} and more` : 'storms, quakes, barrages'} · cover regrows</button>`,
@@ -15946,6 +16019,7 @@ const TROPHIES = [
   { id: 'gnt10', n: 'Champion Slayer', d: 'Clear 10 rounds in one Rift Gauntlet run', v: s => s.gBest || 0, g: 10, r: { k: 'prisms', v: 60 } },
   { id: 'gnt20', n: 'Rift Unbroken', d: 'Clear 20 rounds in one Rift Gauntlet run', v: s => s.gBest || 0, g: 20, r: { k: 'prisms', v: 150 } },
   { id: 'evo10', n: 'Evolutionist', d: 'Evolve 10 augments to tier II in the Rift Gauntlet', v: s => s.evoN || 0, g: 10, r: { k: 'prisms', v: 40 } },
+  { id: 'wraith5', n: 'Wraithslayer', d: 'Land the final blow on 5 Void Wraiths', v: s => s.wrK || 0, g: 5, r: { k: 'flux', v: 400 } },
   { id: 'rush1', n: 'Titan Breaker', d: 'Clear a Titan Rush', v: s => s.gRushW || 0, g: 1, r: { k: 'prisms', v: 100 } },
   { id: 'gtitan', n: 'Titanfall', d: 'Slay the Rift Titan in a Rift Gauntlet run', v: s => s.gTitans || 0, g: 1, r: { k: 'prisms', v: 60 } },
   { id: 'duel5', n: 'Duelist', d: 'Win 5 Duels', v: s => s.duelW || 0, g: 5, r: { k: 'prisms', v: 25 } },

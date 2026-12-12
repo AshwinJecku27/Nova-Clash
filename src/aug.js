@@ -152,9 +152,9 @@ function augLabBtn() {
 function augLab() {
   let P = document.getElementById('alab'); if (P) { P.remove(); AU.play('click', 0.8); return; } const me = G.me; if (!me) return; AU.play('reveal', 1.5);
   P = document.createElement('div'); P.id = 'alab';
-  const draw = () => { P.innerHTML = `<div class="alh"><b>⚗ AUGMENT LAB</b><span>Tap any augment to equip it · ${(me.augL || []).length} equipped</span><button class="alx">✕</button></div><div class="alg">${AUGS.slice().sort((a, b) => a.r - b.r).map(a => `<button class="ali r${a.r}${augHas(me, a.id) ? ' on' : ''}" data-id="${a.id}" style="--c:${a.c};--rc:${AUG_R[a.r].c}" title="${esc(a.d)}">${augIco(a, 22)}<b>${a.n}</b><small>${AUG_R[a.r].n}</small></button>`).join('')}</div>`; };
+  const draw = () => { P.innerHTML = `<div class="alh"><b>⚗ AUGMENT LAB</b><span>Tap any augment to equip it · ${(me.augL || []).length} equipped</span><button class="alw" title="Summon a Void Wraith to test your build on">☠ Wraith</button><button class="alx">✕</button></div><div class="alg">${AUGS.slice().sort((a, b) => a.r - b.r).map(a => `<button class="ali r${a.r}${augHas(me, a.id) ? ' on' : ''}" data-id="${a.id}" style="--c:${a.c};--rc:${AUG_R[a.r].c}" title="${esc(a.d)}">${augIco(a, 22)}<b>${a.n}</b><small>${AUG_R[a.r].n}</small></button>`).join('')}</div>`; };
   draw();
-  P.addEventListener('pointerdown', ev => { ev.stopPropagation(); if (ev.target.closest('.alx')) { P.remove(); return; } const c = ev.target.closest('.ali'); if (!c || augHas(me, c.dataset.id)) { if (c) AU.play('deny'); return; } augGive(me, c.dataset.id); draw(); });
+  P.addEventListener('pointerdown', ev => { ev.stopPropagation(); if (ev.target.closest('.alx')) { P.remove(); return; } if (ev.target.closest('.alw')) { if (G.wr && G.wr.alive) { AU.play('deny'); return; } G.wrLab = 1; G.wrBless = null; const a = me.aim || 0, x = me.x + Math.cos(a) * 4 * T, y = me.y + Math.sin(a) * 4 * T; G.wrS = solidAt(x, y) ? { x: me.x, y: me.y - 3 * T } : { x, y }; wraithSpawn(); P.remove(); return; } const c = ev.target.closest('.ali'); if (!c || augHas(me, c.dataset.id)) { if (c) AU.play('deny'); return; } augGive(me, c.dataset.id); draw(); });
   document.body.appendChild(P);
 }
 function augTick(dt) {
