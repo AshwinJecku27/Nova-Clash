@@ -56,7 +56,7 @@ function buildPilot(d, pal) {
   if (pal.holo) for (const k of ['a', 'b', 'k', 'w', 't']) { M[k].transparent = true; M[k].opacity = 0.72; M[k].emissive = new TH3.Color(pal.c1); M[k].emissiveIntensity = 0.4; }
   const root = new TH3.Group(), rig = new TH3.Group(); root.add(rig);
   const B = BODYR[d.body] || BODYR.mech, W = B.w;
-  const P = { real: 1, bk: 'R' + d.id + '|' + c1 + c2 + c3 + (pal.holo ? 'h' : ''), bi: 0, root, rig, M, legs: [], knees: [], spin: [], wave: [], orbit: [], jets: [], hover: !!B.hover, B, skip: new Set(), baked: [], mat: pilotMatR(pal), ink: new TH3.MeshBasicMaterial({ visible: false }) };
+  const P = { real: 1, bk: 'R' + d.id + '|' + c1 + c2 + c3 + (pal.holo ? 'h' : ''), bi: 0, root, rig, M, legs: [], knees: [], spin: [], wave: [], orbit: [], jets: [], hover: !!B.hover, B, skip: new Set(), baked: [], mat: pilotMat(pal.c2, pal), ink: inkMat() };
   M.o = P.ink; M.p = P.mat;
   const pr = (par, g, m, x, y, z, sx, sy, sz, sh = true) => part(par, g, m, sx == null ? 1 : sx, sy == null ? (sx == null ? 1 : sx) : sy, sz == null ? (sx == null ? 1 : sx) : sz, x, y, z, sh);
   const S3 = rSph(16);
@@ -205,6 +205,8 @@ function buildPilot(d, pal) {
       pr(wp, rBox(0.05, 0.022, 0.034, 0.006), M.a, 0.07, 0.04, 0); pr(wp, rBox(0.06, 0.005, 0.004, 0.002), M.n, 0.06, 0.012, 0.018); muz = 0.22;
   }
   P.muz = muz;
+  // cartoon proportions: a big expressive head, chunky limbs and an oversized weapon
+  P.head.scale.setScalar(1.32); for (const l of P.legs) l.scale.set(1.28, 1, 1.28); for (const a of [P.armR, P.armL]) if (a) a.scale.set(1.3, 1, 1.3); P.wpn.scale.setScalar(1.25); P.muz = muz * 1.25;
   const groups = []; root.traverse(o => { if (!o.isMesh) groups.push(o); }); for (const g of groups) bake(P, g);
   P.flash = [P.mat, M.a, M.k, M.w, M.t];
   return P;

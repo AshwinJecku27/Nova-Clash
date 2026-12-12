@@ -63,7 +63,6 @@ function newsTicker() {
     tp ? `<button data-a="pilots"><i style="--c:#ffd23a"></i>PILOT OF THE DAY <b>${tp.name}</b> · try free</button>` : '',
     `<button data-a="modes"><i style="--c:#ff3d6e"></i>WAR ZONE <b>arena events mid-match</b> · ${ev ? `${ev[0][0] + ev[0].slice(1).toLowerCase()} and more` : 'storms, quakes, barrages'} · cover regrows</button>`,
     `<button data-a="pilots"><i style="--c:#c04dff"></i>PILOT KITS <b>every pilot has a quirk</b> · plus a rival and a signature reaction</button>`,
-    `<button data-a="pilots"><i style="--c:#30f0ff"></i>RESONANCE <b>team up elements</b> · every 2–3 element mix gives a named team bonus</button>`,
     `<button data-a="modes"><i style="--c:#9dfcff"></i>ARENA CAM <b>wider, smarter framing</b> · leans toward the fight · swings on supers</button>`,
     `<button data-a="pods"><i style="--c:#c04dff"></i>NOVA PODS <b>new pilot guaranteed</b> · within 10 pods</button>`,
     `<button data-a="path"><i style="--c:#4dff9a"></i>ENDLESS STARPATH <b>keeps going past tier 30</b> · every block, new rewards</button>`,
@@ -76,7 +75,7 @@ const SEARCH_IC = '<svg class="ico" viewBox="0 0 24 24"><circle cx="10.5" cy="10
 const ROLES = ['Striker', 'Tank', 'Sniper', 'Assassin', 'Support', 'Controller', 'Artillery'];
 const ROLE_IC = { Striker: '✦', Tank: '⛨', Sniper: '◎', Assassin: '⚔', Support: '✚', Controller: '❄', Artillery: '☄' };
 // match loading: a deploy card with the arena, your pilot, its element and quirk, the objective and a tip
-const LOAD_TIPS = ['Land a second element on a foe to set off a reaction: 28 of them, each with its own effect.', 'Your team\'s elements form a Resonance with its own name and bonuses. Mix them up!', 'Broken cover grows back after about 25 seconds. Plan your routes around it.', 'Supers smash the cover where they land. Use them to open a path.', 'Battlefield events hit every match: watch for strike circles and rising walls.', 'Four hits of the same element trigger an Overload reaction.', 'Every pilot has a rival: you deal 6% more damage to them.', 'Your signature reaction hits 30% harder. Check it on your pilot page.', 'Bushes hide you until you shoot or an enemy steps close.', 'Hold a Supercharge event to fill your Super twice as fast.', 'Two-finger swipe or middle-drag to orbit the camera. Double-click the middle button to reset it.', 'Gravity Wells pull everyone to the center. Brace and fight it out.'];
+const LOAD_TIPS = ['Land a second element on a foe to set off a reaction: 28 of them, each with its own effect.', 'Broken cover grows back after about 25 seconds. Plan your routes around it.', 'Supers smash the cover where they land. Use them to open a path.', 'Battlefield events hit every match: watch for strike circles and rising walls.', 'Four hits of the same element trigger an Overload reaction.', 'Every pilot has a rival: you deal 6% more damage to them.', 'Your signature reaction hits 30% harder. Check it on your pilot page.', 'Bushes hide you until you shoot or an enemy steps close.', 'Hold a Supercharge event to fill your Super twice as fast.', 'Two-finger swipe or middle-drag to orbit the camera. Double-click the middle button to reset it.', 'Gravity Wells pull everyone to the center. Brace and fight it out.'];
 function loadCard(cfg, pv) {
   const md = MODES[cfg.mode], d = cfg.def, K = d && typeof kitOf === 'function' ? kitOf(d) : null, E = K && EL[K.el], tip = (K && Math.random() < 0.4) ? K.tip : LOAD_TIPS[(Math.random() * LOAD_TIPS.length) | 0];
   const mapN = pv ? MAP_NAMES[cfg.mode][(cfg.mapIdx || 0) % MAP_NAMES[cfg.mode].length] : (cfg.net ? 'Online arena' : 'Random arena');
@@ -107,7 +106,7 @@ function elemPanel(d) {
   if (typeof EL === 'undefined') return ''; const k = elemOf(d), E = EL[k];
   const bonus = E.stat === 'tox' ? `+${E.v} poison per hit` : `+${Math.round(E.v * 100)}% ${E.sd}`;
   const rx = EL_K.map(o => { const X = RX[rxKey(k, o)]; return X ? `<li style="--a:${X[2]};--b:${X[3]}"><i class="rxo" style="--o:${EL[o].c}"></i><b>${X[0]}</b><span>${o === k ? `Overload · 4 ${E.n} hits` : `${E.n} + ${EL[o].n}`}</span><p>${X[4]}</p></li>` : ''; }).join('');
-  return `<div class="elpan pan pop" style="--i:6;--c:${E.c};--c2:${E.c2}"><div class="elh"><i class="elorb"></i><div><b>${E.n} element</b><p>Hits leave <em>${E.st}</em> on foes. Land another element on top to set off a reaction. Team bonus: <em>${bonus}</em>, and every mix of 2 or 3 elements on a team forms its own named Resonance.</p></div></div><ul class="rxl">${rx}</ul></div>`;
+  return `<div class="elpan pan pop" style="--i:6;--c:${E.c};--c2:${E.c2}"><div class="elh"><i class="elorb"></i><div><b>${E.n} element</b><p>Hits leave <em>${E.st}</em> on foes. Land another element on top to set off a reaction.</p></div></div><ul class="rxl">${rx}</ul></div>`;
 }
 const EL_N = { fire: 'Fire', ice: 'Frost', shock: 'Shock', void: 'Void', light: 'Light', toxic: 'Toxic', kin: 'Kinetic' };
 function trialPilot() {
@@ -876,7 +875,7 @@ const UI = {
         <label class="rng">Music <input type="range" id="vm" min="0" max="1" step="0.05" value="${s.vol.mus}"></label></section>
       <section class="scard pan pop" style="--i:2;--c:#ffd23a"><h3>⚔ Bot matches</h3>
         <div class="fl">Bot difficulty<div class="seg" id="bd">${BOT_DIFF.map((d, i) => `<button class="btn sm ${(s.botD || 0) === i ? 'on' : ''}" data-d="${i}" title="${d.t}">${d.n}</button>`).join('')}</div><small class="mut" id="bdt">${BOT_DIFF[s.botD || 0].t}</small></div>
-        <label class="chk"><input type="checkbox" id="gbrief" ${s.briefOff ? '' : 'checked'}> Pre-match briefing (line-ups, Resonance, reactions)</label></section>
+        <label class="chk"><input type="checkbox" id="gbrief" ${s.briefOff ? '' : 'checked'}> Pre-match briefing (line-ups)</label></section>
       <section class="scard pan pop" style="--i:3;--c:#30f0ff"><h3>✦ Graphics</h3>
         <div class="fl">Quality<div class="seg" id="gq">${[['auto', 'Auto'], [0, 'Low'], [1, 'Medium'], [2, 'High']].map(([v, n]) => `<button class="btn sm ${String(gfx().q) === String(v) ? 'on' : ''}" data-q="${v}">${n}</button>`).join('')}</div></div>
         <label class="rng">Screen shake <input type="range" id="gsh" min="0" max="1" step="0.1" value="${gfx().shake}"></label>
@@ -1442,10 +1441,9 @@ function briefCombos(team) {
 }
 function briefTeam(team, side, R) {
   const tc = side ? '#ff3d6e' : '#3aa0ff', label = side ? (G.mode === 'duel' ? 'RIVAL' : 'ENEMY TEAM') : (G.mode === 'duel' ? 'YOU' : 'YOUR TEAM');
-  const res = R ? `<div class="bres" style="--r1:${EL[R.els[0]].c};--r2:${EL[R.els[R.els.length - 1]].c}"><small>TEAM RESONANCE</small><div class="bresn">${R.els.map(k => `<i style="--o:${EL[k].c};--o2:${EL[k].c2}"></i>`).join('')}<b>${esc(R.name)}</b></div><p>${R.lines.map(esc).join(' · ')}</p></div>`
-    : `<div class="bres none"><small>${team.length < 2 ? 'SOLO' : 'NO RESONANCE'}</small><p>${team.length < 2 ? 'Overload your own element: 4 hits on one foe sets off its reaction.' : 'Mixed line-up.'}</p></div>`;
+  const res = '';
   const cmb = briefCombos(team);
-  return `<div class="bteam s${side}" style="--tc:${tc}"><h3>${label}</h3><div class="bcards">${team.map((e, i) => briefCard(e, side, i)).join('')}</div>${res}${cmb ? `<ul class="bcmb"><small>REACTIONS THIS TEAM CAN SET OFF</small>${cmb}</ul>` : ''}</div>`;
+  return `<div class="bteam s${side}" style="--tc:${tc}"><h3>${label}</h3><div class="bcards">${team.map((e, i) => briefCard(e, side, i)).join('')}</div>${res}${cmb && 0 ? cmb : ''}</div>`;
 }
 function briefFoe() {
   const md = MODES[G.mode];
@@ -1459,7 +1457,7 @@ function briefFoe() {
 }
 // the line-ups as they stand (online, players keep arriving while you read); Resonance from the actual teams
 function briefTeams() { const me = G.me, mt = me.team || 0; return [G.ents.filter(e => e.type === 'b' && e.team === mt && !e.minion && !e.decoy).sort((a, b) => (b === me) - (a === me)), G.ents.filter(e => e.type === 'b' && e.team !== mt && !e.minion && !e.decoy)]; }
-function briefRes(team) { return G.mode === 'duel' || G.mode === 'orbit' || team.length < 2 || typeof resonanceOf !== 'function' ? null : resonanceOf(team.slice(0, 3).map(e => elemOf(e.def))); }
+function briefRes(team) { return null && G.mode === 'duel' || G.mode === 'orbit' || team.length < 2 || typeof resonanceOf !== 'function' ? null : resonanceOf(team.slice(0, 3).map(e => elemOf(e.def))); }
 function briefBody() { const [T0, T1] = briefTeams(); return `${briefTeam(T0, 0, briefRes(T0))}<div class="bvs"><span>VS</span></div>${T1.length ? briefTeam(T1, 1, briefRes(T1)) : briefFoe()}`; }
 function briefSig() { const [T0, T1] = briefTeams(); return T0.concat(T1).map(e => e.id + ':' + e.def.id).join(','); }
 function briefShow() {

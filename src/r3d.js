@@ -86,7 +86,7 @@ function bake(P, grp) {
     BAKE.delete(ck); BAKE.set(ck, hit);
     for (const o of list) grp.remove(o);
     const mesh = new TH3.Mesh(hit, P.mat); mesh.castShadow = true; grp.add(mesh);
-    if (!P.real) { const ink = new TH3.Mesh(hit, P.ink); ink.userData.ink = 1; grp.add(ink); }
+    { const ink = new TH3.Mesh(hit, P.ink); ink.userData.ink = 1; grp.add(ink); }
     P.baked.push(mesh); return;
   }
   const geos = []; let ws = 1; for (let q = grp; q && q !== P.root; q = q.parent) ws *= q.scale.x; const kk = 1 / ws; // even ink width on scaled limbs
@@ -102,7 +102,7 @@ function bake(P, grp) {
   const mg = BGU.mergeGeometries(geos); for (const g of geos) g.dispose();
   if (ck) { BAKE.set(ck, mg); if (BAKE.size > 900) { const k0 = BAKE.keys().next().value; BAKE.get(k0).dispose(); BAKE.delete(k0); } }
   const mesh = new TH3.Mesh(mg, P.mat); mesh.castShadow = true; mesh.userData.own = ck ? 0 : 1; grp.add(mesh);
-  if (!P.real) { const ink = new TH3.Mesh(mg, P.ink); ink.userData.ink = 1; grp.add(ink); }
+  { const ink = new TH3.Mesh(mg, P.ink); ink.userData.ink = 1; grp.add(ink); }
   P.baked.push(mesh);
 }
 function limbGroup(parent, x, y, z) { const g = new TH3.Group(); g.position.set(x, y, z); parent.add(g); return g; }
@@ -403,7 +403,7 @@ function flashPilot(P, k) { for (const m of P.flash) { if (!m.userData.e0) m.use
 function fadePilot(P, a) {
   if (P.alpha === a) return; P.alpha = a;
   for (const k in P.M) { const m = P.M[k]; if (m.userData.o0 == null) { m.userData.o0 = m.opacity; m.userData.t0 = m.transparent; } m.transparent = a < 1 || m.userData.t0; m.opacity = m.userData.o0 * a; m.needsUpdate = true; }
-  if (!P.real) P.ink.visible = a > 0.5;
+  P.ink.visible = a > 0.5;
 }
 function disposeView(root) { root.traverse(o => { if (o.isMesh && o.userData.own) o.geometry.dispose(); }); }
 
@@ -587,7 +587,7 @@ R3.init = function () {
 // gentle contrast and saturation, vignette, a red edge pulse on damage, desaturation while KO'd,
 // a white punch on Supers, and a touch of dither to stop gradient banding in the sky.
 function gradePass(P) {
-  const U = P.uniforms; Object.assign(U, { uSat: { value: 0.97 }, uCon: { value: 1.07 }, uVig: { value: 0.32 }, uAb: { value: 0.0012 }, uDmg: { value: 0 }, uDead: { value: 0 }, uPunch: { value: 0 }, uRes: { value: new TH3.Vector2(1, 1) }, uT: { value: 0 }, uTilt: { value: 0 }, uImp: { value: 0 }, uSurge: { value: 0 }, uTint: { value: new TH3.Vector3(1, 1, 1) }, uW: { value: [0, 1, 2, 3].map(() => new TH3.Vector4(0, 0, 0, 0)) }, uAsp: { value: 1 }, uStreak: { value: 0 }, uGrain: { value: 0 }, uLift: { value: new TH3.Vector3(0.95, 0.97, 1.07) }, uGain: { value: new TH3.Vector3(1.04, 1.01, 0.95) }, uClar: { value: 0 } });
+  const U = P.uniforms; Object.assign(U, { uSat: { value: 1.1 }, uCon: { value: 1.05 }, uVig: { value: 0.32 }, uAb: { value: 0.0012 }, uDmg: { value: 0 }, uDead: { value: 0 }, uPunch: { value: 0 }, uRes: { value: new TH3.Vector2(1, 1) }, uT: { value: 0 }, uTilt: { value: 0 }, uImp: { value: 0 }, uSurge: { value: 0 }, uTint: { value: new TH3.Vector3(1, 1, 1) }, uW: { value: [0, 1, 2, 3].map(() => new TH3.Vector4(0, 0, 0, 0)) }, uAsp: { value: 1 }, uStreak: { value: 0 }, uGrain: { value: 0 }, uLift: { value: new TH3.Vector3(0.95, 0.97, 1.07) }, uGain: { value: new TH3.Vector3(1.02, 1.01, 0.98) }, uClar: { value: 0 } });
   let fs = P.material.fragmentShader;
   fs = fs.replace('void main() {', `uniform float uSat, uCon, uVig, uAb, uDmg, uDead, uPunch, uT, uTilt, uImp, uSurge, uStreak, uGrain, uClar; uniform vec2 uRes; uniform vec3 uTint, uLift, uGain;
 float h12(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
@@ -851,11 +851,11 @@ function xray(m, key) {
   return m;
 }
 // realistic shading for the whole world: physically based, rough and non-metallic unless told otherwise
-function mToon(c, o) { const q = Object.assign({ color: new TH3.Color(c), roughness: 0.86, metalness: 0.0 }, o || {}); delete q.gradientMap; return new TH3.MeshStandardMaterial(q); }
+function mToon(c, o) { const q = Object.assign({ color: new TH3.Color(c) }, o || {}); for (const k of ['roughness', 'metalness', 'envMapIntensity', 'roughnessMap', 'metalnessMap', 'envMap']) delete q[k]; if (!q.gradientMap) q.gradientMap = toonGrad(); return new TH3.MeshToonMaterial(q); }
 const SWAY = '\n\t{ float sw = sin(uTime * 1.7 + instanceMatrix[3].x * 0.9 + instanceMatrix[3].z * 1.3) + iW * sin(uTime * 24.0 + instanceMatrix[3].z * 3.0) * 2.4; transformed.x += sw * 0.05 * max(0.0, position.y - 0.1); transformed.z += cos(uTime * 1.3 + instanceMatrix[3].x) * 0.035 * max(0.0, position.y - 0.1); }';
 // inverted-hull ink for world meshes; the foliage version sways and vanishes while a bush is see-through
 function inkW(w, sway) {
-  const m = new TH3.MeshBasicMaterial({ color: 0x1a0f3a, side: TH3.BackSide, visible: false }); // no cartoon outlines in the realistic look
+  const m = new TH3.MeshBasicMaterial({ color: 0x1a0f3a, side: TH3.BackSide }); // cartoon ink outline
   m.onBeforeCompile = s => {
     if (sway) s.uniforms.uTime = R3.uTime;
     s.vertexShader = (sway ? 'uniform float uTime;\nattribute float iA;\nattribute float iW;\n' : '') + s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = position + normal * ' + w.toFixed(3) + ';' + (sway ? SWAY + '\n\tif (iA < 0.9) transformed *= 0.0;' : ''));
@@ -908,7 +908,7 @@ function islandGeo(th, r, depth, seed) {
 // bushes: alien puffball flora with glowing bulbs
 // one grass tuft: a few tapered blades fanned around the centre, tinted dark at the root and bright at the tip
 function tuftGeo(th) {
-  const frost = lin(th.a).reduce((a, b) => a + b) / 3 > 0.55, P = [], C = [], N = [], I = [], lo = lin(frost ? mixHex(th.side, '#5a7088', 0.5) : mixHex(mixHex(th.line, th.dirt[1], 0.35), th.a, 0.1)), mid = lin(frost ? mixHex(th.line, '#9fb4c8', 0.4) : th.a), hi = lin(frost ? '#f4f8ff' : mixHex(th.a, '#f6eea0', 0.5)), R = mulberry(5);
+  const frost = (c => c[2] >= c[0] && c[0] + c[1] + c[2] > 1.6)(lin(th.a)), P = [], C = [], N = [], I = [], lo = lin(frost ? mixHex(th.side, '#5a7088', 0.5) : mixHex(mixHex(th.line, th.dirt[1], 0.35), th.a, 0.1)), mid = lin(frost ? mixHex(th.line, '#9fb4c8', 0.4) : th.a), hi = lin(frost ? '#f4f8ff' : mixHex(th.a, '#e4ff9c', 0.42)), R = mulberry(5);
   for (let b = 0; b < 7; b++) {
     const a = b / 7 * TAU + R() * 0.9, h = 0.18 + R() * 0.2, w = 0.03 + R() * 0.018, lean = 0.06 + R() * 0.1, ca = Math.cos(a), sa = Math.sin(a), rr = R() * 0.07, ox = ca * rr, oz = sa * rr, v0 = P.length / 3, tip = 0.75 + R() * 0.35;
     const pt = (u, t) => { const ww = w * (1 - t * t * 0.95) * (t < 0.15 ? 0.85 + t : 1), y = h * t, l = lean * t * t; P.push(ox + ca * l - sa * ww * u, y, oz + sa * l + ca * ww * u); N.push(ca * 0.3, 1, sa * 0.3);
@@ -1161,8 +1161,8 @@ R3.buildWorld = function () {
   // depth fog in the biome's own dusk colour instead of flat navy
   if (SK) { R3.scene.fog.color.set(mixHex(SK.h, SK.z, 0.2)); R3.scene.fog.density = 0.0105; } else R3.scene.fog.color.set(mixHex(th.dirt[1], '#0a0420', 0.55));
   // time of day: some matches play at golden hour or under a neon night instead of the usual bright noon
-  if (SK) { const ni = !!SK.stars; R3.key.color.set(mixHex(SK.s, '#ffffff', 0.25)); R3.key.intensity = ni ? 0.55 : 1.4 + SK.e * 0.9; R3.key.color.set(mixHex(SK.s, '#fff1d8', 0.4)); R3.hemi.color.set(mixHex(SK.z, SK.h, 0.32)); R3.hemi.groundColor.set(mixHex(SK.g, '#3a2c1c', 0.45)); R3.hemi.intensity = ni ? 0.45 : 1.1;
-    R3.styRim.value.set(mixHex(SK.h, '#ffffff', 0.35)); R3.styWarm.value.set(G.mode === 'uplink' ? '#dfe9ff' : ni ? '#c8d4ff' : mixHex(SK.s, '#ffdcae', 0.5));
+  if (SK) { const ni = !!SK.stars; R3.key.color.set(mixHex(SK.s, '#ffffff', 0.25)); R3.key.intensity = ni ? 0.55 : 1.4 + SK.e * 0.9; R3.key.color.set(mixHex(SK.s, '#fffaf0', 0.6)); R3.hemi.color.set(mixHex(SK.z, SK.h, 0.32)); R3.hemi.groundColor.set(mixHex(SK.g, '#3a2c1c', 0.45)); R3.hemi.intensity = ni ? 0.45 : 1.1;
+    R3.styRim.value.set(mixHex(SK.h, '#ffffff', 0.35)); R3.styWarm.value.set(G.mode === 'uplink' ? '#dfe9ff' : ni ? '#c8d4ff' : mixHex(SK.s, '#fff0dc', 0.6));
     if (ni) { R3.key.color.set('#b4c8ff'); R3.key.intensity = 0.9; R3.hemi.color.set('#5a78b4'); R3.hemi.groundColor.set('#1c2232'); R3.hemi.intensity = 0.8; R3.styRim.value.set('#7a9ae0'); }
     R3.rim.color.set(mixHex(SK.h, '#ffffff', 0.4)); R3.rim.intensity = ni ? 0.5 : 0.4; R3.fill.color.set(SK.z); R3.fill.intensity = ni ? 0.25 : 0.18; if (R3.scene.environmentIntensity != null) R3.scene.environmentIntensity = ni ? 0.25 : 0.55; }
   // compile every shader the arena needs now, rather than hitching on the first frame something new appears
@@ -1186,6 +1186,7 @@ R3.jumboDraw = function () {
   if (J.flash > 0) { g.fillStyle = `rgba(255,255,255,${J.flash * 0.5})`; g.fillRect(0, 0, W, H); }
   J.tx.needsUpdate = true;
 };
+const WALL_H = 1.7; // cover stands well over a pilot's head
 R3.buildTiles = function () {
   const grp = R3.tiles, m = G.map; while (grp.children.length) { const c = grp.children[0]; grp.remove(c); if (c.isInstancedMesh) c.dispose(); if (c.userData.ownG) c.geometry.dispose(); }
   R3.wIdx = new Map(); R3.wJ = new Set(); const dmgOf = i => (G.whp && G.whpM === m ? G.whp[i] : 0);
@@ -1203,12 +1204,12 @@ R3.buildTiles = function () {
     for (const i of L[1]) { const x = i % m.W, y = (i / m.W) | 0, cnt = [isW(x, y - 1), isW(x + 1, y), isW(x, y + 1), isW(x - 1, y)].filter(Boolean).length, h = ((x * 73856093) ^ (y * 19349663)) >>> 0;
       R3.wStyle[i] = cnt === 0 ? 4 : (h % 13 < 2 && cnt < 3) ? 3 : h % 3; } }
   for (const i of L[1]) V[R3.wStyle[i]].push(i);
-  [0, 1, 2].forEach(k => inst(R3.wallG[0][k], R3.wallMat, V[k], (x, y) => { q.setFromAxisAngle(up, (((x * 7 + y * 3) & 3)) * Math.PI / 2); pv.set(x + 0.5, 0, y + 0.5); sv.set(1, 0.92 + hash3(x, y, 9) * 0.16, 1); mx.compose(pv, q, sv); }, true, R3.inkW));
-  inst(R3.wallG[1], R3.wallMat, V[3], (x, y) => { q.setFromAxisAngle(up, ((x + y) & 1) * Math.PI / 2); pv.set(x + 0.5, 0, y + 0.5); sv.setScalar(1); mx.compose(pv, q, sv); }, true, R3.inkW);
-  inst(R3.wallG[2], R3.wallMat, V[4], (x, y) => { q.setFromAxisAngle(up, hash3(x, y, 4) * TAU); pv.set(x + 0.5, 0, y + 0.5); sv.setScalar(1.05 + hash3(x, y, 3) * 0.15); mx.compose(pv, q, sv); }, true, R3.inkW);
+  [0, 1, 2].forEach(k => inst(R3.wallG[0][k], R3.wallMat, V[k], (x, y) => { q.setFromAxisAngle(up, (((x * 7 + y * 3) & 3)) * Math.PI / 2); pv.set(x + 0.5, 0, y + 0.5); sv.set(1, (0.92 + hash3(x, y, 9) * 0.16) * WALL_H, 1); mx.compose(pv, q, sv); }, true, R3.inkW));
+  inst(R3.wallG[1], R3.wallMat, V[3], (x, y) => { q.setFromAxisAngle(up, ((x + y) & 1) * Math.PI / 2); pv.set(x + 0.5, 0, y + 0.5); sv.set(1, WALL_H, 1); mx.compose(pv, q, sv); }, true, R3.inkW);
+  inst(R3.wallG[2], R3.wallMat, V[4], (x, y) => { q.setFromAxisAngle(up, hash3(x, y, 4) * TAU); pv.set(x + 0.5, 0, y + 0.5); sv.setScalar(1.05 + hash3(x, y, 3) * 0.15); sv.y *= WALL_H; mx.compose(pv, q, sv); }, true, R3.inkW);
   R3.crysL = L[4].slice();
-  inst(R3.crysGeo, R3.crysMat, L[4], (x, y) => { q.setFromAxisAngle(up, (x * 7 + y * 3) % 6); sv.setScalar(0.95 + ((x + y) % 3) * 0.08); pv.set(x + 0.5, 0, y + 0.5); mx.compose(pv, q, sv); }, true, R3.inkW);
-  inst(geo().box, R3.tempMat, L[5], (x, y) => mx.makeScale(0.94, 0.9, 0.94).setPosition(x + 0.5, 0.45, y + 0.5), false);
+  inst(R3.crysGeo, R3.crysMat, L[4], (x, y) => { q.setFromAxisAngle(up, (x * 7 + y * 3) % 6); sv.setScalar(0.95 + ((x + y) % 3) * 0.08); sv.y *= 1.35; pv.set(x + 0.5, 0, y + 0.5); mx.compose(pv, q, sv); }, true, R3.inkW);
+  inst(geo().box, R3.tempMat, L[5], (x, y) => mx.makeScale(0.94, 0.9 * WALL_H, 0.94).setPosition(x + 0.5, 0.45 * WALL_H, y + 0.5), false);
   R3.fern = null; R3.fernIdx = new Map();
   if (L[2].length) {
     const g2 = R3.fernG.clone(), ia = new Float32Array(L[2].length).fill(1); g2.setAttribute('iA', new TH3.InstancedBufferAttribute(ia, 1)); const iw = new Float32Array(L[2].length); g2.setAttribute('iW', new TH3.InstancedBufferAttribute(iw, 1)); R3.fernW = iw;

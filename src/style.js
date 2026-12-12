@@ -13,6 +13,7 @@ R3.styWarm = { value: window.THREE ? new THREE.Color('#ffd9a0') : null };
 // o: cover (hex) + coverK (0..1), ao (ground darkening 0..1), macro (colour drift 0..1), rim (sky rim 0..1), scale (noise scale)
 function stylize(m, key, o) {
   o = Object.assign({ cover: '#ffffff', coverK: 0, ao: 0.35, macro: 0.5, rim: 0.35, scale: 1, base: 0 }, o || {});
+  o.macro *= 0.5; o.ao *= 0.7; // cartoon: cleaner, flatter colour fields
   const U = { uSC: { value: new THREE.Color(o.cover) }, uSK: { value: new THREE.Vector4(o.coverK, o.ao, o.macro, o.rim) }, uSS: { value: new THREE.Vector2(o.scale, o.base) } };
   m.userData.sty = U;
   const prev = m.onBeforeCompile, pk = m.customProgramCacheKey && m.customProgramCacheKey !== THREE.Material.prototype.customProgramCacheKey ? m.customProgramCacheKey() : '';

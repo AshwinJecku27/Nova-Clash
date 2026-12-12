@@ -8167,7 +8167,7 @@ function startMatch(cfg) {
   { const R = mulberry(seed * 5 + 3), W = G.map.W * T, H = G.map.H * T; G.rocks = [];
     for (let i = 0; i < 34; i++) { const side = i % 4, r = 18 + R() * 50, o = 110 + R() * 380; const x = side === 0 ? -o : side === 1 ? W + o : R() * W, y = side === 2 ? -o : side === 3 ? H + o + 60 : R() * H;
       G.rocks.push({ x, y, r, s: R() * 10, rot: R() * 6, vr: (R() - 0.5) * 0.3, sh: Array.from({ length: 8 }, () => 0.75 + R() * 0.3), col: mixHex('#4a3a7a', '#1a0f3a', R()) }); } }
-  G.res = typeof applyResonance === 'function' ? [applyResonance(0), applyResonance(1)] : [null, null];
+  G.res = [null, null]; // team Resonance removed: no element-mix team bonuses
   for (const e of G.ents) if (e.type === 'b') kitSpawn(e);
   for (const e of G.ents) if (e.type === 'b') e.st.spawnProt = G.cd;
   CAM.x = G.me ? G.me.x : G.map.W * T / 2; CAM.y = G.me ? G.me.y : G.map.H * T / 2;
@@ -8382,16 +8382,16 @@ const MG = { floor: null, wallTop: null, wallFront: null, crystal: null, fog: []
 // each mode is a cartoon planetoid biome: turf (a/b), rock walls (top = mossy cap, front/side = rock),
 // flora (bush), glowing bulbs (spore), crystals (crys), island underside (dirt), and an accent (neon)
 const THEMES = {
-  hunt:    { n: 'Overgrown Plaza', a: '#6b9a3f', b: '#5f8c38', line: '#4a7330', top: '#8db04f', front: '#a39a86', side: '#6a6253', neon: '#d9a441', edge: '#4a5a3a', bush: ['#4f8a34', '#2f5a24', '#8cba52'], spore: '#f0e2a8', crys: '#8fd4e8', dirt: ['#7a6448', '#3c3226'] },
-  rush:    { n: 'Old Quarry', a: '#a8946a', b: '#9c8960', line: '#7c6c4e', top: '#c0ad84', front: '#b09a78', side: '#76664f', neon: '#c9853a', edge: '#6a604c', bush: ['#6a8a3e', '#45602a', '#9ab85e'], spore: '#e0d8b0', crys: '#c79ad8', dirt: ['#8a7254', '#45382a'] },
-  uplink:  { n: 'Frozen Relay', a: '#e0e8ef', b: '#d4dde6', line: '#b0bfcc', top: '#f6f9fc', front: '#8e9cad', side: '#5a6676', neon: '#58c8e8', edge: '#9aa6b2', bush: ['#3f6458', '#28443c', '#71988a'], spore: '#e8f0f0', crys: '#9fe4f8', dirt: ['#6e7884', '#363c45'] },
-  orbit:   { n: 'Desert Outpost', a: '#d8b27a', b: '#ceaa72', line: '#b08c5c', top: '#ead0a0', front: '#c49a68', side: '#8a643c', neon: '#d8603f', edge: '#a0825a', bush: ['#7a8a3e', '#566228', '#a8b45c'], spore: '#e8d8a8', crys: '#d8a0b8', dirt: ['#a07a50', '#5a4028'] },
+  hunt:    { n: 'Overgrown Plaza', a: '#78c04a', b: '#6cb442', line: '#57963a', top: '#9ad35a', front: '#b4b0a6', side: '#837d74', neon: '#d9a441', edge: '#4a5a3a', bush: ['#4fa83a', '#2f7a2a', '#9be05a'], spore: '#f0e2a8', crys: '#8fd4e8', dirt: ['#9a7450', '#4a3626'] },
+  rush:    { n: 'Old Quarry', a: '#d2b07a', b: '#c6a46e', line: '#a8875a', top: '#e6c890', front: '#c4ab88', side: '#8c7558', neon: '#c9853a', edge: '#6a604c', bush: ['#7aa84a', '#4f7a30', '#acd862'], spore: '#e0d8b0', crys: '#c79ad8', dirt: ['#8a7254', '#45382a'] },
+  uplink:  { n: 'Frozen Relay', a: '#eaf4fb', b: '#dceaf5', line: '#b6cde0', top: '#ffffff', front: '#9fb6cc', side: '#6680a0', neon: '#58c8e8', edge: '#9aa6b2', bush: ['#3f6458', '#28443c', '#71988a'], spore: '#e8f0f0', crys: '#8fe8ff', dirt: ['#6e7884', '#363c45'] },
+  orbit:   { n: 'Desert Outpost', a: '#e8cc96', b: '#dec28a', line: '#c4a46e', top: '#f4dcb0', front: '#d2b490', side: '#9c7c58', neon: '#d8603f', edge: '#a0825a', bush: ['#7a8a3e', '#566228', '#a8b45c'], spore: '#e8d8a8', crys: '#d8a0b8', dirt: ['#a07a50', '#5a4028'] },
   raid:    { n: 'Steel Foundry', a: '#5c5c5e', b: '#555658', line: '#3f4246', top: '#7a7d82', front: '#6c6a68', side: '#3a3c40', neon: '#e8792f', edge: '#45484c', bush: ['#4a5236', '#333a24', '#6a744c'], spore: '#e0c890', crys: '#e89048', dirt: ['#45474b', '#1f2023'], glow: '#ff6a2a' },
-  skirmish:{ n: 'Dusk Fields', a: '#7a8c4c', b: '#728446', line: '#5c6c3a', top: '#8e8a72', front: '#837c6c', side: '#58534a', neon: '#d89a4a', edge: '#55603c', bush: ['#5a7a36', '#3a5424', '#8cac58'], spore: '#e0d8b0', crys: '#e0c070', dirt: ['#6a5a46', '#342c24'] },
-  duel:    { n: 'Stone Courtyard', a: '#b4ac9c', b: '#aaa292', line: '#827c70', top: '#c2bbac', front: '#8f877a', side: '#625c52', neon: '#c8a050', edge: '#7c766a', bush: ['#4f7a3e', '#33552a', '#82a862'], spore: '#e8e0c0', crys: '#a8d0d8', dirt: ['#7a7064', '#3a352e'] },
-  swarm:   { n: 'Marsh Front', a: '#6a7c40', b: '#62743a', line: '#48552e', top: '#7a7a58', front: '#6c6650', side: '#47432f', neon: '#a8c840', edge: '#4a5634', bush: ['#4a6a30', '#30481f', '#78964c'], spore: '#d8e0a0', crys: '#b8a0c8', dirt: ['#5a5038', '#2a251a'] },
-  ball:    { n: 'Stadium Turf', a: '#559a48', b: '#4f9243', line: '#3f7838', top: '#b5b0a5', front: '#8f8a80', side: '#5d5952', neon: '#e0b040', edge: '#3a6034', bush: ['#3e6a32', '#2a4a22', '#6a9a50'], spore: '#ffffff', crys: '#e0c060', dirt: ['#6a5a48', '#35302a'] },
-  practice:{ n: 'Training Ground', a: '#72884e', b: '#6a8048', line: '#526040', top: '#9a9a8a', front: '#8a8678', side: '#5c594f', neon: '#7ac85a', edge: '#55603f', bush: ['#527a3a', '#365628', '#80a454'], spore: '#ffffff', crys: '#a0d0e0', dirt: ['#6a5c4a', '#35302a'] },
+  skirmish:{ n: 'Dusk Fields', a: '#86a852', b: '#7c9e4c', line: '#668840', top: '#8e8a72', front: '#aaa69a', side: '#7a7568', neon: '#d89a4a', edge: '#55603c', bush: ['#5a7a36', '#3a5424', '#8cac58'], spore: '#e0d8b0', crys: '#e0c070', dirt: ['#6a5a46', '#342c24'] },
+  duel:    { n: 'Stone Courtyard', a: '#c8bca6', b: '#bcb09a', line: '#827c70', top: '#c2bbac', front: '#8f877a', side: '#625c52', neon: '#c8a050', edge: '#7c766a', bush: ['#4f7a3e', '#33552a', '#82a862'], spore: '#e8e0c0', crys: '#a8d0d8', dirt: ['#7a7064', '#3a352e'] },
+  swarm:   { n: 'Marsh Front', a: '#7a9a46', b: '#709040', line: '#48552e', top: '#7a7a58', front: '#a09c8c', side: '#726e60', neon: '#a8c840', edge: '#4a5634', bush: ['#4a6a30', '#30481f', '#78964c'], spore: '#d8e0a0', crys: '#b8a0c8', dirt: ['#5a5038', '#2a251a'] },
+  ball:    { n: 'Stadium Turf', a: '#5cb84e', b: '#54ae48', line: '#449a3c', top: '#b5b0a5', front: '#b8b4aa', side: '#86827a', neon: '#e0b040', edge: '#3a6034', bush: ['#3e6a32', '#2a4a22', '#6a9a50'], spore: '#ffffff', crys: '#e0c060', dirt: ['#6a5a48', '#35302a'] },
+  practice:{ n: 'Training Ground', a: '#80a85a', b: '#78a052', line: '#526040', top: '#9a9a8a', front: '#b0aca2', side: '#7e7a70', neon: '#7ac85a', edge: '#55603f', bush: ['#527a3a', '#365628', '#80a454'], spore: '#ffffff', crys: '#a0d0e0', dirt: ['#6a5c4a', '#35302a'] },
 };
 const WH = 44; // wall height (2.5D)
 function buildMapGfx() {
@@ -10351,9 +10351,8 @@ function drawHUD(g, dt) {
     if (n <= 3) otext(g, String(n), 0, 0, 120, ['#ff3d6e', '#ffd23a', '#4dff9a'][n - 1] || '#fff', 14); g.restore();
     g.font = '700 18px "Russo One"'; g.fillStyle = '#fff'; g.fillText(`${MODES[G.mode].n.toUpperCase()}  ·  ${G.mapName.toUpperCase()}`, VW / 2, VH * 0.42 + 80);
     g.font = '500 15px "Baloo 2"'; g.fillStyle = 'rgba(255,255,255,0.75)'; g.fillText(MODES[G.mode].d, VW / 2, VH * 0.42 + 108);
-    drawRes(g, Math.min(1, (3.2 - G.cd) * 3));
+    void drawRes;
   } else if (G.t >= G.goT && G.t - G.goT < 0.9) { const f = (G.t - G.goT) / 0.9; g.save(); g.globalAlpha = 1 - Math.max(0, f - 0.6) / 0.4; g.translate(VW / 2, VH * 0.42); g.rotate(-0.05); g.scale(f < 0.12 ? 1.9 - f / 0.12 * 0.9 : 1, f < 0.12 ? 1.9 - f / 0.12 * 0.9 : 1); hype(g, 'FIGHT!', Math.min(100, VW * 0.09), '#ffd23a', f * 0.9); g.restore(); }
-  if (G.cd <= 0 && G.t >= G.goT && G.t - G.goT < 3.5) drawRes(g, 1 - Math.max(0, (G.t - G.goT) - 2.8) / 0.7, 1);
   drawThreats(g); drawCamUI(g); drawOcArrow(g); drawWrArrow(g); drawBallArrow(g); drawPings(g); drawPops(g, dt); drawScoreboard(g);
   // practice bay: live damage-per-second readout (resets after 4s without hitting anything)
   if (G.mode === 'practice' && !G.over) { const L = G.dps || []; while (L.length && G.t - L[0][0] > 3) L.shift(); if (!L.length && G.dpsTot && G.t - (G.dpsLast || 0) > 4) G.dpsTot = 0; if (L.length) G.dpsLast = G.t;
@@ -10640,7 +10639,7 @@ function setupInput() {
       if (k === 'f') doOD(G.me);
       if (k === 'shift') rDashMe();
       if (k === 'e') INP.aimMode = 'super';
-      if (k === 'escape') UI.confirmExit();
+      if (k === 'escape') { if (INP.soft) lookRelease(); else UI.confirmExit(); }
       if (G.draft && k === 'r') augReroll();
       if (G.draft && k >= '1' && k <= '3') augPick(+k - 1); else if (k >= '1' && k <= '6' && G.cd <= 0) quickChat(G.me, +k - 1);
       if (k === 'g' && G.cd <= 0 && G.me && G.me.alive) doPing(INP.mouse.wx, INP.mouse.wy, G.me);
@@ -10687,7 +10686,7 @@ function setupInput() {
     if (e.button === 0) { INP.mouse.down = true; doAttack(G.me, INP.aimAng, INP.aimDist); }
   });
   CV.addEventListener('pointermove', e => {
-    INP.mouse.x = e.clientX; INP.mouse.y = e.clientY;
+    INP.mouse.x = e.clientX; INP.mouse.y = e.clientY; INP.rawX = e.clientX; INP.rawY = e.clientY;
     { const cd = INP.camDrag || (e.pointerType === 'touch' && INP.touch && INP.touch.cam && INP.touch.cam.id === e.pointerId ? INP.touch.cam : null); if (cd) { const du = -(e.clientX - cd.lx) * 0.0075 * (SAVE.d.camSens || 1) * (SAVE.d.camInv ? -1 : 1), nw = performance.now(), dtm = Math.max(8, nw - (cd.t || nw - 16)); cd.v = (cd.v || 0) * 0.5 + du / dtm * 1000 * 0.5; cd.t = nw; INP.camT = nw; INP.camU = (INP.camU || 0) + du; INP.camP = clamp((INP.camP || 0) + (e.clientY - cd.ly) * 0.003, -0.32, 0.42); cd.lx = e.clientX; cd.ly = e.clientY; if (e.pointerType === 'touch') return; } }
     if (e.pointerType === 'touch' && INP.touch) {
       for (const k of ['mv', 'atk', 'sup']) { const t = INP.touch[k]; if (t && t.id === e.pointerId) { let dx = e.clientX - t.ox, dy = e.clientY - t.oy; const l = Math.hypot(dx, dy), mx = 64; if (l > mx) { dx = dx / l * mx; dy = dy / l * mx; } t.dx = dx; t.dy = dy; } }
@@ -10726,6 +10725,8 @@ function updInput() {
     if (t && Math.hypot(t.dx, t.dy) > 10) { let a = Math.atan2(t.dy, t.dx) + (R3.ok ? (R3.inRot || 0) : (G.flip ? Math.PI : 0)); INP.aimAng = a; const rng = INP.touch.sup ? supRange(me) : atkRange(me); INP.aimDist = Math.hypot(t.dx, t.dy) / 64 * rng; me.aim = a; }
     else if (Math.hypot(mx, my) > 0.1) { me.aim = Math.atan2(my, mx); INP.aimAng = me.aim; INP.aimDist = null; }
   } else if (INP.look && R3.ok) { // mouse-look: you shoot where the camera faces; mouse Y sets how far (for lobs and aimed supers)
+    if (INP.soft) { const nw = performance.now(), dt = Math.min(0.05, (nw - (INP.edT || nw)) / 1000), b = VW * 0.09, x = INP.rawX == null ? VW / 2 : INP.rawX, e = x < b ? -(1 - x / b) : x > VW - b ? (x - (VW - b)) / b : 0; INP.edT = nw;
+      if (e) { INP.camU = (INP.camU || 0) + e * 2.4 * dt * ((SAVE.d && SAVE.d.camSens) || 1) * (SAVE.d && SAVE.d.camInv ? -1 : 1); INP.camT = nw; INP.camV = 0; } }
     const r = R3.inRot || 0, fa = Math.atan2(-Math.cos(r), Math.sin(r)), rng = INP.aimMode === 'super' ? supRange(me) : atkRange(me);
     INP.lookD = clamp(INP.lookD == null ? 0.8 : INP.lookD, 0.2, 1); const d = rng * INP.lookD;
     INP.mouse.wx = me.x + Math.cos(fa) * d; INP.mouse.wy = me.y - 24 + Math.sin(fa) * d;
@@ -10822,18 +10823,35 @@ function frame(now, bg) {
 
 // ---------- mouse-look camera: the mouse turns the view (pointer lock). C unlocks for a free cursor and relocks ----------
 function lookWant() { return !!(SAVE.d && SAVE.d.camLock !== 0 && !INP.touchOn && R3.ok); }
-function lookLock() { try { const r = CV.requestPointerLock && CV.requestPointerLock({ unadjustedMovement: true }); if (r && r.catch) r.catch(() => { try { CV.requestPointerLock(); } catch (e) { } }); } catch (e) { try { CV.requestPointerLock(); } catch (e2) { } } }
+// Real pointer lock where the browser allows it; where it is refused (embedded frames, a too-quick relock after Esc)
+// a soft lock takes over: the cursor hides, mouse motion still turns the view, and holding it at a screen edge keeps turning.
+function lookLock() {
+  if (INP.plFail || !CV.requestPointerLock) { softLock(); return; }
+  const t0 = performance.now(); INP.plWait = t0;
+  // a refusal can arrive for the first (unadjusted) request while the plain fallback request succeeds: only give up if nothing locked
+  const fail = () => setTimeout(() => { if (INP.plWait !== t0 || document.pointerLockElement === CV) return; INP.plWait = 0; if (!INP.plOK) INP.plFail = true; softLock(); }, 160);
+  try { const r = CV.requestPointerLock({ unadjustedMovement: true }); if (r && r.catch) r.catch(() => { try { const r2 = CV.requestPointerLock(); if (r2 && r2.catch) r2.catch(fail); } catch (e) { fail(); } }); }
+  catch (e) { try { CV.requestPointerLock(); } catch (e2) { fail(); return; } }
+  setTimeout(() => { if (INP.plWait === t0 && document.pointerLockElement !== CV) fail(); }, 450);
+  document.addEventListener('pointerlockerror', fail, { once: true });
+}
+function softLock() { INP.look = true; INP.soft = true; INP.edT = 0; CV.style.cursor = 'none'; }
+function lookRelease() { INP.plWait = 0; if (document.pointerLockElement) document.exitPointerLock(); if (INP.soft) { INP.soft = false; CV.style.cursor = ''; } INP.look = false; INP.mouse.down = false; }
 function lookToggle() {
   if (!SAVE.d || INP.touchOn) return; SAVE.d.camLock = SAVE.d.camLock === 0 ? 1 : 0; SAVE.save();
   if (SAVE.d.camLock) { lookLock(); G.pops.push({ txt: 'CAMERA LOCKED · MOUSE TURNS VIEW', c: '#9dfcff', t: 0, life: 1.4, size: 18, y: 0.3 }); }
-  else { if (document.pointerLockElement) document.exitPointerLock(); G.pops.push({ txt: 'CAMERA UNLOCKED · C TO LOCK', c: '#ffd23a', t: 0, life: 1.4, size: 18, y: 0.3 }); }
+  else { lookRelease(); G.pops.push({ txt: 'CAMERA UNLOCKED · C TO LOCK', c: '#ffd23a', t: 0, life: 1.4, size: 18, y: 0.3 }); }
 }
-document.addEventListener('pointerlockchange', () => { INP.look = document.pointerLockElement === CV; if (!INP.look) INP.mouse.down = false; });
+document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement === CV) { INP.plOK = true; INP.plFail = false; INP.plWait = 0; INP.soft = false; CV.style.cursor = ''; INP.look = true; } else if (!INP.soft) { INP.look = false; INP.mouse.down = false; } });
 document.addEventListener('mousemove', e => { if (!INP.look) return; const sens = (SAVE.d && SAVE.d.camSens) || 1;
+  // the cursor re-entering the window (or the browser re-centring it) reports one huge jump: that is not a turn
+  if (Math.abs(e.movementX) > (INP.soft ? 220 : 420) || Math.abs(e.movementY) > (INP.soft ? 220 : 420)) return;
   INP.camU = (INP.camU || 0) + e.movementX * 0.0026 * sens * (SAVE.d && SAVE.d.camInv ? -1 : 1); INP.camT = performance.now(); INP.camV = 0;
   INP.lookD = clamp((INP.lookD == null ? 0.8 : INP.lookD) - e.movementY * 0.0022 * sens, 0.2, 1); });
+document.addEventListener('mouseleave', () => { INP.rawX = null; });
+window.addEventListener('blur', () => { if (INP.soft) lookRelease(); });
 // never keep the mouse captured outside a live match
-setInterval(() => { if (INP.look && (!G.on || G.over || (UI.el && UI.el.className !== 'scr-game') || !SAVE.d || SAVE.d.camLock === 0)) document.exitPointerLock(); }, 250);
+setInterval(() => { if (INP.look && (!G.on || G.over || (UI.el && UI.el.className !== 'scr-game') || !SAVE.d || SAVE.d.camLock === 0)) lookRelease(); }, 250);
 
 // ===================== MATCH DIRECTOR =====================
 // the broadcast layer over a match: pilots drop in from orbit, your takedowns get a kill cam (focus pull, dutch roll,
@@ -11044,7 +11062,7 @@ function bake(P, grp) {
     BAKE.delete(ck); BAKE.set(ck, hit);
     for (const o of list) grp.remove(o);
     const mesh = new TH3.Mesh(hit, P.mat); mesh.castShadow = true; grp.add(mesh);
-    if (!P.real) { const ink = new TH3.Mesh(hit, P.ink); ink.userData.ink = 1; grp.add(ink); }
+    { const ink = new TH3.Mesh(hit, P.ink); ink.userData.ink = 1; grp.add(ink); }
     P.baked.push(mesh); return;
   }
   const geos = []; let ws = 1; for (let q = grp; q && q !== P.root; q = q.parent) ws *= q.scale.x; const kk = 1 / ws; // even ink width on scaled limbs
@@ -11060,7 +11078,7 @@ function bake(P, grp) {
   const mg = BGU.mergeGeometries(geos); for (const g of geos) g.dispose();
   if (ck) { BAKE.set(ck, mg); if (BAKE.size > 900) { const k0 = BAKE.keys().next().value; BAKE.get(k0).dispose(); BAKE.delete(k0); } }
   const mesh = new TH3.Mesh(mg, P.mat); mesh.castShadow = true; mesh.userData.own = ck ? 0 : 1; grp.add(mesh);
-  if (!P.real) { const ink = new TH3.Mesh(mg, P.ink); ink.userData.ink = 1; grp.add(ink); }
+  { const ink = new TH3.Mesh(mg, P.ink); ink.userData.ink = 1; grp.add(ink); }
   P.baked.push(mesh);
 }
 function limbGroup(parent, x, y, z) { const g = new TH3.Group(); g.position.set(x, y, z); parent.add(g); return g; }
@@ -11361,7 +11379,7 @@ function flashPilot(P, k) { for (const m of P.flash) { if (!m.userData.e0) m.use
 function fadePilot(P, a) {
   if (P.alpha === a) return; P.alpha = a;
   for (const k in P.M) { const m = P.M[k]; if (m.userData.o0 == null) { m.userData.o0 = m.opacity; m.userData.t0 = m.transparent; } m.transparent = a < 1 || m.userData.t0; m.opacity = m.userData.o0 * a; m.needsUpdate = true; }
-  if (!P.real) P.ink.visible = a > 0.5;
+  P.ink.visible = a > 0.5;
 }
 function disposeView(root) { root.traverse(o => { if (o.isMesh && o.userData.own) o.geometry.dispose(); }); }
 
@@ -11545,7 +11563,7 @@ R3.init = function () {
 // gentle contrast and saturation, vignette, a red edge pulse on damage, desaturation while KO'd,
 // a white punch on Supers, and a touch of dither to stop gradient banding in the sky.
 function gradePass(P) {
-  const U = P.uniforms; Object.assign(U, { uSat: { value: 0.97 }, uCon: { value: 1.07 }, uVig: { value: 0.32 }, uAb: { value: 0.0012 }, uDmg: { value: 0 }, uDead: { value: 0 }, uPunch: { value: 0 }, uRes: { value: new TH3.Vector2(1, 1) }, uT: { value: 0 }, uTilt: { value: 0 }, uImp: { value: 0 }, uSurge: { value: 0 }, uTint: { value: new TH3.Vector3(1, 1, 1) }, uW: { value: [0, 1, 2, 3].map(() => new TH3.Vector4(0, 0, 0, 0)) }, uAsp: { value: 1 }, uStreak: { value: 0 }, uGrain: { value: 0 }, uLift: { value: new TH3.Vector3(0.95, 0.97, 1.07) }, uGain: { value: new TH3.Vector3(1.04, 1.01, 0.95) }, uClar: { value: 0 } });
+  const U = P.uniforms; Object.assign(U, { uSat: { value: 1.1 }, uCon: { value: 1.05 }, uVig: { value: 0.32 }, uAb: { value: 0.0012 }, uDmg: { value: 0 }, uDead: { value: 0 }, uPunch: { value: 0 }, uRes: { value: new TH3.Vector2(1, 1) }, uT: { value: 0 }, uTilt: { value: 0 }, uImp: { value: 0 }, uSurge: { value: 0 }, uTint: { value: new TH3.Vector3(1, 1, 1) }, uW: { value: [0, 1, 2, 3].map(() => new TH3.Vector4(0, 0, 0, 0)) }, uAsp: { value: 1 }, uStreak: { value: 0 }, uGrain: { value: 0 }, uLift: { value: new TH3.Vector3(0.95, 0.97, 1.07) }, uGain: { value: new TH3.Vector3(1.02, 1.01, 0.98) }, uClar: { value: 0 } });
   let fs = P.material.fragmentShader;
   fs = fs.replace('void main() {', `uniform float uSat, uCon, uVig, uAb, uDmg, uDead, uPunch, uT, uTilt, uImp, uSurge, uStreak, uGrain, uClar; uniform vec2 uRes; uniform vec3 uTint, uLift, uGain;
 float h12(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
@@ -11809,11 +11827,11 @@ function xray(m, key) {
   return m;
 }
 // realistic shading for the whole world: physically based, rough and non-metallic unless told otherwise
-function mToon(c, o) { const q = Object.assign({ color: new TH3.Color(c), roughness: 0.86, metalness: 0.0 }, o || {}); delete q.gradientMap; return new TH3.MeshStandardMaterial(q); }
+function mToon(c, o) { const q = Object.assign({ color: new TH3.Color(c) }, o || {}); for (const k of ['roughness', 'metalness', 'envMapIntensity', 'roughnessMap', 'metalnessMap', 'envMap']) delete q[k]; if (!q.gradientMap) q.gradientMap = toonGrad(); return new TH3.MeshToonMaterial(q); }
 const SWAY = '\n\t{ float sw = sin(uTime * 1.7 + instanceMatrix[3].x * 0.9 + instanceMatrix[3].z * 1.3) + iW * sin(uTime * 24.0 + instanceMatrix[3].z * 3.0) * 2.4; transformed.x += sw * 0.05 * max(0.0, position.y - 0.1); transformed.z += cos(uTime * 1.3 + instanceMatrix[3].x) * 0.035 * max(0.0, position.y - 0.1); }';
 // inverted-hull ink for world meshes; the foliage version sways and vanishes while a bush is see-through
 function inkW(w, sway) {
-  const m = new TH3.MeshBasicMaterial({ color: 0x1a0f3a, side: TH3.BackSide, visible: false }); // no cartoon outlines in the realistic look
+  const m = new TH3.MeshBasicMaterial({ color: 0x1a0f3a, side: TH3.BackSide }); // cartoon ink outline
   m.onBeforeCompile = s => {
     if (sway) s.uniforms.uTime = R3.uTime;
     s.vertexShader = (sway ? 'uniform float uTime;\nattribute float iA;\nattribute float iW;\n' : '') + s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = position + normal * ' + w.toFixed(3) + ';' + (sway ? SWAY + '\n\tif (iA < 0.9) transformed *= 0.0;' : ''));
@@ -11866,7 +11884,7 @@ function islandGeo(th, r, depth, seed) {
 // bushes: alien puffball flora with glowing bulbs
 // one grass tuft: a few tapered blades fanned around the centre, tinted dark at the root and bright at the tip
 function tuftGeo(th) {
-  const frost = lin(th.a).reduce((a, b) => a + b) / 3 > 0.55, P = [], C = [], N = [], I = [], lo = lin(frost ? mixHex(th.side, '#5a7088', 0.5) : mixHex(mixHex(th.line, th.dirt[1], 0.35), th.a, 0.1)), mid = lin(frost ? mixHex(th.line, '#9fb4c8', 0.4) : th.a), hi = lin(frost ? '#f4f8ff' : mixHex(th.a, '#f6eea0', 0.5)), R = mulberry(5);
+  const frost = (c => c[2] >= c[0] && c[0] + c[1] + c[2] > 1.6)(lin(th.a)), P = [], C = [], N = [], I = [], lo = lin(frost ? mixHex(th.side, '#5a7088', 0.5) : mixHex(mixHex(th.line, th.dirt[1], 0.35), th.a, 0.1)), mid = lin(frost ? mixHex(th.line, '#9fb4c8', 0.4) : th.a), hi = lin(frost ? '#f4f8ff' : mixHex(th.a, '#e4ff9c', 0.42)), R = mulberry(5);
   for (let b = 0; b < 7; b++) {
     const a = b / 7 * TAU + R() * 0.9, h = 0.18 + R() * 0.2, w = 0.03 + R() * 0.018, lean = 0.06 + R() * 0.1, ca = Math.cos(a), sa = Math.sin(a), rr = R() * 0.07, ox = ca * rr, oz = sa * rr, v0 = P.length / 3, tip = 0.75 + R() * 0.35;
     const pt = (u, t) => { const ww = w * (1 - t * t * 0.95) * (t < 0.15 ? 0.85 + t : 1), y = h * t, l = lean * t * t; P.push(ox + ca * l - sa * ww * u, y, oz + sa * l + ca * ww * u); N.push(ca * 0.3, 1, sa * 0.3);
@@ -12119,8 +12137,8 @@ R3.buildWorld = function () {
   // depth fog in the biome's own dusk colour instead of flat navy
   if (SK) { R3.scene.fog.color.set(mixHex(SK.h, SK.z, 0.2)); R3.scene.fog.density = 0.0105; } else R3.scene.fog.color.set(mixHex(th.dirt[1], '#0a0420', 0.55));
   // time of day: some matches play at golden hour or under a neon night instead of the usual bright noon
-  if (SK) { const ni = !!SK.stars; R3.key.color.set(mixHex(SK.s, '#ffffff', 0.25)); R3.key.intensity = ni ? 0.55 : 1.4 + SK.e * 0.9; R3.key.color.set(mixHex(SK.s, '#fff1d8', 0.4)); R3.hemi.color.set(mixHex(SK.z, SK.h, 0.32)); R3.hemi.groundColor.set(mixHex(SK.g, '#3a2c1c', 0.45)); R3.hemi.intensity = ni ? 0.45 : 1.1;
-    R3.styRim.value.set(mixHex(SK.h, '#ffffff', 0.35)); R3.styWarm.value.set(G.mode === 'uplink' ? '#dfe9ff' : ni ? '#c8d4ff' : mixHex(SK.s, '#ffdcae', 0.5));
+  if (SK) { const ni = !!SK.stars; R3.key.color.set(mixHex(SK.s, '#ffffff', 0.25)); R3.key.intensity = ni ? 0.55 : 1.4 + SK.e * 0.9; R3.key.color.set(mixHex(SK.s, '#fffaf0', 0.6)); R3.hemi.color.set(mixHex(SK.z, SK.h, 0.32)); R3.hemi.groundColor.set(mixHex(SK.g, '#3a2c1c', 0.45)); R3.hemi.intensity = ni ? 0.45 : 1.1;
+    R3.styRim.value.set(mixHex(SK.h, '#ffffff', 0.35)); R3.styWarm.value.set(G.mode === 'uplink' ? '#dfe9ff' : ni ? '#c8d4ff' : mixHex(SK.s, '#fff0dc', 0.6));
     if (ni) { R3.key.color.set('#b4c8ff'); R3.key.intensity = 0.9; R3.hemi.color.set('#5a78b4'); R3.hemi.groundColor.set('#1c2232'); R3.hemi.intensity = 0.8; R3.styRim.value.set('#7a9ae0'); }
     R3.rim.color.set(mixHex(SK.h, '#ffffff', 0.4)); R3.rim.intensity = ni ? 0.5 : 0.4; R3.fill.color.set(SK.z); R3.fill.intensity = ni ? 0.25 : 0.18; if (R3.scene.environmentIntensity != null) R3.scene.environmentIntensity = ni ? 0.25 : 0.55; }
   // compile every shader the arena needs now, rather than hitching on the first frame something new appears
@@ -12144,6 +12162,7 @@ R3.jumboDraw = function () {
   if (J.flash > 0) { g.fillStyle = `rgba(255,255,255,${J.flash * 0.5})`; g.fillRect(0, 0, W, H); }
   J.tx.needsUpdate = true;
 };
+const WALL_H = 1.7; // cover stands well over a pilot's head
 R3.buildTiles = function () {
   const grp = R3.tiles, m = G.map; while (grp.children.length) { const c = grp.children[0]; grp.remove(c); if (c.isInstancedMesh) c.dispose(); if (c.userData.ownG) c.geometry.dispose(); }
   R3.wIdx = new Map(); R3.wJ = new Set(); const dmgOf = i => (G.whp && G.whpM === m ? G.whp[i] : 0);
@@ -12161,12 +12180,12 @@ R3.buildTiles = function () {
     for (const i of L[1]) { const x = i % m.W, y = (i / m.W) | 0, cnt = [isW(x, y - 1), isW(x + 1, y), isW(x, y + 1), isW(x - 1, y)].filter(Boolean).length, h = ((x * 73856093) ^ (y * 19349663)) >>> 0;
       R3.wStyle[i] = cnt === 0 ? 4 : (h % 13 < 2 && cnt < 3) ? 3 : h % 3; } }
   for (const i of L[1]) V[R3.wStyle[i]].push(i);
-  [0, 1, 2].forEach(k => inst(R3.wallG[0][k], R3.wallMat, V[k], (x, y) => { q.setFromAxisAngle(up, (((x * 7 + y * 3) & 3)) * Math.PI / 2); pv.set(x + 0.5, 0, y + 0.5); sv.set(1, 0.92 + hash3(x, y, 9) * 0.16, 1); mx.compose(pv, q, sv); }, true, R3.inkW));
-  inst(R3.wallG[1], R3.wallMat, V[3], (x, y) => { q.setFromAxisAngle(up, ((x + y) & 1) * Math.PI / 2); pv.set(x + 0.5, 0, y + 0.5); sv.setScalar(1); mx.compose(pv, q, sv); }, true, R3.inkW);
-  inst(R3.wallG[2], R3.wallMat, V[4], (x, y) => { q.setFromAxisAngle(up, hash3(x, y, 4) * TAU); pv.set(x + 0.5, 0, y + 0.5); sv.setScalar(1.05 + hash3(x, y, 3) * 0.15); mx.compose(pv, q, sv); }, true, R3.inkW);
+  [0, 1, 2].forEach(k => inst(R3.wallG[0][k], R3.wallMat, V[k], (x, y) => { q.setFromAxisAngle(up, (((x * 7 + y * 3) & 3)) * Math.PI / 2); pv.set(x + 0.5, 0, y + 0.5); sv.set(1, (0.92 + hash3(x, y, 9) * 0.16) * WALL_H, 1); mx.compose(pv, q, sv); }, true, R3.inkW));
+  inst(R3.wallG[1], R3.wallMat, V[3], (x, y) => { q.setFromAxisAngle(up, ((x + y) & 1) * Math.PI / 2); pv.set(x + 0.5, 0, y + 0.5); sv.set(1, WALL_H, 1); mx.compose(pv, q, sv); }, true, R3.inkW);
+  inst(R3.wallG[2], R3.wallMat, V[4], (x, y) => { q.setFromAxisAngle(up, hash3(x, y, 4) * TAU); pv.set(x + 0.5, 0, y + 0.5); sv.setScalar(1.05 + hash3(x, y, 3) * 0.15); sv.y *= WALL_H; mx.compose(pv, q, sv); }, true, R3.inkW);
   R3.crysL = L[4].slice();
-  inst(R3.crysGeo, R3.crysMat, L[4], (x, y) => { q.setFromAxisAngle(up, (x * 7 + y * 3) % 6); sv.setScalar(0.95 + ((x + y) % 3) * 0.08); pv.set(x + 0.5, 0, y + 0.5); mx.compose(pv, q, sv); }, true, R3.inkW);
-  inst(geo().box, R3.tempMat, L[5], (x, y) => mx.makeScale(0.94, 0.9, 0.94).setPosition(x + 0.5, 0.45, y + 0.5), false);
+  inst(R3.crysGeo, R3.crysMat, L[4], (x, y) => { q.setFromAxisAngle(up, (x * 7 + y * 3) % 6); sv.setScalar(0.95 + ((x + y) % 3) * 0.08); sv.y *= 1.35; pv.set(x + 0.5, 0, y + 0.5); mx.compose(pv, q, sv); }, true, R3.inkW);
+  inst(geo().box, R3.tempMat, L[5], (x, y) => mx.makeScale(0.94, 0.9 * WALL_H, 0.94).setPosition(x + 0.5, 0.45 * WALL_H, y + 0.5), false);
   R3.fern = null; R3.fernIdx = new Map();
   if (L[2].length) {
     const g2 = R3.fernG.clone(), ia = new Float32Array(L[2].length).fill(1); g2.setAttribute('iA', new TH3.InstancedBufferAttribute(ia, 1)); const iw = new Float32Array(L[2].length); g2.setAttribute('iW', new TH3.InstancedBufferAttribute(iw, 1)); R3.fernW = iw;
@@ -13416,7 +13435,7 @@ function buildPilot(d, pal) {
   if (pal.holo) for (const k of ['a', 'b', 'k', 'w', 't']) { M[k].transparent = true; M[k].opacity = 0.72; M[k].emissive = new TH3.Color(pal.c1); M[k].emissiveIntensity = 0.4; }
   const root = new TH3.Group(), rig = new TH3.Group(); root.add(rig);
   const B = BODYR[d.body] || BODYR.mech, W = B.w;
-  const P = { real: 1, bk: 'R' + d.id + '|' + c1 + c2 + c3 + (pal.holo ? 'h' : ''), bi: 0, root, rig, M, legs: [], knees: [], spin: [], wave: [], orbit: [], jets: [], hover: !!B.hover, B, skip: new Set(), baked: [], mat: pilotMatR(pal), ink: new TH3.MeshBasicMaterial({ visible: false }) };
+  const P = { real: 1, bk: 'R' + d.id + '|' + c1 + c2 + c3 + (pal.holo ? 'h' : ''), bi: 0, root, rig, M, legs: [], knees: [], spin: [], wave: [], orbit: [], jets: [], hover: !!B.hover, B, skip: new Set(), baked: [], mat: pilotMat(pal.c2, pal), ink: inkMat() };
   M.o = P.ink; M.p = P.mat;
   const pr = (par, g, m, x, y, z, sx, sy, sz, sh = true) => part(par, g, m, sx == null ? 1 : sx, sy == null ? (sx == null ? 1 : sx) : sy, sz == null ? (sx == null ? 1 : sx) : sz, x, y, z, sh);
   const S3 = rSph(16);
@@ -13565,6 +13584,8 @@ function buildPilot(d, pal) {
       pr(wp, rBox(0.05, 0.022, 0.034, 0.006), M.a, 0.07, 0.04, 0); pr(wp, rBox(0.06, 0.005, 0.004, 0.002), M.n, 0.06, 0.012, 0.018); muz = 0.22;
   }
   P.muz = muz;
+  // cartoon proportions: a big expressive head, chunky limbs and an oversized weapon
+  P.head.scale.setScalar(1.32); for (const l of P.legs) l.scale.set(1.28, 1, 1.28); for (const a of [P.armR, P.armL]) if (a) a.scale.set(1.3, 1, 1.3); P.wpn.scale.setScalar(1.25); P.muz = muz * 1.25;
   const groups = []; root.traverse(o => { if (!o.isMesh) groups.push(o); }); for (const g of groups) bake(P, g);
   P.flash = [P.mat, M.a, M.k, M.w, M.t];
   return P;
@@ -13894,6 +13915,7 @@ R3.styWarm = { value: window.THREE ? new THREE.Color('#ffd9a0') : null };
 // o: cover (hex) + coverK (0..1), ao (ground darkening 0..1), macro (colour drift 0..1), rim (sky rim 0..1), scale (noise scale)
 function stylize(m, key, o) {
   o = Object.assign({ cover: '#ffffff', coverK: 0, ao: 0.35, macro: 0.5, rim: 0.35, scale: 1, base: 0 }, o || {});
+  o.macro *= 0.5; o.ao *= 0.7; // cartoon: cleaner, flatter colour fields
   const U = { uSC: { value: new THREE.Color(o.cover) }, uSK: { value: new THREE.Vector4(o.coverK, o.ao, o.macro, o.rim) }, uSS: { value: new THREE.Vector2(o.scale, o.base) } };
   m.userData.sty = U;
   const prev = m.onBeforeCompile, pk = m.customProgramCacheKey && m.customProgramCacheKey !== THREE.Material.prototype.customProgramCacheKey ? m.customProgramCacheKey() : '';
@@ -14996,7 +15018,6 @@ function newsTicker() {
     tp ? `<button data-a="pilots"><i style="--c:#ffd23a"></i>PILOT OF THE DAY <b>${tp.name}</b> · try free</button>` : '',
     `<button data-a="modes"><i style="--c:#ff3d6e"></i>WAR ZONE <b>arena events mid-match</b> · ${ev ? `${ev[0][0] + ev[0].slice(1).toLowerCase()} and more` : 'storms, quakes, barrages'} · cover regrows</button>`,
     `<button data-a="pilots"><i style="--c:#c04dff"></i>PILOT KITS <b>every pilot has a quirk</b> · plus a rival and a signature reaction</button>`,
-    `<button data-a="pilots"><i style="--c:#30f0ff"></i>RESONANCE <b>team up elements</b> · every 2–3 element mix gives a named team bonus</button>`,
     `<button data-a="modes"><i style="--c:#9dfcff"></i>ARENA CAM <b>wider, smarter framing</b> · leans toward the fight · swings on supers</button>`,
     `<button data-a="pods"><i style="--c:#c04dff"></i>NOVA PODS <b>new pilot guaranteed</b> · within 10 pods</button>`,
     `<button data-a="path"><i style="--c:#4dff9a"></i>ENDLESS STARPATH <b>keeps going past tier 30</b> · every block, new rewards</button>`,
@@ -15009,7 +15030,7 @@ const SEARCH_IC = '<svg class="ico" viewBox="0 0 24 24"><circle cx="10.5" cy="10
 const ROLES = ['Striker', 'Tank', 'Sniper', 'Assassin', 'Support', 'Controller', 'Artillery'];
 const ROLE_IC = { Striker: '✦', Tank: '⛨', Sniper: '◎', Assassin: '⚔', Support: '✚', Controller: '❄', Artillery: '☄' };
 // match loading: a deploy card with the arena, your pilot, its element and quirk, the objective and a tip
-const LOAD_TIPS = ['Land a second element on a foe to set off a reaction: 28 of them, each with its own effect.', 'Your team\'s elements form a Resonance with its own name and bonuses. Mix them up!', 'Broken cover grows back after about 25 seconds. Plan your routes around it.', 'Supers smash the cover where they land. Use them to open a path.', 'Battlefield events hit every match: watch for strike circles and rising walls.', 'Four hits of the same element trigger an Overload reaction.', 'Every pilot has a rival: you deal 6% more damage to them.', 'Your signature reaction hits 30% harder. Check it on your pilot page.', 'Bushes hide you until you shoot or an enemy steps close.', 'Hold a Supercharge event to fill your Super twice as fast.', 'Two-finger swipe or middle-drag to orbit the camera. Double-click the middle button to reset it.', 'Gravity Wells pull everyone to the center. Brace and fight it out.'];
+const LOAD_TIPS = ['Land a second element on a foe to set off a reaction: 28 of them, each with its own effect.', 'Broken cover grows back after about 25 seconds. Plan your routes around it.', 'Supers smash the cover where they land. Use them to open a path.', 'Battlefield events hit every match: watch for strike circles and rising walls.', 'Four hits of the same element trigger an Overload reaction.', 'Every pilot has a rival: you deal 6% more damage to them.', 'Your signature reaction hits 30% harder. Check it on your pilot page.', 'Bushes hide you until you shoot or an enemy steps close.', 'Hold a Supercharge event to fill your Super twice as fast.', 'Two-finger swipe or middle-drag to orbit the camera. Double-click the middle button to reset it.', 'Gravity Wells pull everyone to the center. Brace and fight it out.'];
 function loadCard(cfg, pv) {
   const md = MODES[cfg.mode], d = cfg.def, K = d && typeof kitOf === 'function' ? kitOf(d) : null, E = K && EL[K.el], tip = (K && Math.random() < 0.4) ? K.tip : LOAD_TIPS[(Math.random() * LOAD_TIPS.length) | 0];
   const mapN = pv ? MAP_NAMES[cfg.mode][(cfg.mapIdx || 0) % MAP_NAMES[cfg.mode].length] : (cfg.net ? 'Online arena' : 'Random arena');
@@ -15040,7 +15061,7 @@ function elemPanel(d) {
   if (typeof EL === 'undefined') return ''; const k = elemOf(d), E = EL[k];
   const bonus = E.stat === 'tox' ? `+${E.v} poison per hit` : `+${Math.round(E.v * 100)}% ${E.sd}`;
   const rx = EL_K.map(o => { const X = RX[rxKey(k, o)]; return X ? `<li style="--a:${X[2]};--b:${X[3]}"><i class="rxo" style="--o:${EL[o].c}"></i><b>${X[0]}</b><span>${o === k ? `Overload · 4 ${E.n} hits` : `${E.n} + ${EL[o].n}`}</span><p>${X[4]}</p></li>` : ''; }).join('');
-  return `<div class="elpan pan pop" style="--i:6;--c:${E.c};--c2:${E.c2}"><div class="elh"><i class="elorb"></i><div><b>${E.n} element</b><p>Hits leave <em>${E.st}</em> on foes. Land another element on top to set off a reaction. Team bonus: <em>${bonus}</em>, and every mix of 2 or 3 elements on a team forms its own named Resonance.</p></div></div><ul class="rxl">${rx}</ul></div>`;
+  return `<div class="elpan pan pop" style="--i:6;--c:${E.c};--c2:${E.c2}"><div class="elh"><i class="elorb"></i><div><b>${E.n} element</b><p>Hits leave <em>${E.st}</em> on foes. Land another element on top to set off a reaction.</p></div></div><ul class="rxl">${rx}</ul></div>`;
 }
 const EL_N = { fire: 'Fire', ice: 'Frost', shock: 'Shock', void: 'Void', light: 'Light', toxic: 'Toxic', kin: 'Kinetic' };
 function trialPilot() {
@@ -15809,7 +15830,7 @@ const UI = {
         <label class="rng">Music <input type="range" id="vm" min="0" max="1" step="0.05" value="${s.vol.mus}"></label></section>
       <section class="scard pan pop" style="--i:2;--c:#ffd23a"><h3>⚔ Bot matches</h3>
         <div class="fl">Bot difficulty<div class="seg" id="bd">${BOT_DIFF.map((d, i) => `<button class="btn sm ${(s.botD || 0) === i ? 'on' : ''}" data-d="${i}" title="${d.t}">${d.n}</button>`).join('')}</div><small class="mut" id="bdt">${BOT_DIFF[s.botD || 0].t}</small></div>
-        <label class="chk"><input type="checkbox" id="gbrief" ${s.briefOff ? '' : 'checked'}> Pre-match briefing (line-ups, Resonance, reactions)</label></section>
+        <label class="chk"><input type="checkbox" id="gbrief" ${s.briefOff ? '' : 'checked'}> Pre-match briefing (line-ups)</label></section>
       <section class="scard pan pop" style="--i:3;--c:#30f0ff"><h3>✦ Graphics</h3>
         <div class="fl">Quality<div class="seg" id="gq">${[['auto', 'Auto'], [0, 'Low'], [1, 'Medium'], [2, 'High']].map(([v, n]) => `<button class="btn sm ${String(gfx().q) === String(v) ? 'on' : ''}" data-q="${v}">${n}</button>`).join('')}</div></div>
         <label class="rng">Screen shake <input type="range" id="gsh" min="0" max="1" step="0.1" value="${gfx().shake}"></label>
@@ -16375,10 +16396,9 @@ function briefCombos(team) {
 }
 function briefTeam(team, side, R) {
   const tc = side ? '#ff3d6e' : '#3aa0ff', label = side ? (G.mode === 'duel' ? 'RIVAL' : 'ENEMY TEAM') : (G.mode === 'duel' ? 'YOU' : 'YOUR TEAM');
-  const res = R ? `<div class="bres" style="--r1:${EL[R.els[0]].c};--r2:${EL[R.els[R.els.length - 1]].c}"><small>TEAM RESONANCE</small><div class="bresn">${R.els.map(k => `<i style="--o:${EL[k].c};--o2:${EL[k].c2}"></i>`).join('')}<b>${esc(R.name)}</b></div><p>${R.lines.map(esc).join(' · ')}</p></div>`
-    : `<div class="bres none"><small>${team.length < 2 ? 'SOLO' : 'NO RESONANCE'}</small><p>${team.length < 2 ? 'Overload your own element: 4 hits on one foe sets off its reaction.' : 'Mixed line-up.'}</p></div>`;
+  const res = '';
   const cmb = briefCombos(team);
-  return `<div class="bteam s${side}" style="--tc:${tc}"><h3>${label}</h3><div class="bcards">${team.map((e, i) => briefCard(e, side, i)).join('')}</div>${res}${cmb ? `<ul class="bcmb"><small>REACTIONS THIS TEAM CAN SET OFF</small>${cmb}</ul>` : ''}</div>`;
+  return `<div class="bteam s${side}" style="--tc:${tc}"><h3>${label}</h3><div class="bcards">${team.map((e, i) => briefCard(e, side, i)).join('')}</div>${res}${cmb && 0 ? cmb : ''}</div>`;
 }
 function briefFoe() {
   const md = MODES[G.mode];
@@ -16392,7 +16412,7 @@ function briefFoe() {
 }
 // the line-ups as they stand (online, players keep arriving while you read); Resonance from the actual teams
 function briefTeams() { const me = G.me, mt = me.team || 0; return [G.ents.filter(e => e.type === 'b' && e.team === mt && !e.minion && !e.decoy).sort((a, b) => (b === me) - (a === me)), G.ents.filter(e => e.type === 'b' && e.team !== mt && !e.minion && !e.decoy)]; }
-function briefRes(team) { return G.mode === 'duel' || G.mode === 'orbit' || team.length < 2 || typeof resonanceOf !== 'function' ? null : resonanceOf(team.slice(0, 3).map(e => elemOf(e.def))); }
+function briefRes(team) { return null && G.mode === 'duel' || G.mode === 'orbit' || team.length < 2 || typeof resonanceOf !== 'function' ? null : resonanceOf(team.slice(0, 3).map(e => elemOf(e.def))); }
 function briefBody() { const [T0, T1] = briefTeams(); return `${briefTeam(T0, 0, briefRes(T0))}<div class="bvs"><span>VS</span></div>${T1.length ? briefTeam(T1, 1, briefRes(T1)) : briefFoe()}`; }
 function briefSig() { const [T0, T1] = briefTeams(); return T0.concat(T1).map(e => e.id + ':' + e.def.id).join(','); }
 function briefShow() {

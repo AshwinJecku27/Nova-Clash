@@ -715,9 +715,8 @@ function drawHUD(g, dt) {
     if (n <= 3) otext(g, String(n), 0, 0, 120, ['#ff3d6e', '#ffd23a', '#4dff9a'][n - 1] || '#fff', 14); g.restore();
     g.font = '700 18px "Russo One"'; g.fillStyle = '#fff'; g.fillText(`${MODES[G.mode].n.toUpperCase()}  ·  ${G.mapName.toUpperCase()}`, VW / 2, VH * 0.42 + 80);
     g.font = '500 15px "Baloo 2"'; g.fillStyle = 'rgba(255,255,255,0.75)'; g.fillText(MODES[G.mode].d, VW / 2, VH * 0.42 + 108);
-    drawRes(g, Math.min(1, (3.2 - G.cd) * 3));
+    void drawRes;
   } else if (G.t >= G.goT && G.t - G.goT < 0.9) { const f = (G.t - G.goT) / 0.9; g.save(); g.globalAlpha = 1 - Math.max(0, f - 0.6) / 0.4; g.translate(VW / 2, VH * 0.42); g.rotate(-0.05); g.scale(f < 0.12 ? 1.9 - f / 0.12 * 0.9 : 1, f < 0.12 ? 1.9 - f / 0.12 * 0.9 : 1); hype(g, 'FIGHT!', Math.min(100, VW * 0.09), '#ffd23a', f * 0.9); g.restore(); }
-  if (G.cd <= 0 && G.t >= G.goT && G.t - G.goT < 3.5) drawRes(g, 1 - Math.max(0, (G.t - G.goT) - 2.8) / 0.7, 1);
   drawThreats(g); drawCamUI(g); drawOcArrow(g); drawWrArrow(g); drawBallArrow(g); drawPings(g); drawPops(g, dt); drawScoreboard(g);
   // practice bay: live damage-per-second readout (resets after 4s without hitting anything)
   if (G.mode === 'practice' && !G.over) { const L = G.dps || []; while (L.length && G.t - L[0][0] > 3) L.shift(); if (!L.length && G.dpsTot && G.t - (G.dpsLast || 0) > 4) G.dpsTot = 0; if (L.length) G.dpsLast = G.t;
@@ -1004,7 +1003,7 @@ function setupInput() {
       if (k === 'f') doOD(G.me);
       if (k === 'shift') rDashMe();
       if (k === 'e') INP.aimMode = 'super';
-      if (k === 'escape') UI.confirmExit();
+      if (k === 'escape') { if (INP.soft) lookRelease(); else UI.confirmExit(); }
       if (G.draft && k === 'r') augReroll();
       if (G.draft && k >= '1' && k <= '3') augPick(+k - 1); else if (k >= '1' && k <= '6' && G.cd <= 0) quickChat(G.me, +k - 1);
       if (k === 'g' && G.cd <= 0 && G.me && G.me.alive) doPing(INP.mouse.wx, INP.mouse.wy, G.me);
@@ -1051,7 +1050,7 @@ function setupInput() {
     if (e.button === 0) { INP.mouse.down = true; doAttack(G.me, INP.aimAng, INP.aimDist); }
   });
   CV.addEventListener('pointermove', e => {
-    INP.mouse.x = e.clientX; INP.mouse.y = e.clientY;
+    INP.mouse.x = e.clientX; INP.mouse.y = e.clientY; INP.rawX = e.clientX; INP.rawY = e.clientY;
     { const cd = INP.camDrag || (e.pointerType === 'touch' && INP.touch && INP.touch.cam && INP.touch.cam.id === e.pointerId ? INP.touch.cam : null); if (cd) { const du = -(e.clientX - cd.lx) * 0.0075 * (SAVE.d.camSens || 1) * (SAVE.d.camInv ? -1 : 1), nw = performance.now(), dtm = Math.max(8, nw - (cd.t || nw - 16)); cd.v = (cd.v || 0) * 0.5 + du / dtm * 1000 * 0.5; cd.t = nw; INP.camT = nw; INP.camU = (INP.camU || 0) + du; INP.camP = clamp((INP.camP || 0) + (e.clientY - cd.ly) * 0.003, -0.32, 0.42); cd.lx = e.clientX; cd.ly = e.clientY; if (e.pointerType === 'touch') return; } }
     if (e.pointerType === 'touch' && INP.touch) {
       for (const k of ['mv', 'atk', 'sup']) { const t = INP.touch[k]; if (t && t.id === e.pointerId) { let dx = e.clientX - t.ox, dy = e.clientY - t.oy; const l = Math.hypot(dx, dy), mx = 64; if (l > mx) { dx = dx / l * mx; dy = dy / l * mx; } t.dx = dx; t.dy = dy; } }
@@ -1090,6 +1089,8 @@ function updInput() {
     if (t && Math.hypot(t.dx, t.dy) > 10) { let a = Math.atan2(t.dy, t.dx) + (R3.ok ? (R3.inRot || 0) : (G.flip ? Math.PI : 0)); INP.aimAng = a; const rng = INP.touch.sup ? supRange(me) : atkRange(me); INP.aimDist = Math.hypot(t.dx, t.dy) / 64 * rng; me.aim = a; }
     else if (Math.hypot(mx, my) > 0.1) { me.aim = Math.atan2(my, mx); INP.aimAng = me.aim; INP.aimDist = null; }
   } else if (INP.look && R3.ok) { // mouse-look: you shoot where the camera faces; mouse Y sets how far (for lobs and aimed supers)
+    if (INP.soft) { const nw = performance.now(), dt = Math.min(0.05, (nw - (INP.edT || nw)) / 1000), b = VW * 0.09, x = INP.rawX == null ? VW / 2 : INP.rawX, e = x < b ? -(1 - x / b) : x > VW - b ? (x - (VW - b)) / b : 0; INP.edT = nw;
+      if (e) { INP.camU = (INP.camU || 0) + e * 2.4 * dt * ((SAVE.d && SAVE.d.camSens) || 1) * (SAVE.d && SAVE.d.camInv ? -1 : 1); INP.camT = nw; INP.camV = 0; } }
     const r = R3.inRot || 0, fa = Math.atan2(-Math.cos(r), Math.sin(r)), rng = INP.aimMode === 'super' ? supRange(me) : atkRange(me);
     INP.lookD = clamp(INP.lookD == null ? 0.8 : INP.lookD, 0.2, 1); const d = rng * INP.lookD;
     INP.mouse.wx = me.x + Math.cos(fa) * d; INP.mouse.wy = me.y - 24 + Math.sin(fa) * d;
@@ -1186,15 +1187,32 @@ function frame(now, bg) {
 
 // ---------- mouse-look camera: the mouse turns the view (pointer lock). C unlocks for a free cursor and relocks ----------
 function lookWant() { return !!(SAVE.d && SAVE.d.camLock !== 0 && !INP.touchOn && R3.ok); }
-function lookLock() { try { const r = CV.requestPointerLock && CV.requestPointerLock({ unadjustedMovement: true }); if (r && r.catch) r.catch(() => { try { CV.requestPointerLock(); } catch (e) { } }); } catch (e) { try { CV.requestPointerLock(); } catch (e2) { } } }
+// Real pointer lock where the browser allows it; where it is refused (embedded frames, a too-quick relock after Esc)
+// a soft lock takes over: the cursor hides, mouse motion still turns the view, and holding it at a screen edge keeps turning.
+function lookLock() {
+  if (INP.plFail || !CV.requestPointerLock) { softLock(); return; }
+  const t0 = performance.now(); INP.plWait = t0;
+  // a refusal can arrive for the first (unadjusted) request while the plain fallback request succeeds: only give up if nothing locked
+  const fail = () => setTimeout(() => { if (INP.plWait !== t0 || document.pointerLockElement === CV) return; INP.plWait = 0; if (!INP.plOK) INP.plFail = true; softLock(); }, 160);
+  try { const r = CV.requestPointerLock({ unadjustedMovement: true }); if (r && r.catch) r.catch(() => { try { const r2 = CV.requestPointerLock(); if (r2 && r2.catch) r2.catch(fail); } catch (e) { fail(); } }); }
+  catch (e) { try { CV.requestPointerLock(); } catch (e2) { fail(); return; } }
+  setTimeout(() => { if (INP.plWait === t0 && document.pointerLockElement !== CV) fail(); }, 450);
+  document.addEventListener('pointerlockerror', fail, { once: true });
+}
+function softLock() { INP.look = true; INP.soft = true; INP.edT = 0; CV.style.cursor = 'none'; }
+function lookRelease() { INP.plWait = 0; if (document.pointerLockElement) document.exitPointerLock(); if (INP.soft) { INP.soft = false; CV.style.cursor = ''; } INP.look = false; INP.mouse.down = false; }
 function lookToggle() {
   if (!SAVE.d || INP.touchOn) return; SAVE.d.camLock = SAVE.d.camLock === 0 ? 1 : 0; SAVE.save();
   if (SAVE.d.camLock) { lookLock(); G.pops.push({ txt: 'CAMERA LOCKED · MOUSE TURNS VIEW', c: '#9dfcff', t: 0, life: 1.4, size: 18, y: 0.3 }); }
-  else { if (document.pointerLockElement) document.exitPointerLock(); G.pops.push({ txt: 'CAMERA UNLOCKED · C TO LOCK', c: '#ffd23a', t: 0, life: 1.4, size: 18, y: 0.3 }); }
+  else { lookRelease(); G.pops.push({ txt: 'CAMERA UNLOCKED · C TO LOCK', c: '#ffd23a', t: 0, life: 1.4, size: 18, y: 0.3 }); }
 }
-document.addEventListener('pointerlockchange', () => { INP.look = document.pointerLockElement === CV; if (!INP.look) INP.mouse.down = false; });
+document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement === CV) { INP.plOK = true; INP.plFail = false; INP.plWait = 0; INP.soft = false; CV.style.cursor = ''; INP.look = true; } else if (!INP.soft) { INP.look = false; INP.mouse.down = false; } });
 document.addEventListener('mousemove', e => { if (!INP.look) return; const sens = (SAVE.d && SAVE.d.camSens) || 1;
+  // the cursor re-entering the window (or the browser re-centring it) reports one huge jump: that is not a turn
+  if (Math.abs(e.movementX) > (INP.soft ? 220 : 420) || Math.abs(e.movementY) > (INP.soft ? 220 : 420)) return;
   INP.camU = (INP.camU || 0) + e.movementX * 0.0026 * sens * (SAVE.d && SAVE.d.camInv ? -1 : 1); INP.camT = performance.now(); INP.camV = 0;
   INP.lookD = clamp((INP.lookD == null ? 0.8 : INP.lookD) - e.movementY * 0.0022 * sens, 0.2, 1); });
+document.addEventListener('mouseleave', () => { INP.rawX = null; });
+window.addEventListener('blur', () => { if (INP.soft) lookRelease(); });
 // never keep the mouse captured outside a live match
-setInterval(() => { if (INP.look && (!G.on || G.over || (UI.el && UI.el.className !== 'scr-game') || !SAVE.d || SAVE.d.camLock === 0)) document.exitPointerLock(); }, 250);
+setInterval(() => { if (INP.look && (!G.on || G.over || (UI.el && UI.el.className !== 'scr-game') || !SAVE.d || SAVE.d.camLock === 0)) lookRelease(); }, 250);

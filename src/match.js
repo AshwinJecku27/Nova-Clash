@@ -84,7 +84,7 @@ function startMatch(cfg) {
   { const R = mulberry(seed * 5 + 3), W = G.map.W * T, H = G.map.H * T; G.rocks = [];
     for (let i = 0; i < 34; i++) { const side = i % 4, r = 18 + R() * 50, o = 110 + R() * 380; const x = side === 0 ? -o : side === 1 ? W + o : R() * W, y = side === 2 ? -o : side === 3 ? H + o + 60 : R() * H;
       G.rocks.push({ x, y, r, s: R() * 10, rot: R() * 6, vr: (R() - 0.5) * 0.3, sh: Array.from({ length: 8 }, () => 0.75 + R() * 0.3), col: mixHex('#4a3a7a', '#1a0f3a', R()) }); } }
-  G.res = typeof applyResonance === 'function' ? [applyResonance(0), applyResonance(1)] : [null, null];
+  G.res = [null, null]; // team Resonance removed: no element-mix team bonuses
   for (const e of G.ents) if (e.type === 'b') kitSpawn(e);
   for (const e of G.ents) if (e.type === 'b') e.st.spawnProt = G.cd;
   CAM.x = G.me ? G.me.x : G.map.W * T / 2; CAM.y = G.me ? G.me.y : G.map.H * T / 2;
@@ -299,16 +299,16 @@ const MG = { floor: null, wallTop: null, wallFront: null, crystal: null, fog: []
 // each mode is a cartoon planetoid biome: turf (a/b), rock walls (top = mossy cap, front/side = rock),
 // flora (bush), glowing bulbs (spore), crystals (crys), island underside (dirt), and an accent (neon)
 const THEMES = {
-  hunt:    { n: 'Overgrown Plaza', a: '#6b9a3f', b: '#5f8c38', line: '#4a7330', top: '#8db04f', front: '#a39a86', side: '#6a6253', neon: '#d9a441', edge: '#4a5a3a', bush: ['#4f8a34', '#2f5a24', '#8cba52'], spore: '#f0e2a8', crys: '#8fd4e8', dirt: ['#7a6448', '#3c3226'] },
-  rush:    { n: 'Old Quarry', a: '#a8946a', b: '#9c8960', line: '#7c6c4e', top: '#c0ad84', front: '#b09a78', side: '#76664f', neon: '#c9853a', edge: '#6a604c', bush: ['#6a8a3e', '#45602a', '#9ab85e'], spore: '#e0d8b0', crys: '#c79ad8', dirt: ['#8a7254', '#45382a'] },
-  uplink:  { n: 'Frozen Relay', a: '#e0e8ef', b: '#d4dde6', line: '#b0bfcc', top: '#f6f9fc', front: '#8e9cad', side: '#5a6676', neon: '#58c8e8', edge: '#9aa6b2', bush: ['#3f6458', '#28443c', '#71988a'], spore: '#e8f0f0', crys: '#9fe4f8', dirt: ['#6e7884', '#363c45'] },
-  orbit:   { n: 'Desert Outpost', a: '#d8b27a', b: '#ceaa72', line: '#b08c5c', top: '#ead0a0', front: '#c49a68', side: '#8a643c', neon: '#d8603f', edge: '#a0825a', bush: ['#7a8a3e', '#566228', '#a8b45c'], spore: '#e8d8a8', crys: '#d8a0b8', dirt: ['#a07a50', '#5a4028'] },
+  hunt:    { n: 'Overgrown Plaza', a: '#78c04a', b: '#6cb442', line: '#57963a', top: '#9ad35a', front: '#b4b0a6', side: '#837d74', neon: '#d9a441', edge: '#4a5a3a', bush: ['#4fa83a', '#2f7a2a', '#9be05a'], spore: '#f0e2a8', crys: '#8fd4e8', dirt: ['#9a7450', '#4a3626'] },
+  rush:    { n: 'Old Quarry', a: '#d2b07a', b: '#c6a46e', line: '#a8875a', top: '#e6c890', front: '#c4ab88', side: '#8c7558', neon: '#c9853a', edge: '#6a604c', bush: ['#7aa84a', '#4f7a30', '#acd862'], spore: '#e0d8b0', crys: '#c79ad8', dirt: ['#8a7254', '#45382a'] },
+  uplink:  { n: 'Frozen Relay', a: '#eaf4fb', b: '#dceaf5', line: '#b6cde0', top: '#ffffff', front: '#9fb6cc', side: '#6680a0', neon: '#58c8e8', edge: '#9aa6b2', bush: ['#3f6458', '#28443c', '#71988a'], spore: '#e8f0f0', crys: '#8fe8ff', dirt: ['#6e7884', '#363c45'] },
+  orbit:   { n: 'Desert Outpost', a: '#e8cc96', b: '#dec28a', line: '#c4a46e', top: '#f4dcb0', front: '#d2b490', side: '#9c7c58', neon: '#d8603f', edge: '#a0825a', bush: ['#7a8a3e', '#566228', '#a8b45c'], spore: '#e8d8a8', crys: '#d8a0b8', dirt: ['#a07a50', '#5a4028'] },
   raid:    { n: 'Steel Foundry', a: '#5c5c5e', b: '#555658', line: '#3f4246', top: '#7a7d82', front: '#6c6a68', side: '#3a3c40', neon: '#e8792f', edge: '#45484c', bush: ['#4a5236', '#333a24', '#6a744c'], spore: '#e0c890', crys: '#e89048', dirt: ['#45474b', '#1f2023'], glow: '#ff6a2a' },
-  skirmish:{ n: 'Dusk Fields', a: '#7a8c4c', b: '#728446', line: '#5c6c3a', top: '#8e8a72', front: '#837c6c', side: '#58534a', neon: '#d89a4a', edge: '#55603c', bush: ['#5a7a36', '#3a5424', '#8cac58'], spore: '#e0d8b0', crys: '#e0c070', dirt: ['#6a5a46', '#342c24'] },
-  duel:    { n: 'Stone Courtyard', a: '#b4ac9c', b: '#aaa292', line: '#827c70', top: '#c2bbac', front: '#8f877a', side: '#625c52', neon: '#c8a050', edge: '#7c766a', bush: ['#4f7a3e', '#33552a', '#82a862'], spore: '#e8e0c0', crys: '#a8d0d8', dirt: ['#7a7064', '#3a352e'] },
-  swarm:   { n: 'Marsh Front', a: '#6a7c40', b: '#62743a', line: '#48552e', top: '#7a7a58', front: '#6c6650', side: '#47432f', neon: '#a8c840', edge: '#4a5634', bush: ['#4a6a30', '#30481f', '#78964c'], spore: '#d8e0a0', crys: '#b8a0c8', dirt: ['#5a5038', '#2a251a'] },
-  ball:    { n: 'Stadium Turf', a: '#559a48', b: '#4f9243', line: '#3f7838', top: '#b5b0a5', front: '#8f8a80', side: '#5d5952', neon: '#e0b040', edge: '#3a6034', bush: ['#3e6a32', '#2a4a22', '#6a9a50'], spore: '#ffffff', crys: '#e0c060', dirt: ['#6a5a48', '#35302a'] },
-  practice:{ n: 'Training Ground', a: '#72884e', b: '#6a8048', line: '#526040', top: '#9a9a8a', front: '#8a8678', side: '#5c594f', neon: '#7ac85a', edge: '#55603f', bush: ['#527a3a', '#365628', '#80a454'], spore: '#ffffff', crys: '#a0d0e0', dirt: ['#6a5c4a', '#35302a'] },
+  skirmish:{ n: 'Dusk Fields', a: '#86a852', b: '#7c9e4c', line: '#668840', top: '#8e8a72', front: '#aaa69a', side: '#7a7568', neon: '#d89a4a', edge: '#55603c', bush: ['#5a7a36', '#3a5424', '#8cac58'], spore: '#e0d8b0', crys: '#e0c070', dirt: ['#6a5a46', '#342c24'] },
+  duel:    { n: 'Stone Courtyard', a: '#c8bca6', b: '#bcb09a', line: '#827c70', top: '#c2bbac', front: '#8f877a', side: '#625c52', neon: '#c8a050', edge: '#7c766a', bush: ['#4f7a3e', '#33552a', '#82a862'], spore: '#e8e0c0', crys: '#a8d0d8', dirt: ['#7a7064', '#3a352e'] },
+  swarm:   { n: 'Marsh Front', a: '#7a9a46', b: '#709040', line: '#48552e', top: '#7a7a58', front: '#a09c8c', side: '#726e60', neon: '#a8c840', edge: '#4a5634', bush: ['#4a6a30', '#30481f', '#78964c'], spore: '#d8e0a0', crys: '#b8a0c8', dirt: ['#5a5038', '#2a251a'] },
+  ball:    { n: 'Stadium Turf', a: '#5cb84e', b: '#54ae48', line: '#449a3c', top: '#b5b0a5', front: '#b8b4aa', side: '#86827a', neon: '#e0b040', edge: '#3a6034', bush: ['#3e6a32', '#2a4a22', '#6a9a50'], spore: '#ffffff', crys: '#e0c060', dirt: ['#6a5a48', '#35302a'] },
+  practice:{ n: 'Training Ground', a: '#80a85a', b: '#78a052', line: '#526040', top: '#9a9a8a', front: '#b0aca2', side: '#7e7a70', neon: '#7ac85a', edge: '#55603f', bush: ['#527a3a', '#365628', '#80a454'], spore: '#ffffff', crys: '#a0d0e0', dirt: ['#6a5c4a', '#35302a'] },
 };
 const WH = 44; // wall height (2.5D)
 function buildMapGfx() {
