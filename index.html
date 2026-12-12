@@ -8695,7 +8695,12 @@ function augBar() { const D = G.draft, b = D && document.querySelector('#augd .a
 function augHud(g) {
   const me = G.me; if (!me || !me.augL || !me.augL.length) return; const small = INP.touchOn || VW < 700, s = small ? 22 : 26, n = me.augL.length, x0 = small ? VW / 2 - (n * (s + 6) - 6) / 2 : 22, y0 = small ? VH - s - 10 : VH - 114;
   me.augL.forEach((id, k) => { const a = AUG[id], img = augImg(a); const x = x0 + k * (s + 6);
-    g.globalAlpha = 0.85; g.fillStyle = '#140a2e'; g.strokeStyle = a.c; g.lineWidth = 1.5; g.beginPath(); g.roundRect(x, y0, s, s, 7); g.fill(); g.stroke(); g.globalAlpha = 1; if (img.complete) g.drawImage(img, x + 3, y0 + 3, s - 6, s - 6); });
+    g.globalAlpha = 0.85; g.fillStyle = '#140a2e'; g.strokeStyle = a.c; g.lineWidth = 1.5; g.beginPath(); g.roundRect(x, y0, s, s, 7); g.fill(); g.stroke(); g.globalAlpha = 1; if (img.complete) g.drawImage(img, x + 3, y0 + 3, s - 6, s - 6);
+    const sk = AUG_SET_OF[id]; if (sk) { const S = AUG_SETS[sk], on = me.setB && me.setB[sk]; g.fillStyle = S.c; g.globalAlpha = on ? 1 : 0.55; g.beginPath(); g.arc(x + s - 3, y0 + 3, on ? 3.6 : 2.6, 0, TAU); g.fill(); if (on) { g.strokeStyle = '#140a2e'; g.lineWidth = 1; g.stroke(); } g.globalAlpha = 1; } });
+  // set progress pills (desktop): school icon + n/3
+  if (!small) { let x = x0 + n * (s + 6) + 4; g.font = '800 11px "Baloo 2"'; g.textBaseline = 'middle'; g.textAlign = 'left';
+    for (const k in AUG_SETS) { const c = augSetN(me, k); if (!c) continue; const S = AUG_SETS[k], on = me.setB && me.setB[k], t = on ? `${S.ico} ${S.n}` : `${S.ico} ${c}/3`, w = g.measureText(t).width + 12;
+      g.globalAlpha = 0.9; g.fillStyle = on ? S.c : '#140a2e'; g.strokeStyle = S.c; g.lineWidth = 1.2; g.beginPath(); g.roundRect(x, y0 + 4, w, s - 8, 8); g.fill(); g.stroke(); g.fillStyle = on ? '#140a2e' : S.c; g.fillText(t, x + 6, y0 + s / 2 + 0.5); g.globalAlpha = 1; x += w + 4; } }
 }
 const AUG_IMG = {};
 function augImg(a) { let im = AUG_IMG[a.id]; if (!im) { im = AUG_IMG[a.id] = new Image(); im.src = 'data:image/svg+xml;utf8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="48" height="48" fill="none" stroke="${a.c}" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">${a.i}</svg>`); } return im; }
