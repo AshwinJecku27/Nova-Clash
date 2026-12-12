@@ -62,7 +62,7 @@ function augFx(e, a) {
 }
 // three distinct offers, weighted toward commons, never something you already own
 function augOffer(e, rnd01, leg) {
-  const pool = AUGS.filter(a => !augHas(e, a.id) && !(a.id === 'od' && e.hasOD && !e.aug) && !(G.mode === 'practice' && a.id === 'nova')), out = [];
+  const pool = AUGS.filter(a => !augHas(e, a.id) && !(a.id === 'od' && e.hasOD && !e.aug) && !(G.mode === 'practice' && a.id === 'nova') && !(G.mode === 'duel' && (a.id === 'chain' || a.id === 'bounty'))), out = [];
   const w = a => [6, 4, 1.6, 0][a.r];
   for (let k = 0; k < 3 && pool.length; k++) { let s = 0; for (const a of pool) s += w(a); let x = rnd01() * s, pick = pool[0]; for (const a of pool) { x -= w(a); if (x <= 0) { pick = a; break; } } out.push(pick.id); pool.splice(pool.indexOf(pick), 1); }
   // the last draft of a match always holds one Legendary
@@ -84,7 +84,7 @@ function augTick(dt) {
   // you
   const me = G.me;
   if (me && !G.draft && (G.augN || 0) < AT.length && G.augClk >= AT[G.augN]) {
-    G.augN = (G.augN || 0) + 1; let s = (G.seed || 7) * 31 + G.augN * 977 + (me.def.idx || 0); const r01 = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+    G.augN = (G.augN || 0) + 1; let s = 1 + Math.floor(Math.random() * 2147483000); const r01 = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
     const opts = augOffer(me, r01, G.augN >= 3); if (opts.length) { G.draft = { opts, t: 0, life: AUG_LIFE, n: G.augN, lab: G.augN + '/3' }; augShow(); AU.play('pickup', 0.7); AU.play('superReady'); }
   }
   augLegend(dt);
@@ -98,7 +98,7 @@ function augTick(dt) {
 // Swarm Siege plays as a roguelike: a draft as each new wave begins, Legendaries on waves 4 and 7
 function augSwarm(dt) {
   augLegend(dt); const w = G.wave || (G.score && G.score[0]) || 0, me = G.me, leg = w === 4 || w === 7;
-  if (me && !G.draft && w >= 2 && w > (G.augW || 1)) { G.augW = w; let s = (G.seed || 7) * 131 + w * 977 + (me.def.idx || 0); const r01 = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+  if (me && !G.draft && w >= 2 && w > (G.augW || 1)) { G.augW = w; let s = 1 + Math.floor(Math.random() * 2147483000); const r01 = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
     const opts = augOffer(me, r01, leg); if (opts.length) { G.draft = { opts, t: 0, life: AUG_LIFE + 2, n: w - 1, lab: 'WAVE ' + w + (leg ? ' · LEGENDARY' : '') }; augShow(); AU.play('pickup', 0.7); AU.play('superReady'); } }
   if (G.draft) { G.draft.t += dt; augBar(); if (G.draft.t >= G.draft.life) augPick(0, true); }
   for (const e of G.ents) if (e.type === 'b' && e.bot && e.auth && !e.minion && !e.local && e.team === (me ? me.team : 0) && w >= 2 && w > (e.augW || 1)) { e.augW = w; const opts = augOffer(e, Math.random, leg); if (opts.length) augGive(e, augBotPick(e, opts)); }

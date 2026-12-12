@@ -1065,6 +1065,8 @@ img.ico{object-fit:contain;-webkit-user-drag:none;user-select:none}
 .rbi{display:inline-flex;align-items:center;gap:5px;padding:3px 10px 3px 6px;border-radius:999px;font:700 12px "Baloo 2";color:#fff;background:color-mix(in srgb,var(--c) 22%,#140a2e);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 70%,transparent),0 0 12px color-mix(in srgb,var(--c) 30%,transparent);animation:augCard .4s calc(var(--i,0)*80ms + .3s) both}
 .rbi.r3{background:linear-gradient(90deg,#5a1a5a,#3a1a6a);box-shadow:inset 0 0 0 1.5px #ff7af0,0 0 16px #ff7af088}
 .rbi.fus{font-family:"Russo One";font-size:11px;letter-spacing:.5px;color:#140628;background:var(--c);box-shadow:0 0 16px var(--c)}
+@media (min-width:701px) and (max-height:760px){#augd{bottom:84px;gap:6px}#augd .augc{width:162px;padding:8px 10px}#augd .augi{width:34px;height:34px}#augd .augi svg{width:28px;height:28px}#augd .augc b{font-size:13px;margin-top:2px}#augd .augc p{font-size:11px}#augd .augh{padding:3px 12px}}
+#augd .augc{opacity:.94}#augd .augc:hover{opacity:1}
 </style></head><body>
 <div id="boot"><div class="bplan"><i></i><b></b><s><u style="--a:0deg;--c:#ff8a2a"></u><u style="--a:51deg;--c:#8ae6ff"></u><u style="--a:103deg;--c:#fff06a"></u><u style="--a:154deg;--c:#b46aff"></u><u style="--a:206deg;--c:#ffe88a"></u><u style="--a:257deg;--c:#9dff4a"></u><u style="--a:309deg;--c:#e8ecff"></u></s></div><div class="blogo">NOVA<span>CLASH</span></div><div class="bbar"><i></i></div><div class="btip" id="btip">Warming up the arena…</div></div><script>(function(){var t=["Warming up the arena…","Charging 7 elements…","Teaching bots new tricks…","Polishing 62 pilots…","Raising the walls…","Calibrating the arena cam…"],i=0,e=document.getElementById("btip");var h=setInterval(function(){if(!document.getElementById("boot")){clearInterval(h);return}i=(i+1)%t.length;e.style.opacity=0;setTimeout(function(){e.textContent=t[i];e.style.opacity=.7},180)},900)})();</script>
 <canvas id="cv"></canvas><div id="ui"></div>
@@ -8450,7 +8452,7 @@ function augFx(e, a) {
 }
 // three distinct offers, weighted toward commons, never something you already own
 function augOffer(e, rnd01, leg) {
-  const pool = AUGS.filter(a => !augHas(e, a.id) && !(a.id === 'od' && e.hasOD && !e.aug) && !(G.mode === 'practice' && a.id === 'nova')), out = [];
+  const pool = AUGS.filter(a => !augHas(e, a.id) && !(a.id === 'od' && e.hasOD && !e.aug) && !(G.mode === 'practice' && a.id === 'nova') && !(G.mode === 'duel' && (a.id === 'chain' || a.id === 'bounty'))), out = [];
   const w = a => [6, 4, 1.6, 0][a.r];
   for (let k = 0; k < 3 && pool.length; k++) { let s = 0; for (const a of pool) s += w(a); let x = rnd01() * s, pick = pool[0]; for (const a of pool) { x -= w(a); if (x <= 0) { pick = a; break; } } out.push(pick.id); pool.splice(pool.indexOf(pick), 1); }
   // the last draft of a match always holds one Legendary
@@ -8472,7 +8474,7 @@ function augTick(dt) {
   // you
   const me = G.me;
   if (me && !G.draft && (G.augN || 0) < AT.length && G.augClk >= AT[G.augN]) {
-    G.augN = (G.augN || 0) + 1; let s = (G.seed || 7) * 31 + G.augN * 977 + (me.def.idx || 0); const r01 = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+    G.augN = (G.augN || 0) + 1; let s = 1 + Math.floor(Math.random() * 2147483000); const r01 = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
     const opts = augOffer(me, r01, G.augN >= 3); if (opts.length) { G.draft = { opts, t: 0, life: AUG_LIFE, n: G.augN, lab: G.augN + '/3' }; augShow(); AU.play('pickup', 0.7); AU.play('superReady'); }
   }
   augLegend(dt);
@@ -8486,7 +8488,7 @@ function augTick(dt) {
 // Swarm Siege plays as a roguelike: a draft as each new wave begins, Legendaries on waves 4 and 7
 function augSwarm(dt) {
   augLegend(dt); const w = G.wave || (G.score && G.score[0]) || 0, me = G.me, leg = w === 4 || w === 7;
-  if (me && !G.draft && w >= 2 && w > (G.augW || 1)) { G.augW = w; let s = (G.seed || 7) * 131 + w * 977 + (me.def.idx || 0); const r01 = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+  if (me && !G.draft && w >= 2 && w > (G.augW || 1)) { G.augW = w; let s = 1 + Math.floor(Math.random() * 2147483000); const r01 = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
     const opts = augOffer(me, r01, leg); if (opts.length) { G.draft = { opts, t: 0, life: AUG_LIFE + 2, n: w - 1, lab: 'WAVE ' + w + (leg ? ' · LEGENDARY' : '') }; augShow(); AU.play('pickup', 0.7); AU.play('superReady'); } }
   if (G.draft) { G.draft.t += dt; augBar(); if (G.draft.t >= G.draft.life) augPick(0, true); }
   for (const e of G.ents) if (e.type === 'b' && e.bot && e.auth && !e.minion && !e.local && e.team === (me ? me.team : 0) && w >= 2 && w > (e.augW || 1)) { e.augW = w; const opts = augOffer(e, Math.random, leg); if (opts.length) augGive(e, augBotPick(e, opts)); }
@@ -9674,7 +9676,7 @@ function drawHUD(g, dt) {
     g.font = '400 24px Bungee'; g.fillStyle = mt.c; g.fillText(mt.n.toUpperCase(), VW / 2, y + 9);
     g.font = '700 13px "Baloo 2"'; g.fillStyle = '#e8e0ff'; g.fillText(mt.d, VW / 2, y + 28); g.restore(); } }
   drawSupCine(g, dt);
-  if (G.tip >= 0 && G.cd <= 0 && !G.over && !(R3.dcK > 0.2) && !(INP.keys.tab || G.sbOpen)) { G.tipT += dt; const T2 = INP.touchOn ? TIPS_T : TIPS; const L = 8; if (G.tipT > L) G.tip = -1; else { const a = Math.min(1, G.tipT * 3, (L - G.tipT) * 2), txt = T2[G.tip % T2.length], sm = INP.touchOn && VH < 520, fnt = sm ? '700 13px "Baloo 2"' : '700 16px "Baloo 2"'; g.save(); g.globalAlpha = a; g.font = fnt; const w = Math.min(INP.touchOn && VH < 520 ? VW - 330 : VW - 40, g.measureText(txt).width + 70), x = VW / 2 - w / 2, y = (INP.touchOn && VH < 520 ? 84 : VH - (INP.touchOn ? 260 : 150)) - (1 - a) * 20; g.fillStyle = '#0b0420'; rr(g, x - 3, y - 3, w + 6, 46, 16); g.fill(); g.fillStyle = '#2a1878'; rr(g, x, y, w, 40, 14); g.fill(); g.fillStyle = '#ffd23a'; g.beginPath(); g.arc(x + 22, y + 20, 11, 0, TAU); g.fill(); g.fillStyle = '#0b0420'; g.font = '900 15px "Russo One"'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('!', x + 22, y + 21); g.fillStyle = '#fff'; g.font = fnt; g.textAlign = 'left'; g.fillText(txt, x + 42, y + 21, w - 52); g.restore(); } }
+  if (G.tip >= 0 && G.cd <= 0 && !G.over && !G.draft && !(R3.dcK > 0.2) && !(INP.keys.tab || G.sbOpen)) { G.tipT += dt; const T2 = INP.touchOn ? TIPS_T : TIPS; const L = 8; if (G.tipT > L) G.tip = -1; else { const a = Math.min(1, G.tipT * 3, (L - G.tipT) * 2), txt = T2[G.tip % T2.length], sm = INP.touchOn && VH < 520, fnt = sm ? '700 13px "Baloo 2"' : '700 16px "Baloo 2"'; g.save(); g.globalAlpha = a; g.font = fnt; const w = Math.min(INP.touchOn && VH < 520 ? VW - 330 : VW - 40, g.measureText(txt).width + 70), x = VW / 2 - w / 2, y = (INP.touchOn && VH < 520 ? 84 : VH - (INP.touchOn ? 260 : 150)) - (1 - a) * 20; g.fillStyle = '#0b0420'; rr(g, x - 3, y - 3, w + 6, 46, 16); g.fill(); g.fillStyle = '#2a1878'; rr(g, x, y, w, 40, 14); g.fill(); g.fillStyle = '#ffd23a'; g.beginPath(); g.arc(x + 22, y + 20, 11, 0, TAU); g.fill(); g.fillStyle = '#0b0420'; g.font = '900 15px "Russo One"'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('!', x + 22, y + 21); g.fillStyle = '#fff'; g.font = fnt; g.textAlign = 'left'; g.fillText(txt, x + 42, y + 21, w - 52); g.restore(); } }
   if (G.net && me.pending) { g.textAlign = 'center'; g.fillStyle = 'rgba(8,3,24,0.8)'; rr(g, VW / 2 - 200, VH * 0.45 - 34, 400, 64, 14); g.fill(); g.font = '800 18px "Russo One"'; g.fillStyle = '#7dffef'; g.fillText(NET.hostCache && NET.hostCache.ph === 'end' ? 'Round ending, next one soon…' : 'Syncing with arena…', VW / 2, VH * 0.45); return; }
   DIR.draw(g, dt);
   // dead banner
