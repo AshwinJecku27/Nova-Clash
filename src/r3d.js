@@ -1838,6 +1838,60 @@ R3.fig = function (g, d, p, a, t, mv, opt) {
 };
 
 // ---------- menu showcase: your pilot on a floating planetoid, the same world the matches use ----------
+// ===================== 3D NOVA POD =====================
+// a chunky toon capsule with an ink outline, hex plating, an armour band with glowing studs, a gem cap and thruster
+// feet. Cracks are painted into an emissive texture so they glow through the shell; a tap meter rings the pad.
+function mkPod3() {
+  const P = { g: new TH3.Group() }, ink = inkW(0.035);
+  const hx = document.createElement('canvas'); hx.width = 512; hx.height = 256; { const c = hx.getContext('2d'); c.fillStyle = '#ffffff'; c.fillRect(0, 0, 512, 256);
+    const gr = c.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(1, 'rgba(40,20,90,0.35)'); c.fillStyle = gr; c.fillRect(0, 0, 512, 256);
+    c.strokeStyle = 'rgba(30,10,70,0.22)'; c.lineWidth = 3; for (let y = -10, r = 0; y < 270; y += 27, r++) for (let x = (r & 1) * 16 - 16; x < 530; x += 32) { c.beginPath(); for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2 + Math.PI / 6; c.lineTo(x + Math.cos(a) * 15, y + Math.sin(a) * 15); } c.closePath(); c.stroke(); } }
+  const map = new TH3.CanvasTexture(hx); map.colorSpace = TH3.SRGBColorSpace; map.wrapS = TH3.RepeatWrapping;
+  P.cc = document.createElement('canvas'); P.cc.width = 512; P.cc.height = 256; P.cx = P.cc.getContext('2d'); P.cx.fillStyle = '#000'; P.cx.fillRect(0, 0, 512, 256);
+  P.em = new TH3.CanvasTexture(P.cc); P.em.colorSpace = TH3.SRGBColorSpace; P.em.wrapS = TH3.RepeatWrapping;
+  P.bm = new TH3.MeshToonMaterial({ color: new TH3.Color('#c04dff'), map, gradientMap: toonGrad(), emissive: new TH3.Color('#ffffff'), emissiveMap: P.em, emissiveIntensity: 1.6 });
+  P.uRim = { value: new TH3.Color('#ffffff') };
+  P.bm.onBeforeCompile = s => { s.uniforms.uRim = P.uRim; s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform vec3 uRim;\nvoid main() {').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\t{ float fr = 1.0 - clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0); totalEmissiveRadiance += uRim * pow(fr, 2.5) * 0.9; }'); };
+  P.bm.customProgramCacheKey = () => 'pod3';
+  const body = new TH3.Mesh(new TH3.CapsuleGeometry(0.6, 0.45, 12, 32), P.bm); body.position.y = 1.0; body.castShadow = true; body.add(new TH3.Mesh(body.geometry, ink));
+  P.spin = new TH3.Group(); P.g.add(P.spin); P.spin.add(body); P.body = body;
+  const dark = mToon('#2a1878'), band = new TH3.Mesh(new TH3.CylinderGeometry(0.66, 0.66, 0.24, 40), dark); band.position.y = 1.0; band.castShadow = true; band.add(new TH3.Mesh(band.geometry, ink)); P.spin.add(band);
+  const lip = new TH3.Mesh(new TH3.CylinderGeometry(0.672, 0.672, 0.05, 40), mToon('#5a44c0')); lip.position.y = 1.1; P.spin.add(lip);
+  P.neon = mNeon('#c04dff', 2.4); const sg = new TH3.SphereGeometry(0.075, 14, 10);
+  for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2, s = new TH3.Mesh(sg, P.neon); s.position.set(Math.sin(a) * 0.68, 1.0, Math.cos(a) * 0.68); P.spin.add(s); }
+  const cap = new TH3.Mesh(new TH3.CylinderGeometry(0.2, 0.26, 0.16, 20), dark); cap.position.y = 1.86; cap.add(new TH3.Mesh(cap.geometry, ink)); P.spin.add(cap);
+  P.gem = new TH3.Mesh(new TH3.OctahedronGeometry(0.15, 0), P.neon); P.gem.scale.y = 1.35; P.gem.position.y = 2.06; P.gem.add(new TH3.Mesh(P.gem.geometry, inkW(0.02))); P.spin.add(P.gem);
+  const fg = new TH3.CylinderGeometry(0.13, 0.16, 0.2, 16); for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2 + Math.PI / 3, f = new TH3.Mesh(fg, dark); f.position.set(Math.sin(a) * 0.36, 0.17, Math.cos(a) * 0.36); f.castShadow = true; f.add(new TH3.Mesh(fg, ink)); const j = new TH3.Mesh(new TH3.CircleGeometry(0.1, 16).rotateX(Math.PI / 2), P.neon); j.position.y = -0.105; f.add(j); P.spin.add(f); }
+  P.light = new TH3.PointLight(0xc04dff, 0, 7, 1.6); P.light.position.y = 1.1; P.g.add(P.light);
+  // tap meter: one arc per tap, lit as the shell cracks
+  { const base = new TH3.Mesh(new TH3.RingGeometry(0.96, 1.17, 64).rotateX(-Math.PI / 2), new TH3.MeshBasicMaterial({ color: 0x140a30, transparent: true, opacity: 0.85, depthWrite: false })); base.position.y = 0.1; P.g.add(base); P.base = base; }
+  P.segs = []; for (let i = 0; i < 4; i++) { const a0 = i / 4 * Math.PI * 2 + 0.12, m = new TH3.Mesh(new TH3.RingGeometry(1.0, 1.13, 24, 1, a0, Math.PI / 2 - 0.24).rotateX(-Math.PI / 2), mAdd('#ffffff', { opacity: 0.25, side: TH3.DoubleSide })); m.position.y = 0.115; m.renderOrder = 2; P.g.add(m); P.segs.push(m); }
+  P.key = '';
+  return P;
+}
+// paint the cracks (2D pod coords, ±80 × ±104) onto the front of the emissive shell texture
+function pod3Cracks(P, cracks, col) {
+  const c = P.cx, W = 512, H = 256; c.fillStyle = '#000'; c.fillRect(0, 0, W, H); c.lineCap = 'round'; c.lineJoin = 'round';
+  const U = x => (x / 80 * 0.2) * W, V = y => (y + 104) / 208 * H;
+  for (const off of [0, W, -W]) for (const k of cracks) for (const L of [k.pts, k.br]) {
+    for (const [w, st] of [[16, hexA(col, 0.35)], [8, mixHex(col, '#ffffff', 0.4)], [3, '#ffffff']]) { c.strokeStyle = st; c.lineWidth = L === k.pts ? w : w * 0.65; c.beginPath(); L.forEach(([x, y], i) => i ? c.lineTo(U(x) + off, V(y)) : c.moveTo(U(x) + off, V(y))); c.stroke(); } }
+  P.em.needsUpdate = true;
+}
+R3.pod3 = function (M, o, t) {
+  if (!M.pod) { M.pod = mkPod3(); M.slot.add(M.pod.g); }
+  const P = M.pod, q = o.pod, show = !!(q && q.vis); P.g.visible = !!q; P.spin.visible = show; if (!q) { P.light.intensity = 0; return; }
+  const col = q.col, ch = q.charge || 0, key = col + '|' + q.cracks.length;
+  if (P.key !== key) { P.key = key; P.bm.color.set(mixHex(col, '#ffffff', 0.12)); P.neon.color.set(col); P.neon.emissive.set(col); P.light.color.set(col); P.uRim.value.set(mixHex(col, '#ffffff', 0.55)); pod3Cracks(P, q.cracks, col); }
+  const pxu = o.h / 2.3;
+  P.g.position.set((q.sx || 0) / pxu, -(q.dy || 0) / pxu, 0);
+  P.spin.rotation.set(0, Math.sin(t * 0.7) * 0.3 + (q.ry || 0), q.rz || 0); P.spin.scale.set(q.kx || 1, q.ky || 1, q.kx || 1);
+  P.bm.emissiveIntensity = 1.4 + ch * 2.5 + (q.hot || 0) * 4; P.neon.emissiveIntensity = 1.7 + ch * 2 + (q.hot || 0) * 3; P.gem.rotation.y = t * 1.8;
+  P.light.intensity = show ? 1.2 + q.cracks.length * 0.5 + ch * 3 + (q.hot || 0) * 8 : 0;
+  P.base.visible = !!q.meter && show; P.segs.forEach((m, i) => { const on = i < q.taps; m.visible = q.taps != null && q.meter && show; m.material.color.set(on ? mixHex(col, '#ffffff', 0.25) : '#5a4aa8'); m.material.opacity = on ? 1 : 0.5; });
+  // motes orbiting the pod, pulled in tighter as it charges
+  if (show) { const w = q.mw || 1.2, rk = q.mr || 1; for (let i = 0; i < 9; i++) { const a = t * w + i / 9 * Math.PI * 2, x = Math.cos(a) * 1.05 * rk + P.g.position.x, z = Math.sin(a) * 1.05 * rk, y = 1.0 + Math.sin(a * 2 + i) * 0.25 + P.g.position.y;
+    M.sa.add(x, y, z, 0.32, 0.32, 0, col, 1.4, 0.9, 0); M.sa.add(x, y, z, 0.1, 0.1, 0, '#ffffff', 1.8, 1, 0); } }
+};
 function mkMenuScene(th) {
   const sc = new TH3.Scene(), M = { sc, th, cache: new Map() };
   sc.fog = new TH3.FogExp2(0x0a0420, 0.006);
@@ -1904,11 +1958,11 @@ R3.menu = function (o) {
   if (M.lights) M.lights.forEach((b, i) => { b.rotation.z = Math.sin(t * 0.45 + i * 2.6) * 0.55 + (i ? 0.35 : -0.35); b.material.opacity = 0.07 + Math.sin(t * 1.3 + i) * 0.025 + (AU.beat ? AU.beat() * 0.04 : 0); });
   for (const [m, y, i] of M.minis) { m.position.y = y + Math.sin(t * 0.6 + i * 1.7) * 0.35; m.rotation.y += 0.002; }
   R3.uTime.value = t;
-  M.sa.n = 0; M.sn.n = 0; R3.weather(0, -1, { mode: o.biome, t, sa: M.sa, sn: M.sn }); M.sa.flush(); M.sn.flush();
+  M.sa.n = 0; M.sn.n = 0; R3.weather(0, -1, { mode: o.biome, t, sa: M.sa, sn: M.sn }); if (o.pod || M.pod) R3.pod3(M, o, t); M.sa.flush(); M.sn.flush();
   // frame the pilot's feet at (cx, cy) on screen, `h` px tall
   const cam = M.cam, w = VW, hgt = VH; cam.aspect = w / hgt; cam.fov = 32;
-  const tanH = Math.tan(cam.fov * Math.PI / 360), D = o.d ? hgt * 1.75 / (2 * tanH * o.h) : 13, pitch = 0.2;
-  const fx = 0, fy = 0.95;
+  const ph = o.pod ? 2.3 : 1.75, tanH = Math.tan(cam.fov * Math.PI / 360), D = o.d || o.pod ? hgt * ph / (2 * tanH * o.h) : 13, pitch = 0.2;
+  const fx = 0, fy = o.pod ? 1.1 : 0.95;
   cam.position.set(fx + Math.sin(t * 0.13) * 0.4, fy + Math.sin(pitch) * D, Math.cos(pitch) * D); cam.lookAt(fx, fy, 0);
   cam.clearViewOffset(); cam.setViewOffset(w, hgt, w / 2 - o.cx, hgt / 2 - (o.cy - o.h * 0.5), w, hgt); cam.updateProjectionMatrix();
   M.space.position.copy(cam.position); if (M.space.userData.tick) M.space.userData.tick(t);

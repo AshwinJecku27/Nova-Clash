@@ -5183,19 +5183,23 @@ const MSTY = [
 ];
 const AU = {
   ctx: null, master: null, sfx: null, mus: null, rev: null, noiseBuf: null, on: false,
-  vol: { sfx: 0.7, mus: 0.45 }, musicMode: null, seqT: 0, step: 0, last: {},
+  vol: { sfx: 0.8, mus: 0.6 }, SFXK: 2.6, MUSK: 7.5, musicMode: null, seqT: 0, step: 0, last: {},
   init() {
-    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
+    if (this.ctx) { if (this.ctx.state !== 'running') this.ctx.resume(); this.unlockIOS(); return; }
     try {
       const C = window.AudioContext || window.webkitAudioContext; this.ctx = new C();
     } catch (e) { return; }
     const c = this.ctx;
-    this.master = c.createGain(); this.master.gain.value = 0.9;
-    const comp = c.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4;
-    this.master.connect(comp); comp.connect(c.destination);
-    this.sfx = c.createGain(); this.sfx.gain.value = this.vol.sfx; this.sfx.connect(this.master);
+    // mix bus: glue compressor -> makeup gain -> brickwall limiter, so everything sits loud without clipping
+    this.master = c.createGain(); this.master.gain.value = 1;
+    const comp = c.createDynamicsCompressor(); comp.threshold.value = -20; comp.knee.value = 8; comp.ratio.value = 3; comp.attack.value = 0.004; comp.release.value = 0.18;
+    const make = c.createGain(); make.gain.value = 2.4;
+    const lim = c.createDynamicsCompressor(); lim.threshold.value = -2; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.001; lim.release.value = 0.08;
+    this.master.connect(comp); comp.connect(make); make.connect(lim); lim.connect(c.destination); this.out = lim;
+    if (navigator.audioSession) try { navigator.audioSession.type = 'playback'; } catch (e) { } // iOS: play even with the ringer switch on silent
+    this.sfx = c.createGain(); this.sfx.gain.value = this.vol.sfx * this.SFXK; this.sfx.connect(this.master);
     // music: volume -> duck (dips under big hits) -> low-pass (muffles while you're knocked out) -> master
-    this.mus = c.createGain(); this.mus.gain.value = this.vol.mus;
+    this.mus = c.createGain(); this.mus.gain.value = this.vol.mus * this.MUSK;
     this.duck = c.createGain(); this.musF = c.createBiquadFilter(); this.musF.type = 'lowpass'; this.musF.frequency.value = 20000; this.musF.Q.value = 0.8;
     this.mus.connect(this.duck); this.duck.connect(this.musF); this.musF.connect(this.master);
     // reverb: stereo, decorrelated, with a short pre-delay, a few early reflections and a darker tail
@@ -5210,14 +5214,19 @@ const AU = {
     this.canPan = !!c.createStereoPanner;
     this.noiseBuf = c.createBuffer(1, c.sampleRate, c.sampleRate);
     const nd = this.noiseBuf.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
-    this.on = true;
+    this.on = true; this.unlockIOS();
     this.musTick = this.musTick.bind(this);
     setInterval(this.musTick, 50);
   },
-  setVol() { if (!this.ctx) return; this.sfx.gain.value = this.vol.sfx; this.mus.gain.value = this.vol.mus; },
+  // iOS routes Web Audio through the ringer channel until a media element plays: loop a silent clip once to flip it
+  unlockIOS() { if (this.ios || !/iP(hone|ad|od)|Macintosh/.test(navigator.userAgent) || !('ontouchend' in document)) return; this.ios = 1;
+    try { const n = 4410, b = new ArrayBuffer(44 + n * 2), v = new DataView(b), w = (o, t) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
+      w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 44100, true); v.setUint32(28, 88200, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
+      const a = new Audio(URL.createObjectURL(new Blob([b], { type: 'audio/wav' }))); a.loop = true; a.setAttribute('playsinline', ''); a.play().catch(() => { this.ios = 0; }); this.iosEl = a; } catch (e) { } },
+  setVol() { if (!this.ctx) return; this.sfx.gain.value = this.vol.sfx * this.SFXK; this.mus.gain.value = this.vol.mus * this.MUSK; },
   tone(o) {
     // o: {f, f2, t(dur), type, v, at, dest, rev, delay, q, filt}
-    if (!this.on) return; const c = this.ctx, t0 = c.currentTime + (o.delay || 0);
+    if (!this.on) return; this._n++; const c = this.ctx, t0 = c.currentTime + (o.delay || 0);
     const osc = c.createOscillator(), g = c.createGain();
     osc.type = o.type || 'sine'; osc.frequency.setValueAtTime(o.f, t0);
     if (o.f2) osc.frequency.exponentialRampToValueAtTime(Math.max(20, o.f2), t0 + (o.t || 0.2));
@@ -5231,7 +5240,7 @@ const AU = {
     osc.start(t0); osc.stop(t0 + (o.t || 0.2) + 0.05);
   },
   noise(o) {
-    if (!this.on) return; const c = this.ctx, t0 = c.currentTime + (o.delay || 0);
+    if (!this.on) return; this._n++; const c = this.ctx, t0 = c.currentTime + (o.delay || 0);
     const s = c.createBufferSource(); s.buffer = this.noiseBuf; s.loop = true;
     const f = c.createBiquadFilter(); f.type = o.filt || 'bandpass'; f.frequency.setValueAtTime(o.f || 1000, t0);
     if (o.f2) f.frequency.exponentialRampToValueAtTime(o.f2, t0 + (o.t || 0.2)); f.Q.value = o.q || 1;
@@ -5258,7 +5267,21 @@ const AU = {
   muffle(on) { if (!this.musF || this.muffled === !!on) return; this.muffled = !!on; const f = this.musF.frequency, n = this.ctx.currentTime; f.cancelScheduledValues(n); f.setValueAtTime(f.value, n); f.exponentialRampToValueAtTime(on ? 650 : 20000, n + (on ? 0.35 : 0.8)); },
   play(k, p = 1, vol = 1) {
     if (!this.on) { this._px = null; return; } vol = Math.max(0.05, Math.min(1, vol));
-    this.spatial(); this.sw(k, p, vol); this._dst = null;
+    this.spatial(); this._n = 0; this.sw(k, p, vol); if (this._n) this.punch(k, p, vol); this._dst = null;
+  },
+  // weight under the synth voices: a sub thump and a crisp transient so shots, hits and blasts land in the chest
+  punch(k, p, vol) {
+    const SHOT = { spread: 1, bolt: 1, burst: 0.8, lob: 1, beam: 1.1, boom: 1, cone: 1.2, chain: 0.9, homing: 0.8, mine: 0.6, wave: 1.2, flame: 0.4 }, R = (a, b) => a + Math.random() * (b - a);
+    if (SHOT[k]) { const m = SHOT[k] * vol; this.tone({ f: R(140, 170), f2: 52, t: 0.1, type: 'sine', v: 0.16 * m }); this.noise({ f: 7000, t: 0.018, v: 0.1 * m, q: 0.7, filt: 'highpass' }); return; }
+    switch (k) {
+      case 'hit': this.tone({ f: 130 * p, f2: 48, t: 0.08, type: 'sine', v: 0.14 * vol }); this.noise({ f: 5000, t: 0.02, v: 0.08 * vol, filt: 'highpass' }); break;
+      case 'kill': this.tone({ f: 95, f2: 38, t: 0.4, type: 'sine', v: 0.32 }); this.noise({ f: 4200, f2: 700, t: 0.22, v: 0.16, q: 0.8 }); [2637, 3520].forEach((f, i) => this.tone({ f, t: 0.35, type: 'triangle', v: 0.045, delay: 0.05 + i * 0.06, rev: 1 })); break;
+      case 'explode': case 'meteor': case 'crack': this.tone({ f: 62, f2: 28, t: 0.7, type: 'sine', v: 0.36 * vol }); this.noise({ f: 2500, f2: 300, t: 0.5, v: 0.14 * vol, q: 0.6, rev: 1 }); break;
+      case 'super': case 'od': this.tone({ f: 120, f2: 34, t: 0.55, type: 'sine', v: 0.3 }); this.noise({ f: 300, f2: 7000, t: 0.45, v: 0.09, q: 0.9, rev: 1 }); break;
+      case 'hurt': this.tone({ f: 110, f2: 45, t: 0.14, type: 'sine', v: 0.22 }); break;
+      case 'kick': case 'land': case 'goal': this.tone({ f: 100, f2: 40, t: 0.2, type: 'sine', v: 0.24 * vol }); break;
+      case 'go': case 'win': this.tone({ f: 80, f2: 40, t: 0.5, type: 'sine', v: 0.25 }); this.noise({ f: 6000, t: 0.6, v: 0.05, q: 2, rev: 1 }); break;
+    }
   },
   sw(k, p, vol) {
     const R = (a, b) => a + Math.random() * (b - a);
@@ -10882,6 +10905,60 @@ R3.fig = function (g, d, p, a, t, mv, opt) {
 };
 
 // ---------- menu showcase: your pilot on a floating planetoid, the same world the matches use ----------
+// ===================== 3D NOVA POD =====================
+// a chunky toon capsule with an ink outline, hex plating, an armour band with glowing studs, a gem cap and thruster
+// feet. Cracks are painted into an emissive texture so they glow through the shell; a tap meter rings the pad.
+function mkPod3() {
+  const P = { g: new TH3.Group() }, ink = inkW(0.035);
+  const hx = document.createElement('canvas'); hx.width = 512; hx.height = 256; { const c = hx.getContext('2d'); c.fillStyle = '#ffffff'; c.fillRect(0, 0, 512, 256);
+    const gr = c.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(1, 'rgba(40,20,90,0.35)'); c.fillStyle = gr; c.fillRect(0, 0, 512, 256);
+    c.strokeStyle = 'rgba(30,10,70,0.22)'; c.lineWidth = 3; for (let y = -10, r = 0; y < 270; y += 27, r++) for (let x = (r & 1) * 16 - 16; x < 530; x += 32) { c.beginPath(); for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2 + Math.PI / 6; c.lineTo(x + Math.cos(a) * 15, y + Math.sin(a) * 15); } c.closePath(); c.stroke(); } }
+  const map = new TH3.CanvasTexture(hx); map.colorSpace = TH3.SRGBColorSpace; map.wrapS = TH3.RepeatWrapping;
+  P.cc = document.createElement('canvas'); P.cc.width = 512; P.cc.height = 256; P.cx = P.cc.getContext('2d'); P.cx.fillStyle = '#000'; P.cx.fillRect(0, 0, 512, 256);
+  P.em = new TH3.CanvasTexture(P.cc); P.em.colorSpace = TH3.SRGBColorSpace; P.em.wrapS = TH3.RepeatWrapping;
+  P.bm = new TH3.MeshToonMaterial({ color: new TH3.Color('#c04dff'), map, gradientMap: toonGrad(), emissive: new TH3.Color('#ffffff'), emissiveMap: P.em, emissiveIntensity: 1.6 });
+  P.uRim = { value: new TH3.Color('#ffffff') };
+  P.bm.onBeforeCompile = s => { s.uniforms.uRim = P.uRim; s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform vec3 uRim;\nvoid main() {').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\t{ float fr = 1.0 - clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0); totalEmissiveRadiance += uRim * pow(fr, 2.5) * 0.9; }'); };
+  P.bm.customProgramCacheKey = () => 'pod3';
+  const body = new TH3.Mesh(new TH3.CapsuleGeometry(0.6, 0.45, 12, 32), P.bm); body.position.y = 1.0; body.castShadow = true; body.add(new TH3.Mesh(body.geometry, ink));
+  P.spin = new TH3.Group(); P.g.add(P.spin); P.spin.add(body); P.body = body;
+  const dark = mToon('#2a1878'), band = new TH3.Mesh(new TH3.CylinderGeometry(0.66, 0.66, 0.24, 40), dark); band.position.y = 1.0; band.castShadow = true; band.add(new TH3.Mesh(band.geometry, ink)); P.spin.add(band);
+  const lip = new TH3.Mesh(new TH3.CylinderGeometry(0.672, 0.672, 0.05, 40), mToon('#5a44c0')); lip.position.y = 1.1; P.spin.add(lip);
+  P.neon = mNeon('#c04dff', 2.4); const sg = new TH3.SphereGeometry(0.075, 14, 10);
+  for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2, s = new TH3.Mesh(sg, P.neon); s.position.set(Math.sin(a) * 0.68, 1.0, Math.cos(a) * 0.68); P.spin.add(s); }
+  const cap = new TH3.Mesh(new TH3.CylinderGeometry(0.2, 0.26, 0.16, 20), dark); cap.position.y = 1.86; cap.add(new TH3.Mesh(cap.geometry, ink)); P.spin.add(cap);
+  P.gem = new TH3.Mesh(new TH3.OctahedronGeometry(0.15, 0), P.neon); P.gem.scale.y = 1.35; P.gem.position.y = 2.06; P.gem.add(new TH3.Mesh(P.gem.geometry, inkW(0.02))); P.spin.add(P.gem);
+  const fg = new TH3.CylinderGeometry(0.13, 0.16, 0.2, 16); for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2 + Math.PI / 3, f = new TH3.Mesh(fg, dark); f.position.set(Math.sin(a) * 0.36, 0.17, Math.cos(a) * 0.36); f.castShadow = true; f.add(new TH3.Mesh(fg, ink)); const j = new TH3.Mesh(new TH3.CircleGeometry(0.1, 16).rotateX(Math.PI / 2), P.neon); j.position.y = -0.105; f.add(j); P.spin.add(f); }
+  P.light = new TH3.PointLight(0xc04dff, 0, 7, 1.6); P.light.position.y = 1.1; P.g.add(P.light);
+  // tap meter: one arc per tap, lit as the shell cracks
+  { const base = new TH3.Mesh(new TH3.RingGeometry(0.96, 1.17, 64).rotateX(-Math.PI / 2), new TH3.MeshBasicMaterial({ color: 0x140a30, transparent: true, opacity: 0.85, depthWrite: false })); base.position.y = 0.1; P.g.add(base); P.base = base; }
+  P.segs = []; for (let i = 0; i < 4; i++) { const a0 = i / 4 * Math.PI * 2 + 0.12, m = new TH3.Mesh(new TH3.RingGeometry(1.0, 1.13, 24, 1, a0, Math.PI / 2 - 0.24).rotateX(-Math.PI / 2), mAdd('#ffffff', { opacity: 0.25, side: TH3.DoubleSide })); m.position.y = 0.115; m.renderOrder = 2; P.g.add(m); P.segs.push(m); }
+  P.key = '';
+  return P;
+}
+// paint the cracks (2D pod coords, ±80 × ±104) onto the front of the emissive shell texture
+function pod3Cracks(P, cracks, col) {
+  const c = P.cx, W = 512, H = 256; c.fillStyle = '#000'; c.fillRect(0, 0, W, H); c.lineCap = 'round'; c.lineJoin = 'round';
+  const U = x => (x / 80 * 0.2) * W, V = y => (y + 104) / 208 * H;
+  for (const off of [0, W, -W]) for (const k of cracks) for (const L of [k.pts, k.br]) {
+    for (const [w, st] of [[16, hexA(col, 0.35)], [8, mixHex(col, '#ffffff', 0.4)], [3, '#ffffff']]) { c.strokeStyle = st; c.lineWidth = L === k.pts ? w : w * 0.65; c.beginPath(); L.forEach(([x, y], i) => i ? c.lineTo(U(x) + off, V(y)) : c.moveTo(U(x) + off, V(y))); c.stroke(); } }
+  P.em.needsUpdate = true;
+}
+R3.pod3 = function (M, o, t) {
+  if (!M.pod) { M.pod = mkPod3(); M.slot.add(M.pod.g); }
+  const P = M.pod, q = o.pod, show = !!(q && q.vis); P.g.visible = !!q; P.spin.visible = show; if (!q) { P.light.intensity = 0; return; }
+  const col = q.col, ch = q.charge || 0, key = col + '|' + q.cracks.length;
+  if (P.key !== key) { P.key = key; P.bm.color.set(mixHex(col, '#ffffff', 0.12)); P.neon.color.set(col); P.neon.emissive.set(col); P.light.color.set(col); P.uRim.value.set(mixHex(col, '#ffffff', 0.55)); pod3Cracks(P, q.cracks, col); }
+  const pxu = o.h / 2.3;
+  P.g.position.set((q.sx || 0) / pxu, -(q.dy || 0) / pxu, 0);
+  P.spin.rotation.set(0, Math.sin(t * 0.7) * 0.3 + (q.ry || 0), q.rz || 0); P.spin.scale.set(q.kx || 1, q.ky || 1, q.kx || 1);
+  P.bm.emissiveIntensity = 1.4 + ch * 2.5 + (q.hot || 0) * 4; P.neon.emissiveIntensity = 1.7 + ch * 2 + (q.hot || 0) * 3; P.gem.rotation.y = t * 1.8;
+  P.light.intensity = show ? 1.2 + q.cracks.length * 0.5 + ch * 3 + (q.hot || 0) * 8 : 0;
+  P.base.visible = !!q.meter && show; P.segs.forEach((m, i) => { const on = i < q.taps; m.visible = q.taps != null && q.meter && show; m.material.color.set(on ? mixHex(col, '#ffffff', 0.25) : '#5a4aa8'); m.material.opacity = on ? 1 : 0.5; });
+  // motes orbiting the pod, pulled in tighter as it charges
+  if (show) { const w = q.mw || 1.2, rk = q.mr || 1; for (let i = 0; i < 9; i++) { const a = t * w + i / 9 * Math.PI * 2, x = Math.cos(a) * 1.05 * rk + P.g.position.x, z = Math.sin(a) * 1.05 * rk, y = 1.0 + Math.sin(a * 2 + i) * 0.25 + P.g.position.y;
+    M.sa.add(x, y, z, 0.32, 0.32, 0, col, 1.4, 0.9, 0); M.sa.add(x, y, z, 0.1, 0.1, 0, '#ffffff', 1.8, 1, 0); } }
+};
 function mkMenuScene(th) {
   const sc = new TH3.Scene(), M = { sc, th, cache: new Map() };
   sc.fog = new TH3.FogExp2(0x0a0420, 0.006);
@@ -10948,11 +11025,11 @@ R3.menu = function (o) {
   if (M.lights) M.lights.forEach((b, i) => { b.rotation.z = Math.sin(t * 0.45 + i * 2.6) * 0.55 + (i ? 0.35 : -0.35); b.material.opacity = 0.07 + Math.sin(t * 1.3 + i) * 0.025 + (AU.beat ? AU.beat() * 0.04 : 0); });
   for (const [m, y, i] of M.minis) { m.position.y = y + Math.sin(t * 0.6 + i * 1.7) * 0.35; m.rotation.y += 0.002; }
   R3.uTime.value = t;
-  M.sa.n = 0; M.sn.n = 0; R3.weather(0, -1, { mode: o.biome, t, sa: M.sa, sn: M.sn }); M.sa.flush(); M.sn.flush();
+  M.sa.n = 0; M.sn.n = 0; R3.weather(0, -1, { mode: o.biome, t, sa: M.sa, sn: M.sn }); if (o.pod || M.pod) R3.pod3(M, o, t); M.sa.flush(); M.sn.flush();
   // frame the pilot's feet at (cx, cy) on screen, `h` px tall
   const cam = M.cam, w = VW, hgt = VH; cam.aspect = w / hgt; cam.fov = 32;
-  const tanH = Math.tan(cam.fov * Math.PI / 360), D = o.d ? hgt * 1.75 / (2 * tanH * o.h) : 13, pitch = 0.2;
-  const fx = 0, fy = 0.95;
+  const ph = o.pod ? 2.3 : 1.75, tanH = Math.tan(cam.fov * Math.PI / 360), D = o.d || o.pod ? hgt * ph / (2 * tanH * o.h) : 13, pitch = 0.2;
+  const fx = 0, fy = o.pod ? 1.1 : 0.95;
   cam.position.set(fx + Math.sin(t * 0.13) * 0.4, fy + Math.sin(pitch) * D, Math.cos(pitch) * D); cam.lookAt(fx, fy, 0);
   cam.clearViewOffset(); cam.setViewOffset(w, hgt, w / 2 - o.cx, hgt / 2 - (o.cy - o.h * 0.5), w, hgt); cam.updateProjectionMatrix();
   M.space.position.copy(cam.position); if (M.space.userData.tick) M.space.userData.tick(t);
@@ -11956,11 +12033,11 @@ const SAVE = {
   key: 'novaclash.save.v1', d: null,
   fresh() {
     const p = {}; p.nova = { lvl: 1, g: 0, own: 1, skins: [0], skin: 0, tech: null, trait: null, mods: [], techs: [], traits: [], modsOwn: [], od: 0 };
-    return { name: 'Pilot-' + (1000 + Math.random() * 9000 | 0), flux: 600, cores: 100, signal: 150, prisms: 80, sel: 'nova', p, xp: 0, tier: 0, prem: 0, claimF: [], claimP: [], road: [], pods: [2, 1, 1], podQ: [], streak: 0, streakDay: '', lastDrop: 0, kos: 0, dmgT: 0, best: 0, winStreak: 0, firstWinDay: '', wins: 0, games: 0, mode: 'hunt', mapI: {}, day: '', daily: 0, shopBought: [], first: 1, vol: { sfx: 0.7, mus: 0.45 } };
+    return { name: 'Pilot-' + (1000 + Math.random() * 9000 | 0), flux: 600, cores: 100, signal: 150, prisms: 80, sel: 'nova', p, xp: 0, tier: 0, prem: 0, claimF: [], claimP: [], road: [], pods: [2, 1, 1], podQ: [], streak: 0, streakDay: '', lastDrop: 0, kos: 0, dmgT: 0, best: 0, winStreak: 0, firstWinDay: '', wins: 0, games: 0, mode: 'hunt', mapI: {}, day: '', daily: 0, shopBought: [], first: 1, vol: { sfx: 0.8, mus: 0.6 }, volV: 2 };
   },
   load() { try { const s = localStorage.getItem(this.key); this.d = s ? Object.assign(this.fresh(), JSON.parse(s)) : this.fresh(); } catch (e) { this.d = this.fresh(); } if (!this.d.p[this.d.sel]) this.d.sel = 'nova'; },
   save() { if (typeof ACCT !== 'undefined' && ACCT.user) { ACCT.queue(); return; } try { localStorage.setItem(this.key, JSON.stringify(this.d)); } catch (e) { } },
-  adopt(d) { const f = this.fresh(); this.d = Object.assign(f, d && typeof d === 'object' ? d : {}); if (!this.d.p || typeof this.d.p !== 'object') this.d.p = f.p; if (!this.d.p.nova) this.d.p.nova = f.p.nova; if (!this.d.p[this.d.sel]) this.d.sel = 'nova'; if (!this.d.vol) this.d.vol = f.vol; },
+  adopt(d) { const f = this.fresh(); this.d = Object.assign(f, d && typeof d === 'object' ? d : {}); if (!this.d.p || typeof this.d.p !== 'object') this.d.p = f.p; if (!this.d.p.nova) this.d.p.nova = f.p.nova; if (!this.d.p[this.d.sel]) this.d.sel = 'nova'; if (!this.d.vol) this.d.vol = f.vol; if (this.d.volV !== 2) { this.d.volV = 2; const v = this.d.vol; if (v.sfx === 0.7) v.sfx = 0.8; if (v.mus === 0.45) v.mus = 0.6; } },
   loadGuest() { this.load(); },
   pilot(id) { return this.d.p[id]; },
   own(id) { return !!(this.d.p[id] && this.d.p[id].own); },
@@ -12759,7 +12836,7 @@ const UI = {
     const g = CX; g.setTransform(DPR, 0, 0, DPR, 0, 0); const in3 = R3.ok, biome = (SAVE.d && SAVE.d.mode) || 'hunt';
     if (in3) { if (!R3.shown) { R3.show(true); R3.shown = true; } g.clearRect(0, 0, VW, VH); }
     else { if (R3.shown) { R3.show(false); R3.shown = false; } drawSpace(g, VW, VH, t * 20, t * 6, t); drawAmbient(g, dt, t); }
-    if (this.scr === 'pod') { if (in3) { if ((this.bgF = (this.bgF | 0) + 1) % 2) R3.menu({ t, d: null, cx: VW / 2, cy: VH * 0.85, h: VH * 0.4, biome, half: 1 }); g.fillStyle = 'rgba(5,1,15,0.45)'; g.fillRect(0, 0, VW, VH); } POD_FX.draw(g, dt, t); return; }
+    if (this.scr === 'pod') { POD_FX.d3 = in3; POD_FX.draw(g, dt, t); if (in3) { const P = POD_FX.pos(); R3.menu({ t, d: null, pod: POD_FX.p3, cx: P.cx, cy: P.cy + 128 * P.s, h: 268 * P.s, biome }); } return; }
     if (this.scr !== 'home' && this.scr !== 'title') {
       // behind a sub-screen the world is dimmed and covered, so it only needs every other frame (the canvas keeps the last one)
       if (in3 && (this.bgF = (this.bgF | 0) + 1) % 2) R3.menu({ t, d: null, cx: VW * 0.5, cy: VH * 0.8, h: VH * 0.4, biome, half: 1 });
@@ -13100,12 +13177,13 @@ const POD_FX = {
       if (f >= 1) this.boom(); }
     else if (st === 'burst' && this.t > 0.45) { this.state = 'reveal'; this.t = 0; this.owed = 0; UI.podReveal(this.r); }
     // ----- backdrop -----
-    g.fillStyle = `rgba(5,1,15,${0.5 + (st === 'charge' ? Math.min(1, this.t / 1.3) * 0.3 : 0)})`; g.fillRect(0, 0, VW, VH);
+    const dk = 0.5 + (st === 'charge' ? Math.min(1, this.t / 1.3) * 0.3 : 0);
+    if (this.d3) { const vg = g.createRadialGradient(P.cx, P.cy, 150 * s, P.cx, P.cy, Math.max(VW, VH) * 0.7); vg.addColorStop(0, 'rgba(5,1,15,0)'); vg.addColorStop(0.5, `rgba(5,1,15,${dk * 0.55})`); vg.addColorStop(1, `rgba(5,1,15,${Math.min(0.92, dk + 0.3)})`); g.fillStyle = vg; } else g.fillStyle = `rgba(5,1,15,${dk})`; g.fillRect(0, 0, VW, VH);
     const sx = (Math.random() - 0.5) * this.shake, sy = (Math.random() - 0.5) * this.shake, z = 1 + this.punch * 0.03;
     g.save(); g.translate(P.cx + sx, P.cy + sy); g.scale(z, z); g.translate(-P.cx, -P.cy);
     g.globalCompositeOperation = 'lighter';
     const R = Math.hypot(VW, VH), rays = rev ? 20 : 14; for (let i = 0; i < rays; i++) { const a = i / rays * TAU + t * (rev ? 0.18 : 0.3); g.fillStyle = hexA(col, rev ? 0.08 : 0.045); g.beginPath(); g.moveTo(P.cx, P.cy); g.arc(P.cx, P.cy, R, a, a + (rev ? 0.11 : 0.13)); g.closePath(); g.fill(); }
-    drawGlow(g, col, P.cx, P.cy, (220 + this.charge * 90 + Math.sin(t * 3) * 12) * s * (rev ? 1.7 : 1), 0.7);
+    drawGlow(g, col, P.cx, P.cy, (220 + this.charge * 90 + Math.sin(t * 3) * 12) * s * (rev ? 1.7 : 1), this.d3 && !rev ? 0.22 + this.charge * 0.2 : 0.7);
     // portal the pod warps in through
     if (this.pt < 1.15) { const o = this.pt < 0.22 ? this.pt / 0.22 : this.pt > 0.8 ? Math.max(0, (1.15 - this.pt) / 0.35) : 1, w = 150 * s * o;
       drawGlow(g, col, P.cx, portY, w * 1.8, 0.8 * o); g.lineWidth = 6; for (let i = 0; i < 3; i++) { g.strokeStyle = hexA(i ? col : '#ffffff', 0.9 * o); g.beginPath(); g.ellipse(P.cx, portY, w * (1 - i * 0.18), w * 0.22 * (1 - i * 0.18), 0, t * (3 + i) , t * (3 + i) + Math.PI * 1.4); g.stroke(); } }
@@ -13117,14 +13195,14 @@ const POD_FX = {
     if (rev) { const k = Math.min(1, this.t / 0.4) * (1 - this.fin * 0.5), bw = 150 * s * (1 + Math.sin(t * 4) * 0.05), bg = g.createLinearGradient(P.cx - bw, 0, P.cx + bw, 0); bg.addColorStop(0, hexA(col, 0)); bg.addColorStop(0.5, hexA(mixHex(col, '#ffffff', 0.5), 0.45 * k)); bg.addColorStop(1, hexA(col, 0)); g.fillStyle = bg; g.fillRect(P.cx - bw, 0, bw * 2, fy);
       for (let i = 0; i < 26; i++) { const yy = fy - ((t * 90 + i * 61) % fy), xx = P.cx + Math.sin(i * 7.3 + t) * bw * 0.8; drawGlow(g, i % 3 ? col : '#ffffff', xx, yy, 6 + (i % 4) * 2, 0.8 * (yy / fy) * k); } }
     g.globalCompositeOperation = 'source-over';
-    // floor pad: one lit segment per tap
-    g.fillStyle = 'rgba(11,4,32,0.6)'; g.beginPath(); g.ellipse(P.cx, fy, 160 * s, 36 * s, 0, 0, TAU); g.fill();
+    // floor pad: one lit segment per tap (the 3D pod has its own pad and shadow)
+    if (!this.d3) { g.fillStyle = 'rgba(11,4,32,0.6)'; g.beginPath(); g.ellipse(P.cx, fy, 160 * s, 36 * s, 0, 0, TAU); g.fill();
     if (!rev) { const segs = this.maxTaps, gp = 0.12; for (let i = 0; i < segs; i++) { const a0 = -Math.PI / 2 + i / segs * TAU + gp, a1 = a0 + TAU / segs - gp * 2, on = i < this.taps;
         g.lineCap = 'round'; g.strokeStyle = '#0b0420'; g.lineWidth = 11; g.beginPath(); g.ellipse(P.cx, fy, 146 * s, 32 * s, 0, a0, a1); g.stroke();
         g.strokeStyle = on ? col : 'rgba(120,100,200,0.35)'; g.lineWidth = 6; g.beginPath(); g.ellipse(P.cx, fy, 146 * s, 32 * s, 0, a0, a1); g.stroke();
         if (on) { g.globalCompositeOperation = 'lighter'; g.strokeStyle = hexA(col, 0.4); g.lineWidth = 16; g.stroke(); g.globalCompositeOperation = 'source-over'; } } }
     g.strokeStyle = hexA(col, 0.7); g.lineWidth = 2.5; g.beginPath(); g.ellipse(P.cx, fy, 112 * s, 25 * s, 0, -t * 1.2, -t * 1.2 + Math.PI); g.stroke();
-    if (shown) { const hgt = Math.max(0, P.cy - py) / VH; g.fillStyle = `rgba(0,0,0,${0.38 * (1 - hgt * 2)})`; g.beginPath(); g.ellipse(P.cx, fy, 92 * s * (1 - hgt), 18 * s * (1 - hgt), 0, 0, TAU); g.fill(); }
+    if (shown) { const hgt = Math.max(0, P.cy - py) / VH; g.fillStyle = `rgba(0,0,0,${0.38 * (1 - hgt * 2)})`; g.beginPath(); g.ellipse(P.cx, fy, 92 * s * (1 - hgt), 18 * s * (1 - hgt), 0, 0, TAU); g.fill(); } }
     // light being drawn into the pod as it charges
     g.globalCompositeOperation = 'lighter';
     for (let i = this.suck.length - 1; i >= 0; i--) { const m = this.suck[i]; m.d -= dt * (260 + (m.d0 - m.d) * 5) * s; if (m.d < 24 * s) { this.suck.splice(i, 1); continue; }
@@ -13132,15 +13210,20 @@ const POD_FX = {
       g.strokeStyle = hexA(m.c, 0.8); g.lineWidth = 3; g.beginPath(); g.moveTo(x, y); g.lineTo(x2, y2); g.stroke(); }
     g.globalCompositeOperation = 'source-over';
     // orbiting motes, split around the pod by depth
-    const om = (front) => { if (!shown) return; const w = 1.2 + this.taps * 0.8 + (st === 'charge' ? this.t * 6 : 0), rk = st === 'charge' ? 1 - Math.min(1, this.t / 1.3) * 0.5 : 1;
+    const om = (front) => { if (!shown || this.d3) return; const w = 1.2 + this.taps * 0.8 + (st === 'charge' ? this.t * 6 : 0), rk = st === 'charge' ? 1 - Math.min(1, this.t / 1.3) * 0.5 : 1;
       g.globalCompositeOperation = 'lighter'; for (let i = 0; i < 9; i++) { const a = t * w + i / 9 * TAU, sn = Math.sin(a); if ((sn > 0) !== front) continue; const x = P.cx + Math.cos(a) * 130 * s * rk, y = py + sn * 34 * s * rk - Math.cos(a) * 12 * s; drawGlow(g, col, x, y, (12 + sn * 4) * s, 0.9); drawGlow(g, '#ffffff', x, y, 4 * s, 1); } g.globalCompositeOperation = 'source-over'; };
     om(false);
+    if (!shown) this.p3 = { vis: 0, col, cracks: this.cracks };
     // the pod
     if (shown) { const sqk = this.sq * Math.cos((1 - this.sq) * 14), wob = st === 'charge' ? (Math.random() - 0.5) * 0.2 * Math.min(1, this.t) : Math.sin(t * 2) * 0.04 + this.tilt;
       let spin = 1; if (this.evo && this.evo.t < 0.55) spin = Math.cos(this.evo.t / 0.55 * TAU * 2);
-      g.save(); g.translate(P.cx, py); g.rotate(wob); g.scale(s * psc * (1 + sqk * 0.16) * spin / stretch * (stretch > 1 ? 1.15 : 1), s * psc * (1 - sqk * 0.14) * stretch);
-      if (Math.abs(spin) < 0.3) { g.globalCompositeOperation = 'lighter'; drawGlow(g, '#ffffff', 0, 0, 160, 0.9); g.globalCompositeOperation = 'source-over'; }
-      this.body(g, col); g.restore();
+      const kx = psc * (1 + sqk * 0.16) / stretch * (stretch > 1 ? 1.15 : 1), ky = psc * (1 - sqk * 0.14) * stretch;
+      if (this.d3) { const ev = this.evo && this.evo.t < 0.55 ? this.evo.t / 0.55 : 0, chf = st === 'charge' ? Math.min(1, this.t / 1.3) : 0;
+        this.p3 = { vis: 1, col, dy: py - P.cy, sx: sx * 0.6, ry: ev ? ev * TAU * 2 : 0, rz: -wob, kx, ky, charge: this.charge, hot: chf, cracks: this.cracks, taps: this.taps, meter: st !== 'drop', mw: 1.2 + this.taps * 0.8 + chf * 6, mr: 1 - chf * 0.5 };
+        if (ev && Math.abs(spin) < 0.3) { g.globalCompositeOperation = 'lighter'; drawGlow(g, '#ffffff', P.cx, py, 160 * s, 0.6); g.globalCompositeOperation = 'source-over'; } }
+      else { g.save(); g.translate(P.cx, py); g.rotate(wob); g.scale(s * kx * spin, s * ky);
+        if (Math.abs(spin) < 0.3) { g.globalCompositeOperation = 'lighter'; drawGlow(g, '#ffffff', 0, 0, 160, 0.9); g.globalCompositeOperation = 'source-over'; }
+        this.body(g, col); g.restore(); }
       if (st === 'idle') { g.save(); g.translate(P.cx, fy + 54 * s); const b = 1 + this.charge * 0.18 + Math.abs(Math.sin(t * 4)) * 0.06; g.scale(b, b); otext(g, this.taps ? `TAP ×${this.maxTaps - this.taps}` : 'TAP!', 0, 0, 22, '#ffffff', 6); g.restore(); } }
     om(true);
     // lightning from an evolve

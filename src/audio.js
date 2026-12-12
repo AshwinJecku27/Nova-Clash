@@ -15,19 +15,23 @@ const MSTY = [
 ];
 const AU = {
   ctx: null, master: null, sfx: null, mus: null, rev: null, noiseBuf: null, on: false,
-  vol: { sfx: 0.7, mus: 0.45 }, musicMode: null, seqT: 0, step: 0, last: {},
+  vol: { sfx: 0.8, mus: 0.6 }, SFXK: 2.6, MUSK: 7.5, musicMode: null, seqT: 0, step: 0, last: {},
   init() {
-    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
+    if (this.ctx) { if (this.ctx.state !== 'running') this.ctx.resume(); this.unlockIOS(); return; }
     try {
       const C = window.AudioContext || window.webkitAudioContext; this.ctx = new C();
     } catch (e) { return; }
     const c = this.ctx;
-    this.master = c.createGain(); this.master.gain.value = 0.9;
-    const comp = c.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4;
-    this.master.connect(comp); comp.connect(c.destination);
-    this.sfx = c.createGain(); this.sfx.gain.value = this.vol.sfx; this.sfx.connect(this.master);
+    // mix bus: glue compressor -> makeup gain -> brickwall limiter, so everything sits loud without clipping
+    this.master = c.createGain(); this.master.gain.value = 1;
+    const comp = c.createDynamicsCompressor(); comp.threshold.value = -20; comp.knee.value = 8; comp.ratio.value = 3; comp.attack.value = 0.004; comp.release.value = 0.18;
+    const make = c.createGain(); make.gain.value = 2.4;
+    const lim = c.createDynamicsCompressor(); lim.threshold.value = -2; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.001; lim.release.value = 0.08;
+    this.master.connect(comp); comp.connect(make); make.connect(lim); lim.connect(c.destination); this.out = lim;
+    if (navigator.audioSession) try { navigator.audioSession.type = 'playback'; } catch (e) { } // iOS: play even with the ringer switch on silent
+    this.sfx = c.createGain(); this.sfx.gain.value = this.vol.sfx * this.SFXK; this.sfx.connect(this.master);
     // music: volume -> duck (dips under big hits) -> low-pass (muffles while you're knocked out) -> master
-    this.mus = c.createGain(); this.mus.gain.value = this.vol.mus;
+    this.mus = c.createGain(); this.mus.gain.value = this.vol.mus * this.MUSK;
     this.duck = c.createGain(); this.musF = c.createBiquadFilter(); this.musF.type = 'lowpass'; this.musF.frequency.value = 20000; this.musF.Q.value = 0.8;
     this.mus.connect(this.duck); this.duck.connect(this.musF); this.musF.connect(this.master);
     // reverb: stereo, decorrelated, with a short pre-delay, a few early reflections and a darker tail
@@ -42,14 +46,19 @@ const AU = {
     this.canPan = !!c.createStereoPanner;
     this.noiseBuf = c.createBuffer(1, c.sampleRate, c.sampleRate);
     const nd = this.noiseBuf.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
-    this.on = true;
+    this.on = true; this.unlockIOS();
     this.musTick = this.musTick.bind(this);
     setInterval(this.musTick, 50);
   },
-  setVol() { if (!this.ctx) return; this.sfx.gain.value = this.vol.sfx; this.mus.gain.value = this.vol.mus; },
+  // iOS routes Web Audio through the ringer channel until a media element plays: loop a silent clip once to flip it
+  unlockIOS() { if (this.ios || !/iP(hone|ad|od)|Macintosh/.test(navigator.userAgent) || !('ontouchend' in document)) return; this.ios = 1;
+    try { const n = 4410, b = new ArrayBuffer(44 + n * 2), v = new DataView(b), w = (o, t) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
+      w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 44100, true); v.setUint32(28, 88200, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
+      const a = new Audio(URL.createObjectURL(new Blob([b], { type: 'audio/wav' }))); a.loop = true; a.setAttribute('playsinline', ''); a.play().catch(() => { this.ios = 0; }); this.iosEl = a; } catch (e) { } },
+  setVol() { if (!this.ctx) return; this.sfx.gain.value = this.vol.sfx * this.SFXK; this.mus.gain.value = this.vol.mus * this.MUSK; },
   tone(o) {
     // o: {f, f2, t(dur), type, v, at, dest, rev, delay, q, filt}
-    if (!this.on) return; const c = this.ctx, t0 = c.currentTime + (o.delay || 0);
+    if (!this.on) return; this._n++; const c = this.ctx, t0 = c.currentTime + (o.delay || 0);
     const osc = c.createOscillator(), g = c.createGain();
     osc.type = o.type || 'sine'; osc.frequency.setValueAtTime(o.f, t0);
     if (o.f2) osc.frequency.exponentialRampToValueAtTime(Math.max(20, o.f2), t0 + (o.t || 0.2));
@@ -63,7 +72,7 @@ const AU = {
     osc.start(t0); osc.stop(t0 + (o.t || 0.2) + 0.05);
   },
   noise(o) {
-    if (!this.on) return; const c = this.ctx, t0 = c.currentTime + (o.delay || 0);
+    if (!this.on) return; this._n++; const c = this.ctx, t0 = c.currentTime + (o.delay || 0);
     const s = c.createBufferSource(); s.buffer = this.noiseBuf; s.loop = true;
     const f = c.createBiquadFilter(); f.type = o.filt || 'bandpass'; f.frequency.setValueAtTime(o.f || 1000, t0);
     if (o.f2) f.frequency.exponentialRampToValueAtTime(o.f2, t0 + (o.t || 0.2)); f.Q.value = o.q || 1;
@@ -90,7 +99,21 @@ const AU = {
   muffle(on) { if (!this.musF || this.muffled === !!on) return; this.muffled = !!on; const f = this.musF.frequency, n = this.ctx.currentTime; f.cancelScheduledValues(n); f.setValueAtTime(f.value, n); f.exponentialRampToValueAtTime(on ? 650 : 20000, n + (on ? 0.35 : 0.8)); },
   play(k, p = 1, vol = 1) {
     if (!this.on) { this._px = null; return; } vol = Math.max(0.05, Math.min(1, vol));
-    this.spatial(); this.sw(k, p, vol); this._dst = null;
+    this.spatial(); this._n = 0; this.sw(k, p, vol); if (this._n) this.punch(k, p, vol); this._dst = null;
+  },
+  // weight under the synth voices: a sub thump and a crisp transient so shots, hits and blasts land in the chest
+  punch(k, p, vol) {
+    const SHOT = { spread: 1, bolt: 1, burst: 0.8, lob: 1, beam: 1.1, boom: 1, cone: 1.2, chain: 0.9, homing: 0.8, mine: 0.6, wave: 1.2, flame: 0.4 }, R = (a, b) => a + Math.random() * (b - a);
+    if (SHOT[k]) { const m = SHOT[k] * vol; this.tone({ f: R(140, 170), f2: 52, t: 0.1, type: 'sine', v: 0.16 * m }); this.noise({ f: 7000, t: 0.018, v: 0.1 * m, q: 0.7, filt: 'highpass' }); return; }
+    switch (k) {
+      case 'hit': this.tone({ f: 130 * p, f2: 48, t: 0.08, type: 'sine', v: 0.14 * vol }); this.noise({ f: 5000, t: 0.02, v: 0.08 * vol, filt: 'highpass' }); break;
+      case 'kill': this.tone({ f: 95, f2: 38, t: 0.4, type: 'sine', v: 0.32 }); this.noise({ f: 4200, f2: 700, t: 0.22, v: 0.16, q: 0.8 }); [2637, 3520].forEach((f, i) => this.tone({ f, t: 0.35, type: 'triangle', v: 0.045, delay: 0.05 + i * 0.06, rev: 1 })); break;
+      case 'explode': case 'meteor': case 'crack': this.tone({ f: 62, f2: 28, t: 0.7, type: 'sine', v: 0.36 * vol }); this.noise({ f: 2500, f2: 300, t: 0.5, v: 0.14 * vol, q: 0.6, rev: 1 }); break;
+      case 'super': case 'od': this.tone({ f: 120, f2: 34, t: 0.55, type: 'sine', v: 0.3 }); this.noise({ f: 300, f2: 7000, t: 0.45, v: 0.09, q: 0.9, rev: 1 }); break;
+      case 'hurt': this.tone({ f: 110, f2: 45, t: 0.14, type: 'sine', v: 0.22 }); break;
+      case 'kick': case 'land': case 'goal': this.tone({ f: 100, f2: 40, t: 0.2, type: 'sine', v: 0.24 * vol }); break;
+      case 'go': case 'win': this.tone({ f: 80, f2: 40, t: 0.5, type: 'sine', v: 0.25 }); this.noise({ f: 6000, t: 0.6, v: 0.05, q: 2, rev: 1 }); break;
+    }
   },
   sw(k, p, vol) {
     const R = (a, b) => a + Math.random() * (b - a);

@@ -5,11 +5,11 @@ const SAVE = {
   key: 'novaclash.save.v1', d: null,
   fresh() {
     const p = {}; p.nova = { lvl: 1, g: 0, own: 1, skins: [0], skin: 0, tech: null, trait: null, mods: [], techs: [], traits: [], modsOwn: [], od: 0 };
-    return { name: 'Pilot-' + (1000 + Math.random() * 9000 | 0), flux: 600, cores: 100, signal: 150, prisms: 80, sel: 'nova', p, xp: 0, tier: 0, prem: 0, claimF: [], claimP: [], road: [], pods: [2, 1, 1], podQ: [], streak: 0, streakDay: '', lastDrop: 0, kos: 0, dmgT: 0, best: 0, winStreak: 0, firstWinDay: '', wins: 0, games: 0, mode: 'hunt', mapI: {}, day: '', daily: 0, shopBought: [], first: 1, vol: { sfx: 0.7, mus: 0.45 } };
+    return { name: 'Pilot-' + (1000 + Math.random() * 9000 | 0), flux: 600, cores: 100, signal: 150, prisms: 80, sel: 'nova', p, xp: 0, tier: 0, prem: 0, claimF: [], claimP: [], road: [], pods: [2, 1, 1], podQ: [], streak: 0, streakDay: '', lastDrop: 0, kos: 0, dmgT: 0, best: 0, winStreak: 0, firstWinDay: '', wins: 0, games: 0, mode: 'hunt', mapI: {}, day: '', daily: 0, shopBought: [], first: 1, vol: { sfx: 0.8, mus: 0.6 }, volV: 2 };
   },
   load() { try { const s = localStorage.getItem(this.key); this.d = s ? Object.assign(this.fresh(), JSON.parse(s)) : this.fresh(); } catch (e) { this.d = this.fresh(); } if (!this.d.p[this.d.sel]) this.d.sel = 'nova'; },
   save() { if (typeof ACCT !== 'undefined' && ACCT.user) { ACCT.queue(); return; } try { localStorage.setItem(this.key, JSON.stringify(this.d)); } catch (e) { } },
-  adopt(d) { const f = this.fresh(); this.d = Object.assign(f, d && typeof d === 'object' ? d : {}); if (!this.d.p || typeof this.d.p !== 'object') this.d.p = f.p; if (!this.d.p.nova) this.d.p.nova = f.p.nova; if (!this.d.p[this.d.sel]) this.d.sel = 'nova'; if (!this.d.vol) this.d.vol = f.vol; },
+  adopt(d) { const f = this.fresh(); this.d = Object.assign(f, d && typeof d === 'object' ? d : {}); if (!this.d.p || typeof this.d.p !== 'object') this.d.p = f.p; if (!this.d.p.nova) this.d.p.nova = f.p.nova; if (!this.d.p[this.d.sel]) this.d.sel = 'nova'; if (!this.d.vol) this.d.vol = f.vol; if (this.d.volV !== 2) { this.d.volV = 2; const v = this.d.vol; if (v.sfx === 0.7) v.sfx = 0.8; if (v.mus === 0.45) v.mus = 0.6; } },
   loadGuest() { this.load(); },
   pilot(id) { return this.d.p[id]; },
   own(id) { return !!(this.d.p[id] && this.d.p[id].own); },
@@ -808,7 +808,7 @@ const UI = {
     const g = CX; g.setTransform(DPR, 0, 0, DPR, 0, 0); const in3 = R3.ok, biome = (SAVE.d && SAVE.d.mode) || 'hunt';
     if (in3) { if (!R3.shown) { R3.show(true); R3.shown = true; } g.clearRect(0, 0, VW, VH); }
     else { if (R3.shown) { R3.show(false); R3.shown = false; } drawSpace(g, VW, VH, t * 20, t * 6, t); drawAmbient(g, dt, t); }
-    if (this.scr === 'pod') { if (in3) { if ((this.bgF = (this.bgF | 0) + 1) % 2) R3.menu({ t, d: null, cx: VW / 2, cy: VH * 0.85, h: VH * 0.4, biome, half: 1 }); g.fillStyle = 'rgba(5,1,15,0.45)'; g.fillRect(0, 0, VW, VH); } POD_FX.draw(g, dt, t); return; }
+    if (this.scr === 'pod') { POD_FX.d3 = in3; POD_FX.draw(g, dt, t); if (in3) { const P = POD_FX.pos(); R3.menu({ t, d: null, pod: POD_FX.p3, cx: P.cx, cy: P.cy + 128 * P.s, h: 268 * P.s, biome }); } return; }
     if (this.scr !== 'home' && this.scr !== 'title') {
       // behind a sub-screen the world is dimmed and covered, so it only needs every other frame (the canvas keeps the last one)
       if (in3 && (this.bgF = (this.bgF | 0) + 1) % 2) R3.menu({ t, d: null, cx: VW * 0.5, cy: VH * 0.8, h: VH * 0.4, biome, half: 1 });
@@ -1149,12 +1149,13 @@ const POD_FX = {
       if (f >= 1) this.boom(); }
     else if (st === 'burst' && this.t > 0.45) { this.state = 'reveal'; this.t = 0; this.owed = 0; UI.podReveal(this.r); }
     // ----- backdrop -----
-    g.fillStyle = `rgba(5,1,15,${0.5 + (st === 'charge' ? Math.min(1, this.t / 1.3) * 0.3 : 0)})`; g.fillRect(0, 0, VW, VH);
+    const dk = 0.5 + (st === 'charge' ? Math.min(1, this.t / 1.3) * 0.3 : 0);
+    if (this.d3) { const vg = g.createRadialGradient(P.cx, P.cy, 150 * s, P.cx, P.cy, Math.max(VW, VH) * 0.7); vg.addColorStop(0, 'rgba(5,1,15,0)'); vg.addColorStop(0.5, `rgba(5,1,15,${dk * 0.55})`); vg.addColorStop(1, `rgba(5,1,15,${Math.min(0.92, dk + 0.3)})`); g.fillStyle = vg; } else g.fillStyle = `rgba(5,1,15,${dk})`; g.fillRect(0, 0, VW, VH);
     const sx = (Math.random() - 0.5) * this.shake, sy = (Math.random() - 0.5) * this.shake, z = 1 + this.punch * 0.03;
     g.save(); g.translate(P.cx + sx, P.cy + sy); g.scale(z, z); g.translate(-P.cx, -P.cy);
     g.globalCompositeOperation = 'lighter';
     const R = Math.hypot(VW, VH), rays = rev ? 20 : 14; for (let i = 0; i < rays; i++) { const a = i / rays * TAU + t * (rev ? 0.18 : 0.3); g.fillStyle = hexA(col, rev ? 0.08 : 0.045); g.beginPath(); g.moveTo(P.cx, P.cy); g.arc(P.cx, P.cy, R, a, a + (rev ? 0.11 : 0.13)); g.closePath(); g.fill(); }
-    drawGlow(g, col, P.cx, P.cy, (220 + this.charge * 90 + Math.sin(t * 3) * 12) * s * (rev ? 1.7 : 1), 0.7);
+    drawGlow(g, col, P.cx, P.cy, (220 + this.charge * 90 + Math.sin(t * 3) * 12) * s * (rev ? 1.7 : 1), this.d3 && !rev ? 0.22 + this.charge * 0.2 : 0.7);
     // portal the pod warps in through
     if (this.pt < 1.15) { const o = this.pt < 0.22 ? this.pt / 0.22 : this.pt > 0.8 ? Math.max(0, (1.15 - this.pt) / 0.35) : 1, w = 150 * s * o;
       drawGlow(g, col, P.cx, portY, w * 1.8, 0.8 * o); g.lineWidth = 6; for (let i = 0; i < 3; i++) { g.strokeStyle = hexA(i ? col : '#ffffff', 0.9 * o); g.beginPath(); g.ellipse(P.cx, portY, w * (1 - i * 0.18), w * 0.22 * (1 - i * 0.18), 0, t * (3 + i) , t * (3 + i) + Math.PI * 1.4); g.stroke(); } }
@@ -1166,14 +1167,14 @@ const POD_FX = {
     if (rev) { const k = Math.min(1, this.t / 0.4) * (1 - this.fin * 0.5), bw = 150 * s * (1 + Math.sin(t * 4) * 0.05), bg = g.createLinearGradient(P.cx - bw, 0, P.cx + bw, 0); bg.addColorStop(0, hexA(col, 0)); bg.addColorStop(0.5, hexA(mixHex(col, '#ffffff', 0.5), 0.45 * k)); bg.addColorStop(1, hexA(col, 0)); g.fillStyle = bg; g.fillRect(P.cx - bw, 0, bw * 2, fy);
       for (let i = 0; i < 26; i++) { const yy = fy - ((t * 90 + i * 61) % fy), xx = P.cx + Math.sin(i * 7.3 + t) * bw * 0.8; drawGlow(g, i % 3 ? col : '#ffffff', xx, yy, 6 + (i % 4) * 2, 0.8 * (yy / fy) * k); } }
     g.globalCompositeOperation = 'source-over';
-    // floor pad: one lit segment per tap
-    g.fillStyle = 'rgba(11,4,32,0.6)'; g.beginPath(); g.ellipse(P.cx, fy, 160 * s, 36 * s, 0, 0, TAU); g.fill();
+    // floor pad: one lit segment per tap (the 3D pod has its own pad and shadow)
+    if (!this.d3) { g.fillStyle = 'rgba(11,4,32,0.6)'; g.beginPath(); g.ellipse(P.cx, fy, 160 * s, 36 * s, 0, 0, TAU); g.fill();
     if (!rev) { const segs = this.maxTaps, gp = 0.12; for (let i = 0; i < segs; i++) { const a0 = -Math.PI / 2 + i / segs * TAU + gp, a1 = a0 + TAU / segs - gp * 2, on = i < this.taps;
         g.lineCap = 'round'; g.strokeStyle = '#0b0420'; g.lineWidth = 11; g.beginPath(); g.ellipse(P.cx, fy, 146 * s, 32 * s, 0, a0, a1); g.stroke();
         g.strokeStyle = on ? col : 'rgba(120,100,200,0.35)'; g.lineWidth = 6; g.beginPath(); g.ellipse(P.cx, fy, 146 * s, 32 * s, 0, a0, a1); g.stroke();
         if (on) { g.globalCompositeOperation = 'lighter'; g.strokeStyle = hexA(col, 0.4); g.lineWidth = 16; g.stroke(); g.globalCompositeOperation = 'source-over'; } } }
     g.strokeStyle = hexA(col, 0.7); g.lineWidth = 2.5; g.beginPath(); g.ellipse(P.cx, fy, 112 * s, 25 * s, 0, -t * 1.2, -t * 1.2 + Math.PI); g.stroke();
-    if (shown) { const hgt = Math.max(0, P.cy - py) / VH; g.fillStyle = `rgba(0,0,0,${0.38 * (1 - hgt * 2)})`; g.beginPath(); g.ellipse(P.cx, fy, 92 * s * (1 - hgt), 18 * s * (1 - hgt), 0, 0, TAU); g.fill(); }
+    if (shown) { const hgt = Math.max(0, P.cy - py) / VH; g.fillStyle = `rgba(0,0,0,${0.38 * (1 - hgt * 2)})`; g.beginPath(); g.ellipse(P.cx, fy, 92 * s * (1 - hgt), 18 * s * (1 - hgt), 0, 0, TAU); g.fill(); } }
     // light being drawn into the pod as it charges
     g.globalCompositeOperation = 'lighter';
     for (let i = this.suck.length - 1; i >= 0; i--) { const m = this.suck[i]; m.d -= dt * (260 + (m.d0 - m.d) * 5) * s; if (m.d < 24 * s) { this.suck.splice(i, 1); continue; }
@@ -1181,15 +1182,20 @@ const POD_FX = {
       g.strokeStyle = hexA(m.c, 0.8); g.lineWidth = 3; g.beginPath(); g.moveTo(x, y); g.lineTo(x2, y2); g.stroke(); }
     g.globalCompositeOperation = 'source-over';
     // orbiting motes, split around the pod by depth
-    const om = (front) => { if (!shown) return; const w = 1.2 + this.taps * 0.8 + (st === 'charge' ? this.t * 6 : 0), rk = st === 'charge' ? 1 - Math.min(1, this.t / 1.3) * 0.5 : 1;
+    const om = (front) => { if (!shown || this.d3) return; const w = 1.2 + this.taps * 0.8 + (st === 'charge' ? this.t * 6 : 0), rk = st === 'charge' ? 1 - Math.min(1, this.t / 1.3) * 0.5 : 1;
       g.globalCompositeOperation = 'lighter'; for (let i = 0; i < 9; i++) { const a = t * w + i / 9 * TAU, sn = Math.sin(a); if ((sn > 0) !== front) continue; const x = P.cx + Math.cos(a) * 130 * s * rk, y = py + sn * 34 * s * rk - Math.cos(a) * 12 * s; drawGlow(g, col, x, y, (12 + sn * 4) * s, 0.9); drawGlow(g, '#ffffff', x, y, 4 * s, 1); } g.globalCompositeOperation = 'source-over'; };
     om(false);
+    if (!shown) this.p3 = { vis: 0, col, cracks: this.cracks };
     // the pod
     if (shown) { const sqk = this.sq * Math.cos((1 - this.sq) * 14), wob = st === 'charge' ? (Math.random() - 0.5) * 0.2 * Math.min(1, this.t) : Math.sin(t * 2) * 0.04 + this.tilt;
       let spin = 1; if (this.evo && this.evo.t < 0.55) spin = Math.cos(this.evo.t / 0.55 * TAU * 2);
-      g.save(); g.translate(P.cx, py); g.rotate(wob); g.scale(s * psc * (1 + sqk * 0.16) * spin / stretch * (stretch > 1 ? 1.15 : 1), s * psc * (1 - sqk * 0.14) * stretch);
-      if (Math.abs(spin) < 0.3) { g.globalCompositeOperation = 'lighter'; drawGlow(g, '#ffffff', 0, 0, 160, 0.9); g.globalCompositeOperation = 'source-over'; }
-      this.body(g, col); g.restore();
+      const kx = psc * (1 + sqk * 0.16) / stretch * (stretch > 1 ? 1.15 : 1), ky = psc * (1 - sqk * 0.14) * stretch;
+      if (this.d3) { const ev = this.evo && this.evo.t < 0.55 ? this.evo.t / 0.55 : 0, chf = st === 'charge' ? Math.min(1, this.t / 1.3) : 0;
+        this.p3 = { vis: 1, col, dy: py - P.cy, sx: sx * 0.6, ry: ev ? ev * TAU * 2 : 0, rz: -wob, kx, ky, charge: this.charge, hot: chf, cracks: this.cracks, taps: this.taps, meter: st !== 'drop', mw: 1.2 + this.taps * 0.8 + chf * 6, mr: 1 - chf * 0.5 };
+        if (ev && Math.abs(spin) < 0.3) { g.globalCompositeOperation = 'lighter'; drawGlow(g, '#ffffff', P.cx, py, 160 * s, 0.6); g.globalCompositeOperation = 'source-over'; } }
+      else { g.save(); g.translate(P.cx, py); g.rotate(wob); g.scale(s * kx * spin, s * ky);
+        if (Math.abs(spin) < 0.3) { g.globalCompositeOperation = 'lighter'; drawGlow(g, '#ffffff', 0, 0, 160, 0.9); g.globalCompositeOperation = 'source-over'; }
+        this.body(g, col); g.restore(); }
       if (st === 'idle') { g.save(); g.translate(P.cx, fy + 54 * s); const b = 1 + this.charge * 0.18 + Math.abs(Math.sin(t * 4)) * 0.06; g.scale(b, b); otext(g, this.taps ? `TAP ×${this.maxTaps - this.taps}` : 'TAP!', 0, 0, 22, '#ffffff', 6); g.restore(); } }
     om(true);
     // lightning from an evolve
