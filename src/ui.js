@@ -58,7 +58,7 @@ function drawPortrait(cv, def, skin, opt = {}) {
 function newsTicker() {
   const mt = todayMut(), tp = trialPilot();
   const W = typeof WAR_EV !== 'undefined' ? WAR_EV : [], ev = W.length ? W[Math.floor(Date.now() / 3.6e6) % W.length] : null;
-  const items = [`<button data-a="trophies"><i style="--c:#ff7af0"></i>NEW · RIFT AUGMENTS <b>draft 3 upgrades every match</b> · 34 augments, 13 fusions, 4 Legendaries, 5 Cursed</button>`, `<button data-a="trophies"><i style="--c:#b98aff"></i>RIFT CODEX <b>${typeof augCodex === 'function' ? Object.keys(augCodex().a).length : 0}/34 discovered</b> · find every fusion</button>`, `<button data-a="pilots"><i style="--c:#ff7a2e"></i>ELEMENTS <b>7 elements · 28 reactions</b> · stack two on a foe to set them off</button>`,
+  const items = [`<button data-a="gaunt"><i style="--c:#ffd23a"></i>NEW MODE · RIFT GAUNTLET <b>a roguelike run of duels</b> · your best: ${SAVE.d.gBest || 0} rounds · tap to start a run</button>`, `<button data-a="trophies"><i style="--c:#ff7af0"></i>NEW · RIFT AUGMENTS <b>draft 3 upgrades every match</b> · 34 augments, 13 fusions, 4 Legendaries, 5 Cursed</button>`, `<button data-a="trophies"><i style="--c:#b98aff"></i>RIFT CODEX <b>${typeof augCodex === 'function' ? Object.keys(augCodex().a).length : 0}/34 discovered</b> · find every fusion</button>`, `<button data-a="pilots"><i style="--c:#ff7a2e"></i>ELEMENTS <b>7 elements · 28 reactions</b> · stack two on a foe to set them off</button>`,
     `<button data-a="mut"><i style="--c:${mt.c}"></i>TODAY'S MUTATOR <b>${mt.n}</b> · ${mt.d}</button>`,
     tp ? `<button data-a="pilots"><i style="--c:#ffd23a"></i>PILOT OF THE DAY <b>${tp.name}</b> · try free</button>` : '',
     `<button data-a="modes"><i style="--c:#ff3d6e"></i>WAR ZONE <b>arena events mid-match</b> · ${ev ? `${ev[0][0] + ev[0].slice(1).toLowerCase()} and more` : 'storms, quakes, barrages'} · cover regrows</button>`,
@@ -207,7 +207,7 @@ const UI = {
       case 'mode': if (!SOC.isLeader()) { this.deny('The party leader picks the mode'); this.home(); break; } s.mode = v; SAVE.save(); NET.lobbyPresence(); this.home(); break;
       case 'play': this.play(); break;
       case 'gaunt': gauntStart(); break;
-      case 'gNext': gauntLaunch(); break;
+      case 'gNext': gauntLaunch(v); break;
       case 'gEnd': { const R = GNT; GNT = null; this.home(); if (R) this.toast(`Run banked: ${R.cleared} rounds · +${R.flux} Flux`); break; }
       case 'online': this.online(); break;
       case 'joinArena': if (SOC.members().length > 1) SOC.launch(v); else this.joinOnline(v); break;
