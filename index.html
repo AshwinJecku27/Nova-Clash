@@ -1081,6 +1081,11 @@ img.ico{object-fit:contain;-webkit-user-drag:none;user-select:none}
 .cf.locked{--c:#6a5a9a;background:#0e0726}.cf.locked b{color:#8a7ab8}
 #brief .brift{align-self:center;margin:2px auto 6px;padding:4px 14px;border-radius:999px;font:600 12.5px "Baloo 2";color:#f0e6ff;background:linear-gradient(90deg,#3a1470cc,#6a1a7acc,#3a1470cc);box-shadow:inset 0 0 0 1px #d6a8ff66,0 0 16px #b04dff55;text-align:center}
 #brief .brift b{font:400 12px "Russo One";letter-spacing:1.5px;color:#ffb8f8;margin-right:4px}#brief .brift span{opacity:.7}
+#augd .augrr{pointer-events:auto;margin-top:2px;border:0;cursor:pointer;padding:4px 14px;border-radius:999px;font:400 12px "Russo One";color:#fff;background:linear-gradient(90deg,#2a5a8a,#3a2a8a);box-shadow:inset 0 0 0 1px #9dfcff77,0 0 12px #30f0ff44}
+#augd .augrr small{font:600 10px "Baloo 2";opacity:.75;margin-left:4px}#augd .augrr:hover{filter:brightness(1.25)}
+#augd.rr .augc{animation:augFlip .45s cubic-bezier(.2,1.4,.4,1) both}
+@keyframes augFlip{from{opacity:0;transform:rotateY(90deg) scale(.9)}to{opacity:1;transform:none}}
+.augfly{position:fixed;z-index:41;width:44px;height:44px;display:grid;place-items:center;border-radius:12px;background:radial-gradient(circle,color-mix(in srgb,var(--c) 45%,#140a2e),#140a2e);box-shadow:0 0 18px var(--c);transition:transform .55s cubic-bezier(.5,0,.3,1),opacity .55s ease-in;pointer-events:none}
 </style></head><body>
 <div id="boot"><div class="bplan"><i></i><b></b><s><u style="--a:0deg;--c:#ff8a2a"></u><u style="--a:51deg;--c:#8ae6ff"></u><u style="--a:103deg;--c:#fff06a"></u><u style="--a:154deg;--c:#b46aff"></u><u style="--a:206deg;--c:#ffe88a"></u><u style="--a:257deg;--c:#9dff4a"></u><u style="--a:309deg;--c:#e8ecff"></u></s></div><div class="blogo">NOVA<span>CLASH</span></div><div class="bbar"><i></i></div><div class="btip" id="btip">Warming up the arena…</div></div><script>(function(){var t=["Warming up the arena…","Charging 7 elements…","Teaching bots new tricks…","Polishing 62 pilots…","Raising the walls…","Calibrating the arena cam…"],i=0,e=document.getElementById("btip");var h=setInterval(function(){if(!document.getElementById("boot")){clearInterval(h);return}i=(i+1)%t.length;e.style.opacity=0;setTimeout(function(){e.textContent=t[i];e.style.opacity=.7},180)},900)})();</script>
 <canvas id="cv"></canvas><div id="ui"></div>
@@ -8483,7 +8488,7 @@ function augBotPick(e, opts) {
     if (id === 'chain' && (k === 'spread' || k === 'flame')) v += 1; if (id === 'vamp' && (k === 'cone' || k === 'flame')) v += 1.5; if (id === 'echo') v += 0.8; if (/sup/i.test(role) && id === 'siphon') v += 1.2; if (AUG_FUS.some(f => (f.a === id && augHas(e, f.b)) || (f.b === id && augHas(e, f.a)))) v += 2.2; return v; };
   return opts.slice().sort((a, b) => sc(b) - sc(a))[0];
 }
-function augReset() { G.augClk = 0; G.augN = 0; G.augW = 0; G.draft = null; const d = document.getElementById('augd'); if (d) d.remove(); }
+function augReset() { G.augClk = 0; G.augN = 0; G.augW = 0; G.augRR = 1; G.draft = null; const d = document.getElementById('augd'); if (d) d.remove(); }
 function augTick(dt) {
   if (!G.on || G.over || G.cd > 0 || !augOn()) { if (G.draft && (G.over || !G.on)) augClose(); return; }
   G.augClk = (G.augClk || 0) + dt; const AT = G.mode === 'practice' ? AUG_AT_P : G.mut === 'rift' ? AUG_AT_R : AUG_AT;
@@ -8512,8 +8517,18 @@ function augSwarm(dt) {
 }
 function augPick(i, auto) {
   const D = G.draft; if (!D) return; const id = D.opts[i] || D.opts[0]; G.draft = null; augGive(G.me, id);
-  const el = document.getElementById('augd'); if (el) { el.classList.add('done'); const c = el.querySelectorAll('.augc')[D.opts.indexOf(id)]; if (c) c.classList.add('pick'); setTimeout(() => el.remove(), 520); }
+  const el = document.getElementById('augd'); if (el) { el.classList.add('done'); const c = el.querySelectorAll('.augc')[D.opts.indexOf(id)]; if (c) { c.classList.add('pick');
+      // the chosen card shrinks into its slot on the HUD
+      const r = c.getBoundingClientRect(), me = G.me, n = (me.augL || []).length - 1, small = INP.touchOn || VW < 700, s = small ? 22 : 26, x = small ? VW / 2 - ((n + 1) * (s + 6) - 6) / 2 + n * (s + 6) : 22 + n * (s + 6), y = small ? VH - s - 10 : VH - 114;
+      const fl = document.createElement('div'); fl.className = 'augfly'; fl.style.cssText = `left:${r.left + r.width / 2 - 22}px;top:${r.top + 14}px;--c:${AUG[id].c}`; fl.innerHTML = augIco(AUG[id], 30); document.body.appendChild(fl);
+      requestAnimationFrame(() => { fl.style.transform = `translate(${x + s / 2 - (r.left + r.width / 2)}px,${y + s / 2 - (r.top + 36)}px) scale(.55)`; fl.style.opacity = '0.2'; }); setTimeout(() => fl.remove(), 650); }
+    setTimeout(() => el.remove(), 520); }
   if (auto && G.me) (G.pops = G.pops || []).push({ txt: 'AUTO-PICKED', c: '#9dfcff', t: 0, life: 0.9, size: 16, y: 0.36 });
+}
+function augReroll() {
+  const D = G.draft; if (!D || !(G.augRR > 0) || !G.me) return; G.augRR = 0; const keep = D.opts.slice(), hadLeg = keep.some(id => AUG[id].r === 3);
+  const tmp = G.me.aug || (G.me.aug = {}); for (const id of keep) tmp[id] = 2; const opts = augOffer(G.me, Math.random, hadLeg); for (const id of keep) if (tmp[id] === 2) delete tmp[id];
+  if (!opts.length) return; D.opts = opts; D.t = Math.min(D.t, D.life - 6); AU.play('pickup', 1.3); augShow(); const el = document.getElementById('augd'); if (el) el.classList.add('rr');
 }
 function augClose() { G.draft = null; const el = document.getElementById('augd'); if (el) el.remove(); }
 function augIco(a, s) { return `<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="${a.c}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${a.i}</svg>`; }
@@ -8521,8 +8536,8 @@ function augShow() {
   const D = G.draft; let el = document.getElementById('augd'); if (el) el.remove(); el = document.createElement('div'); el.id = 'augd';
   const touch = matchMedia('(pointer: coarse)').matches;
   el.innerHTML = `<div class="augh"><b>RIFT DRAFT</b><span>${D.lab || D.n + '/3'} · ${touch ? 'tap' : 'press 1 2 3 or click'} to pick</span></div><div class="augr">${D.opts.map((id, k) => { const a = AUG[id], R = AUG_R[a.r];
-    return `<button class="augc r${a.r}" data-k="${k}" style="--c:${a.c};--rc:${R.c};animation-delay:${k * 70}ms">${touch ? '' : `<i>${k + 1}</i>`}<div class="augi">${augIco(a, 34)}</div><b>${a.n}</b><em>${R.n}</em><p>${a.d}</p>${augFusHint(G.me, id)}</button>`; }).join('')}</div><div class="augt"><div></div></div>`;
-  el.addEventListener('pointerdown', ev => { const b = ev.target.closest('.augc'); if (b) { ev.stopPropagation(); ev.preventDefault(); augPick(+b.dataset.k); } });
+    return `<button class="augc r${a.r}" data-k="${k}" style="--c:${a.c};--rc:${R.c};animation-delay:${k * 70}ms">${touch ? '' : `<i>${k + 1}</i>`}<div class="augi">${augIco(a, 34)}</div><b>${a.n}</b><em>${R.n}</em><p>${a.d}</p>${augFusHint(G.me, id)}</button>`; }).join('')}</div><div class="augt"><div></div></div>${G.augRR > 0 ? `<button class="augrr">⟳ Reroll <small>${touch ? 'once' : 'R · once per match'}</small></button>` : ''}`;
+  el.addEventListener('pointerdown', ev => { if (ev.target.closest('.augrr')) { ev.stopPropagation(); ev.preventDefault(); augReroll(); return; } const b = ev.target.closest('.augc'); if (b) { ev.stopPropagation(); ev.preventDefault(); augPick(+b.dataset.k); } });
   document.body.appendChild(el);
 }
 function augFusHint(e, id) { const F = AUG_FUS.find(f => (f.a === id && augHas(e, f.b)) || (f.b === id && augHas(e, f.a))); return F ? `<u style="--fc:${F.c}">FUSION · ${F.n}</u>` : ''; }
@@ -9963,6 +9978,7 @@ function setupInput() {
       if (k === 'f') doOD(G.me);
       if (k === 'e') INP.aimMode = 'super';
       if (k === 'escape') UI.confirmExit();
+      if (G.draft && k === 'r') augReroll();
       if (G.draft && k >= '1' && k <= '3') augPick(+k - 1); else if (k >= '1' && k <= '6' && G.cd <= 0) quickChat(G.me, +k - 1);
       if (k === 'g' && G.cd <= 0 && G.me && G.me.alive) doPing(INP.mouse.wx, INP.mouse.wy, G.me);
       if (k === 'v') { INP.camU = 0; INP.camP = 0; G.pops.push({ txt: 'CAMERA RESET', c: '#9dfcff', t: 0, life: 0.9, size: 20, y: 0.3 }); }

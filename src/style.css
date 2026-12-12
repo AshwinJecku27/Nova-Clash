@@ -1041,3 +1041,8 @@ img.ico{object-fit:contain;-webkit-user-drag:none;user-select:none}
 .cf.locked{--c:#6a5a9a;background:#0e0726}.cf.locked b{color:#8a7ab8}
 #brief .brift{align-self:center;margin:2px auto 6px;padding:4px 14px;border-radius:999px;font:600 12.5px "Baloo 2";color:#f0e6ff;background:linear-gradient(90deg,#3a1470cc,#6a1a7acc,#3a1470cc);box-shadow:inset 0 0 0 1px #d6a8ff66,0 0 16px #b04dff55;text-align:center}
 #brief .brift b{font:400 12px "Russo One";letter-spacing:1.5px;color:#ffb8f8;margin-right:4px}#brief .brift span{opacity:.7}
+#augd .augrr{pointer-events:auto;margin-top:2px;border:0;cursor:pointer;padding:4px 14px;border-radius:999px;font:400 12px "Russo One";color:#fff;background:linear-gradient(90deg,#2a5a8a,#3a2a8a);box-shadow:inset 0 0 0 1px #9dfcff77,0 0 12px #30f0ff44}
+#augd .augrr small{font:600 10px "Baloo 2";opacity:.75;margin-left:4px}#augd .augrr:hover{filter:brightness(1.25)}
+#augd.rr .augc{animation:augFlip .45s cubic-bezier(.2,1.4,.4,1) both}
+@keyframes augFlip{from{opacity:0;transform:rotateY(90deg) scale(.9)}to{opacity:1;transform:none}}
+.augfly{position:fixed;z-index:41;width:44px;height:44px;display:grid;place-items:center;border-radius:12px;background:radial-gradient(circle,color-mix(in srgb,var(--c) 45%,#140a2e),#140a2e);box-shadow:0 0 18px var(--c);transition:transform .55s cubic-bezier(.5,0,.3,1),opacity .55s ease-in;pointer-events:none}

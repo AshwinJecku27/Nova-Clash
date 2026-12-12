@@ -78,7 +78,7 @@ function augBotPick(e, opts) {
     if (id === 'chain' && (k === 'spread' || k === 'flame')) v += 1; if (id === 'vamp' && (k === 'cone' || k === 'flame')) v += 1.5; if (id === 'echo') v += 0.8; if (/sup/i.test(role) && id === 'siphon') v += 1.2; if (AUG_FUS.some(f => (f.a === id && augHas(e, f.b)) || (f.b === id && augHas(e, f.a)))) v += 2.2; return v; };
   return opts.slice().sort((a, b) => sc(b) - sc(a))[0];
 }
-function augReset() { G.augClk = 0; G.augN = 0; G.augW = 0; G.draft = null; const d = document.getElementById('augd'); if (d) d.remove(); }
+function augReset() { G.augClk = 0; G.augN = 0; G.augW = 0; G.augRR = 1; G.draft = null; const d = document.getElementById('augd'); if (d) d.remove(); }
 function augTick(dt) {
   if (!G.on || G.over || G.cd > 0 || !augOn()) { if (G.draft && (G.over || !G.on)) augClose(); return; }
   G.augClk = (G.augClk || 0) + dt; const AT = G.mode === 'practice' ? AUG_AT_P : G.mut === 'rift' ? AUG_AT_R : AUG_AT;
@@ -107,8 +107,18 @@ function augSwarm(dt) {
 }
 function augPick(i, auto) {
   const D = G.draft; if (!D) return; const id = D.opts[i] || D.opts[0]; G.draft = null; augGive(G.me, id);
-  const el = document.getElementById('augd'); if (el) { el.classList.add('done'); const c = el.querySelectorAll('.augc')[D.opts.indexOf(id)]; if (c) c.classList.add('pick'); setTimeout(() => el.remove(), 520); }
+  const el = document.getElementById('augd'); if (el) { el.classList.add('done'); const c = el.querySelectorAll('.augc')[D.opts.indexOf(id)]; if (c) { c.classList.add('pick');
+      // the chosen card shrinks into its slot on the HUD
+      const r = c.getBoundingClientRect(), me = G.me, n = (me.augL || []).length - 1, small = INP.touchOn || VW < 700, s = small ? 22 : 26, x = small ? VW / 2 - ((n + 1) * (s + 6) - 6) / 2 + n * (s + 6) : 22 + n * (s + 6), y = small ? VH - s - 10 : VH - 114;
+      const fl = document.createElement('div'); fl.className = 'augfly'; fl.style.cssText = `left:${r.left + r.width / 2 - 22}px;top:${r.top + 14}px;--c:${AUG[id].c}`; fl.innerHTML = augIco(AUG[id], 30); document.body.appendChild(fl);
+      requestAnimationFrame(() => { fl.style.transform = `translate(${x + s / 2 - (r.left + r.width / 2)}px,${y + s / 2 - (r.top + 36)}px) scale(.55)`; fl.style.opacity = '0.2'; }); setTimeout(() => fl.remove(), 650); }
+    setTimeout(() => el.remove(), 520); }
   if (auto && G.me) (G.pops = G.pops || []).push({ txt: 'AUTO-PICKED', c: '#9dfcff', t: 0, life: 0.9, size: 16, y: 0.36 });
+}
+function augReroll() {
+  const D = G.draft; if (!D || !(G.augRR > 0) || !G.me) return; G.augRR = 0; const keep = D.opts.slice(), hadLeg = keep.some(id => AUG[id].r === 3);
+  const tmp = G.me.aug || (G.me.aug = {}); for (const id of keep) tmp[id] = 2; const opts = augOffer(G.me, Math.random, hadLeg); for (const id of keep) if (tmp[id] === 2) delete tmp[id];
+  if (!opts.length) return; D.opts = opts; D.t = Math.min(D.t, D.life - 6); AU.play('pickup', 1.3); augShow(); const el = document.getElementById('augd'); if (el) el.classList.add('rr');
 }
 function augClose() { G.draft = null; const el = document.getElementById('augd'); if (el) el.remove(); }
 function augIco(a, s) { return `<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="${a.c}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${a.i}</svg>`; }
@@ -116,8 +126,8 @@ function augShow() {
   const D = G.draft; let el = document.getElementById('augd'); if (el) el.remove(); el = document.createElement('div'); el.id = 'augd';
   const touch = matchMedia('(pointer: coarse)').matches;
   el.innerHTML = `<div class="augh"><b>RIFT DRAFT</b><span>${D.lab || D.n + '/3'} · ${touch ? 'tap' : 'press 1 2 3 or click'} to pick</span></div><div class="augr">${D.opts.map((id, k) => { const a = AUG[id], R = AUG_R[a.r];
-    return `<button class="augc r${a.r}" data-k="${k}" style="--c:${a.c};--rc:${R.c};animation-delay:${k * 70}ms">${touch ? '' : `<i>${k + 1}</i>`}<div class="augi">${augIco(a, 34)}</div><b>${a.n}</b><em>${R.n}</em><p>${a.d}</p>${augFusHint(G.me, id)}</button>`; }).join('')}</div><div class="augt"><div></div></div>`;
-  el.addEventListener('pointerdown', ev => { const b = ev.target.closest('.augc'); if (b) { ev.stopPropagation(); ev.preventDefault(); augPick(+b.dataset.k); } });
+    return `<button class="augc r${a.r}" data-k="${k}" style="--c:${a.c};--rc:${R.c};animation-delay:${k * 70}ms">${touch ? '' : `<i>${k + 1}</i>`}<div class="augi">${augIco(a, 34)}</div><b>${a.n}</b><em>${R.n}</em><p>${a.d}</p>${augFusHint(G.me, id)}</button>`; }).join('')}</div><div class="augt"><div></div></div>${G.augRR > 0 ? `<button class="augrr">⟳ Reroll <small>${touch ? 'once' : 'R · once per match'}</small></button>` : ''}`;
+  el.addEventListener('pointerdown', ev => { if (ev.target.closest('.augrr')) { ev.stopPropagation(); ev.preventDefault(); augReroll(); return; } const b = ev.target.closest('.augc'); if (b) { ev.stopPropagation(); ev.preventDefault(); augPick(+b.dataset.k); } });
   document.body.appendChild(el);
 }
 function augFusHint(e, id) { const F = AUG_FUS.find(f => (f.a === id && augHas(e, f.b)) || (f.b === id && augHas(e, f.a))); return F ? `<u style="--fc:${F.c}">FUSION · ${F.n}</u>` : ''; }
