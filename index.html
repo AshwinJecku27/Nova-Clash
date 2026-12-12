@@ -1004,6 +1004,26 @@ img.ico{object-fit:contain;-webkit-user-drag:none;user-select:none}
   .bteam.s1{text-align:left}.bteam.s1 h3{align-self:flex-start}.bteam.s1 .bcards{flex-direction:row}.bteam.s1 .bres{text-align:left}.bteam.s1 .bresn{justify-content:flex-start}.bteam.s1 .bcmb li{flex-direction:row}
   .bport{width:62px}.bcard{padding:6px 4px 8px}.bpn{font-size:14px}.bq{display:none}.bcmb{display:none}.bres p{font-size:11.5px}.bbig{align-items:flex-start}
 }
+/* ---- menus 10x: settings cards, rank road header, trophy summary ---- */
+.setpg{max-width:1180px}.setpg .phead{flex-wrap:wrap}.setpg .statsum{margin-left:auto;display:flex;gap:8px}
+.setcols{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:14px;align-items:start}
+.scard{display:flex;flex-direction:column;gap:9px;padding:14px 16px;border-radius:18px;position:relative;overflow:hidden;box-shadow:inset 0 3px 0 color-mix(in srgb,var(--c) 60%,transparent),0 5px 0 var(--ol)}
+.scard.wide{grid-column:1/-1}
+.scard h3{margin:0 0 2px;display:flex;align-items:center;gap:8px;font:18px var(--lab);color:var(--c);text-shadow:0 0 14px color-mix(in srgb,var(--c) 50%,transparent)}
+.scard h3 .ico{width:22px;height:22px}
+.scard .rng{display:flex;align-items:center;gap:10px;font:700 14px "Baloo 2"}.scard .rng input{flex:1}
+.scard .chk{font:600 14px "Baloo 2"}.scard .fl{margin:0}.scard p.mut,.scard small.mut{font-size:13px;line-height:1.4}
+.roadhd{display:flex;align-items:center;gap:18px;padding:14px 18px;border-radius:18px;margin-bottom:14px}
+.rdh1{display:flex;flex-direction:column;align-items:flex-start;gap:2px}.rdh1 small,.rdh2 small{font:700 12px "Baloo 2";color:var(--mut);letter-spacing:.4px}
+.rdh1 b{font:28px var(--disp);color:#ffd23a;-webkit-text-stroke:4px var(--ol);paint-order:stroke fill}
+.rkc{padding:1px 9px;border-radius:8px;font:12px var(--lab);color:var(--c);border:2px solid var(--c);font-style:normal}
+.rdh2{flex:1;display:flex;flex-direction:column;gap:5px;min-width:0}.rdh2 .mbar{height:12px}
+.rn.next .pc{box-shadow:0 0 0 3px #7dffef,0 0 22px #7dffef88;animation:mutGlow 1.6s ease-in-out infinite}
+.rn.next .rg::after{content:" · NEXT";color:#7dffef}
+.trbar{display:flex;align-items:center;gap:18px;padding:12px 18px}
+.trsum{display:flex;gap:14px}.trsum span{display:flex;flex-direction:column;align-items:center;line-height:1}.trsum svg{width:34px;height:34px}.trsum b{font:16px var(--lab)}.trsum small{font:700 11px "Baloo 2";color:var(--mut)}
+.trp{flex:1;display:flex;flex-direction:column;gap:5px}.trp small{font:700 13px "Baloo 2";color:#d8ccff}.trp .mbar{height:12px}
+@media (max-width:700px){.roadhd,.trbar{flex-wrap:wrap}.setcols{grid-template-columns:1fr}.setpg .statsum{display:none}}
 </style></head><body>
 <div id="boot"><div class="bplan"><i></i><b></b><s><u style="--a:0deg;--c:#ff8a2a"></u><u style="--a:51deg;--c:#8ae6ff"></u><u style="--a:103deg;--c:#fff06a"></u><u style="--a:154deg;--c:#b46aff"></u><u style="--a:206deg;--c:#ffe88a"></u><u style="--a:257deg;--c:#9dff4a"></u><u style="--a:309deg;--c:#e8ecff"></u></s></div><div class="blogo">NOVA<span>CLASH</span></div><div class="bbar"><i></i></div><div class="btip" id="btip">Warming up the arena…</div></div><script>(function(){var t=["Warming up the arena…","Charging 7 elements…","Teaching bots new tricks…","Polishing 62 pilots…","Raising the walls…","Calibrating the arena cam…"],i=0,e=document.getElementById("btip");var h=setInterval(function(){if(!document.getElementById("boot")){clearInterval(h);return}i=(i+1)%t.length;e.style.opacity=0;setTimeout(function(){e.textContent=t[i];e.style.opacity=.7},180)},900)})();</script>
 <canvas id="cv"></canvas><div id="ui"></div>
@@ -7829,7 +7849,7 @@ function botSkill(glory, diff) { return clamp(0.35 + (+glory || 0) / 900 + (+dif
 function startMatch(cfg) {
   // cfg: {mode, mapIdx, def, lvl, skin, lo, name, glory, net:{...} }
   if (typeof DIR !== 'undefined') DIR.reset();
-  Object.assign(G, { regrow: [], warN: null, warLast: -1, warEv: null, well: null, warSup: 0, ot: 0, hitMk: null, broken: [], brokenK: '', surge: 0, surgeV: 0, oc: null, ocDone: 0, ocReq: 0, hooks: [], sbOpen: false, fp: [], pings: [], pingN: null, pingT: -9, sigils: [], dmgDirs: [], kick: null, ammoShk: 0, hitN: 0, orbT: null, mut: !cfg.net && cfg.mut && cfg.mode !== 'practice' && cfg.mode !== 'raid' ? cfg.mut : null, tip: cfg.tip != null ? cfg.tip : -1, tipT: 0, tele: [], metW: null, mid: Math.random(), boss: null, on: true, mode: cfg.mode, ents: [], projs: [], areas: [], picks: [], twalls: [], feed: [], t: 0, score: [0, 0], prog: [0, 0], over: false, result: null, shake: 0, cd: 3.2, coreT: 3, hold: null, ring: null, uid: 1, myKillFlash: 0, dmgFlash: 0, hitstop: 0, slowT: 0, pops: [], streak: 0, lastKo: -99, vs: !cfg.net && cfg.mode !== 'orbit' && cfg.mode !== 'practice' && !cfg.trial, briefOn: 0, killedBy: null, netDeath: 0, net: !!cfg.net, host: !cfg.net || cfg.host, stats: null, mapDirty: true, cfg });
+  Object.assign(G, { regrow: [], warN: null, warLast: -1, warEv: null, well: null, warSup: 0, ot: 0, hitMk: null, broken: [], brokenK: '', surge: 0, surgeV: 0, oc: null, ocDone: 0, ocReq: 0, hooks: [], sbOpen: false, fp: [], pings: [], pingN: null, pingT: -9, sigils: [], dmgDirs: [], kick: null, ammoShk: 0, hitN: 0, orbT: null, mut: !cfg.net && cfg.mut && cfg.mode !== 'practice' && cfg.mode !== 'raid' ? cfg.mut : null, tip: cfg.tip != null ? cfg.tip : -1, tipT: 0, tele: [], metW: null, mid: Math.random(), boss: null, on: true, mode: cfg.mode, ents: [], projs: [], areas: [], picks: [], twalls: [], feed: [], t: 0, score: [0, 0], prog: [0, 0], over: false, result: null, shake: 0, cd: 3.2, coreT: 3, hold: null, ring: null, uid: 1, myKillFlash: 0, dmgFlash: 0, hitstop: 0, slowT: 0, pops: [], streak: 0, lastKo: -99, vs: !cfg.net && cfg.mode !== 'orbit' && cfg.mode !== 'practice' && !cfg.trial && !(SAVE.d && SAVE.d.briefOff), briefOn: 0, killedBy: null, netDeath: 0, net: !!cfg.net, host: !cfg.net || cfg.host, stats: null, mapDirty: true, cfg });
   PARTS.length = 0;
   const mode = cfg.mode; const md = MODES[mode];
   const seed = cfg.seed != null ? cfg.seed : (cfg.mapIdx || 0) + 1 + Object.keys(MODES).indexOf(mode) * 10;
@@ -13395,6 +13415,8 @@ const UI = {
       case 'toAcct': this.atab = 'register'; this.title(); break;
       case 'board': this.board(); break;
       case 'trophies': this.trophies(); break;
+      case 'claimRoadAll': this.claimRoadAll(); break;
+      case 'claimAchAll': this.claimAchAll(); break;
       case 'claimAch': this.claimAch(v); break;
       case 'claimStreak': this.claimStreak(); break;
       case 'drop': this.claimDrop(); break;
@@ -13546,7 +13568,7 @@ const UI = {
       html += `<div class="podium">${P3.map((r, k) => `<div class="pd p${idx[k]}${r.me ? ' me' : ''}" style="--c:${cols[k]};--i:${k}">${crown(cols[k])}<canvas data-p="${r.id}" data-s="${r.sk}" data-nb="1" width="140" height="140"></canvas><b>${esc(r.n)}</b>${chip(r.rk)}<span class="pv">${val(r)}</span><div class="ped"><em>${idx[k] + 1}</em></div></div>`).join('')}</div>`; }
     const rows = (qq ? shown : shown.slice(L.length >= 3 ? 3 : 0)).slice(0, 60);
     html += `<div class="lrows">${rows.map((r, i) => `<div class="lrow${r.me ? ' me' : ''}${r.pos <= 3 ? ' top' + (r.pos - 1) : ''}" style="--i:${Math.min(i, 16)}"><span class="lr">${r.pos}</span><canvas data-p="${r.id}" data-s="${r.sk}" width="44" height="44"></canvas><span class="ln"><b>${esc(r.n)}${r.me ? ' <i class="you">YOU</i>' : ''}</b><span class="lsub">${chip(r.rk)}<small class="mut">${r.sub}</small></span></span><span class="lbar"><i style="width:${Math.max(4, Math.round(r.v / top * 100))}%"></i></span><span class="glory lv2">${val(r)}</span></div>`).join('') || '<p class="mut lbmsg">No pilot by that name.</p>'}</div>`;
-    const me = L.find(r => r.me); if (me && tab !== 'p') html += `<div class="lrow me pin"><span class="lr">${me.pos}</span><canvas data-p="${me.id}" data-s="${me.sk}" width="44" height="44"></canvas><span class="ln"><b>${esc(me.n)} <i class="you">YOU</i></b><span class="lsub">${chip(me.rk)}<small class="mut">${me.pos === 1 ? 'Top of the board!' : `${fmt(Math.max(0, L[me.pos - 2].v - me.v + 1))} ${unit === '◆' ? 'Glory' : unit} to pass #${me.pos - 1}`}</small></span></span><span class="lbar"><i style="width:${Math.max(4, Math.round(me.v / top * 100))}%"></i></span><span class="glory lv2">${val(me)}</span></div>`;
+    const me = L.find(r => r.me); if (me && tab !== 'p' && !rows.includes(me) && !(!qq && L.length >= 3 && me.pos <= 3)) html += `<div class="lrow me pin"><span class="lr">${me.pos}</span><canvas data-p="${me.id}" data-s="${me.sk}" width="44" height="44"></canvas><span class="ln"><b>${esc(me.n)} <i class="you">YOU</i></b><span class="lsub">${chip(me.rk)}<small class="mut">${me.pos === 1 ? 'Top of the board!' : `${fmt(Math.max(0, L[me.pos - 2].v - me.v + 1))} ${unit === '◆' ? 'Glory' : unit} to pass #${me.pos - 1}`}</small></span></span><span class="lbar"><i style="width:${Math.max(4, Math.round(me.v / top * 100))}%"></i></span><span class="glory lv2">${val(me)}</span></div>`;
     el.innerHTML = html; this.paintPortraits();
   },
   // ---------- HOME ----------
@@ -13915,7 +13937,7 @@ const UI = {
   },
   shop() {
     const s = SAVE.d, items = this.shopItems();
-    this.set(`${this.bar()}<div class="page"><div class="phead"><button class="btn ghost sm" data-a="home">← Back</button><h1>Shop <span class="mut">refreshes daily</span></h1></div>
+    this.set(`${this.bar()}<div class="page"><div class="phead"><button class="btn ghost sm" data-a="home">← Back</button><h1>Shop <span class="mut">${(() => { const n = new Date(), m = new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1) - n, h = Math.floor(m / 3.6e6); return `new deals in ${h}h ${Math.floor(m / 6e4) % 60}m`; })()}</span></h1></div>
       ${''}<div class="shop">${items.map((it, i) => { const bought = s.shopBought.includes(i); const ownSkin = it.k === 'skin' && SAVE.pilot(it.b).skins.includes(it.sk);
         return `<button class="offer pan pop tilt ${bought || ownSkin ? 'sold' : ''} ${it.cur === 'free' ? 'free' : ''}" style="--i:${i}" data-a="buy" data-v="${i}" ${bought || ownSkin ? 'disabled' : ''}>
         <div class="oi">${it.k === 'skin' ? `<canvas data-p="${it.b}" data-s="${it.sk}" width="110" height="110"></canvas>` : `<span class="bigico">${ico(it.k === 'gift' ? 'gift' : it.k === 'pod' ? 'pod' : it.k)}</span>`}</div>
@@ -13964,38 +13986,48 @@ const UI = {
   claimPath(kind, i) { const s = SAVE.d, list = kind === 'claimF' ? s.claimF : s.claimP; if (list.includes(i)) return; list.push(i); grant(kind === 'claimF' ? pathAt(i).f : pathAt(i).p); SAVE.save(); this.path(); },
   road() {
     const s = SAVE.d, g = SAVE.glory();
-    this.set(`${this.bar()}<div class="page"><div class="phead"><button class="btn ghost sm" data-a="home">← Back</button><h1>Rank Road <span class="mut">◆ ${g} total Glory</span></h1></div>
-      <div class="road">${ROAD.map((r, i) => { const reached = g >= r.g, got = s.road.includes(i); return `<div class="rn ${reached ? 'reach' : ''}"><div class="rg">◆ ${r.g}</div><button class="pc pan ${got ? 'got' : ''} ${reached && !got ? 'can' : ''}" data-a="${reached && !got ? 'claimRoad' : 'noop'}" data-v="${i}">${rewIco(r.r)}<span>${rewTxt(r.r)}</span>${got ? '<i>✓</i>' : ''}</button></div>`; }).join('')}</div>
+    const can = ROAD.map((r, i) => i).filter(i => g >= ROAD[i].g && !s.road.includes(i)), nx = ROAD.findIndex(r => g < r.g), prev = nx > 0 ? ROAD[nx - 1].g : 0, rk = rankOf(g / 10);
+    const head = `<div class="roadhd pan pop"><div class="rdh1"><small>Total Glory</small><b>◆ ${fmt(g)}</b><span class="rkc" style="--c:${rk[2]}">${rk[1]}</span></div>
+      <div class="rdh2">${nx >= 0 ? `<small>Next reward at ◆ ${ROAD[nx].g} · ${rewTxt(ROAD[nx].r)}</small><div class="mbar"><i style="width:${Math.round((g - prev) / Math.max(1, ROAD[nx].g - prev) * 100)}%"></i></div><span class="mut">${ROAD[nx].g - g} Glory to go · win matches with any pilot</span>` : '<small>Road complete!</small><div class="mbar"><i style="width:100%"></i></div>'}</div>
+      ${can.length ? `<button class="btn gold" data-a="claimRoadAll">Claim all (${can.length})</button>` : ''}</div>`;
+    this.set(`${this.bar()}<div class="page"><div class="phead"><button class="btn ghost sm" data-a="home">← Back</button><h1>Rank Road <span class="mut">${s.road.length}/${ROAD.length} claimed</span></h1></div>${head}
+      <div class="road">${ROAD.map((r, i) => { const reached = g >= r.g, got = s.road.includes(i); return `<div class="rn ${reached ? 'reach' : ''} ${i === nx ? 'next' : ''}"><div class="rg">◆ ${r.g}</div><button class="pc pan ${got ? 'got' : ''} ${reached && !got ? 'can' : ''}" data-a="${reached && !got ? 'claimRoad' : 'noop'}" data-v="${i}">${rewIco(r.r)}<span>${rewTxt(r.r)}</span>${got ? '<i>✓</i>' : ''}</button></div>`; }).join('')}</div>
       <p class="mut small">Glory is earned per pilot by winning. Total Glory unlocks rewards along the road.</p></div>`, 'road');
   },
   claimRoad(i) { const s = SAVE.d; if (s.road.includes(i)) return; s.road.push(i); grant(ROAD[i].r); SAVE.save(); this.road(); },
+  claimRoadAll() { const s = SAVE.d, g = SAVE.glory(); let n = 0; ROAD.forEach((r, i) => { if (g >= r.g && !s.road.includes(i)) { s.road.push(i); grant(r.r); n++; } }); if (!n) return; SAVE.save(); AU.play('coin'); AU.play('reveal', 2); this.toast(`Claimed ${n} Rank Road rewards`); this.road(); },
   settings() {
     const s = SAVE.d;
-    this.set(`${this.bar()}<div class="page narrow"><div class="phead"><button class="btn ghost sm" data-a="home">← Back</button><h1>Settings</h1></div>
-      <label class="fl">Callsign<div class="row"><input id="nm" maxlength="16" value="${esc(s.name)}"><button class="btn sm" data-a="saveName">Save</button></div></label>
-      <label class="fl">Effects volume<input type="range" id="vs" min="0" max="1" step="0.05" value="${s.vol.sfx}"></label>
-      <label class="fl">Music volume<input type="range" id="vm" min="0" max="1" step="0.05" value="${s.vol.mus}"></label>
-      <h3>Bot matches</h3>
-      <div class="fl">Bot difficulty<div class="seg" id="bd">${BOT_DIFF.map((d, i) => `<button class="btn sm ${(s.botD || 0) === i ? 'on' : ''}" data-d="${i}" title="${d.t}">${d.n}</button>`).join('')}</div><small class="mut" id="bdt">${BOT_DIFF[s.botD || 0].t}</small></div>
-      <h3>Graphics</h3>
-      <div class="setgrid"><div class="fl">Quality<div class="seg" id="gq">${[['auto', 'Auto'], [0, 'Low'], [1, 'Medium'], [2, 'High']].map(([v, n]) => `<button class="btn sm ${String(gfx().q) === String(v) ? 'on' : ''}" data-q="${v}">${n}</button>`).join('')}</div></div>
-      <label class="fl">Screen shake<input type="range" id="gsh" min="0" max="1" step="0.1" value="${gfx().shake}"></label></div>
-      <div class="fl">Camera<small class="mut">The arena cam frames you and your nearest foe, leads toward your aim and widens for long-range pilots. It never turns on its own. Want a different angle? Swipe sideways with two fingers or drag with the middle button (double-click it to reset). Pinch or scroll to zoom. Walls go see-through when they block a pilot.</small></div>
-      <label class="chk"><input type="checkbox" id="gedge" ${s.camEdge === 1 ? 'checked' : ''}> Edge orbit (cursor at the screen edge turns the view)</label>
-      <label class="chk"><input type="checkbox" id="gturn" ${s.camTurn === 1 ? 'checked' : ''}> Auto-turn toward off-screen attackers</label>
-      <label class="chk"><input type="checkbox" id="ginv" ${s.camInv ? 'checked' : ''}> Invert orbit direction</label>
-      <label class="rng">Orbit sensitivity <input type="range" id="gsens" min="0.4" max="2" step="0.1" value="${s.camSens || 1}"><b id="gsensv">${(s.camSens || 1).toFixed(1)}×</b></label>
-      <label class="chk"><input type="checkbox" id="gdmg" ${gfx().dmg ? 'checked' : ''}> Show damage numbers</label>
-      <label class="chk"><input type="checkbox" id="gfps" ${gfx().fps ? 'checked' : ''}> Show frame rate</label>
-      <label class="chk"><input type="checkbox" id="gwx" ${gfx().wx ? 'checked' : ''}> Weather and ambient particles</label>
-      <label class="chk"><input type="checkbox" id="gvib" ${gfx().vib ? 'checked' : ''}> Vibration on phones</label>
-      <h3>Social</h3>
-      <label class="chk"><input type="checkbox" id="chatg" ${s.chatG !== 0 ? 'checked' : ''}> Show global chat from other pilots</label>
-      <div class="statsum"><span class="pan">Matches <b>${s.games}</b></span><span class="pan">Wins <b>${s.wins}</b></span><span class="pan">Pilots <b>${BRAWLERS.filter(b => SAVE.own(b.id)).length}/${BRAWLERS.length}</b></span></div>
-      <h3>Controls</h3><p class="mut">Desktop: WASD or arrows to move, mouse to aim, click to attack, Space to auto-aim, E or right-click to aim and release a Super, Q for Tech, F for Overdrive, G to ping a spot for your team (or click the minimap), Esc to leave. Touch: left stick moves; drag the right stick to aim and release to fire, or tap it to auto-aim; drag the star for Supers; tap the minimap to ping your team.</p>
-      <h3>Account</h3>${ACCT.user ? `<div class="acctrow pan"><b>${esc(ACCT.user)}</b><span class="mut" id="syncst">${this.syncText()}</span><button class="btn ghost sm" data-a="logout">Log out</button></div>` : `<div class="acctrow pan"><span>Playing as guest. Progress is saved in this browser only.</span><button class="btn green sm" data-a="toAcct">Create account</button></div>`}
-      ${this.cloudLine()}
-      <button class="btn red sm" data-a="reset">Reset progress</button></div>`, 'settings');
+    this.set(`${this.bar()}<div class="page setpg"><div class="phead"><button class="btn ghost sm" data-a="home">← Back</button><h1>Settings</h1><div class="statsum"><span class="pan">Matches <b>${s.games}</b></span><span class="pan">Wins <b>${s.wins}</b></span><span class="pan">Pilots <b>${BRAWLERS.filter(b => SAVE.own(b.id)).length}/${BRAWLERS.length}</b></span></div></div>
+      <div class="setcols">
+      <section class="scard pan pop" style="--i:0;--c:#7dffef"><h3>${ico('pilots')} Profile</h3>
+        <label class="fl">Callsign<div class="row"><input id="nm" maxlength="16" value="${esc(s.name)}"><button class="btn sm" data-a="saveName">Save</button></div></label></section>
+      <section class="scard pan pop" style="--i:1;--c:#ff5ab4"><h3>♪ Audio</h3>
+        <label class="rng">Effects <input type="range" id="vs" min="0" max="1" step="0.05" value="${s.vol.sfx}"></label>
+        <label class="rng">Music <input type="range" id="vm" min="0" max="1" step="0.05" value="${s.vol.mus}"></label></section>
+      <section class="scard pan pop" style="--i:2;--c:#ffd23a"><h3>⚔ Bot matches</h3>
+        <div class="fl">Bot difficulty<div class="seg" id="bd">${BOT_DIFF.map((d, i) => `<button class="btn sm ${(s.botD || 0) === i ? 'on' : ''}" data-d="${i}" title="${d.t}">${d.n}</button>`).join('')}</div><small class="mut" id="bdt">${BOT_DIFF[s.botD || 0].t}</small></div>
+        <label class="chk"><input type="checkbox" id="gbrief" ${s.briefOff ? '' : 'checked'}> Pre-match briefing (line-ups, Resonance, reactions)</label></section>
+      <section class="scard pan pop" style="--i:3;--c:#30f0ff"><h3>✦ Graphics</h3>
+        <div class="fl">Quality<div class="seg" id="gq">${[['auto', 'Auto'], [0, 'Low'], [1, 'Medium'], [2, 'High']].map(([v, n]) => `<button class="btn sm ${String(gfx().q) === String(v) ? 'on' : ''}" data-q="${v}">${n}</button>`).join('')}</div></div>
+        <label class="rng">Screen shake <input type="range" id="gsh" min="0" max="1" step="0.1" value="${gfx().shake}"></label>
+        <label class="chk"><input type="checkbox" id="gdmg" ${gfx().dmg ? 'checked' : ''}> Damage numbers</label>
+        <label class="chk"><input type="checkbox" id="gfps" ${gfx().fps ? 'checked' : ''}> Frame rate counter</label>
+        <label class="chk"><input type="checkbox" id="gwx" ${gfx().wx ? 'checked' : ''}> Weather and ambient particles</label>
+        <label class="chk"><input type="checkbox" id="gvib" ${gfx().vib ? 'checked' : ''}> Vibration on phones</label></section>
+      <section class="scard pan pop" style="--i:4;--c:#9dfcff"><h3>◎ Camera</h3>
+        <small class="mut">A steady arena cam: it stays on you, looks ahead when you aim far out and never turns on its own. Orbit with a sideways two-finger swipe, middle-drag or Z / X; V or a middle double-click resets. Scroll or pinch to zoom.</small>
+        <label class="rng">Orbit sensitivity <input type="range" id="gsens" min="0.4" max="2" step="0.1" value="${s.camSens || 1}"><b id="gsensv">${(s.camSens || 1).toFixed(1)}×</b></label>
+        <label class="chk"><input type="checkbox" id="ginv" ${s.camInv ? 'checked' : ''}> Invert orbit direction</label>
+        <label class="chk"><input type="checkbox" id="gedge" ${s.camEdge === 1 ? 'checked' : ''}> Edge orbit (cursor at the screen edge turns the view)</label>
+        <label class="chk"><input type="checkbox" id="gturn" ${s.camTurn === 1 ? 'checked' : ''}> Auto-turn toward off-screen attackers</label></section>
+      <section class="scard pan pop" style="--i:5;--c:#c04dff"><h3>${ico('online')} Social</h3>
+        <label class="chk"><input type="checkbox" id="chatg" ${s.chatG !== 0 ? 'checked' : ''}> Show global chat from other pilots</label></section>
+      <section class="scard pan pop wide" style="--i:6;--c:#4dff9a"><h3>⌨ Controls</h3><p class="mut"><p class="mut">Desktop: WASD or arrows to move, mouse to aim, click to attack, Space to auto-aim, E or right-click to aim and release a Super, Q for Tech, F for Overdrive, G to ping a spot for your team (or click the minimap), Esc to leave. Touch: left stick moves; drag the right stick to aim and release to fire, or tap it to auto-aim; drag the star for Supers; tap the minimap to ping your team.</p></section>
+      <section class="scard pan pop wide" style="--i:7;--c:#ffb43a"><h3>☁ Account</h3>${ACCT.user ? `<div class="acctrow pan"><b>${esc(ACCT.user)}</b><span class="mut" id="syncst">${this.syncText()}</span><button class="btn ghost sm" data-a="logout">Log out</button></div>` : `<div class="acctrow pan"><span>Playing as guest. Progress is saved in this browser only.</span><button class="btn green sm" data-a="toAcct">Create account</button></div>`}
+        ${this.cloudLine()}
+        <button class="btn red sm" data-a="reset">Reset progress</button></section>
+      </div></div>`, 'settings');
     const bind = (id, k) => { const el = document.getElementById(id); el.addEventListener('input', () => { s.vol[k] = +el.value; AU.vol = s.vol; AU.setVol(); SAVE.save(); }); };
     bind('vs', 'sfx'); bind('vm', 'mus');
     document.getElementById('bd').addEventListener('click', e => { const b = e.target.closest('[data-d]'); if (!b) return; s.botD = +b.dataset.d; SAVE.save(); AU.play('click'); this.el.querySelectorAll('#bd .btn').forEach(x => x.classList.toggle('on', x === b)); document.getElementById('bdt').textContent = BOT_DIFF[s.botD].t; });
@@ -14007,6 +14039,7 @@ const UI = {
     document.getElementById('ginv').addEventListener('change', e => { s.camInv = e.target.checked ? 1 : 0; SAVE.save(); AU.play('click'); });
     document.getElementById('gsens').addEventListener('input', e => { s.camSens = +e.target.value; document.getElementById('gsensv').textContent = s.camSens.toFixed(1) + '×'; SAVE.save(); });
     const gs = document.getElementById('gsh'); gs.addEventListener('input', () => { gfx().shake = +gs.value; SAVE.save(); });
+    document.getElementById('gbrief').addEventListener('change', e => { s.briefOff = e.target.checked ? 0 : 1; SAVE.save(); AU.play('click'); });
     const cg = document.getElementById('chatg'); cg.addEventListener('change', () => { s.chatG = cg.checked ? 1 : 0; if (!s.chatG) SOC.unread.g = 0; SAVE.save(); SOC.badge(); });
   },
   // ---------- NOVA PODS ----------
@@ -14836,9 +14869,12 @@ Object.assign(UI, {
     const st = trophyState(), got = st.filter(t => t.got).length;
     st.sort((a, b) => (b.done && !b.got) - (a.done && !a.got) || (a.got - b.got) || (b.v / b.g) - (a.v / a.g));
     this.set(`${this.bar()}<div class="page"><div class="phead"><button class="btn ghost sm" data-a="home">← Back</button><h1>Trophies <span class="mut">${got}/${TROPHIES.length}</span></h1></div>
-      <div class="trbar pan"><div class="mbar"><i style="width:${Math.round(got / TROPHIES.length * 100)}%"></i></div></div>
+      <div class="trbar pan pop"><div class="trsum">${[1, 2, 3].map(tr => { const L = st.filter(t => trophyTier(t.x) === tr); return `<span>${trophyIco(tr, 1)}<b>${L.filter(t => t.got).length}/${L.length}</b><small>${['Bronze', 'Silver', 'Gold'][tr - 1]}</small></span>`; }).join('')}</div>
+        <div class="trp"><small>${got} unlocked · ${st.filter(t => t.done && !t.got).length} ready to claim</small><div class="mbar"><i style="width:${Math.round(got / TROPHIES.length * 100)}%"></i></div></div>
+        ${st.some(t => t.done && !t.got) ? `<button class="btn gold" data-a="claimAchAll">Claim all (${st.filter(t => t.done && !t.got).length})</button>` : ''}</div>
       <div class="trgrid">${st.map((t, i) => { const tier = trophyTier(t.x), f = clamp(t.v / t.g, 0, 1); return `<div class="tro pan pop ${t.got ? 'got' : t.done ? 'ready' : ''}" style="--i:${i % 12}">${trophyIco(tier, t.got || t.done)}<div class="tri"><b>${t.x.n}</b><p>${t.x.d}</p>${t.got ? '<span class="chip">Unlocked</span>' : t.done ? `<button class="btn gold sm" data-a="claimAch" data-v="${t.x.id}">Claim ${rewChip(t.x.r)}</button>` : `<div class="mbar"><i style="width:${Math.round(f * 100)}%"></i></div><span class="mut">${fmt(Math.min(t.v, t.g))}/${fmt(t.g)} · ${rewChip(t.x.r)}</span>`}</div></div>`; }).join('')}</div></div>`, 'trophies');
   },
+  claimAchAll() { const s = SAVE.d; s.ach = s.ach || {}; let n = 0; for (const x of TROPHIES) if (!s.ach[x.id] && x.v(s) >= trGoal(x)) { s.ach[x.id] = 1; give(x.r); n++; } if (!n) return; SAVE.save(); AU.play('upgrade'); AU.play('reveal', 2); this.toast(`${n} trophies unlocked`); this.trophies(); },
   claimAch(id) {
     const s = SAVE.d, x = TROPHIES.find(t => t.id === id); s.ach = s.ach || {};
     if (!x || s.ach[id] || x.v(s) < trGoal(x)) return;

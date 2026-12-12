@@ -259,6 +259,8 @@ const UI = {
       case 'toAcct': this.atab = 'register'; this.title(); break;
       case 'board': this.board(); break;
       case 'trophies': this.trophies(); break;
+      case 'claimRoadAll': this.claimRoadAll(); break;
+      case 'claimAchAll': this.claimAchAll(); break;
       case 'claimAch': this.claimAch(v); break;
       case 'claimStreak': this.claimStreak(); break;
       case 'drop': this.claimDrop(); break;
@@ -410,7 +412,7 @@ const UI = {
       html += `<div class="podium">${P3.map((r, k) => `<div class="pd p${idx[k]}${r.me ? ' me' : ''}" style="--c:${cols[k]};--i:${k}">${crown(cols[k])}<canvas data-p="${r.id}" data-s="${r.sk}" data-nb="1" width="140" height="140"></canvas><b>${esc(r.n)}</b>${chip(r.rk)}<span class="pv">${val(r)}</span><div class="ped"><em>${idx[k] + 1}</em></div></div>`).join('')}</div>`; }
     const rows = (qq ? shown : shown.slice(L.length >= 3 ? 3 : 0)).slice(0, 60);
     html += `<div class="lrows">${rows.map((r, i) => `<div class="lrow${r.me ? ' me' : ''}${r.pos <= 3 ? ' top' + (r.pos - 1) : ''}" style="--i:${Math.min(i, 16)}"><span class="lr">${r.pos}</span><canvas data-p="${r.id}" data-s="${r.sk}" width="44" height="44"></canvas><span class="ln"><b>${esc(r.n)}${r.me ? ' <i class="you">YOU</i>' : ''}</b><span class="lsub">${chip(r.rk)}<small class="mut">${r.sub}</small></span></span><span class="lbar"><i style="width:${Math.max(4, Math.round(r.v / top * 100))}%"></i></span><span class="glory lv2">${val(r)}</span></div>`).join('') || '<p class="mut lbmsg">No pilot by that name.</p>'}</div>`;
-    const me = L.find(r => r.me); if (me && tab !== 'p') html += `<div class="lrow me pin"><span class="lr">${me.pos}</span><canvas data-p="${me.id}" data-s="${me.sk}" width="44" height="44"></canvas><span class="ln"><b>${esc(me.n)} <i class="you">YOU</i></b><span class="lsub">${chip(me.rk)}<small class="mut">${me.pos === 1 ? 'Top of the board!' : `${fmt(Math.max(0, L[me.pos - 2].v - me.v + 1))} ${unit === '◆' ? 'Glory' : unit} to pass #${me.pos - 1}`}</small></span></span><span class="lbar"><i style="width:${Math.max(4, Math.round(me.v / top * 100))}%"></i></span><span class="glory lv2">${val(me)}</span></div>`;
+    const me = L.find(r => r.me); if (me && tab !== 'p' && !rows.includes(me) && !(!qq && L.length >= 3 && me.pos <= 3)) html += `<div class="lrow me pin"><span class="lr">${me.pos}</span><canvas data-p="${me.id}" data-s="${me.sk}" width="44" height="44"></canvas><span class="ln"><b>${esc(me.n)} <i class="you">YOU</i></b><span class="lsub">${chip(me.rk)}<small class="mut">${me.pos === 1 ? 'Top of the board!' : `${fmt(Math.max(0, L[me.pos - 2].v - me.v + 1))} ${unit === '◆' ? 'Glory' : unit} to pass #${me.pos - 1}`}</small></span></span><span class="lbar"><i style="width:${Math.max(4, Math.round(me.v / top * 100))}%"></i></span><span class="glory lv2">${val(me)}</span></div>`;
     el.innerHTML = html; this.paintPortraits();
   },
   // ---------- HOME ----------
@@ -779,7 +781,7 @@ const UI = {
   },
   shop() {
     const s = SAVE.d, items = this.shopItems();
-    this.set(`${this.bar()}<div class="page"><div class="phead"><button class="btn ghost sm" data-a="home">← Back</button><h1>Shop <span class="mut">refreshes daily</span></h1></div>
+    this.set(`${this.bar()}<div class="page"><div class="phead"><button class="btn ghost sm" data-a="home">← Back</button><h1>Shop <span class="mut">${(() => { const n = new Date(), m = new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1) - n, h = Math.floor(m / 3.6e6); return `new deals in ${h}h ${Math.floor(m / 6e4) % 60}m`; })()}</span></h1></div>
       ${''}<div class="shop">${items.map((it, i) => { const bought = s.shopBought.includes(i); const ownSkin = it.k === 'skin' && SAVE.pilot(it.b).skins.includes(it.sk);
         return `<button class="offer pan pop tilt ${bought || ownSkin ? 'sold' : ''} ${it.cur === 'free' ? 'free' : ''}" style="--i:${i}" data-a="buy" data-v="${i}" ${bought || ownSkin ? 'disabled' : ''}>
         <div class="oi">${it.k === 'skin' ? `<canvas data-p="${it.b}" data-s="${it.sk}" width="110" height="110"></canvas>` : `<span class="bigico">${ico(it.k === 'gift' ? 'gift' : it.k === 'pod' ? 'pod' : it.k)}</span>`}</div>
@@ -828,38 +830,48 @@ const UI = {
   claimPath(kind, i) { const s = SAVE.d, list = kind === 'claimF' ? s.claimF : s.claimP; if (list.includes(i)) return; list.push(i); grant(kind === 'claimF' ? pathAt(i).f : pathAt(i).p); SAVE.save(); this.path(); },
   road() {
     const s = SAVE.d, g = SAVE.glory();
-    this.set(`${this.bar()}<div class="page"><div class="phead"><button class="btn ghost sm" data-a="home">← Back</button><h1>Rank Road <span class="mut">◆ ${g} total Glory</span></h1></div>
-      <div class="road">${ROAD.map((r, i) => { const reached = g >= r.g, got = s.road.includes(i); return `<div class="rn ${reached ? 'reach' : ''}"><div class="rg">◆ ${r.g}</div><button class="pc pan ${got ? 'got' : ''} ${reached && !got ? 'can' : ''}" data-a="${reached && !got ? 'claimRoad' : 'noop'}" data-v="${i}">${rewIco(r.r)}<span>${rewTxt(r.r)}</span>${got ? '<i>✓</i>' : ''}</button></div>`; }).join('')}</div>
+    const can = ROAD.map((r, i) => i).filter(i => g >= ROAD[i].g && !s.road.includes(i)), nx = ROAD.findIndex(r => g < r.g), prev = nx > 0 ? ROAD[nx - 1].g : 0, rk = rankOf(g / 10);
+    const head = `<div class="roadhd pan pop"><div class="rdh1"><small>Total Glory</small><b>◆ ${fmt(g)}</b><span class="rkc" style="--c:${rk[2]}">${rk[1]}</span></div>
+      <div class="rdh2">${nx >= 0 ? `<small>Next reward at ◆ ${ROAD[nx].g} · ${rewTxt(ROAD[nx].r)}</small><div class="mbar"><i style="width:${Math.round((g - prev) / Math.max(1, ROAD[nx].g - prev) * 100)}%"></i></div><span class="mut">${ROAD[nx].g - g} Glory to go · win matches with any pilot</span>` : '<small>Road complete!</small><div class="mbar"><i style="width:100%"></i></div>'}</div>
+      ${can.length ? `<button class="btn gold" data-a="claimRoadAll">Claim all (${can.length})</button>` : ''}</div>`;
+    this.set(`${this.bar()}<div class="page"><div class="phead"><button class="btn ghost sm" data-a="home">← Back</button><h1>Rank Road <span class="mut">${s.road.length}/${ROAD.length} claimed</span></h1></div>${head}
+      <div class="road">${ROAD.map((r, i) => { const reached = g >= r.g, got = s.road.includes(i); return `<div class="rn ${reached ? 'reach' : ''} ${i === nx ? 'next' : ''}"><div class="rg">◆ ${r.g}</div><button class="pc pan ${got ? 'got' : ''} ${reached && !got ? 'can' : ''}" data-a="${reached && !got ? 'claimRoad' : 'noop'}" data-v="${i}">${rewIco(r.r)}<span>${rewTxt(r.r)}</span>${got ? '<i>✓</i>' : ''}</button></div>`; }).join('')}</div>
       <p class="mut small">Glory is earned per pilot by winning. Total Glory unlocks rewards along the road.</p></div>`, 'road');
   },
   claimRoad(i) { const s = SAVE.d; if (s.road.includes(i)) return; s.road.push(i); grant(ROAD[i].r); SAVE.save(); this.road(); },
+  claimRoadAll() { const s = SAVE.d, g = SAVE.glory(); let n = 0; ROAD.forEach((r, i) => { if (g >= r.g && !s.road.includes(i)) { s.road.push(i); grant(r.r); n++; } }); if (!n) return; SAVE.save(); AU.play('coin'); AU.play('reveal', 2); this.toast(`Claimed ${n} Rank Road rewards`); this.road(); },
   settings() {
     const s = SAVE.d;
-    this.set(`${this.bar()}<div class="page narrow"><div class="phead"><button class="btn ghost sm" data-a="home">← Back</button><h1>Settings</h1></div>
-      <label class="fl">Callsign<div class="row"><input id="nm" maxlength="16" value="${esc(s.name)}"><button class="btn sm" data-a="saveName">Save</button></div></label>
-      <label class="fl">Effects volume<input type="range" id="vs" min="0" max="1" step="0.05" value="${s.vol.sfx}"></label>
-      <label class="fl">Music volume<input type="range" id="vm" min="0" max="1" step="0.05" value="${s.vol.mus}"></label>
-      <h3>Bot matches</h3>
-      <div class="fl">Bot difficulty<div class="seg" id="bd">${BOT_DIFF.map((d, i) => `<button class="btn sm ${(s.botD || 0) === i ? 'on' : ''}" data-d="${i}" title="${d.t}">${d.n}</button>`).join('')}</div><small class="mut" id="bdt">${BOT_DIFF[s.botD || 0].t}</small></div>
-      <h3>Graphics</h3>
-      <div class="setgrid"><div class="fl">Quality<div class="seg" id="gq">${[['auto', 'Auto'], [0, 'Low'], [1, 'Medium'], [2, 'High']].map(([v, n]) => `<button class="btn sm ${String(gfx().q) === String(v) ? 'on' : ''}" data-q="${v}">${n}</button>`).join('')}</div></div>
-      <label class="fl">Screen shake<input type="range" id="gsh" min="0" max="1" step="0.1" value="${gfx().shake}"></label></div>
-      <div class="fl">Camera<small class="mut">The arena cam frames you and your nearest foe, leads toward your aim and widens for long-range pilots. It never turns on its own. Want a different angle? Swipe sideways with two fingers or drag with the middle button (double-click it to reset). Pinch or scroll to zoom. Walls go see-through when they block a pilot.</small></div>
-      <label class="chk"><input type="checkbox" id="gedge" ${s.camEdge === 1 ? 'checked' : ''}> Edge orbit (cursor at the screen edge turns the view)</label>
-      <label class="chk"><input type="checkbox" id="gturn" ${s.camTurn === 1 ? 'checked' : ''}> Auto-turn toward off-screen attackers</label>
-      <label class="chk"><input type="checkbox" id="ginv" ${s.camInv ? 'checked' : ''}> Invert orbit direction</label>
-      <label class="rng">Orbit sensitivity <input type="range" id="gsens" min="0.4" max="2" step="0.1" value="${s.camSens || 1}"><b id="gsensv">${(s.camSens || 1).toFixed(1)}×</b></label>
-      <label class="chk"><input type="checkbox" id="gdmg" ${gfx().dmg ? 'checked' : ''}> Show damage numbers</label>
-      <label class="chk"><input type="checkbox" id="gfps" ${gfx().fps ? 'checked' : ''}> Show frame rate</label>
-      <label class="chk"><input type="checkbox" id="gwx" ${gfx().wx ? 'checked' : ''}> Weather and ambient particles</label>
-      <label class="chk"><input type="checkbox" id="gvib" ${gfx().vib ? 'checked' : ''}> Vibration on phones</label>
-      <h3>Social</h3>
-      <label class="chk"><input type="checkbox" id="chatg" ${s.chatG !== 0 ? 'checked' : ''}> Show global chat from other pilots</label>
-      <div class="statsum"><span class="pan">Matches <b>${s.games}</b></span><span class="pan">Wins <b>${s.wins}</b></span><span class="pan">Pilots <b>${BRAWLERS.filter(b => SAVE.own(b.id)).length}/${BRAWLERS.length}</b></span></div>
-      <h3>Controls</h3><p class="mut">Desktop: WASD or arrows to move, mouse to aim, click to attack, Space to auto-aim, E or right-click to aim and release a Super, Q for Tech, F for Overdrive, G to ping a spot for your team (or click the minimap), Esc to leave. Touch: left stick moves; drag the right stick to aim and release to fire, or tap it to auto-aim; drag the star for Supers; tap the minimap to ping your team.</p>
-      <h3>Account</h3>${ACCT.user ? `<div class="acctrow pan"><b>${esc(ACCT.user)}</b><span class="mut" id="syncst">${this.syncText()}</span><button class="btn ghost sm" data-a="logout">Log out</button></div>` : `<div class="acctrow pan"><span>Playing as guest. Progress is saved in this browser only.</span><button class="btn green sm" data-a="toAcct">Create account</button></div>`}
-      ${this.cloudLine()}
-      <button class="btn red sm" data-a="reset">Reset progress</button></div>`, 'settings');
+    this.set(`${this.bar()}<div class="page setpg"><div class="phead"><button class="btn ghost sm" data-a="home">← Back</button><h1>Settings</h1><div class="statsum"><span class="pan">Matches <b>${s.games}</b></span><span class="pan">Wins <b>${s.wins}</b></span><span class="pan">Pilots <b>${BRAWLERS.filter(b => SAVE.own(b.id)).length}/${BRAWLERS.length}</b></span></div></div>
+      <div class="setcols">
+      <section class="scard pan pop" style="--i:0;--c:#7dffef"><h3>${ico('pilots')} Profile</h3>
+        <label class="fl">Callsign<div class="row"><input id="nm" maxlength="16" value="${esc(s.name)}"><button class="btn sm" data-a="saveName">Save</button></div></label></section>
+      <section class="scard pan pop" style="--i:1;--c:#ff5ab4"><h3>♪ Audio</h3>
+        <label class="rng">Effects <input type="range" id="vs" min="0" max="1" step="0.05" value="${s.vol.sfx}"></label>
+        <label class="rng">Music <input type="range" id="vm" min="0" max="1" step="0.05" value="${s.vol.mus}"></label></section>
+      <section class="scard pan pop" style="--i:2;--c:#ffd23a"><h3>⚔ Bot matches</h3>
+        <div class="fl">Bot difficulty<div class="seg" id="bd">${BOT_DIFF.map((d, i) => `<button class="btn sm ${(s.botD || 0) === i ? 'on' : ''}" data-d="${i}" title="${d.t}">${d.n}</button>`).join('')}</div><small class="mut" id="bdt">${BOT_DIFF[s.botD || 0].t}</small></div>
+        <label class="chk"><input type="checkbox" id="gbrief" ${s.briefOff ? '' : 'checked'}> Pre-match briefing (line-ups, Resonance, reactions)</label></section>
+      <section class="scard pan pop" style="--i:3;--c:#30f0ff"><h3>✦ Graphics</h3>
+        <div class="fl">Quality<div class="seg" id="gq">${[['auto', 'Auto'], [0, 'Low'], [1, 'Medium'], [2, 'High']].map(([v, n]) => `<button class="btn sm ${String(gfx().q) === String(v) ? 'on' : ''}" data-q="${v}">${n}</button>`).join('')}</div></div>
+        <label class="rng">Screen shake <input type="range" id="gsh" min="0" max="1" step="0.1" value="${gfx().shake}"></label>
+        <label class="chk"><input type="checkbox" id="gdmg" ${gfx().dmg ? 'checked' : ''}> Damage numbers</label>
+        <label class="chk"><input type="checkbox" id="gfps" ${gfx().fps ? 'checked' : ''}> Frame rate counter</label>
+        <label class="chk"><input type="checkbox" id="gwx" ${gfx().wx ? 'checked' : ''}> Weather and ambient particles</label>
+        <label class="chk"><input type="checkbox" id="gvib" ${gfx().vib ? 'checked' : ''}> Vibration on phones</label></section>
+      <section class="scard pan pop" style="--i:4;--c:#9dfcff"><h3>◎ Camera</h3>
+        <small class="mut">A steady arena cam: it stays on you, looks ahead when you aim far out and never turns on its own. Orbit with a sideways two-finger swipe, middle-drag or Z / X; V or a middle double-click resets. Scroll or pinch to zoom.</small>
+        <label class="rng">Orbit sensitivity <input type="range" id="gsens" min="0.4" max="2" step="0.1" value="${s.camSens || 1}"><b id="gsensv">${(s.camSens || 1).toFixed(1)}×</b></label>
+        <label class="chk"><input type="checkbox" id="ginv" ${s.camInv ? 'checked' : ''}> Invert orbit direction</label>
+        <label class="chk"><input type="checkbox" id="gedge" ${s.camEdge === 1 ? 'checked' : ''}> Edge orbit (cursor at the screen edge turns the view)</label>
+        <label class="chk"><input type="checkbox" id="gturn" ${s.camTurn === 1 ? 'checked' : ''}> Auto-turn toward off-screen attackers</label></section>
+      <section class="scard pan pop" style="--i:5;--c:#c04dff"><h3>${ico('online')} Social</h3>
+        <label class="chk"><input type="checkbox" id="chatg" ${s.chatG !== 0 ? 'checked' : ''}> Show global chat from other pilots</label></section>
+      <section class="scard pan pop wide" style="--i:6;--c:#4dff9a"><h3>⌨ Controls</h3><p class="mut"><p class="mut">Desktop: WASD or arrows to move, mouse to aim, click to attack, Space to auto-aim, E or right-click to aim and release a Super, Q for Tech, F for Overdrive, G to ping a spot for your team (or click the minimap), Esc to leave. Touch: left stick moves; drag the right stick to aim and release to fire, or tap it to auto-aim; drag the star for Supers; tap the minimap to ping your team.</p></section>
+      <section class="scard pan pop wide" style="--i:7;--c:#ffb43a"><h3>☁ Account</h3>${ACCT.user ? `<div class="acctrow pan"><b>${esc(ACCT.user)}</b><span class="mut" id="syncst">${this.syncText()}</span><button class="btn ghost sm" data-a="logout">Log out</button></div>` : `<div class="acctrow pan"><span>Playing as guest. Progress is saved in this browser only.</span><button class="btn green sm" data-a="toAcct">Create account</button></div>`}
+        ${this.cloudLine()}
+        <button class="btn red sm" data-a="reset">Reset progress</button></section>
+      </div></div>`, 'settings');
     const bind = (id, k) => { const el = document.getElementById(id); el.addEventListener('input', () => { s.vol[k] = +el.value; AU.vol = s.vol; AU.setVol(); SAVE.save(); }); };
     bind('vs', 'sfx'); bind('vm', 'mus');
     document.getElementById('bd').addEventListener('click', e => { const b = e.target.closest('[data-d]'); if (!b) return; s.botD = +b.dataset.d; SAVE.save(); AU.play('click'); this.el.querySelectorAll('#bd .btn').forEach(x => x.classList.toggle('on', x === b)); document.getElementById('bdt').textContent = BOT_DIFF[s.botD].t; });
@@ -871,6 +883,7 @@ const UI = {
     document.getElementById('ginv').addEventListener('change', e => { s.camInv = e.target.checked ? 1 : 0; SAVE.save(); AU.play('click'); });
     document.getElementById('gsens').addEventListener('input', e => { s.camSens = +e.target.value; document.getElementById('gsensv').textContent = s.camSens.toFixed(1) + '×'; SAVE.save(); });
     const gs = document.getElementById('gsh'); gs.addEventListener('input', () => { gfx().shake = +gs.value; SAVE.save(); });
+    document.getElementById('gbrief').addEventListener('change', e => { s.briefOff = e.target.checked ? 0 : 1; SAVE.save(); AU.play('click'); });
     const cg = document.getElementById('chatg'); cg.addEventListener('change', () => { s.chatG = cg.checked ? 1 : 0; if (!s.chatG) SOC.unread.g = 0; SAVE.save(); SOC.badge(); });
   },
   // ---------- NOVA PODS ----------
