@@ -137,7 +137,7 @@ function augSwarm(dt) {
   for (const e of G.ents) if (e.type === 'b' && e.bot && e.auth && !e.minion && !e.local && e.team === (me ? me.team : 0) && w >= 2 && w > (e.augW || 1)) { e.augW = w; const opts = augOffer(e, Math.random, leg); if (opts.length) augGive(e, augBotPick(e, opts)); }
 }
 function augPick(i, auto) {
-  const D = G.draft; if (!D) return; const id = D.opts[i] || D.opts[0]; G.draft = null; augGive(G.me, id);
+  const D = G.draft; if (!D) return; const id = D.opts[i] || D.opts[0]; G.draft = null; augGive(G.me, id); if (AUG[id].r === 4) { G.dmgFlash = Math.max(G.dmgFlash || 0, 0.5); AU.play('alarm', 0.7); G.shake = Math.max(G.shake || 0, 5); (G.pops = G.pops || []).push({ txt: 'CURSE ACCEPTED', c: '#ff2a5a', t: 0, life: 1.2, size: 22, y: 0.3 }); }
   const el = document.getElementById('augd'); if (el) { el.classList.add('done'); const c = el.querySelectorAll('.augc')[D.opts.indexOf(id)]; if (c) { c.classList.add('pick');
       // the chosen card shrinks into its slot on the HUD
       const r = c.getBoundingClientRect(), me = G.me, n = (me.augL || []).length - 1, small = INP.touchOn || VW < 700, s = small ? 22 : 26, x = small ? VW / 2 - ((n + 1) * (s + 6) - 6) / 2 + n * (s + 6) : 22 + n * (s + 6), y = small ? VH - s - 10 : VH - 114;
@@ -277,7 +277,7 @@ function augPlate(g, e, y) {
 function augCodex() { const s = SAVE.d; s.codex = s.codex || {}; s.codex.a = s.codex.a || {}; s.codex.f = s.codex.f || {}; return s.codex; }
 function codexHtml() {
   const C = augCodex(), na = AUGS.filter(a => C.a[a.id]).length, nf = AUG_FUS.filter(f => C.f[f.id]).length;
-  const cell = a => { const k = C.a[a.id] || 0; return k ? `<div class="cx r${a.r}" style="--c:${a.c}" title="${esc(a.n)}: ${esc(a.d)}">${augIco(a, 26)}<b>${esc(a.n)}</b><small>${AUG_R[a.r].n} · ×${k}</small></div>` : `<div class="cx locked" title="Not yet drafted"><span>?</span><b>???</b><small>${AUG_R[a.r].n}</small></div>`; };
+  const cell = a => { const k = C.a[a.id] || 0; return k ? `<div class="cx r${a.r}" style="--c:${a.c}" title="${esc(a.n)}: ${esc(a.d)}${a.x ? " Curse: " + esc(a.x) : ""}">${augIco(a, 26)}<b>${esc(a.n)}</b><small>${AUG_R[a.r].n} · ×${k}</small></div>` : `<div class="cx locked" title="Not yet drafted"><span>?</span><b>???</b><small>${AUG_R[a.r].n}</small></div>`; };
   const fus = f => { const got = C.f[f.id], A = AUG[f.a], B = AUG[f.b], ka = C.a[f.a], kb = C.a[f.b];
     return `<div class="cf ${got ? '' : 'locked'}" style="--c:${f.c}"><b>${got ? esc(f.n) : '??? Fusion'}</b><span>${ka || got ? esc(A.n) : '???'} + ${kb || got ? esc(B.n) : '???'}</span><small>${got ? esc(f.d) : 'Draft both to discover'}</small></div>`; };
   return `<div class="codex pan pop"><div class="cxh"><h2>Rift Codex</h2><span class="mut">${na}/${AUGS.length} augments · ${nf}/${AUG_FUS.length} fusions · ${C.leg || 0} Legendaries drafted</span></div>

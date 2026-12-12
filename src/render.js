@@ -544,7 +544,7 @@ function drawRes(g, a, mini) {
   const n = R.els.length; for (let i = 0; i < n; i++) { const el = EL[R.els[i]], ox = cx - w / 2 + 26 + i * 18, oy = cy; const rg = g.createRadialGradient(ox - 3, oy - 3, 1, ox, oy, 10); rg.addColorStop(0, el.c2); rg.addColorStop(1, el.c); g.fillStyle = rg; g.beginPath(); g.arc(ox, oy, 8, 0, 6.283); g.fill(); g.strokeStyle = '#0008'; g.lineWidth = 1; g.stroke(); }
   g.font = '700 11px "Russo One"'; g.fillStyle = 'rgba(255,255,255,0.65)'; g.fillText(mini ? 'RESONANCE ACTIVE' : 'TEAM RESONANCE', cx, cy - 11);
   const tg = g.createLinearGradient(cx - 120, 0, cx + 120, 0); tg.addColorStop(0, EL[R.els[0]].c2); tg.addColorStop(1, c2);
-  g.font = `700 ${mini ? 17 : 19}px "Russo One"`; g.fillStyle = tg; g.shadowColor = c1; g.shadowBlur = 10; g.fillText(R.name.toUpperCase(), cx, cy + 8, w - 90); g.shadowBlur = 0;
+  g.font = `700 ${(mini ? 17 : 19) * (R.name.length > 20 ? 0.74 : 1)}px "Russo One"`; g.fillStyle = tg; g.shadowColor = c1; g.shadowBlur = 10; g.fillText(R.name.toUpperCase(), cx, cy + 8, w - 90); g.shadowBlur = 0;
   if (!mini) { g.font = '600 13px "Baloo 2"'; g.fillStyle = '#e8e4ff'; R.lines.forEach((l, i) => g.fillText(l, cx, cy + 30 + i * 19, w - 30));
     if (E) { g.font = '600 12px "Baloo 2"'; g.fillStyle = '#ff9ab0'; g.fillText(`Enemy bond: ${E.name}`, cx, cy + 30 + R.lines.length * 19 + 4, w - 30); } }
   g.restore();
