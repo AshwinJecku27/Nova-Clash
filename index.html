@@ -1169,6 +1169,17 @@ img.ico{object-fit:contain;-webkit-user-drag:none;user-select:none}
 .baug small{font:800 10px "Baloo 2";color:#cfc6ff;align-self:center}
 @media (max-height:520px){.btatk,.btph{display:none}.baug i{width:16px;height:16px}}
 .gquote{text-align:center;font:italic 700 15px "Baloo 2";color:#ffd0dc;margin:-6px 0 4px;animation:popIn .5s .5s backwards}.gquote small{font:700 12px "Baloo 2";color:#b9a8ff;font-style:normal}
+/* Rift Gauntlet chip: the run mode, one tap from home */
+.riftchip{position:absolute;right:0;bottom:calc(100% + 72px);white-space:nowrap;display:flex;align-items:center;gap:9px;padding:6px 16px 6px 8px;border-radius:14px;cursor:pointer;color:#fff;text-align:left;border:0;
+  background:linear-gradient(180deg,#4a1a7a,#1e0a44);box-shadow:inset 0 2px 0 rgba(255,255,255,.18),0 4px 0 var(--ol),0 0 0 2px #ff7af0aa,0 0 18px #b98aff66;transition:transform .15s cubic-bezier(.3,2,.5,1)}
+.riftchip:hover{transform:scale(1.06) rotate(-1deg)}
+.riftchip i{width:30px;height:30px;border-radius:50%;flex:none;background:radial-gradient(circle,#05010f 0 28%,transparent 30%),conic-gradient(from 0deg,#ff7af0,#7dffef,#b98aff,#ffd23a,#ff7af0);animation:spinR 2.2s linear infinite;box-shadow:0 0 12px #ff7af0}
+.riftchip small{display:block;font:700 11px "Baloo 2";color:#e6cfff;letter-spacing:.3px}
+.riftchip b{display:block;font:16px var(--lab);color:#fff;text-shadow:0 0 8px #ff7af0}
+.riftchip.hot{animation:riftHot 1.8s ease-in-out infinite}
+@keyframes riftHot{50%{box-shadow:inset 0 2px 0 rgba(255,255,255,.18),0 4px 0 var(--ol),0 0 0 3px #ff7af0,0 0 30px #ff7af0aa}}
+@media (max-height:500px) and (min-aspect-ratio:4/3){.riftchip{right:calc(100% + 112px);bottom:0;padding:5px 10px 5px 6px}.riftchip small{display:none}.riftchip b{font-size:13px}.riftchip i{width:24px;height:24px}}
+@media (max-width:640px) and (max-aspect-ratio:3/4){.riftchip{bottom:calc(100% + 118px);right:auto;left:0;padding:5px 10px 5px 6px}.riftchip small{display:none}.riftchip b{font-size:13px}.riftchip i{width:24px;height:24px}}
 </style></head><body>
 <div id="boot"><div class="bplan"><i></i><b></b><s><u style="--a:0deg;--c:#ff8a2a"></u><u style="--a:51deg;--c:#8ae6ff"></u><u style="--a:103deg;--c:#fff06a"></u><u style="--a:154deg;--c:#b46aff"></u><u style="--a:206deg;--c:#ffe88a"></u><u style="--a:257deg;--c:#9dff4a"></u><u style="--a:309deg;--c:#e8ecff"></u></s></div><div class="blogo">NOVA<span>CLASH</span></div><div class="bbar"><i></i></div><div class="btip" id="btip">Warming up the arena…</div></div><script>(function(){var t=["Warming up the arena…","Charging 7 elements…","Teaching bots new tricks…","Polishing 62 pilots…","Raising the walls…","Calibrating the arena cam…"],i=0,e=document.getElementById("btip");var h=setInterval(function(){if(!document.getElementById("boot")){clearInterval(h);return}i=(i+1)%t.length;e.style.opacity=0;setTimeout(function(){e.textContent=t[i];e.style.opacity=.7},180)},900)})();</script>
 <canvas id="cv"></canvas><div id="ui"></div>
@@ -15238,7 +15249,9 @@ function playBox() {
   else btn = `<button class="btn play green${SOC.ready ? ' rdy' : ''}" data-a="play">${SOC.ready ? 'READY ✔' : 'READY'}<small>${SOC.ready ? 'Tap to cancel' : 'Leader starts'}</small></button>`;
   const mt = todayMut(), mOn = !!s.mutOn && mode !== 'practice' && mode !== 'raid';
   const mchip = inP ? '' : `<button class="mutchip${mOn ? ' on' : ''}" data-a="mut" style="--c:${mt.c}" title="${mt.d}"><i></i><span><small>Daily Mutator · ${mOn ? 'ON +30% Flux' : s.mutOn ? 'not in this mode' : 'tap to enable'}</small><b>${mt.n}</b></span></button>`;
-  return mchip + `<button class="modebtn pan" data-a="modes" style="--c:${md.c}"><span class="mico">${modeIco(mode)}</span><span><small>${inP && !lead ? 'Leader picks' : 'Mode'}</small><b>${md.n}</b><em class="mmap">${MAP_NAMES[mode] ? MAP_NAMES[mode][(s.mapI[mode] || 0) % MAP_NAMES[mode].length] : ''}</em></span></button>${btn}${s.firstWinDay !== SAVE.today() && !inP ? '<span class="fwin" title="Your first win today drops a bonus Rare Pod">★ First win: bonus pod</span>' : ''}`;
+  const gd = typeof gauntDaily === 'function' ? gauntDaily() : null, gDB = gd && s.gDay && s.gDay.d === gd.day ? s.gDay : { b: 0, rw: 0 };
+  const rchip = inP ? '' : `<button class="riftchip${gDB.rw ? '' : ' hot'}" data-a="gaunt"><i></i><span><small>${gDB.rw ? 'Best run · ' + (s.gBest || 0) + ' rounds' : 'Daily Rift Run · ' + Math.min(3, gDB.b) + '/3'}</small><b>Rift Gauntlet</b></span></button>`;
+  return rchip + mchip + `<button class="modebtn pan" data-a="modes" style="--c:${md.c}"><span class="mico">${modeIco(mode)}</span><span><small>${inP && !lead ? 'Leader picks' : 'Mode'}</small><b>${md.n}</b><em class="mmap">${MAP_NAMES[mode] ? MAP_NAMES[mode][(s.mapI[mode] || 0) % MAP_NAMES[mode].length] : ''}</em></span></button>${btn}${s.firstWinDay !== SAVE.today() && !inP ? '<span class="fwin" title="Your first win today drops a bonus Rare Pod">★ First win: bonus pod</span>' : ''}`;
 }
 function netPill() { const st = NET.status; const n = NET.lobbyPeers.length; return st === 'online' ? `<i class="dot on"></i>${n} online` : st === 'connecting' ? '<i class="dot"></i>Bots ready · linking online' : '<i class="dot off"></i>Offline play'; }
 function atkDesc(d) {

@@ -1129,3 +1129,14 @@ img.ico{object-fit:contain;-webkit-user-drag:none;user-select:none}
 .baug small{font:800 10px "Baloo 2";color:#cfc6ff;align-self:center}
 @media (max-height:520px){.btatk,.btph{display:none}.baug i{width:16px;height:16px}}
 .gquote{text-align:center;font:italic 700 15px "Baloo 2";color:#ffd0dc;margin:-6px 0 4px;animation:popIn .5s .5s backwards}.gquote small{font:700 12px "Baloo 2";color:#b9a8ff;font-style:normal}
+/* Rift Gauntlet chip: the run mode, one tap from home */
+.riftchip{position:absolute;right:0;bottom:calc(100% + 72px);white-space:nowrap;display:flex;align-items:center;gap:9px;padding:6px 16px 6px 8px;border-radius:14px;cursor:pointer;color:#fff;text-align:left;border:0;
+  background:linear-gradient(180deg,#4a1a7a,#1e0a44);box-shadow:inset 0 2px 0 rgba(255,255,255,.18),0 4px 0 var(--ol),0 0 0 2px #ff7af0aa,0 0 18px #b98aff66;transition:transform .15s cubic-bezier(.3,2,.5,1)}
+.riftchip:hover{transform:scale(1.06) rotate(-1deg)}
+.riftchip i{width:30px;height:30px;border-radius:50%;flex:none;background:radial-gradient(circle,#05010f 0 28%,transparent 30%),conic-gradient(from 0deg,#ff7af0,#7dffef,#b98aff,#ffd23a,#ff7af0);animation:spinR 2.2s linear infinite;box-shadow:0 0 12px #ff7af0}
+.riftchip small{display:block;font:700 11px "Baloo 2";color:#e6cfff;letter-spacing:.3px}
+.riftchip b{display:block;font:16px var(--lab);color:#fff;text-shadow:0 0 8px #ff7af0}
+.riftchip.hot{animation:riftHot 1.8s ease-in-out infinite}
+@keyframes riftHot{50%{box-shadow:inset 0 2px 0 rgba(255,255,255,.18),0 4px 0 var(--ol),0 0 0 3px #ff7af0,0 0 30px #ff7af0aa}}
+@media (max-height:500px) and (min-aspect-ratio:4/3){.riftchip{right:calc(100% + 112px);bottom:0;padding:5px 10px 5px 6px}.riftchip small{display:none}.riftchip b{font-size:13px}.riftchip i{width:24px;height:24px}}
+@media (max-width:640px) and (max-aspect-ratio:3/4){.riftchip{bottom:calc(100% + 118px);right:auto;left:0;padding:5px 10px 5px 6px}.riftchip small{display:none}.riftchip b{font-size:13px}.riftchip i{width:24px;height:24px}}
