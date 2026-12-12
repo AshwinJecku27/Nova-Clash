@@ -414,6 +414,8 @@ function gauntBuild(ids) { return ids.length ? `<div class="rbuild pop"><small>R
 function gauntRes(ui) {
   const R = G.cfg.gaunt, me = G.me, r = G.result || { res: 'lose' }, s = SAVE.d; G.on = false; NET.lobbyPresence();
   R.augs = (me.augL || []).slice(); let head, body = '', btns, col;
+  const S = R.st = R.st || { dmg: 0, ko: 0, dg: 0, dth: 0, t: 0, ch: 0, top: 0 }; S.dmg += me.dmgDone || 0; S.ko += me.kills || 0; S.dg += me.dodN || 0; S.dth += me.deaths || 0; S.t += G.t || 0; S.top = Math.max(S.top, Math.round(me.dmgDone || 0));
+  if (r.res === 'win' && gauntChamp(R.round) && !gauntTitan(R.round)) S.ch++;
   if (r.res === 'win') {
     R.cleared++; R.owed++; const wasTi = gauntTitan(R.round); R.sh = (R.sh || 0) + (wasTi ? 5 : gauntChamp(R.round) ? 3 : R.path === 'elite' ? 2 : 1); if (wasTi) R.titans = (R.titans || 0) + 1, s.gTitans = (s.gTitans || 0) + 1; let f = 30 + R.round * 12 + (wasTi ? 220 : gauntChamp(R.round) ? 80 : 0) + (R.path === 'gold' ? 120 : 0); const healed = R.path === 'rest' && R.lives < 3; if (healed) R.lives++; else if (R.path === 'rest') f += 60; R.twist = null; R.flux += f; s.flux += f; const pod = GNT_PODS[R.cleared]; let podTxt = '';
     if (pod != null) { s.pods[pod] = (s.pods[pod] || 0) + 1; R.pods++; podTxt = `<div class="quest-done pop">Milestone: ${['Nova Pod', 'Super Pod', 'Mega Pod', 'Hyper Pod'][pod] || 'Pod'} earned!</div>`; }
@@ -431,11 +433,18 @@ function gauntRes(ui) {
   } else {
     if (r.res === 'lose') R.lives--; col = r.res === 'lose' ? '#ff3d6e' : '#7dffef';
     R.path = 'norm'; if (R.lives > 0) { head = `<h1 class="rt">${r.res === 'lose' ? 'Knocked back' : 'Stalemate'}</h1><p class="gsub">${gauntLives(R.lives)} · ${R.lives} ${R.lives === 1 ? 'life' : 'lives'} left</p>`; btns = `<button class="btn ghost" data-a="gEnd">End run</button><button class="btn play sm2" data-a="gNext">Retry round ${R.round}</button>`; }
-    else { s.gBest = Math.max(s.gBest || 0, R.cleared); s.gRuns = (s.gRuns || 0) + 1; head = `<h1 class="rt">Run over</h1><p class="gsub">${R.cleared} ${R.cleared === 1 ? 'round' : 'rounds'} cleared · best ${s.gBest} · +${R.flux} Flux total</p>`; btns = `<button class="btn ghost" data-a="home">Base</button><button class="btn play sm2" data-a="${R.daily ? 'gauntD' : 'gaunt'}">${R.daily ? 'Retry daily' : 'New run'}</button>`; GNT = null; }
+    else { s.gBest = Math.max(s.gBest || 0, R.cleared); s.gRuns = (s.gRuns || 0) + 1; head = `<h1 class="rt">Run over</h1><p class="gsub">${R.cleared} ${R.cleared === 1 ? 'round' : 'rounds'} cleared · best ${s.gBest} · +${R.flux} Flux total</p>`; body = gauntRecap(R); btns = `<button class="btn ghost" data-a="home">Base</button><button class="btn play sm2" data-a="${R.daily ? 'gauntD' : 'gaunt'}">${R.daily ? 'Retry daily' : 'New run'}</button>`; GNT = null; }
   }
   SAVE.save(); AU.play(r.res === 'win' ? 'win' : 'lose');
   ui.set(`<div class="results gaunt ${r.res}" style="--c:${col}"><div class="gtag">${R.daily ? 'DAILY RIFT RUN · ' + R.daily : 'RIFT GAUNTLET'}</div>${head}
     <div class="grow">${gauntTrack(R)}</div>${gauntBuild(R.augs)}${body}<div class="row">${btns}</div></div>`, 'results');
+}
+// end-of-run recap: the numbers behind the run
+function gauntRecap(R) {
+  const S = R.st || {}, m = Math.floor((S.t || 0) / 60), sec = Math.round((S.t || 0) % 60), f = n => n >= 10000 ? (n / 1000).toFixed(1) + 'K' : Math.round(n || 0) + '';
+  const tiles = [['⚔', f(S.dmg), 'Damage dealt', '#ff5a6a'], ['☠', S.ko || 0, 'Takedowns', '#ffd23a'], ['»', S.dg || 0, 'Dodges', '#7dffef'], ['♛', S.ch || 0, 'Champions slain', '#ff9a3c'], ['♜', R.titans || 0, 'Titans slain', '#c9a2ff'], ['⏱', `${m}:${String(sec).padStart(2, '0')}`, 'Time in the Rift', '#b9a8ff']];
+  const sets = Object.keys(AUG_SETS).filter(k => R.augs.filter(id => AUG_SET_OF[id] === k).length >= 3).map(k => `<span class="augset" style="--c:${AUG_SETS[k].c}">${AUG_SETS[k].ico} ${AUG_SETS[k].n}</span>`).join('');
+  return `<div class="grecap pop"><small>RUN RECAP</small><div class="grt">${tiles.map((t, i) => `<div style="--c:${t[3]};--i:${i}"><i>${t[0]}</i><b>${t[1]}</b><span>${t[2]}</span></div>`).join('')}</div>${sets ? `<div class="grsets">${sets}</div>` : ''}</div>`;
 }
 function gauntTrack(R) { const n = Math.max(10, Math.ceil((R.cleared + 2) / 5) * 5), out = []; for (let i = 1; i <= n; i++) out.push(`<i class="${i <= R.cleared ? 'ok' : i === R.round && GNT ? 'gcur' : ''}${gauntTitan(i) ? ' ti' : gauntChamp(i) ? ' ch' : ''}" title="Round ${i}${gauntTitan(i) ? ' · Rift Titan' : gauntChamp(i) ? ' · Champion' : ''}">${gauntTitan(i) ? '♜' : gauntChamp(i) ? '♛' : i}</i>`); return `<div class="gtrack">${out.join('')}</div>`; }
 
