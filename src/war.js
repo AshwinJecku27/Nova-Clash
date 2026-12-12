@@ -58,6 +58,10 @@ const WAR_EV = [
   ['CRYSTAL BLOOM', '#7dffef', 'Crystal cover sprouts across the field.', warBloom],
   ['GRAVITY WELL', '#b46aff', 'The arena\'s core pulls everyone inward.', warWell],
   ['SUPERCHARGE', '#ffd23a', 'Super charge doubled for 15 seconds!', warCharge],
+  ['BLOOD MOON', '#ff3d5a', 'Every hit heals the attacker for 15 seconds!', warBlood],
+  ['HYPERSPEED', '#30f0ff', 'Everyone moves 30% faster and reloads quicker for 12 seconds!', warFast],
+  ['METEOR SHOWER', '#ff8a2a', 'Meteors rain on the arena for 10 seconds.', warMeteor],
+  ['RIFT SURGE', '#ff7af0', 'A rift wave fully charges every Super. Chaos!', warSurge],
 ];
 function warEvents(dt) {
   if (!WAR_MODES[G.mode] || G.over || G.cd > 0 || !G.map || !MODES[G.mode]) return;
@@ -103,6 +107,16 @@ function warRise(R) { const cells = []; for (let k = 0; k < 4; k++) { const p = 
 function warBloom(R) { const cells = []; for (let k = 0; k < 7; k++) { const p = warFloor(R, 60, (x, y) => y > 3 && y < G.map.H - 4); if (p) cells.push(p); } warRaise(cells, 4, '#7dffef'); }
 function warWell() { const m = G.map; G.well = { x: m.W * T / 2, y: m.H * T / 2, until: G.t + 9 }; }
 function warCharge() { G.warSup = G.t + 15; }
+function warBlood() { G.warBlood = G.t + 15; }
+function warFast() { G.warFast = G.t + 12; for (const e of G.ents) if (e.alive && e.type === 'b') burst(e.x, e.y - 20, '#30f0ff', 10, 260, 0.4, 3); }
+function warMeteor(R) { for (let i = 0; i < 18; i++) { const p = warFloor(R, 40); if (p) warStrike(p[0] * T + T / 2 + (R() - 0.5) * 30, p[1] * T + T / 2 + (R() - 0.5) * 30, 58 + R() * 30, 650, '#ff8a2a', 1.1 + i * 0.52); } }
+function warSurge() {
+  const m = G.map, cx = m.W * T / 2, cy = m.H * T / 2; ring(cx, cy, '#ff7af0', 1400, 1.1, 10); G.shake = Math.max(G.shake || 0, 8);
+  if (typeof R3 !== 'undefined' && R3.fx3) R3.fx3('dome', cx, cy, { r0: 1, r: 30, c: '#ff7af0', life: 1.1 });
+  for (const e of G.ents) if (e.alive && e.type === 'b') { if (e.auth) e.sup = 1; burst(e.x, e.y - 20, '#ff7af0', 16, 320, 0.6, 4); }
+  if (G.me && G.me.alive) AU.play('superReady');
+}
+const warBloodOn = () => G.warBlood && G.t < G.warBlood, warFastOn = () => G.warFast && G.t < G.warFast;
 function warTick(dt) {
   warEvents(dt); warRegrow();
   const W = G.well; if (W && G.t < W.until) {
@@ -112,3 +126,29 @@ function warTick(dt) {
   } else if (W) G.well = null;
 }
 function warSupK() { return G.warSup && G.t < G.warSup ? 2 : 1; }
+function warVig(g) {
+  const c = warBloodOn() ? '#ff1f3a' : warFastOn() ? '#30f0ff' : null; if (!c || G.over) return;
+  const left = warBloodOn() ? G.warBlood - G.t : G.warFast - G.t, k = Math.min(1, left / 1.5) * (0.75 + 0.25 * Math.sin(G.t * 3));
+  const gr = g.createRadialGradient(VW / 2, VH / 2, Math.min(VW, VH) * 0.42, VW / 2, VH / 2, Math.max(VW, VH) * 0.72); gr.addColorStop(0, hexA(c, 0)); gr.addColorStop(1, hexA(c, 0.26 * k));
+  g.save(); g.fillStyle = gr; g.fillRect(0, 0, VW, VH); g.restore();
+}
+// timed event chip under the clock
+function warChip(g, sc) {
+  const L = [];
+  if (G.warSup && G.t < G.warSup) L.push(['SUPERCHARGE', '#ffd23a', G.warSup - G.t, 15]);
+  if (warBloodOn()) L.push(['BLOOD MOON', '#ff3d5a', G.warBlood - G.t, 15]);
+  if (warFastOn()) L.push(['HYPERSPEED', '#30f0ff', G.warFast - G.t, 12]);
+  if (G.well && G.t < G.well.until) L.push(['GRAVITY WELL', '#b46aff', G.well.until - G.t, 9]);
+  if (!L.length || G.over) return;
+  const w = 128 * sc, h = 19 * sc, cx = VW / 2; let y = 12 + 52 * sc + 6 * sc;
+  g.save(); g.textAlign = 'center'; g.textBaseline = 'middle';
+  for (const [n, c, left, tot] of L) {
+    const a = Math.min(1, (tot - left) * 4), pul = left < 3 ? 0.6 + 0.4 * Math.abs(Math.sin(G.t * 9)) : 1; g.globalAlpha = a * pul;
+    g.fillStyle = 'rgba(10,4,30,0.78)'; rr(g, cx - w / 2, y, w, h, h / 2); g.fill();
+    g.save(); rr(g, cx - w / 2, y, w, h, h / 2); g.clip(); g.fillStyle = hexA(c, 0.35); g.fillRect(cx - w / 2, y, w * Math.max(0, left / tot), h); g.restore();
+    g.strokeStyle = hexA(c, 0.9); g.lineWidth = 1.5; rr(g, cx - w / 2, y, w, h, h / 2); g.stroke();
+    g.font = `800 ${10 * sc}px "Russo One"`; g.fillStyle = '#fff'; g.fillText(`${n} · ${Math.ceil(left)}s`, cx, y + h / 2 + 0.5);
+    y += h + 4 * sc;
+  }
+  g.restore();
+}

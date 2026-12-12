@@ -157,7 +157,7 @@ function mkBrawler(def, o) {
   else if (G.mut === 'long') e.rngMul *= 1.35;
   return e;
 }
-function reloadTime(e) { return 1 / (e.rlK || 1) * (e.def.atk.rl || (e.def.atk.k === 'flame' ? 0.9 : e.def.atk.k === 'cone' ? 1.1 : 1.45)) / (e.mods.includes('coolant') ? 1.12 : 1) / (e.odT > 0 ? 1.2 : 1) / (G.mut === 'ammo' ? 2 : 1); }
+function reloadTime(e) { return 1 / (e.rlK || 1) * (e.def.atk.rl || (e.def.atk.k === 'flame' ? 0.9 : e.def.atk.k === 'cone' ? 1.1 : 1.45)) / (e.mods.includes('coolant') ? 1.12 : 1) / (e.odT > 0 ? 1.2 : 1) / (G.mut === 'ammo' ? 2 : 1) / (warFastOn() ? 1.35 : 1); }
 function spdOf(e) {
   let s = 300 * e.def.spd; const st = e.st;
   if (e.trait === 'swift') s *= 1.1;
@@ -166,7 +166,7 @@ function spdOf(e) {
   if (G.ball && G.ball.h === e) s *= 0.9;
   if (st.haste > 0) s *= 1.4; if (st.buff > 0) s *= 1.25; if (st.cloak > 0) s *= 1.3; if (e.odT > 0) s *= 1.22; s *= kitSpd(e);
   if (st.slow > 0) s *= (1 - (st.slowV || 0.3));
-  s *= e.spdK || 1;
+  s *= e.spdK || 1; if (warFastOn()) s *= 1.3;
   if (e.mods.includes('thruster') && tileAt(e.x, e.y) === 2) s *= 1.15;
   return s;
 }
@@ -240,6 +240,7 @@ function hurt(t, amt, src, o = {}) {
     if (src.trait === 'vamp' && d > 0) heal(src, d * 0.12);
     if (!o.dot && !o.reflect) kitDealt(src, d);
     if (src.aug) augHurt(t, d, src, o);
+    if (warBloodOn() && !o.dot && !o.reflect && d > 0 && src.alive) heal(src, d * 0.2);
   }
   if (src && src.type === 'b' && src !== t && (src.auth || o.net)) {
     if (o.burn || src.trait === 'burn') { if (t.type === 'b') { t.st.burn = 2; t.st.burnBy = src; } }

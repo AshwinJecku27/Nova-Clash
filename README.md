@@ -192,6 +192,7 @@ New daily mutator: Rift Storm (six drafts a match)
 Rift drafts: one reroll per match
 Rift Shards: a contested bonus draft lands mid-arena
 - 8 new Rift Augments incl. the Colossus Legendary; 3 new fusions (Cryo Arc, Wildfire, Titanforge)
+- 4 new arena events (Blood Moon, Hyperspeed, Meteor Shower, Rift Surge) with live event timers and screen tint
 - **Settings:** graphics quality (Auto, Low, Medium or High), screen shake, damage numbers, weather and an FPS counter.
 - **Presentation:** VS intros, KO-streak popups, hit-stop and slow-mo finishers, Super cast banners with camera punch, spawn beams, KO ghosts, level-up celebrations, a synthwave music sequencer and WebAudio SFX. Plays on desktop and touch.
 

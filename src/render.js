@@ -670,7 +670,7 @@ function drawHUD(g, dt) {
   if (low > 0 || G.dmgFlash > 0) { const a = Math.max(low * (0.35 + Math.sin(G.t * 6) * 0.12), G.dmgFlash); const gr = g.createRadialGradient(VW / 2, VH / 2, Math.min(VW, VH) * 0.3, VW / 2, VH / 2, Math.max(VW, VH) * 0.75); gr.addColorStop(0, 'rgba(255,0,60,0)'); gr.addColorStop(1, `rgba(255,0,60,${a})`); g.fillStyle = gr; g.fillRect(0, 0, VW, VH); }
   if (!drawHUD.vg || drawHUD.vk !== VW * 9999 + VH) { drawHUD.vk = VW * 9999 + VH; const vg = drawHUD.vg = g.createRadialGradient(VW / 2, VH / 2, Math.min(VW, VH) * 0.45, VW / 2, VH / 2, Math.max(VW, VH) * 0.8); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(3,0,12,0.28)'); } g.fillStyle = drawHUD.vg; g.fillRect(0, 0, VW, VH);
   const sc = Math.min(1, VW / 900) * 0.25 + 0.75;
-  drawTopBar(g, sc);
+  warVig(g); drawTopBar(g, sc); warChip(g, sc);
   if (G.mode === 'raid') drawBossBar(g, sc);
   if (G.net) drawNetHud(g, sc);
   // ---- kill feed (top right) ----
