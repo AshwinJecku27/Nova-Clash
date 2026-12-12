@@ -1139,6 +1139,7 @@ R3.buildWorld = function () {
     R3.key.color.set(td ? td.k : 0xfff1e0); R3.key.intensity = td ? td.ki * 1.1 : 1.2; R3.hemi.intensity = td ? td.hi : 0.5; if (td) R3.hemi.color.lerp(new TH3.Color(td.h), 0.55);
     R3.rim.color.set(td ? td.r : 0x8ad8ff); R3.rim.intensity = td ? 0.9 : 0.85; R3.fill.intensity = td ? td.fi * 0.8 : 0.32; if (td && td.f) R3.fill.color.set(td.f); }
   // compile every shader the arena needs now, rather than hitching on the first frame something new appears
+  if (R3.fx3Init() && !R3.f3.warm) { const F = R3.f3, wm = new TH3.Mesh(F.geo.dome, new TH3.ShaderMaterial({ vertexShader: FX3_VS, fragmentShader: FX3_SHELL, uniforms: { uC: { value: new TH3.Color() }, uA: { value: 0 }, uT: { value: 0 }, uM: { value: 0 } }, transparent: true, depthWrite: false, blending: TH3.AdditiveBlending, side: TH3.DoubleSide, toneMapped: false })); wm.position.y = -40; wm.frustumCulled = false; R3.scene.add(wm); F.warm = wm; } // the energy shader compiles with the map, not on the first super
   try { R3.cam.position.set(m.W / 2, 14, m.H / 2 + 8); R3.cam.lookAt(m.W / 2, 0, m.H / 2); R3.warming = (R3.compileA() || Promise.resolve()).catch(() => { }); } catch (e) { R3.warming = null; }
 };
 // the arena's big screens: live score, clock and a pulse when it changes
@@ -1388,8 +1389,9 @@ R3.syncProjs = function () {
     if (p.kind !== 'hook') { const gy = p.kind === 'lob' ? p.y : p.y + PZ, pr = Math.min(70, Math.max(26, (p.r || 8) * 3.2)) * (p.emp ? 1.3 : 1); GA.circle(p.x, gy, pr, p.col, p.kind === 'flame' ? 0.16 : 0.3, { grad: 0.85 }); if (LC.length < 24) LC.push(p, Math.abs(p.x - mx) + Math.abs(p.y - my) - (p.r || 8) * 4); }
     if (p.kind !== 'hook' && p.kind !== 'flame' && R3.q > 0) R3.gn.circle(p.x, p.kind === 'lob' ? p.y : p.y + PZ * 1.6, Math.max(6, (p.r || 8) * 0.9) * (p.kind === 'lob' ? 1 + Math.min(1.5, (p.z || 0) / 160) : 1), '#0a0420', p.kind === 'lob' ? 0.28 : 0.16, { glow: 8 });
     const el = p.el || (p.el = elemOf(p.owner && p.owner.def)); if (p.kind !== 'hook') { elemTrail(p, el, p.x, p.kind === 'lob' ? p.y - (p.z || 0) : p.y, p.r || 8); kitTrail(p, p.x, p.kind === 'lob' ? p.y - (p.z || 0) : p.y); if (p.od && Math.random() < 0.6) addP({ k: 'dot', x: p.x + rnd(-4, 4), y: (p.kind === 'lob' ? p.y - (p.z || 0) : p.y) - 24 + rnd(-4, 4), vx: rnd(-30, 30), vy: rnd(-30, 30), life: 0.28, c: Math.random() < 0.5 ? '#ff3df2' : '#ffffff', s: (p.r || 8) * 0.9 }); }
-    if (p.kind === 'lob') { const h = (p.z || 0) * iT + 0.3, z = p.y * iT, V = p.vs; A.add(x, h, z, 0.9, 0.9, 0, p.col, 1.4, 1, 0); if (V && V.sh) { const s = 0.62 * (V.s || 1) * (p.sub ? 0.6 : 1), rr = p.t * (V.sp || 4); N.add(x, h, z, s * 1.28, s * 1.28, rr, '#1a0b33', 1, 0.95, V.sh); N.add(x, h + 0.01, z, s, s, rr, p.col, 1.15, 1, V.sh); A.add(x, h, z, s * 0.4, s * 0.4, 0, '#ffffff', 2, 1, 1); } else A.add(x, h, z, 0.22, 0.22, 0, '#ffffff', 2, 1, 1); if (Math.random() < 0.6) addP({ k: 'trail', x: p.x, y: p.y - (p.z || 0), life: 0.3, c: p.col, s: 14 }); continue; }
+    if (p.kind === 'lob') { const h = (p.z || 0) * iT + 0.3, z = p.y * iT, V = p.vs; R3.core3(p, x, h, z, 0); A.add(x, h, z, 0.9, 0.9, 0, p.col, 1.4, 1, 0); if (V && V.sh) { const s = 0.62 * (V.s || 1) * (p.sub ? 0.6 : 1), rr = p.t * (V.sp || 4); N.add(x, h, z, s * 1.28, s * 1.28, rr, '#1a0b33', 1, 0.95, V.sh); N.add(x, h + 0.01, z, s, s, rr, p.col, 1.15, 1, V.sh); A.add(x, h, z, s * 0.4, s * 0.4, 0, '#ffffff', 2, 1, 1); } else A.add(x, h, z, 0.22, 0.22, 0, '#ffffff', 2, 1, 1); if (Math.random() < 0.6) addP({ k: 'trail', x: p.x, y: p.y - (p.z || 0), life: 0.3, c: p.col, s: 14 }); continue; }
     const z = (p.y + PZ) * iT, a = vrot(p.vx, p.vy), sp = Math.hypot(p.vx, p.vy);
+    R3.core3(p, x, PH, z, sp);
     // light trail: the last few positions, drawn as shrinking additive puffs (no extra meshes or draw calls)
     if (sp > 150 && p.kind !== 'flame' && p.kind !== 'drone' && !p.boss) {
       const tr = p.tr || (p.tr = []); if (!tr.length || Math.abs(tr[0] - x) + Math.abs(tr[1] - z) > 0.04) { tr.unshift(x, z); if (tr.length > 28) tr.length = 28; }
@@ -1435,7 +1437,7 @@ R3.syncProjs = function () {
     }
     if (p.boss) N.add(x, 0.05, z - PZ * iT * 0.2, p.r * 2 * iT, p.r * 0.9 * iT, 0, '#05010f', 1, 0.3, 4);
   }
-  R3.projLights();
+  R3.core3Flush(); R3.projLights();
 };
 R3.projLights = function () {
   const L = R3.pp, C = R3.lc; if (!L || !L[0].visible) return; const used = R3.lcU || (R3.lcU = [0, 0, 0, 0]);
@@ -1947,6 +1949,7 @@ R3.frame = function (g, dt) {
     if (Math.random() < dt * 5) addP({ k: 'spark', x: w.x + rnd(-26, 26), y: w.y - rnd(0, 20), vx: rnd(-10, 10), vy: rnd(-90, -50), life: rnd(0.5, 0.9), c: Math.random() < 0.3 ? '#ffffff' : WARP_C, s: rnd(2, 3.5) }); }
   if (P3.storm && G.ring) { const r = G.ring.r / T; P3.storm.scale.set(r, 7, r); P3.storm.position.set(G.ring.x / T, 3.5, G.ring.y / T); }
   R3.bi = 0; R3.sli = 0;
+  R3.fx3Init(); R3.fx3Upd(dt);
   R3.syncEnts(dt); R3.syncPicks(); R3.syncProjs(); R3.syncParts(); R3.lasers(); R3.cache(); R3.pings(); R3.rifts(); R3.dcMark(); R3.storm(dt); R3.hooks(dt); R3.ballFx(dt);
   for (let i = R3.bi; i < R3.beams.length; i++) R3.beams[i].visible = false;
   if (R3.slashes) for (let i = R3.sli; i < R3.slashes.length; i++) R3.slashes[i].visible = false;
@@ -2210,4 +2213,123 @@ R3.menu = function (o) {
   // screen spots above each party slot, for the name tags
   if (o.slots) { const v = R3._v || (R3._v = new TH3.Vector3()); o.out = M.mslots.map(S => { S.g.getWorldPosition(v); v.y += S.cur ? 1.4 : 0.75; v.project(cam); return { x: (v.x + 1) / 2 * w, y: (1 - v.y) / 2 * hgt }; }); }
   return true;
+};
+// ---------- 3D energy layer: solid glowing cores for every shot, and real volumetric shapes for supers and blasts ----------
+// Cores are instanced (one draw per shape); domes, light columns, rising rings, sweeping blades and crystal spikes are
+// pooled meshes with a fresnel energy shader, so a super reads as a thing in the world rather than a decal on it.
+const FX3_VS = `varying vec3 vN; varying vec3 vV; varying vec3 vC; varying vec3 vP;
+void main(){ mat4 im = mat4(1.0);
+#ifdef USE_INSTANCING
+  im = instanceMatrix;
+#endif
+  vec4 wp = modelMatrix * im * vec4(position, 1.0); vN = normalize(mat3(modelMatrix * im) * normal); vV = normalize(cameraPosition - wp.xyz); vP = position; vC = vec3(1.0);
+#ifdef USE_INSTANCING_COLOR
+  vC = instanceColor;
+#endif
+  gl_Position = projectionMatrix * viewMatrix * wp; }`;
+const FX3_CORE = `varying vec3 vN; varying vec3 vV; varying vec3 vC; varying vec3 vP;
+void main(){ float f = 1.0 - abs(dot(normalize(vN), normalize(vV))); vec3 c = mix(vec3(1.0, 0.97, 0.92) * 1.7, vC * 2.3, smoothstep(0.12, 0.7, f)); gl_FragColor = vec4(c, 1.0); }`;
+const FX3_SHELL = `uniform vec3 uC; uniform float uA, uT, uM; varying vec3 vN; varying vec3 vV; varying vec3 vC; varying vec3 vP;
+void main(){ float f = 1.0 - abs(dot(normalize(vN), normalize(vV))), rim = f * f, b = 0.0, fy = 1.0, base = 0.1;
+  if (uM < 0.5) { b = smoothstep(0.86, 1.0, sin(vP.y * 22.0 - uT * 12.0) * 0.5 + 0.5) * 0.35 * (1.0 - vP.y); fy = smoothstep(0.0, 0.08, vP.y + 0.02); base = 0.0; rim = pow(f, 3.0) * 1.3; }
+  else if (uM < 1.5) { b = smoothstep(0.55, 1.0, sin(atan(vP.z, vP.x) * 6.0 + vP.y * 4.0 - uT * 16.0) * 0.5 + 0.5) * 0.9; fy = 1.0 - smoothstep(0.35, 1.0, vP.y); base = 0.04; b *= 0.6; rim *= 0.8; }
+  else if (uM < 2.5) { base = 0.55; rim *= 1.4; }
+  else { base = 0.9; }
+  vec3 c = uC * (rim * 1.8 + b + base) + vec3(1.0) * rim * rim * 0.6; gl_FragColor = vec4(c, uA * fy); }`;
+R3.fx3Init = function () {
+  if (R3.f3 || !R3.scene) return R3.f3; const sc = R3.scene;
+  const core = new TH3.ShaderMaterial({ vertexShader: FX3_VS, fragmentShader: FX3_CORE, toneMapped: false });
+  const mk = (g, N) => { const im = new TH3.InstancedMesh(g, core, N); im.instanceMatrix.setUsage(TH3.DynamicDrawUsage); im.instanceColor = new TH3.InstancedBufferAttribute(new Float32Array(N * 3), 3); im.instanceColor.setUsage(TH3.DynamicDrawUsage); im.count = 0; im.frustumCulled = false; im.renderOrder = 15; sc.add(im); return { im, n: 0, N }; };
+  const blade = mergeP([0, 1, 2].map(i => new TH3.ConeGeometry(0.34, 1.3, 3).rotateZ(-Math.PI / 2).translate(0.62, 0, 0).rotateY(i / 3 * TAU))); blade.computeVertexNormals();
+  const spk = mergeP(Array.from({ length: 10 }, (_, i) => new TH3.ConeGeometry(0.11, 1, 4).translate(0, 0.5, 0).rotateZ(0.32 + (i % 2) * 0.22).rotateY(-i / 10 * TAU).translate(Math.cos(i / 10 * TAU), 0, Math.sin(i / 10 * TAU)).scale(1, 0.8 + (i % 3) * 0.25, 1)));
+  R3.f3 = {
+    bolt: mk(new TH3.OctahedronGeometry(1, 0).scale(1, 0.32, 0.32), 260), orb: mk(new TH3.IcosahedronGeometry(1, 1), 160), shell: mk(new TH3.DodecahedronGeometry(1, 0), 60),
+    blade: mk(blade, 40), cone: mk(new TH3.ConeGeometry(0.32, 1, 6).rotateZ(-Math.PI / 2), 40),
+    geo: { dome: new TH3.SphereGeometry(1, 28, 12, 0, TAU, 0, Math.PI / 2), col: new TH3.CylinderGeometry(1, 1, 1, 24, 1, true).translate(0, 0.5, 0), tor: new TH3.TorusGeometry(1, 0.05, 6, 48).rotateX(Math.PI / 2), rv: new TH3.TorusGeometry(1, 0.07, 6, 40), arc: new TH3.TorusGeometry(1, 0.1, 6, 28, 2.4).rotateX(Math.PI / 2).rotateY(1.2), spk },
+    pool: [], L: [], c: new TH3.Color(), mx: new TH3.Matrix4(), q: new TH3.Quaternion(), e: new TH3.Euler(), p: new TH3.Vector3(), s: new TH3.Vector3(),
+  };
+  return R3.f3;
+};
+const FX3_M = { dome: 0, col: 1, tor: 2, rv: 2, arc: 2, spk: 3 };
+// k: dome | col | tor | arc | spk; x, y world px; o: { r tiles, r0, h, rise, y0, c, life, delay, a alpha, rot, sweep }
+R3.fx3 = function (k, x, y, o) {
+  if (!R3.ok || !G.on || !Number.isFinite(x) || !Number.isFinite(y)) return; const F = R3.fx3Init(); if (!F) return;
+  if (F.L.length >= (R3.q > 1 ? 40 : R3.q > 0 ? 24 : 10)) { const old = F.L.shift(); old.m.visible = false; F.pool.push(old.m); }
+  let m = null; for (let i = 0; i < F.pool.length; i++) if (F.pool[i].userData.k === k) { m = F.pool.splice(i, 1)[0]; break; }
+  if (!m) { m = new TH3.Mesh(F.geo[k], new TH3.ShaderMaterial({ vertexShader: FX3_VS, fragmentShader: FX3_SHELL, uniforms: { uC: { value: new TH3.Color() }, uA: { value: 0 }, uT: { value: 0 }, uM: { value: FX3_M[k] } }, transparent: true, depthWrite: false, blending: TH3.AdditiveBlending, side: TH3.DoubleSide, toneMapped: false })); m.userData.k = k; m.frustumCulled = false; m.renderOrder = 22; R3.scene.add(m); }
+  const lc = lin(o.c || '#ffffff'); m.material.uniforms.uC.value.setRGB(lc[0], lc[1], lc[2]); m.visible = false;
+  F.L.push({ m, k, x: x / T, z: y / T, t: -(o.delay || 0), life: o.life || 0.6, r: o.r || 1, r0: o.r0 == null ? (o.r || 1) * 0.15 : o.r0, h: o.h || 1, rise: o.rise || 0, y0: o.y0 || 0, a: o.a == null ? 1 : o.a, rot: o.rot || 0, sweep: o.sweep || 0 });
+};
+R3.fx3Upd = function (dt) {
+  const F = R3.f3; if (!F) return; let j = 0;
+  for (const f of F.L) { f.t += dt; const m = f.m; if (f.t >= f.life) { m.visible = false; F.pool.push(m); continue; } F.L[j++] = f; if (f.t < 0) continue;
+    const u = f.t / f.life, eo = 1 - Math.pow(1 - u, 3), U = m.material.uniforms; U.uT.value = G.t; m.visible = true; m.rotation.set(0, 0, 0); m.position.set(f.x, f.y0, f.z);
+    switch (f.k) {
+      case 'dome': { const r = f.r0 + (f.r - f.r0) * eo; m.scale.set(r, r * 0.72, r); U.uA.value = f.a * Math.pow(1 - u, 1.6); break; }
+      case 'col': { const r = f.r * (0.55 + eo * 0.6) * (1 - u * 0.5); m.scale.set(r, f.h * (0.3 + eo * 0.7), r); U.uA.value = f.a * (u < 0.1 ? u / 0.1 : 1 - (u - 0.1) / 0.9); m.rotation.y = G.t * 3; break; }
+      case 'tor': { const r = f.r0 + (f.r - f.r0) * eo; m.scale.set(r, 1 + u, r); m.position.y = f.y0 + f.rise * eo; U.uA.value = f.a * (1 - u) * (1 - u); break; }
+      case 'rv': { const r = f.r0 + (f.r - f.r0) * eo; m.scale.set(r, r, 1 + u * 2); m.rotation.y = Math.PI / 2 - f.rot; m.rotation.z = G.t * 4; U.uA.value = f.a * (1 - u) * (1 - u); break; }
+      case 'arc': { const r = f.r * (0.8 + eo * 0.25); m.scale.set(r, 1, r); m.rotation.y = -(f.rot + f.sweep * (eo - 0.5)); U.uA.value = f.a * (1 - u * u); break; }
+      case 'spk': { const up = Math.min(1, f.t / 0.09), dn = clamp((f.life - f.t) / 0.25, 0, 1), sy = f.h * easeOutBack(up) * dn; m.scale.set(f.r, Math.max(0.01, sy), f.r); U.uA.value = f.a * Math.min(1, dn * 1.5); break; }
+    } }
+  F.L.length = j;
+};
+// shot cores: called from syncProjs for every projectile, flushed once per frame
+R3.core3 = function (p, x, h, z, sp) {
+  const F = R3.f3; if (!F || R3.q < 1) return; let P, sx, sy, sz, yaw = 0, roll = 0, pitch = 0; const r = Math.max(6, p.r || 8) / T, k = p.kind;
+  if (k === 'flame' || k === 'hook' || k === 'wave' || k === 'mineArmed') return;
+  if (k === 'lob') { P = F.shell; sx = sy = sz = Math.max(0.16, r * 1.5) * (p.sub ? 0.6 : 1); yaw = p.t * 5; roll = p.t * 7; }
+  else if (k === 'boom') { P = F.blade; sx = sz = Math.max(0.22, r * 1.6); sy = sx * 0.45; yaw = -(p.spin || p.t * 18); }
+  else if (k === 'missile') { P = F.cone; sx = 0.5; sy = sz = 0.38; yaw = -Math.atan2(p.vy, p.vx); }
+  else if (k === 'drone') { P = F.orb; sx = sy = sz = 0.17; }
+  else if (p.vs && p.vs.sh) { P = F.orb; sx = sy = sz = Math.max(0.09, r * 0.62) * (p.emp ? 1.3 : 1); yaw = p.t * 6; }
+  else if (sp > 120) { P = F.bolt; const L = Math.max(0.2, r * 2.3 + Math.min(0.5, sp * 0.00028)); sx = L; sy = sz = Math.max(0.24, r * 2.2) * (p.emp ? 1.3 : 1); yaw = -Math.atan2(p.vy, p.vx); roll = p.t * 26; }
+  else { P = F.orb; sx = sy = sz = Math.max(0.09, r * 0.8); }
+  if (P.n >= P.N) return; const i = P.n++;
+  F.q.setFromEuler(F.e.set(roll, yaw, pitch, 'YXZ')); F.mx.compose(F.p.set(x, h, z), F.q, F.s.set(sx, sy, sz)); P.im.setMatrixAt(i, F.mx);
+  const c = lin(p.od ? OD_COL : p.col || '#ffffff'); F.c.setRGB(c[0], c[1], c[2]); P.im.setColorAt(i, F.c);
+};
+R3.core3Flush = function () {
+  const F = R3.f3; if (!F) return;
+  for (const K of ['bolt', 'orb', 'shell', 'blade', 'cone']) { const P = F[K], im = P.im; if (im.count || P.n) { im.count = P.n; im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true; } P.n = 0; }
+};
+// a super going off: a light column punches up through the caster, rings climb it, a dome blows out and crystals erupt
+R3.super3 = function (e, col, c1, od, k, tx, ty, ang) {
+  if (!R3.ok) return; const x = e.x, y = e.y, el = typeof elemOf === 'function' ? elemOf(e.def) : null, ec = (typeof ELEM !== 'undefined' && el && ELEM[el] && ELEM[el].c2) || c1 || col, s = e.local ? 1 : 0.8;
+  R3.fx3('col', x, y, { r: 0.75 * s, h: 8, c: col, life: 0.75, a: 0.75 });
+  R3.fx3('col', x, y, { r: 0.12 * s, h: 9, c: '#ffffff', life: 0.4, a: 0.6 });
+  for (let i = 0; i < 3; i++) R3.fx3('tor', x, y, { r0: 0.35, r: 1.4 + i * 0.45, y0: 0.1, rise: 2.4 + i * 0.6, c: i === 1 ? c1 || col : col, life: 0.6, delay: i * 0.07 });
+  R3.fx3('dome', x, y, { r0: 0.8, r: 2.6 * s, c: col, life: 0.5, a: 0.7, delay: 0.05 });
+  R3.fx3('spk', x, y, { r: 1.05 * s, h: 0.9, c: ec, life: 0.85, delay: 0.04 });
+  R3.fx3('tor', x, y, { r0: 0.5, r: 3.4 * s, y0: 0.06, c: '#ffffff', life: 0.45, a: 0.7 });
+  if (k && Number.isFinite(tx)) R3.superK3(k, e, x, y, tx, ty, ang, col, c1 || col, ec);
+  if (od) { R3.fx3('dome', x, y, { r0: 0.6, r: 3.6, c: OD_COL, life: 0.65, delay: 0.06 }); R3.fx3('tor', x, y, { r0: 1, r: 4.2, y0: 0.4, rise: 1.2, c: OD_COL, life: 0.7, delay: 0.1 }); }
+};
+// blasts get a real shockwave dome (and big ones a ground ring and crystal crown)
+R3.blast3 = function (x, y, col, r) {
+  if (!R3.ok || r < 55) return; const R = r / T;
+  R3.fx3('dome', x, y, { r0: R * 0.2, r: R * 1.05, c: col, life: clamp(0.3 + R * 0.06, 0.32, 0.6), a: 0.6 });
+  if (r >= 100) { R3.fx3('tor', x, y, { r0: R * 0.4, r: R * 1.5, y0: 0.05, c: '#ffffff', life: 0.4, a: 0.6 }); if (r >= 130) R3.fx3('spk', x, y, { r: R * 0.55, h: Math.min(1.1, R * 0.32), c: col, life: 0.7 }); }
+};
+// melee/cone swings: a solid energy blade sweeps through the arc
+R3.swing3 = function (x, y, ang, rng, arc, col, big) {
+  if (!R3.ok || R3.q < 1) return; R3.fx3('arc', x, y, { r: rng / T * 0.85, rot: ang, sweep: Math.min(2.6, arc * 1.1), c: col, life: big ? 0.3 : 0.2, y0: 0.55, a: big ? 1 : 0.75 });
+};
+// each super family gets its own 3D signature on top of the shared cast burst
+R3.superK3 = function (k, e, x, y, tx, ty, a, col, c1, ec) {
+  const d = Math.hypot(tx - x, ty - y), ca = Math.cos(a), sa = Math.sin(a), along = (n, len, fn) => { for (let i = 0; i < n; i++) { const u = (i + 1) / n; fn(x + ca * len * u, y + sa * len * u, u, i); } };
+  switch (k) {
+    case 'laser': along(6, 11.5 * T, (px, py, u, i) => R3.fx3('rv', px, py + PZ, { r0: 0.2, r: 1.05 + (i % 2) * 0.35, rot: a, y0: PH, c: i % 2 ? c1 : col, life: 0.5, delay: u * 0.16 })); break;
+    case 'dash': case 'blink': along(4, Math.min(d, 5 * T), (px, py, u, i) => R3.fx3('rv', px, py + PZ, { r0: 0.3, r: 0.9, rot: a, y0: PH, c: col, life: 0.35, delay: u * 0.12 })); break;
+    case 'leap': R3.fx3('spk', tx, ty, { r: 1.6, h: 1.3, c: ec, life: 0.9, delay: 0.62 }); R3.fx3('dome', tx, ty, { r0: 0.5, r: 2.6, c: col, life: 0.45, delay: 0.62, a: 0.8 }); R3.fx3('tor', tx, ty, { r0: 0.6, r: 3.6, y0: 0.05, c: '#ffffff', life: 0.5, delay: 0.62, a: 0.7 }); break;
+    case 'blackhole': case 'rift': R3.fx3('dome', tx, ty, { r0: 3.4, r: 0.4, c: '#8a3aff', life: 0.7, delay: 0.3, a: 0.8 }); for (let i = 0; i < 3; i++) R3.fx3('tor', tx, ty, { r0: 3.6 - i * 0.6, r: 0.3, y0: 0.2 + i * 0.5, c: i === 1 ? '#e0a8ff' : col, life: 0.65, delay: 0.3 + i * 0.08 }); break;
+    case 'orbital': case 'storm': R3.fx3('col', tx, ty, { r: 1.1, h: 14, c: col, life: 0.9, delay: 0.2 }); R3.fx3('col', tx, ty, { r: 0.3, h: 14, c: '#ffffff', life: 0.6, delay: 0.25, a: 0.8 }); R3.fx3('spk', tx, ty, { r: 1.3, h: 1, c: ec, life: 0.8, delay: 0.35 }); break;
+    case 'nova': R3.fx3('dome', x, y, { r0: 0.6, r: 4, c: col, life: 0.6, delay: 0.08, a: 0.8 }); R3.fx3('spk', x, y, { r: 2.3, h: 1.4, c: ec, life: 0.9, delay: 0.1 }); R3.fx3('spk', x, y, { r: 1.5, h: 1, c: c1, life: 0.8, delay: 0.16 }); break;
+    case 'shield': case 'bubble': R3.fx3('dome', x, y, { r0: 1.4, r: 1.7, c: col, life: 1.4, a: 0.7 }); R3.fx3('tor', x, y, { r0: 1.6, r: 1.8, y0: 0.05, rise: 1.2, c: '#ffffff', life: 1.2, a: 0.6 }); break;
+    case 'freeze': R3.fx3('spk', tx, ty, { r: 1.5, h: 1.4, c: '#d8f8ff', life: 1.1, delay: 0.25 }); R3.fx3('spk', tx, ty, { r: 0.8, h: 1.8, c: '#5ad0ff', life: 1.1, delay: 0.3 }); R3.fx3('dome', tx, ty, { r0: 0.4, r: 2.4, c: '#9fe8ff', life: 0.5, delay: 0.25 }); break;
+    case 'heal': case 'buff': R3.fx3('col', tx, ty, { r: 1.4, h: 5, c: '#4dff9a', life: 1, delay: 0.45, a: 0.6 }); for (let i = 0; i < 3; i++) R3.fx3('tor', tx, ty, { r0: 1.8, r: 1.2, y0: 0.1, rise: 3, c: i % 2 ? '#ffffff' : '#4dff9a', life: 0.9, delay: 0.5 + i * 0.15, a: 0.8 }); break;
+    case 'stun': case 'cloak': case 'decoy': case 'rewind': R3.fx3('rv', x, y + PZ, { r0: 0.3, r: 1.6, rot: a + Math.PI / 2, y0: PH, c: col, life: 0.4 }); break;
+    case 'wall': case 'turret': case 'drones': R3.fx3('spk', tx, ty, { r: 1, h: 0.9, c: ec, life: 0.7, delay: 0.1 }); break;
+    case 'hook': along(5, Math.min(d, 7 * T), (px, py, u) => R3.fx3('rv', px, py + PZ, { r0: 0.2, r: 0.55, rot: a, y0: PH, c: col, life: 0.3, delay: u * 0.1 })); break;
+  }
 };

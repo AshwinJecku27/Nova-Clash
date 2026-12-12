@@ -422,7 +422,7 @@ function beam(e, ang, len, dmg, w, col, o = {}) {
   { const el = elemOf(e.def); for (let i = 1; i <= 3; i++) elemHit(sx + (ex - sx) * i / 3, sy + (ey - sy) * i / 3, el, col, 0.45); }
 }
 function cone(e, ang, rng, arc, dmg, col, o = {}) {
-  addP({ k: 'arc', x: e.x, y: e.y - 20, a: ang, arc, r: rng, life: o.emp ? 0.32 : 0.22, c: col });
+  addP({ k: 'arc', x: e.x, y: e.y - 20, a: ang, arc, r: rng, life: o.emp ? 0.32 : 0.22, c: col }); if (typeof R3 !== 'undefined' && R3.swing3) R3.swing3(e.x, e.y, ang, rng, arc, col, o.emp);
   { const el = elemOf(e.def); for (let i = 0; i < 3; i++) { const q = ang + (i - 1) * arc * 0.35; elemHit(e.x + Math.cos(q) * rng * 0.75, e.y - 20 + Math.sin(q) * rng * 0.75, el, col, 0.4); } }
   for (const t of targetsOf(e.team)) {
     const dx = t.x - e.x, dy = t.y - e.y, d = Math.hypot(dx, dy); if (d > rng + t.r) continue;
@@ -570,7 +570,7 @@ function castSuper(e, ang, dist, seed, od) {
   { const sg = G.sigils || (G.sigils = []); if (sg.length > 8) sg.shift(); sg.push({ k, x: e.x, y: e.y, tx, ty, a: ang, c: col, c1, t: 0, life: 1.25 }); }
   if (R3.wave) R3.wave(e.x, e.y, e.local ? 1 : 0.55, e.local ? 0.55 : 0.4, e.local ? 0.8 : 0.6);
   if (e.local) { if (typeof DIR !== 'undefined') DIR.onSuper(e); G.shake = Math.max(G.shake, 6); e.supN = (e.supN || 0) + 1; G.supCine = { t: 0, n: supName(e.def), p: e.def.name, c: col, c1, d: e.def, sk: e.skin }; G.zoomP = 0.14; G.hitstop = Math.max(G.hitstop || 0, 0.06); for (let i = 0; i < 2; i++) ring(e.x, e.y - 20, i ? c1 : '#ffffff', 160 + i * 60, 0.45, 8); }
-  e.supT = G.t; R3.flash(e.x, e.y, col, 130, 0.9); elemSuper(e.x, e.y, elemOf(e.def), col);
+  e.supT = G.t; if (R3.super3) R3.super3(e, col, c1, od, k, tx, ty, ang); R3.flash(e.x, e.y, col, 130, 0.9); elemSuper(e.x, e.y, elemOf(e.def), col);
   const X = sigOf(e.def).x || {}, Q = (dt2, fn) => e.q.push({ at: G.t + dt2, fn });
   Q(0.35, () => warSuper(e, tx, ty));
   switch (k) {

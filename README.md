@@ -179,6 +179,7 @@ A neon sci-fi arena brawler, 3v3 and battle royale, playable in the browser. It'
 - **Match briefing**: 8-second line-up screen with every pilot's element and quirk, both teams' Resonance and reaction combos · **Overdrive** now overcharges your main attack and Supers
 - **Menus**: settings in section cards, Rank Road progress + Claim all, Trophies summary + Claim all, shop refresh timer, leaderboard duplicate fixed
 Online: delta-encoded relay, leaner bot sync and a live pre-match briefing
+3D energy layer: every shot has a solid glowing core, supers erupt with real 3D columns, rings, domes and crystals
 - **Settings:** graphics quality (Auto, Low, Medium or High), screen shake, damage numbers, weather and an FPS counter.
 - **Presentation:** VS intros, KO-streak popups, hit-stop and slow-mo finishers, Super cast banners with camera punch, spawn beams, KO ghosts, level-up celebrations, a synthwave music sequencer and WebAudio SFX. Plays on desktop and touch.
 
