@@ -1320,7 +1320,7 @@ R3.syncPicks = function () {
   for (const [p, o] of R3.picks) if (!seen.has(p)) { R3.world.remove(o); R3.picks.delete(p); }
 };
 const PH = 0.62, PZ = 22; // planar effects float at chest height, nudged south to undo the 2D height offset
-function vrot(vx, vy) { const k = Math.sin(R3.PITCH) + 0.03; return G.flip ? Math.atan2(vy * k, -vx) : Math.atan2(-vy * k, vx); }
+function vrot(vx, vy) { const k = Math.sin(R3.PITCH) + 0.03, r = R3.inRot || 0, c = Math.cos(r), s = Math.sin(r), sx = vx * c + vy * s, sy = -vx * s + vy * c; return Math.atan2(-sy * k, sx); }
 R3.syncProjs = function () {
   const A = R3.sa, N = R3.sn, GA = R3.ga, iT = 1 / T, LC = R3.lc || (R3.lc = []), me = G.me, mx = me ? me.x : 0, my = me ? me.y : 0; LC.length = 0;
   for (const p of G.projs) {
@@ -1742,13 +1742,13 @@ R3.aim3 = function (dt) {
 R3.PITCH = 0.96;
 R3.act = () => !(SAVE.d && SAVE.d.cam === 'classic');
 R3.camSet = function () {
-  const a = R3.act(), fov = a ? 50 : 40; R3.PITCH = a ? 0.62 : 0.96;
+  const a = R3.act(), fov = a ? 46 : 40; R3.PITCH = a ? 0.86 : 0.96;
   if (R3.cam.fov !== fov) { R3.cam.fov = fov; R3.cam.updateProjectionMatrix(); }
 };
 function smooth01(x) { return x * x * (3 - 2 * x); }
 R3.camDist = function () {
   const asp = VW / Math.max(1, VH), tanH = Math.tan(R3.cam.fov * Math.PI / 360), port = asp < 1, a = R3.act();
-  const wantW = a ? (port ? 9.5 : 15) : (port ? 12.5 : 21), wantH = a ? (port ? 11 : 8.5) : (port ? 17 : 12.5);
+  const wantW = a ? (port ? 11 : 17.5) : (port ? 12.5 : 21), wantH = a ? (port ? 14 : 10.5) : (port ? 17 : 12.5);
   const z = clamp((SAVE.d && SAVE.d.zoom) || 1, 0.75, 1.3);
   return Math.max(wantW / (2 * tanH * asp), wantH * Math.sin(R3.PITCH) / (2 * tanH)) * (G.mode === 'raid' ? 1.12 : 1) * z / (1 + (G.zoomP || 0));
 };
@@ -1777,16 +1777,16 @@ R3.frame = function (g, dt) {
     if (R3.dcK > 0.001 && R3.dcX != null) { const k = smooth01(clamp(R3.dcK, 0, 1)); fx = lerp(fx, R3.dcX, k); fy = lerp(fy, R3.dcY, k); } }
   // look-ahead toward the cursor, measured on screen so the camera never chases its own aim point
   { const fl = me && me.team === 1 && G.mode !== 'orbit' ? -1 : 1; let lx = 0, ly = 0;
-    if (me && me.alive && INP.hasMouse && !INP.touchOn) { lx = clamp(INP.mouse.x / VW * 2 - 1, -1, 1) * (act ? 1.1 : 1.4) * T * fl; ly = clamp(INP.mouse.y / VH * 2 - 1, -1, 1) * (act ? 0.7 : 1.1) * T * fl; }
+    if (me && me.alive && INP.hasMouse && !INP.touchOn) { const sx = clamp(INP.mouse.x / VW * 2 - 1, -1, 1) * (act ? 1.1 : 1.4) * T, sy = clamp(INP.mouse.y / VH * 2 - 1, -1, 1) * (act ? 0.8 : 1.1) * T, r = R3.inRot || 0; lx = sx * Math.cos(r) - sy * Math.sin(r); ly = sx * Math.sin(r) + sy * Math.cos(r); }
     else if (me && me.alive) { lx = clamp(me.vx || 0, -400, 400) * 0.0028 * T; ly = clamp(me.vy || 0, -400, 400) * 0.0022 * T; }
-    const kl = 1 - Math.exp(-dt * 4); R3.lx = (R3.lx || 0) + (lx - (R3.lx || 0)) * kl; R3.ly = (R3.ly || 0) + (ly - (R3.ly || 0)) * kl; fx += R3.lx; fy += R3.ly; if (act && me && me.alive) fy -= 0.25 * T * fl; }
+    const kl = 1 - Math.exp(-dt * 4); R3.lx = (R3.lx || 0) + (lx - (R3.lx || 0)) * kl; R3.ly = (R3.ly || 0) + (ly - (R3.ly || 0)) * kl; fx += R3.lx; fy += R3.ly; }
   if (G.boss && G.boss.alive && me) { const d = Math.hypot(G.boss.x - fx, G.boss.y - fy); if (d < 17 * T) { const k = G.mode === 'raid' ? 0.5 : 0.4 * clamp(1.3 - d / (14 * T), 0, 1); fx = lerp(fx, G.boss.x, k); fy = lerp(fy, G.boss.y, k); } }
   if (typeof DIR !== 'undefined') [fx, fy] = DIR.focus(fx, fy);
   { // keep the arena framed: centre it when it fits, otherwise stop ~1.5 tiles past the rim
     const tanH = Math.tan(R3.cam.fov * Math.PI / 360), cd = R3.cd || R3.camDist(), hw = cd * tanH * (VW / Math.max(1, VH)), hh = cd * tanH / Math.sin(R3.PITCH);
     if (act) { // low camera: the near side shows only a few tiles, the far side a lot, so frame each edge by what it really shows
-      const xm = hw * 0.55, lo = Math.min(m.H / 2, G.flip ? 0.5 : 2.5), hi = Math.max(m.H / 2, m.H - (G.flip ? 2.5 : 0.5));
-      fx = clamp(fx, Math.min(m.W / 2, xm) * T, Math.max(m.W / 2, m.W - xm) * T); fy = clamp(fy, lo * T, hi * T);
+      const xm = Math.min(hw * 0.45, 3.5), ym = 1.5;
+      fx = clamp(fx, Math.min(m.W / 2, xm) * T, Math.max(m.W / 2, m.W - xm) * T); fy = clamp(fy, Math.min(m.H / 2, ym) * T, Math.max(m.H / 2, m.H - ym) * T);
     } else { fx = clamp(fx, Math.min(m.W / 2, hw - 1.5) * T, Math.max(m.W / 2, m.W - hw + 1.5) * T); fy = clamp(fy, Math.min(m.H / 2, hh - 3.2) * T, Math.max(m.H / 2, m.H - hh + 3.2) * T); } }
   G.flip = !!(me && me.team === 1 && G.mode !== 'orbit');
   // critically damped follow: eases in and out with no overshoot, same feel at any frame rate
@@ -1796,9 +1796,14 @@ R3.frame = function (g, dt) {
   G.shake = Math.max(0, G.shake - dt * 30);
   // finale: when the match is decided the camera sweeps low around your pilot and dollies in during the slow-mo
   if (G.over && G.on) { if (R3.ovS == null) R3.ovS = performance.now(); } else R3.ovS = null; const oT = R3.ovS != null ? (performance.now() - R3.ovS) / 1000 : 0, outro = smooth01(clamp(oT / 1.3, 0, 1));
+  // Action cam turns gently toward where your pilot looks: at most ~23 degrees, eased over about two thirds of a second.
+  // Gain under 1 keeps it stable with mouse aim (the turn can never chase the cursor round in circles),
+  // and looking straight back leaves the view put, so a quick shot behind you doesn't whip the camera.
+  { const base = G.flip ? Math.PI / 2 : -Math.PI / 2, tgt = act && me && me.alive && !G.over && G.cd <= 0 ? 0.4 * Math.sin(me.aim - base) : 0;
+    R3.yaw = (R3.yaw || 0) + (tgt - (R3.yaw || 0)) * (1 - Math.exp(-dt * 1.5)); R3.inRot = (G.flip ? Math.PI : 0) + R3.yaw; }
   const cam = R3.cam, D = R3.camDist(), pitch = R3.PITCH - outro * 0.2, sgn = G.flip ? -1 : 1;
   const tx = CAM.x / T, tz = CAM.y / T, sh = G.shake * 0.01 * shakeK();
-  const intro = G.cd > 0 && !G.over ? smooth01(clamp(G.cd / 3.6, 0, 1)) : 0, ia = intro * 0.75 * sgn + outro * (0.25 + Math.min(oT, 6) * 0.12) * sgn;
+  const intro = G.cd > 0 && !G.over ? smooth01(clamp(G.cd / 3.6, 0, 1)) : 0, ia = intro * 0.75 * sgn + outro * (0.25 + Math.min(oT, 6) * 0.12) * sgn - sgn * R3.yaw;
   R3.cd = lerp(R3.cd || D, D * (1 + intro * 1.1 - outro * 0.36), 1 - Math.exp(-dt * 4));
   const nt = performance.now() / 1000, n1 = Math.sin(nt * 53) * 0.6 + Math.sin(nt * 97 + 1.7) * 0.4, n2 = Math.sin(nt * 61 + 0.6) * 0.6 + Math.sin(nt * 89 + 2.9) * 0.4; // smooth shake, no white-noise jitter
   cam.position.set(tx + n1 * sh * 0.5 + Math.sin(ia) * Math.cos(pitch) * R3.cd, 0.4 + Math.sin(pitch) * R3.cd + n2 * sh * 0.5, tz + sgn * Math.cos(ia) * Math.cos(pitch) * R3.cd);

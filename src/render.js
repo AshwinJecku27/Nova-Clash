@@ -479,6 +479,24 @@ function drawSupCine(g, dt) {
   g.restore();
 }
 // the Orbital Cache, when it is off screen: a gold chevron on the edge of the view pointing the way, with the distance
+// threat arrows: enemies you could see but who are off screen (behind you, usually) get a red marker on the
+// edge of the view with their face, pulsing harder the closer they are; only foes you're allowed to see
+function drawThreats(g) {
+  const me = G.me; if (!me || !me.alive || !R3.ok || G.over || G.cd > 0) return; const L = [];
+  for (const e of G.ents) { if (e.type !== 'b' || !e.alive || e.team === me.team || e.decoy || !visibleTo(e, me.team)) continue; const d = Math.hypot(e.x - me.x, e.y - me.y); if (d > 16 * T) continue;
+    const p = R3.proj(e.x, 0.9, e.y), m = 40, inside = p.ok && p.x > m && p.x < VW - m && p.y > 80 && p.y < VH - 60; if (!inside) L.push([d, e, p]); }
+  L.sort((a, b) => a[0] - b[0]); const cx = VW / 2, cy = VH / 2;
+  for (let i = 0; i < Math.min(4, L.length); i++) { const [d, e, p] = L[i]; let dx = p.x - cx, dy = p.y - cy; if (!p.ok) { dx = -dx; dy = -dy; } const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l;
+    const k = Math.min((VW / 2 - 44) / Math.max(1e-3, Math.abs(dx)), (VH / 2 - 84) / Math.max(1e-3, Math.abs(dy))), x = cx + dx * k, y = cy + dy * k, a = Math.atan2(dy, dx);
+    const near = clamp(1 - d / (16 * T), 0, 1), pu = 1 + Math.max(0, Math.sin(G.t * (6 + near * 8))) * 0.12 * (0.4 + near), r = (18 + near * 8) * pu, hot = G.t - (e.lastAtk || -9) < 0.6;
+    g.save(); g.translate(x, y); g.globalAlpha = 0.55 + near * 0.45;
+    g.fillStyle = hot ? '#ff3d6e' : 'rgba(255,61,110,0.85)'; g.rotate(a); g.beginPath(); g.moveTo(r + 13, 0); g.lineTo(r + 1, -9); g.lineTo(r + 1, 9); g.closePath(); g.fill(); g.rotate(-a);
+    g.fillStyle = 'rgba(11,4,32,0.85)'; g.beginPath(); g.arc(0, 0, r, 0, TAU); g.fill(); g.lineWidth = hot ? 4 : 3; g.strokeStyle = '#ff3d6e'; g.stroke();
+    g.font = `${Math.round(r)}px "Lilita One", "Baloo 2"`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#ff9db5'; g.fillText((e.def.name || '?')[0], 0, 1); g.textBaseline = 'alphabetic';
+    g.save(); g.beginPath(); g.arc(0, 0, r - 2, 0, TAU); g.clip(); g.drawImage(figSnap(e.def, e.skin || 0, 2), -r * 1.15, -r * 1.55, r * 2.3, r * 2.3); g.restore();
+    g.font = '700 10px "Baloo 2"'; g.textAlign = 'center'; g.fillStyle = '#fff'; g.strokeStyle = '#0b0420'; g.lineWidth = 3; const tt = Math.round(d / T) + 'm'; g.strokeText(tt, 0, r + 12); g.fillText(tt, 0, r + 12);
+    g.restore(); }
+}
 // Comet Ball: an edge arrow toward the comet while it's off screen, in the colour of whoever has it
 function drawBallArrow(g) {
   const b = G.ball, me = G.me; if (!b || b.gone || !me || !R3.ok || b.h === me) return; const p = R3.proj(b.x, 0.4, b.y); if (!p) return;
@@ -654,7 +672,7 @@ function drawHUD(g, dt) {
     g.font = '700 18px "Russo One"'; g.fillStyle = '#fff'; g.fillText(`${MODES[G.mode].n.toUpperCase()}  ·  ${G.mapName.toUpperCase()}`, VW / 2, VH * 0.42 + 80);
     g.font = '500 15px "Baloo 2"'; g.fillStyle = 'rgba(255,255,255,0.75)'; g.fillText(MODES[G.mode].d, VW / 2, VH * 0.42 + 108);
   } else if (G.t - G.goT < 0.9) { const f = (G.t - G.goT) / 0.9; g.save(); g.globalAlpha = 1 - Math.max(0, f - 0.6) / 0.4; g.translate(VW / 2, VH * 0.42); g.rotate(-0.05); g.scale(f < 0.12 ? 1.9 - f / 0.12 * 0.9 : 1, f < 0.12 ? 1.9 - f / 0.12 * 0.9 : 1); hype(g, 'FIGHT!', Math.min(100, VW * 0.09), '#ffd23a', f * 0.9); g.restore(); }
-  drawOcArrow(g); drawBallArrow(g); drawPings(g); drawPops(g, dt); drawScoreboard(g);
+  drawThreats(g); drawOcArrow(g); drawBallArrow(g); drawPings(g); drawPops(g, dt); drawScoreboard(g);
   // practice bay: live damage-per-second readout (resets after 4s without hitting anything)
   if (G.mode === 'practice' && !G.over) { const L = G.dps || []; while (L.length && G.t - L[0][0] > 3) L.shift(); if (!L.length && G.dpsTot && G.t - (G.dpsLast || 0) > 4) G.dpsTot = 0; if (L.length) G.dpsLast = G.t;
     const dps = L.reduce((a, x) => a + x[1], 0) / 3; g.save(); g.textAlign = 'center'; g.fillStyle = 'rgba(8,3,24,0.72)'; rr(g, VW / 2 - 110, 92, 220, 44, 12); g.fill();
@@ -990,12 +1008,13 @@ function updInput() {
   let mx = 0, my = 0; const k = INP.keys;
   if (k['w'] || k['arrowup']) my -= 1; if (k['s'] || k['arrowdown']) my += 1; if (k['a'] || k['arrowleft']) mx -= 1; if (k['d'] || k['arrowright']) mx += 1;
   if (INP.touch && INP.touch.mv) { mx = INP.touch.mv.dx / 64; my = INP.touch.mv.dy / 64; }
-  if (G.flip) { mx = -mx; my = -my; }
+  // stick and keys are screen-relative: rotate them into the world by the camera's current turn
+  { const r = R3.ok ? (R3.inRot || 0) : (G.flip ? Math.PI : 0), c = Math.cos(r), s = Math.sin(r), x = mx * c - my * s; my = mx * s + my * c; mx = x; }
   INP.mx = mx; INP.my = my;
   // aim
   if (INP.touchOn && INP.touch) {
     const t = INP.touch.sup || INP.touch.atk;
-    if (t && Math.hypot(t.dx, t.dy) > 10) { let a = Math.atan2(t.dy, t.dx); if (G.flip) a += Math.PI; INP.aimAng = a; const rng = INP.touch.sup ? supRange(me) : atkRange(me); INP.aimDist = Math.hypot(t.dx, t.dy) / 64 * rng; me.aim = a; }
+    if (t && Math.hypot(t.dx, t.dy) > 10) { let a = Math.atan2(t.dy, t.dx) + (R3.ok ? (R3.inRot || 0) : (G.flip ? Math.PI : 0)); INP.aimAng = a; const rng = INP.touch.sup ? supRange(me) : atkRange(me); INP.aimDist = Math.hypot(t.dx, t.dy) / 64 * rng; me.aim = a; }
     else if (Math.hypot(mx, my) > 0.1) { me.aim = Math.atan2(my, mx); INP.aimAng = me.aim; INP.aimDist = null; }
   } else {
     let w = R3.ok ? R3.s2w(INP.mouse.x, INP.mouse.y) : s2w(INP.mouse.x, INP.mouse.y);
