@@ -1077,3 +1077,6 @@ img.ico{object-fit:contain;-webkit-user-drag:none;user-select:none}
 @media (max-width:700px){.gpath{width:30vw;padding:8px}.gpath p{font-size:11px}.gpath b{font-size:14px}}
 .gtrack i::before,.gtrack i::after{content:none!important;display:none!important}.gtrack i{padding:0!important;text-indent:0!important;line-height:1}
 #augd .augnew{position:absolute;top:-8px;left:10px;font:400 10px "Russo One";letter-spacing:1px;color:#140628;background:linear-gradient(90deg,#7dffef,#ffd23a);border-radius:6px;padding:2px 7px;box-shadow:0 0 12px #7dffef99;animation:augPulse 1s ease-in-out infinite alternate;--fc:#7dffef}
+.results.gaunt{gap:10px}
+@media (max-height:520px){.results.gaunt .rt{font-size:34px!important;margin:2px 0!important;line-height:1.05}.results.gaunt .gtag{font-size:10px;margin:0}.results.gaunt .gsub{font-size:13px;margin:0 0 4px}.gtrack{margin:2px auto 6px;gap:4px}.gtrack i{width:24px;height:24px;font-size:10px;border-radius:7px}.gpaths{gap:8px;margin:2px auto 6px}.gpath{padding:6px 9px;width:28vw}.gpath span{font-size:16px}.gpath b{font-size:13px}.gpath p{font-size:10.5px}.gpath em{font-size:10.5px;margin-top:2px}.results.gaunt .rbuild{margin:2px auto}.results.gaunt .gpick{margin:0!important;font-size:12px}.results.gaunt .row{margin-top:4px}}
+@media (max-height:520px){.results.gaunt{gap:3px;padding:8px 12px}}

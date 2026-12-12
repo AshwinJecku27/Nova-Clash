@@ -200,6 +200,7 @@ Rift Shards: a contested bonus draft lands mid-arena
 - Leaderboard ★ Gauntlet tab: best Rift Gauntlet run per pilot
 - Draft cards show a NEW badge for augments missing from your Codex
 - Rift Champions now fight with boss mechanics: Stormcaller lightning, Juggernaut slams, Bloodfury rage
+- Rift Gauntlet screens fit phone landscape
 - **Settings:** graphics quality (Auto, Low, Medium or High), screen shake, damage numbers, weather and an FPS counter.
 - **Presentation:** VS intros, KO-streak popups, hit-stop and slow-mo finishers, Super cast banners with camera punch, spawn beams, KO ghosts, level-up celebrations, a synthwave music sequencer and WebAudio SFX. Plays on desktop and touch.
 
