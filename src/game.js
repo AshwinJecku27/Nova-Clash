@@ -262,7 +262,7 @@ function koFx(k, x, y) {
     R3.chunks && R3.chunks(x, y, 0.6, ['#ffd23a', '#ff7a2a', '#ffffff'], 18, 3, 0.18, 0); R3.flash && R3.flash(x, y, '#ffb43a', 260, 2.2); G.shake = Math.max(G.shake || 0, 14); G.impact = 1; AU.play('explode', 1.3, 0.9); }
 }
 // Super charge with every modifier (trait, mods, mutators, surge, war events); announces SUPER READY for your own pilot
-function supGain(src, ch) { const c = ch * (src.supK || 1) * (src.trait === 'quick' ? 1.25 : 1) * (src.mods.includes('capacitor') ? 1.12 : 1) * (G.mut === 'super' ? 2.5 : G.mut === 'tank' ? 1.5 : 1) * (G.surge ? 1.5 : 1) * warSupK(); const was = src.sup; src.sup = Math.min(1, src.sup + c); if (was < 1 && src.sup >= 1 && src.local) { AU.play('superReady'); (G.pops = G.pops || []).push({ txt: 'SUPER READY!', c: '#ffd23a', t: 0, life: 1.2, size: 30, small: 1 }); } }
+function supGain(src, ch) { const c = ch * (src.supK || 1) * (src.trait === 'quick' ? 1.25 : 1) * (src.mods.includes('capacitor') ? 1.12 : 1) * (G.mut === 'super' ? 2.5 : G.mut === 'tank' ? 1.5 : 1) * (G.surge ? 1.5 : 1) * (src.odT > 0 ? 1.5 : 1) * warSupK(); const was = src.sup; src.sup = Math.min(1, src.sup + c); if (was < 1 && src.sup >= 1 && src.local) { AU.play('superReady'); (G.pops = G.pops || []).push({ txt: 'SUPER READY!', c: '#ffd23a', t: 0, life: 1.2, size: 30, small: 1 }); } }
 // healing a teammate charges the healer's Super (counted on the machine that controls the healer, from what was actually missing).
 // k scales it: Super-driven heals (zones, bursts) count at 35% so one Super can't refill the next on its own
 function healBy(src, a, v, k = 1) {
@@ -324,8 +324,21 @@ function doAttack(e, ang, dist, seed) {
   if (G.net) NET.shot(e, ang, dist, seed, 0);
   return true;
 }
+// Overdrive overcharges the main attack: each weapon kind gains its own upgrade on top of bigger, faster shots
+const OD_COL = '#ff3df2';
+function odAtk(A) {
+  const o = Object.assign({}, A, { v: A.v * 1.15, r: (A.r || 8) * 1.3 });
+  switch (A.k) {
+    case 'spread': o.n = A.n + 2; o.sp = A.sp * 1.1; break; case 'burst': case 'flame': o.n = A.n + 2; break;
+    case 'lob': o.n = (A.n || 1) + 1; o.aoe = (A.aoe || 60) * 1.3; break; case 'cone': o.arc = A.arc * 1.3; break;
+    case 'chain': o.jumps = (A.jumps || 2) + 2; break; case 'homing': o.n = (A.n || 1) + 2; o.sp = (A.sp || 0.4) + 0.3; break;
+    case 'ricochet': o.n = (A.n || 1) + 1; o.sp = A.sp || 0.25; o.bounce = (A.bounce || 2) + 1; break; case 'split': o.sub = (A.sub || 3) + 2; break;
+    case 'wave': o.r = (A.r || 20) * 1.5; break; case 'mine': o.aoe = (A.aoe || 60) * 1.3; break;
+  }
+  return o;
+}
 function fireAtk(e, ang, dist, seed, echo) {
-  const A = e.def.atk, R = shotRng(seed), col = palOf(e.def, e.skin).c2, c1 = palOf(e.def, e.skin).c1;
+  const odA = e.odT > 0 && !echo, A = odA ? odAtk(e.def.atk) : e.def.atk, R = shotRng(seed), col = palOf(e.def, e.skin).c2, c1 = palOf(e.def, e.skin).c1;
   const SG = sigOf(e.def), M = SG.m || {}, emp = M.third && seed % 3 === 0;
   if (!echo) e.atkT = G.t;
   const rng = atkRange(e), dm = e.dmgMul * (e.cloakBonus || 1) * (echo || 1) * (emp ? 1.5 : 1); e.cloakBonus = 0;
@@ -340,6 +353,7 @@ function fireAtk(e, ang, dist, seed, echo) {
   if (emp && e.local) AU.play('emp');
   flash(mx, my, col, 34 * (emp ? 1.8 : 1), 0.1); addP({ k: 'mflash', x: mx, y: my, a: ang, life: 0.08, c: col, s: (18 + (A.r || 8)) * (emp ? 1.6 : 1) });
   muzzleFx(A.k, mx, my, ang, col, emp, elemOf(e.def)); kitMuzzle(e, mx, my, ang);
+  if (odA) { ring(mx, my, OD_COL, 34, 0.18, 3); addP({ k: 'mflash', x: mx, y: my, a: ang, life: 0.1, c: OD_COL, s: 26 + (A.r || 8) }); }
   if (emp) { ring(e.x, e.y - 24, col, 70, 0.3, 5); if (e.local) G.shake = Math.max(G.shake, 4); }
   if (M.echo && !echo) e.q.push({ at: G.t + 0.24, fn: () => fireAtk(e, ang, dist, seed + 7, M.echo) });
   const v = A.v * (emp ? 1.25 : 1), r0 = A.r * (emp ? 1.5 : 1);
@@ -347,7 +361,7 @@ function fireAtk(e, ang, dist, seed, echo) {
     let life = rng / v; if (M.accel) life = (Math.sqrt(1 + 2 * M.accel * rng / v) - 1) / M.accel;
     const p = addProj(Object.assign({}, base, { x: e.x, y: e.y - 24, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: r0, dmg: A.dmg * dm, life, kind: 'shot' }, extra || {}));
     p.life0 = p.life; p.v0 = Math.hypot(p.vx, p.vy); p.r0 = p.r; p.ph = R() * TAU; p.cv = (M.curve || 0) * (R() < 0.5 ? -1 : 1);
-    if (M.kb) p.kb = M.kb; if (M.pierce) p.pierce = 1; if (emp) p.trail = 1;
+    if (M.kb) p.kb = M.kb; if (M.pierce) p.pierce = 1; if (emp) p.trail = 1; if (odA) { p.trail = 1; p.od = 1; if (A.k === 'bolt') p.pierce = 1; }
     return p;
   };
   switch (A.k) {
@@ -371,11 +385,13 @@ function fireAtk(e, ang, dist, seed, echo) {
     case 'beam': {
       beam(e, ang, rng, A.dmg * dm, A.w, col, { ch: A.ch, fx });
       if (M.prism) for (const s of [-1, 1]) beam(e, ang + s * 0.2, rng * 0.75, A.dmg * dm * 0.45, A.w * 0.6, c1, { ch: A.ch * 0.3, fx, life: 0.18 });
+      if (odA) for (const s of [-1, 1]) beam(e, ang + s * 0.12, rng * 0.9, A.dmg * dm * 0.5, A.w * 0.7, OD_COL, { ch: A.ch * 0.3, fx, life: 0.2 });
       break;
     }
-    case 'boom': { const p = straight(ang, { kind: 'boom', pierce: 1, out: rng, v, home: e, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v, life: 4, spin: 0 }); if (M.curve) p.cv = M.curve * 1.6 * (R() < 0.5 ? -1 : 1); break; }
-    case 'pierce': straight(ang, { kind: 'lance', pierce: 1, trail: 1 }); break;
-    case 'cone': cone(e, ang, rng * (emp ? 1.15 : 1), A.arc, A.dmg * dm, col, { ch: A.ch, kb: M.kb || 120, fx, emp }); break;
+    case 'boom': { const p = straight(ang, { kind: 'boom', pierce: 1, out: rng, v, home: e, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v, life: 4, spin: 0 }); if (M.curve) p.cv = M.curve * 1.6 * (R() < 0.5 ? -1 : 1);
+      if (odA) { p.cv = 0.9; const q = straight(ang, { kind: 'boom', pierce: 1, out: rng, v, home: e, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v, life: 4, spin: 0, dmg: A.dmg * dm * 0.7 }); q.cv = -0.9; } break; }
+    case 'pierce': straight(ang, { kind: 'lance', pierce: 1, trail: 1 }); if (odA) for (const s2 of [-0.13, 0.13]) straight(ang + s2, { kind: 'lance', pierce: 1, trail: 1, dmg: A.dmg * dm * 0.5, ch: A.ch * 0.3 }); break;
+    case 'cone': cone(e, ang, rng * (emp ? 1.15 : 1) * (odA ? 1.3 : 1), A.arc, A.dmg * dm, col, { ch: A.ch, kb: M.kb || 120, fx, emp }); break;
     case 'chain': straight(ang, { kind: 'chain', jumps: A.jumps, trail: 1 }); break;
     case 'homing': for (let i = 0; i < A.n; i++) { const a = ang + (i / Math.max(1, A.n - 1) - 0.5) * A.sp; const p = straight(a, { kind: 'homing', homing: 1, trail: 1 }); p.life *= 1.25; p.life0 = p.life; } break;
     case 'ricochet': for (let i = 0; i < A.n; i++) { const a = ang + (A.n > 1 ? (i / (A.n - 1) - 0.5) * A.sp : 0); straight(a, { kind: 'bolt', bounce: A.bounce || 2, trail: 1 }); } break;
@@ -383,7 +399,8 @@ function fireAtk(e, ang, dist, seed, echo) {
     case 'wave': straight(ang, { kind: 'wave', pierce: 1, r: r0 }); break;
     case 'mine': {
       const d = clamp(dist || rng * 0.7, T, rng);
-      addProj(Object.assign({}, base, { kind: 'lob', mine: 1, sx: e.x, sy: e.y - 24, tx: e.x + Math.cos(ang) * d, ty: e.y + Math.sin(ang) * d, dur: 0.45, r: A.r, dmg: A.dmg * dm, aoe: A.aoe, x: e.x, y: e.y })); break;
+      addProj(Object.assign({}, base, { kind: 'lob', mine: 1, sx: e.x, sy: e.y - 24, tx: e.x + Math.cos(ang) * d, ty: e.y + Math.sin(ang) * d, dur: 0.45, r: A.r, dmg: A.dmg * dm, aoe: A.aoe, x: e.x, y: e.y }));
+      if (odA) addProj(Object.assign({}, base, { kind: 'lob', mine: 1, sx: e.x, sy: e.y - 24, tx: e.x + Math.cos(ang + 0.35) * d * 0.8, ty: e.y + Math.sin(ang + 0.35) * d * 0.8, dur: 0.5, r: A.r, dmg: A.dmg * dm, aoe: A.aoe, x: e.x, y: e.y })); break;
     }
   }
 }
@@ -545,7 +562,8 @@ function doSuper(e, ang, dist, seed) {
 function castSuper(e, ang, dist, seed, od) {
   if (e.local) hap(od ? [30, 30, 40] : 30);
   const S = e.def.sup, pal = palOf(e.def, e.skin), col = pal.c2, c1 = pal.c1, R = shotRng(seed);
-  const m = (od ? 1.3 : 1) * e.dmgMul, k = S.k, rngS = supRange(e);
+  const m = (od ? 1.6 : 1) * e.dmgMul, k = S.k, rngS = supRange(e);
+  if (od) odShock(e, ang, dist);
   const d = clamp(dist == null ? rngS : dist, T, rngS), tx = e.x + Math.cos(ang) * d, ty = e.y + Math.sin(ang) * d;
   const base = { owner: e, team: e.team, col, c1, ch: 0 };
   AU.play('super'); AU.sk = k; AU.play('supk', 1, e.local ? 1 : 0.4 * soundFalloff(e)); ring(e.x, e.y - 20, col, 90, 0.4, 5);
@@ -690,6 +708,13 @@ function applyTech(e, ang) {
   }
 }
 function zapFx(a, b, col) { addP({ k: 'zap', x: a.x, y: a.y - 24, x2: b.x, y2: b.y - 24, life: 0.25, c: col }); }
+// an Overdrive Super lands with a magenta aftershock where it was aimed (or around you for self-cast Supers)
+function odShock(e, ang, dist) {
+  const self = ['shield', 'cloak', 'buff', 'bubble', 'heal', 'rewind', 'blink', 'dash', 'leap', 'decoy', 'nova'].includes(e.def.sup.k), d = self ? 0 : clamp(dist || supRange(e) * 0.6, T, supRange(e)), x = e.x + Math.cos(ang) * d, y = e.y + Math.sin(ang) * d;
+  if (e.local) { (G.pops = G.pops || []).push({ txt: 'OVERDRIVE SUPER!', c: OD_COL, t: 0, life: 1.1, size: 26, small: 1 }); G.shake = Math.max(G.shake, 9); }
+  e.q.push({ at: G.t + (self ? 0.25 : 0.55), fn: () => { if (G.over) return; ring(x, y, OD_COL, 210, 0.55, 12); ring(x, y, '#ffffff', 140, 0.4, 6); flash(x, y - 20, OD_COL, 170, 0.35); if (R3.wave) R3.wave(x, y, 0.55, 0.35, 0.6);
+    aoe(x, y, 165, 650 * e.dmgMul, e, e.team, OD_COL, { kb: 320, noCrit: true }); if (R3.scar) R3.scar(x, y, 60, 'blast', OD_COL); AU.play('explode', 1.3, e.local ? 0.8 : 0.4); } });
+}
 function doOD(e) {
   if (!e.alive || !e.hasOD || e.od < 1 || e.odT > 0) return false;
   e.od = 0; e.odT = 5.5; AU.play('od'); ring(e.x, e.y, '#ffffff', 200, 0.6, 12); flash(e.x, e.y - 30, palOf(e.def, e.skin).c2, 160, 0.5);

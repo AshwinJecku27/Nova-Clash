@@ -276,7 +276,7 @@ const UI = {
   set(html, scr) {
     if (this.scr === 'pod' && scr !== 'pod' && POD_FX.owed) { POD_FX.owed = 0; const rw = podRewards(POD_FX.r); this.toast('Pod rewards: ' + rw.map(x => x.t).join(' · ')); }
     if (scr !== this.scr && scr !== 'loading' && this.scr !== 'title') AU.play('whoosh');
-    this.scr = scr; this.el.innerHTML = html; this.el.className = 'scr-' + scr; this.paintPortraits(); this.showT = 0; navI = 0; SOC.ui();
+    { const bf = document.getElementById('brief'); if (bf) bf.remove(); } this.scr = scr; this.el.innerHTML = html; this.el.className = 'scr-' + scr; this.paintPortraits(); this.showT = 0; navI = 0; SOC.ui();
     const s = SAVE.d, prev = this.prevCur || {};
     for (const k of ['flux', 'cores', 'signal', 'prisms']) { if (prev[k] != null && prev[k] !== s[k]) { const el = document.getElementById('cur-' + k); if (el) { el.classList.add('bump'); AU.play('coin', 1 + Math.random() * 0.2); } } prev[k] = s[k]; }
     this.prevCur = prev;
@@ -1381,3 +1381,57 @@ const POD_FX = {
     if (this.wf > 0) { g.fillStyle = `rgba(255,255,255,${this.wf * 0.85})`; g.fillRect(0, 0, VW, VH); this.wf = Math.max(0, this.wf - dt * 3.2); }
   },
 };
+
+// ===================== MATCH BRIEFING =====================
+// ~8 s before every bot match: both line-ups with each pilot's element, quirk and power, each team's Resonance
+// and the reactions its elements can set off together. Click / Space / Enter skips to the countdown.
+const BRIEF_T = 8;
+function briefCard(e, side, i) {
+  const d = e.def, K = typeof kitOf === 'function' ? kitOf(d) : null, E = EL[elemOf(d)], pal = palOf(d, e.skin), me = e === G.me;
+  return `<div class="bcard ${me ? 'me' : ''}" style="--c:${E.c};--c2:${E.c2};--p:${pal.c1};--i:${i};--dx:${side ? 1 : -1}">
+    <div class="bport"><canvas width="150" height="150" data-bp="${d.id}" data-bs="${e.skin || 0}"></canvas>${me ? '<span class="btag">YOU</span>' : ''}<span class="bpow">P${e.lvl}</span></div>
+    <div class="binfo"><b class="bpn">${esc(d.name)}</b><small class="bplr">${esc(String(e.name).slice(0, 16))}</small>
+      <div class="bchips"><span class="bel"><i></i>${E.n}</span><span class="brole">${d.role}</span></div>
+      ${K ? `<div class="bq"><b>${esc(K.qn)}</b><span>${esc(K.qd)}</span></div>` : ''}</div></div>`;
+}
+function briefCombos(team) {
+  const els = team.map(e => elemOf(e.def)), u = [...new Set(els)], out = [];
+  for (let a = 0; a < u.length; a++) for (let b = a + 1; b < u.length; b++) { const X = RX[rxKey(u[a], u[b])]; if (X) out.push([X, u[a], u[b]]); }
+  for (const k of u) { const X = RX[rxKey(k, k)]; if (X && out.length < 3) out.push([X, k, k]); }
+  return out.slice(0, 3).map(([X, a, b]) => `<li style="--a:${X[2]};--b:${X[3]}"><i style="--o:${EL[a].c}"></i>${a === b ? '' : `<i style="--o:${EL[b].c}"></i>`}<b>${X[0]}</b><span>${a === b ? `4 ${EL[a].n} hits` : `${EL[a].n} + ${EL[b].n}`} · ${X[4]}</span></li>`).join('');
+}
+function briefTeam(team, side, R) {
+  const tc = side ? '#ff3d6e' : '#3aa0ff', label = side ? (G.mode === 'duel' ? 'RIVAL' : 'ENEMY TEAM') : (G.mode === 'duel' ? 'YOU' : 'YOUR TEAM');
+  const res = R ? `<div class="bres" style="--r1:${EL[R.els[0]].c};--r2:${EL[R.els[R.els.length - 1]].c}"><small>TEAM RESONANCE</small><div class="bresn">${R.els.map(k => `<i style="--o:${EL[k].c};--o2:${EL[k].c2}"></i>`).join('')}<b>${esc(R.name)}</b></div><p>${R.lines.map(esc).join(' · ')}</p></div>`
+    : `<div class="bres none"><small>${team.length < 2 ? 'SOLO' : 'NO RESONANCE'}</small><p>${team.length < 2 ? 'Overload your own element: 4 hits on one foe sets off its reaction.' : 'Mixed line-up.'}</p></div>`;
+  const cmb = briefCombos(team);
+  return `<div class="bteam s${side}" style="--tc:${tc}"><h3>${label}</h3><div class="bcards">${team.map((e, i) => briefCard(e, side, i)).join('')}</div>${res}${cmb ? `<ul class="bcmb"><small>REACTIONS THIS TEAM CAN SET OFF</small>${cmb}</ul>` : ''}</div>`;
+}
+function briefFoe() {
+  const md = MODES[G.mode];
+  if (G.mode === 'raid') return `<div class="bteam s1 bfoe" style="--tc:#ff8a2a"><h3>TARGET</h3><div class="bbig">${modeIco('raid')}<b>THE TITAN</b><p>A colossal war machine. Dodge its slams, shoot its glowing weak points, revive each other.</p></div></div>`;
+  if (G.mode === 'swarm') return `<div class="bteam s1 bfoe" style="--tc:#9dff3d"><h3>INCOMING</h3><div class="bbig">${modeIco('swarm')}<b>${typeof SWARM_WAVES !== 'undefined' ? SWARM_WAVES : 8} WAVES</b><p>Invaders pour in from the far side. Your team shares its lives: hold the line together.</p></div></div>`;
+  return '';
+}
+function briefShow() {
+  const me = G.me; if (!me) return; const mt = me.team || 0, md = MODES[G.mode];
+  const T0 = G.ents.filter(e => e.type === 'b' && e.team === mt && !e.minion && !e.decoy).sort((a, b) => (b === me) - (a === me)), T1 = G.ents.filter(e => e.type === 'b' && e.team !== mt && !e.minion && !e.decoy);
+  const R = G.res || [], mu = G.mut && typeof MUTATORS !== 'undefined' ? MUTATORS.find(m => m.id === G.mut) : null;
+  const el = document.createElement('div'); el.id = 'brief'; el.style.setProperty('--mc', md.c);
+  el.innerHTML = `<div class="bbg"><i class="bl"></i><i class="br"></i><i class="bscan"></i></div>
+    <div class="bhead"><span class="bmico">${modeIco(G.mode)}</span><div><b>${md.n}</b><small>${esc(G.mapName || '')}${G.tod === 1 ? ' · ☀ Golden hour' : G.tod === 2 ? ' · ☾ Neon night' : ''}</small></div><p>${md.d}</p>${mu ? `<span class="bmut" style="--c:${mu.c}">MUTATOR · <b>${mu.n}</b> · ${mu.d}</span>` : ''}</div>
+    <div class="bbody">${briefTeam(T0, 0, R[mt])}<div class="bvs"><span>VS</span></div>${T1.length ? briefTeam(T1, 1, R[1 - mt]) : briefFoe()}</div>
+    <div class="bfoot"><div class="bbar"><i></i></div><span class="bcd">Battle in <b>8</b></span><button class="bskip">Skip ▸ <small>Space</small></button></div>`;
+  document.body.appendChild(el); G.briefOn = 1; G.briefT0 = performance.now();
+  el.addEventListener('pointerdown', ev => { ev.stopPropagation(); briefSkip(); });
+  el.querySelectorAll('canvas[data-bp]').forEach((cv, i) => setTimeout(() => { try { drawPortrait(cv, BY_ID[cv.dataset.bp], +cv.dataset.bs); } catch (e) { } }, i * 30));
+  AU.play('reveal', 2); AU.play('dash', 0.7, 0.5);
+}
+function briefSkip() { if (G.vs && G.cd > 3.2) { G.cd = 3.2; AU.play('click'); } briefTick(); }
+function briefTick() {
+  const el = document.getElementById('brief'), live = G.on && G.vs && G.cd > 3.2 && !G.over;
+  if (!live) { if (el && !el.classList.contains('out')) { el.classList.add('out'); setTimeout(() => el.remove(), 420); } return; }
+  if (!el) { if (!G.briefOn && UI.el && UI.el.className === 'scr-game') briefShow(); return; }
+  const left = G.cd - 3.2, f = 1 - left / BRIEF_T, b = el.querySelector('.bbar i'), c = el.querySelector('.bcd b');
+  if (b) b.style.width = (clamp(f, 0, 1) * 100).toFixed(1) + '%'; if (c) { const n = Math.ceil(left); if (c.textContent !== String(n)) c.textContent = n; }
+}

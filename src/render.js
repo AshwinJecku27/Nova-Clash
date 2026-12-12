@@ -694,7 +694,7 @@ function drawHUD(g, dt) {
   drawPlayerCard(g, sc);
   drawButtons(g, sc);
   // ---- countdown ----
-  if (G.cd > 3.2 && G.vs) drawVS(g);
+  if (G.cd > 3.2 && G.vs) { briefTick(); cineBars(g); }
   else if (G.cd > 0) {
     const n = Math.ceil(G.cd), f = G.cd % 1; g.textAlign = 'center'; g.textBaseline = 'middle';
     const s = 1 + (1 - f) * 0.4; g.save(); g.translate(VW / 2, VH * 0.42); g.scale(s, s);
@@ -976,7 +976,8 @@ function autoFire(isSuper) {
 }
 function setupInput() {
   const key = (e, v) => {
-    if (!G.on) { if (v && UI.homeKey) UI.homeKey(e); return; } const k = e.key.toLowerCase(); INP.keys[k] = v; if (k === 'tab') e.preventDefault();
+    if (!G.on) { if (v && UI.homeKey) UI.homeKey(e); return; } const k = e.key.toLowerCase();
+    if (v && G.vs && G.cd > 3.2 && (k === ' ' || k === 'enter' || k === 'escape')) { briefSkip(); e.preventDefault(); return; } INP.keys[k] = v; if (k === 'tab') e.preventDefault();
     if (v && !e.repeat) {
       if (k === ' ') { autoFire(false); e.preventDefault(); }
       if (k === 'q') doTech(G.me, INP.aimAng);
@@ -1130,7 +1131,7 @@ function frame(now, bg) {
   if (G.on) {
     if (!G.paused) {
       G.t += dt;
-      if (G.cd > 0) { const before = Math.ceil(G.cd); G.cd -= dt; if (Math.ceil(G.cd) !== before && G.cd > 0 && before <= 4) AU.play('beep'); if (G.cd <= 0) { AU.play('go'); G.goT = G.t; for (const e of G.ents) if (e.type === 'b' && e.alive && visibleTo(e, G.me.team)) spawnBeam(e); } }
+      if (G.cd > 0) { const before = Math.ceil(G.cd); if (!(G.vs && G.cd > 3.2 && !G.briefOn)) G.cd -= dt; if (Math.ceil(G.cd) !== before && G.cd > 0 && before <= 4) AU.play('beep'); if (G.cd <= 0) { AU.play('go'); G.goT = G.t; for (const e of G.ents) if (e.type === 'b' && e.alive && visibleTo(e, G.me.team)) spawnBeam(e); } }
       if (G.cd <= 0) updInput();
       if (G.cd <= 0) {
         for (let i = G.ents.length - 1; i >= 0; i--) { const e = G.ents[i]; updEnt(e, dt); if (!e.alive && (e.type === 'd' || e.decoy || e.minion)) G.ents.splice(i, 1); }
