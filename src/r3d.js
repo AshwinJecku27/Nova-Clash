@@ -1007,7 +1007,7 @@ R3.buildWorld = function () {
   const rockM = mToon('#ffffff', { vertexColors: true, flatShading: true }), hangG = colorBy(stripGeo(new TH3.DodecahedronGeometry(1, 0)), (x, y) => mixHex(th.dirt[1], th.dirt[0], clamp(y * 0.5 + 0.5, 0, 1))); hangG.computeVertexNormals();
   if (hang.length) { const hm = new TH3.InstancedMesh(hangG, rockM, hang.length); hang.forEach(([x, z, s], k) => { const sl = 1.3 + s * 3; R3._q.setFromEuler(R3._e.set(s * 7, s * 13, 0)); mx.compose(R3._p.set(x, -sl - 0.4, z), R3._q, R3._s.set(s, s * 1.6, s)); hm.setMatrixAt(k, mx); }); W.add(hm); }
   // floating scenery: little islands and tumbling rocks around the arena
-  R3.floaters = []; worldR(W, m, th, R);
+  R3.floaters = []; worldR(W, m, th, R); R3.visInit(W, m);
   const isl = islandGeo(th, 1, 1.8, 3), nI = 9, im = new TH3.InstancedMesh(isl, mToon('#ffffff', { vertexColors: true, flatShading: true }), nI), ii = new TH3.InstancedMesh(isl, inkW(0.035), nI); ii.instanceMatrix = im.instanceMatrix;
   const iList = []; for (let i = 0; i < nI; i++) { const a = i / nI * TAU + R() * 0.4, d = Math.max(m.W, m.H) * 0.58 + 5 + R() * 18; iList.push({ x: m.W / 2 + Math.cos(a) * d, y: -3 - R() * 9, z: m.H / 2 + Math.sin(a) * d * 0.9, s: 1 + R() * 2.4, r: R() * 6, v: (R() - 0.5) * 0.06, bob: 0.4 }); }
   
@@ -1828,13 +1828,13 @@ R3.aim3 = function (dt) {
 R3.PITCH = 0.96;
 R3.act = () => true; // one camera: the adaptive chase cam
 R3.camSet = function () {
-  const fov = 50; R3.PITCH = 0.58; R3.fov0 = fov; // low arena cam: down among the walls so height, cover and pilots read in full 3D
+  const fov = 50; R3.PITCH = 0.64; R3.fov0 = fov; // low arena cam: down among the walls so height, cover and pilots read in full 3D
   if (R3.cam.fov !== fov) { R3.cam.fov = fov; R3.cam.updateProjectionMatrix(); }
 };
 function smooth01(x) { return x * x * (3 - 2 * x); }
 R3.camDist = function () {
   const asp = VW / Math.max(1, VH), tanH = Math.tan(R3.cam.fov * Math.PI / 360), port = asp < 1, a = R3.act();
-  const wantW = port ? 8.8 : 12.8, wantH = port ? 11 : 7.6;
+  const wantW = port ? 9.2 : 13.4, wantH = port ? 11.5 : 8.2;
   // long-range pilots get a wider view so they can actually use their reach
   const rk = G.me && G.me.def ? clamp((G.me.def.atk.rng - 6.5) / 4, 0, 1) * 0.12 : 0;
   const z = clamp((SAVE.d && SAVE.d.zoom) || 1, 0.75, 1.3);
@@ -1929,8 +1929,9 @@ R3.frame = function (g, dt) {
   const intro = G.cd > 0 && !G.over ? smooth01(clamp(G.cd / 3.6, 0, 1)) : 0, ia = intro * 0.75 * sgn + outro * (0.25 + Math.min(oT, 6) * 0.12) * sgn - sgn * (R3.yaw + (R3.uyaw || 0));
   R3.cd = lerp(R3.cd || D, D * (1 + intro * 1.1 - outro * 0.36 - ssw * 0.06), 1 - Math.exp(-dt * 4));
   const nt = performance.now() / 1000, n1 = Math.sin(nt * 53) * 0.6 + Math.sin(nt * 97 + 1.7) * 0.4, n2 = Math.sin(nt * 61 + 0.6) * 0.6 + Math.sin(nt * 89 + 2.9) * 0.4; // smooth shake, no white-noise jitter
-  cam.position.set(tx + n1 * sh * 0.5 + Math.sin(ia) * Math.cos(pitch) * R3.cd, 0.4 + Math.sin(pitch) * R3.cd + n2 * sh * 0.5, tz + sgn * Math.cos(ia) * Math.cos(pitch) * R3.cd);
-  { const la = 1.35 * (1 - intro); R3.la = la; cam.lookAt(tx - Math.sin(ia) * la, 0.55, tz - sgn * Math.cos(ia) * la); }
+  const bk = 1.6 * (1 - intro) * (G.map ? clamp(((sgn > 0 ? G.map.H - tz : tz) - 1.5) / 4, 0.25, 1) : 1); // frame shifted back: the pilot sits above centre so you can see behind you
+  cam.position.set(tx + n1 * sh * 0.5 + Math.sin(ia) * (Math.cos(pitch) * R3.cd + bk), 0.4 + Math.sin(pitch) * R3.cd + n2 * sh * 0.5, tz + sgn * Math.cos(ia) * (Math.cos(pitch) * R3.cd + bk));
+  { const la = -bk; R3.la = la; cam.lookAt(tx - Math.sin(ia) * la, 0.55, tz - sgn * Math.cos(ia) * la); }
   // match intro: a wide crane shot sweeping over the whole arena, then a dolly down onto your pilot
   { const fly = G.cd > 0 && !G.over && G.on && G.map ? smooth01(clamp((G.cd - 1.25) / 1.75, 0, 1)) : 0;
     if (fly > 0.001) { const mp = G.map, mx = mp.W / 2, mz = mp.H / 2, sz = Math.max(mp.W, mp.H), a = (G.cd - 1.25) * 0.3 * sgn, Rr = sz * 0.74, hy = sz * 0.66;
@@ -1983,7 +1984,7 @@ R3.frame = function (g, dt) {
   if (R3.towers) for (const tw of R3.towers) { const a = G.t * tw.sp + tw.ph, tx2 = m.W / 2 + Math.cos(a) * m.W * 0.3, tz2 = m.H / 2 + Math.sin(a * 1.3) * m.H * 0.3; R3._p.set(tx2 - tw.hx, -tw.hy, tz2 - tw.hz); const L = R3._p.length(); R3._p.divideScalar(L);
     tw.bm.position.set(tw.hx, tw.hy, tw.hz); tw.bm.quaternion.setFromUnitVectors(_dn, R3._p); tw.bm.scale.set(L * 0.12, L, L * 0.12); tw.bm.visible = R3.q > 0; tw.bm.material.opacity = 0.032 + (R3.beatV || 0) * 0.02; }
   if (R3.shafts) for (const b of R3.shafts) { b.x += b.v * dt; if (b.x > m.W + 4) b.x = -4; b.m.position.set(b.x, 6, b.z); b.m.material.opacity = (0.035 + Math.sin(G.t * 0.5 + b.ph) * 0.018) * (1 + (R3.beatV || 0) * 0.4); b.m.visible = R3.q > 0; }
-  R3.updChunks(dt); R3.wTick(dt); R3.weather(tx, tz); R3.todFx(tx, tz);
+  R3.updChunks(dt); R3.wTick(dt); R3.visTick(dt); R3.weather(tx, tz); R3.todFx(tx, tz);
   // the arena's neon breathes with the kick drum
   const bt = AU.beat ? AU.beat() : 0; R3.beatV = bt;
   if (R3.floorMat) { R3.floorMat.emissiveIntensity = 1.2 + bt * 0.7; const fs = G.surgeV || 0; if (fs > 0.001 || R3.fmOn) { R3.fmOn = fs > 0.001; R3.floorMat.emissive.setRGB(1, 1 - fs * 0.14, 1 - fs * 0.3); } }

@@ -195,3 +195,50 @@ function wallCrackMat(mt, key) {
   };
   return mt;
 }
+
+// ---------- line of sight: walls block vision. A foe is seen only if a teammate has a clear line to them ----------
+function losClear(x0, y0, x1, y1) { // tile walk (Amanda-Woo DDA) between two world points; true if no sight-blocking tile in between
+  const m = G.map; if (!m) return true; let tx = Math.floor(x0 / T), ty = Math.floor(y0 / T); const ex = Math.floor(x1 / T), ey = Math.floor(y1 / T);
+  const dx = x1 - x0, dy = y1 - y0, sx = dx > 0 ? 1 : -1, sy = dy > 0 ? 1 : -1;
+  const tdx = dx !== 0 ? Math.abs(T / dx) : 1e9, tdy = dy !== 0 ? Math.abs(T / dy) : 1e9;
+  let tmx = dx !== 0 ? ((sx > 0 ? (tx + 1) * T - x0 : x0 - tx * T) / Math.abs(dx)) : 1e9, tmy = dy !== 0 ? ((sy > 0 ? (ty + 1) * T - y0 : y0 - ty * T) / Math.abs(dy)) : 1e9;
+  for (let n = 0; n < 200 && (tx !== ex || ty !== ey); n++) {
+    if (tmx < tmy) { tmx += tdx; tx += sx; } else { tmy += tdy; ty += sy; }
+    if (tx === ex && ty === ey) break;
+    if (tx < 0 || ty < 0 || tx >= m.W || ty >= m.H) return true;
+    if (BLOCK[m.t[ty * m.W + tx]]) return false;
+  }
+  return true;
+}
+const LOS_NEAR = T * 1.7;
+function wallSeen(e, team) { // cached for 0.1s per (foe, team)
+  if (e.type !== 'b' || !G.map || G.mode === 'practice') return true;
+  const k = Math.floor(G.t * 10); if (!e.losC || e.losC.k !== k) e.losC = { k };
+  const c = e.losC; if (c[team] !== undefined) return c[team];
+  let ok = false;
+  for (const o of G.ents) { if (!o.alive || o.team !== team || o.type !== 'b' || o.pending) continue;
+    const d = Math.hypot(o.x - e.x, o.y - e.y); if (d < LOS_NEAR || losClear(o.x, o.y - 20, e.x, e.y - 20)) { ok = true; break; } }
+  return (c[team] = ok);
+}
+// the local team's view: a per-tile visibility grid that eases in and out, drawn as shade over ground you cannot see
+R3.visInit = function (W, m) {
+  R3.vis = null; if (G.mode === 'practice') return;
+  const N = m.W * m.H, data = new Uint8Array(N * 4), tx = new TH3.DataTexture(data, m.W, m.H, TH3.RGBAFormat); tx.magFilter = tx.minFilter = TH3.LinearFilter; tx.needsUpdate = true;
+  const mat = new TH3.ShaderMaterial({ uniforms: { tVis: { value: tx }, uK: { value: 0.42 } }, transparent: true, depthWrite: false, fog: false,
+    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: 'uniform sampler2D tVis; uniform float uK; varying vec2 vUv; void main() { float v = texture2D(tVis, vUv).r; gl_FragColor = vec4(0.02, 0.03, 0.06, (1.0 - v) * uK); }' });
+  const pl = new TH3.Mesh(new TH3.PlaneGeometry(m.W, m.H).rotateX(-Math.PI / 2), mat); pl.position.set(m.W / 2, 0.035, m.H / 2); pl.renderOrder = 2; W.add(pl);
+  R3.vis = { tx, data, cur: new Float32Array(N).fill(1), tgt: new Float32Array(N).fill(1), t: 0, pl, m };
+};
+R3.visTick = function (dt) {
+  const V = R3.vis, me = G.me; if (!V || !me || V.m !== G.map) return; const m = V.m, N = m.W * m.H;
+  V.pl.visible = G.on && !G.over && G.cd <= 0;
+  if ((V.t -= dt) <= 0) { V.t = 0.12; const eyes = G.ents.filter(o => o.alive && o.type === 'b' && o.team === me.team && !o.pending);
+    if (!eyes.length) { V.tgt.fill(1); } else
+    for (let y = 0; y < m.H; y++) for (let x = 0; x < m.W; x++) { const i = y * m.W + x, cx = x * T + T / 2, cy = y * T + T / 2; let v = 0;
+      for (const o of eyes) { if (Math.hypot(o.x - cx, o.y - cy) < LOS_NEAR || losClear(o.x, o.y - 20, cx, cy)) { v = 1; break; } }
+      V.tgt[i] = v; } }
+  const k = 1 - Math.exp(-dt * 10), d = V.data;
+  for (let i = 0; i < N; i++) { V.cur[i] += (V.tgt[i] - V.cur[i]) * k; const x = i % m.W, y = (i / m.W) | 0, j = ((m.H - 1 - y) * m.W + x) * 4; d[j] = V.cur[i] * 255 | 0; d[j + 3] = 255; }
+  V.tx.needsUpdate = true;
+};
