@@ -1131,7 +1131,7 @@ function frame(now, bg) {
   if (G.on) {
     if (!G.paused) {
       G.t += dt;
-      if (G.cd > 0) { const before = Math.ceil(G.cd); if (!(G.vs && G.cd > 3.2 && !G.briefOn)) G.cd -= dt; if (Math.ceil(G.cd) !== before && G.cd > 0 && before <= 4) AU.play('beep'); if (G.cd <= 0) { AU.play('go'); G.goT = G.t; for (const e of G.ents) if (e.type === 'b' && e.alive && visibleTo(e, G.me.team)) spawnBeam(e); } }
+      if (G.cd > 0) { const before = Math.ceil(G.cd); if (G.net && G.me) G.me.st.spawnProt = Math.max(G.me.st.spawnProt || 0, G.cd + 0.5); if (!(G.vs && G.cd > 3.2 && !G.briefOn)) G.cd -= dt; if (Math.ceil(G.cd) !== before && G.cd > 0 && before <= 4) AU.play('beep'); if (G.cd <= 0) { AU.play('go'); G.goT = G.t; for (const e of G.ents) if (e.type === 'b' && e.alive && visibleTo(e, G.me.team)) spawnBeam(e); } }
       if (G.cd <= 0) updInput();
       if (G.cd <= 0) {
         for (let i = G.ents.length - 1; i >= 0; i--) { const e = G.ents[i]; updEnt(e, dt); if (!e.alive && (e.type === 'd' || e.decoy || e.minion)) G.ents.splice(i, 1); }

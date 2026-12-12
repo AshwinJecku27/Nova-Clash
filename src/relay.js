@@ -4,7 +4,7 @@
 // brokers at once, publishes to the ones that are up and merges what it hears, so players on
 // GitHub Pages, phones and claude.ai can all meet in the same arenas without a server of our own.
 const RELAY_BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];
-const RELAY_NS = 'novaclash/v4/';
+const RELAY_NS = 'novaclash/v5/'; // v5: keyframe + delta presence
 const KV_NS = 'novaclash/acct1/'; // retained messages: the account cloud (see account.js)
 const RELAY = (() => {
   const enc = new TextEncoder(), dec = new TextDecoder();
@@ -124,19 +124,34 @@ const RELAY = (() => {
       if (!this.dirty && now - this.lastSent < 1000) return;
       this.flush(false);
     }
+    // a full keyframe once a second (and at once when someone new shows up); in between only the keys
+    // that differ from that keyframe, so names, loadouts, broken-wall lists and other slow fields ride along once
     flush(force) {
-      const body = JSON.stringify(this.mine); this.dirty = false; this.lastSent = performance.now();
-      const u8 = enc.encode('{"s":' + (++this.seq) + ',"p":' + body + '}');
+      const now = performance.now(); this.dirty = false; this.lastSent = now; let u8;
+      if (force || this.wantKey || !this.kf || now - this.kf.at > 1000) {
+        this.wantKey = false; const vals = {}; for (const k in this.mine) vals[k] = JSON.stringify(this.mine[k]);
+        this.kf = { id: ((this.kf && this.kf.id) | 0) % 1e6 + 1, at: now, vals };
+        u8 = enc.encode('{"s":' + (++this.seq) + ',"k":' + this.kf.id + ',"p":' + JSON.stringify(this.mine) + '}');
+      } else {
+        const V = this.kf.vals; let d = '', n = 0;
+        for (const k in this.mine) { const j = JSON.stringify(this.mine[k]); if (j !== V[k]) { d += (n++ ? ',' : '') + JSON.stringify(k) + ':' + j; } }
+        for (const k in V) if (!(k in this.mine)) d += (n++ ? ',' : '') + JSON.stringify(k) + ':null';
+        u8 = enc.encode('{"s":' + (++this.seq) + ',"b":' + this.kf.id + ',"d":{' + d + '}}');
+      }
       if (u8.length > 12000) return;
       for (const l of hub.pubLinks()) l.pub(this.topic + me, u8);
     }
     got(peer, m) {
       if (m.bye) { if (this.peersM.delete(peer)) this.notify(); return; }
-      const s = m.s | 0, p = m.p; if (!p || typeof p !== 'object') return;
-      const cur = this.peersM.get(peer);
+      const s = m.s | 0, cur = this.peersM.get(peer);
       if (cur && s <= cur.s && s > cur.s - 1000) return; // duplicate from a second broker, or out of order
+      let p = m.p, base = cur && cur.base;
+      if (p && typeof p === 'object') base = { id: m.k | 0, p };
+      else if (m.d && typeof m.d === 'object' && base && base.id === (m.b | 0)) { p = Object.assign({}, base.p); for (const k in m.d) { if (k === '__proto__') continue; if (m.d[k] === null) delete p[k]; else p[k] = m.d[k]; } }
+      else return; // a delta against a keyframe we never got: the next keyframe (within a second) catches us up
+      if (!cur) this.wantKey = true; // someone new: send them a full keyframe right away
       const fresh = !cur || JSON.stringify(cur.p) !== JSON.stringify(p);
-      this.peersM.set(peer, { s, p, at: Date.now() });
+      this.peersM.set(peer, { s, p, base, at: Date.now() });
       this.snapC = null;
       if (!cur || this.subs.length && fresh && this.key === 'lobby') this.notify();
     }

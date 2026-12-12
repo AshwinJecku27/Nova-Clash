@@ -1024,6 +1024,7 @@ img.ico{object-fit:contain;-webkit-user-drag:none;user-select:none}
 .trsum{display:flex;gap:14px}.trsum span{display:flex;flex-direction:column;align-items:center;line-height:1}.trsum svg{width:34px;height:34px}.trsum b{font:16px var(--lab)}.trsum small{font:700 11px "Baloo 2";color:var(--mut)}
 .trp{flex:1;display:flex;flex-direction:column;gap:5px}.trp small{font:700 13px "Baloo 2";color:#d8ccff}.trp .mbar{height:12px}
 @media (max-width:700px){.roadhd,.trbar{flex-wrap:wrap}.setcols{grid-template-columns:1fr}.setpg .statsum{display:none}}
+.bbody.live .bcard,.bbody.live .bres,.bbody.live .bcmb,.bbody.live .bvs span{animation:none}.bbody.live .bcard::after{display:none}
 </style></head><body>
 <div id="boot"><div class="bplan"><i></i><b></b><s><u style="--a:0deg;--c:#ff8a2a"></u><u style="--a:51deg;--c:#8ae6ff"></u><u style="--a:103deg;--c:#fff06a"></u><u style="--a:154deg;--c:#b46aff"></u><u style="--a:206deg;--c:#ffe88a"></u><u style="--a:257deg;--c:#9dff4a"></u><u style="--a:309deg;--c:#e8ecff"></u></s></div><div class="blogo">NOVA<span>CLASH</span></div><div class="bbar"><i></i></div><div class="btip" id="btip">Warming up the arena…</div></div><script>(function(){var t=["Warming up the arena…","Charging 7 elements…","Teaching bots new tricks…","Polishing 62 pilots…","Raising the walls…","Calibrating the arena cam…"],i=0,e=document.getElementById("btip");var h=setInterval(function(){if(!document.getElementById("boot")){clearInterval(h);return}i=(i+1)%t.length;e.style.opacity=0;setTimeout(function(){e.textContent=t[i];e.style.opacity=.7},180)},900)})();</script>
 <canvas id="cv"></canvas><div id="ui"></div>
@@ -7849,7 +7850,7 @@ function botSkill(glory, diff) { return clamp(0.35 + (+glory || 0) / 900 + (+dif
 function startMatch(cfg) {
   // cfg: {mode, mapIdx, def, lvl, skin, lo, name, glory, net:{...} }
   if (typeof DIR !== 'undefined') DIR.reset();
-  Object.assign(G, { regrow: [], warN: null, warLast: -1, warEv: null, well: null, warSup: 0, ot: 0, hitMk: null, broken: [], brokenK: '', surge: 0, surgeV: 0, oc: null, ocDone: 0, ocReq: 0, hooks: [], sbOpen: false, fp: [], pings: [], pingN: null, pingT: -9, sigils: [], dmgDirs: [], kick: null, ammoShk: 0, hitN: 0, orbT: null, mut: !cfg.net && cfg.mut && cfg.mode !== 'practice' && cfg.mode !== 'raid' ? cfg.mut : null, tip: cfg.tip != null ? cfg.tip : -1, tipT: 0, tele: [], metW: null, mid: Math.random(), boss: null, on: true, mode: cfg.mode, ents: [], projs: [], areas: [], picks: [], twalls: [], feed: [], t: 0, score: [0, 0], prog: [0, 0], over: false, result: null, shake: 0, cd: 3.2, coreT: 3, hold: null, ring: null, uid: 1, myKillFlash: 0, dmgFlash: 0, hitstop: 0, slowT: 0, pops: [], streak: 0, lastKo: -99, vs: !cfg.net && cfg.mode !== 'orbit' && cfg.mode !== 'practice' && !cfg.trial && !(SAVE.d && SAVE.d.briefOff), briefOn: 0, killedBy: null, netDeath: 0, net: !!cfg.net, host: !cfg.net || cfg.host, stats: null, mapDirty: true, cfg });
+  Object.assign(G, { regrow: [], warN: null, warLast: -1, warEv: null, well: null, warSup: 0, ot: 0, hitMk: null, broken: [], brokenK: '', surge: 0, surgeV: 0, oc: null, ocDone: 0, ocReq: 0, hooks: [], sbOpen: false, fp: [], pings: [], pingN: null, pingT: -9, sigils: [], dmgDirs: [], kick: null, ammoShk: 0, hitN: 0, orbT: null, mut: !cfg.net && cfg.mut && cfg.mode !== 'practice' && cfg.mode !== 'raid' ? cfg.mut : null, tip: cfg.tip != null ? cfg.tip : -1, tipT: 0, tele: [], metW: null, mid: Math.random(), boss: null, on: true, mode: cfg.mode, ents: [], projs: [], areas: [], picks: [], twalls: [], feed: [], t: 0, score: [0, 0], prog: [0, 0], over: false, result: null, shake: 0, cd: 3.2, coreT: 3, hold: null, ring: null, uid: 1, myKillFlash: 0, dmgFlash: 0, hitstop: 0, slowT: 0, pops: [], streak: 0, lastKo: -99, vs: cfg.mode !== 'orbit' && cfg.mode !== 'practice' && !cfg.trial && !(SAVE.d && SAVE.d.briefOff), briefLen: cfg.net ? 6 : BRIEF_T, briefOn: 0, killedBy: null, netDeath: 0, net: !!cfg.net, host: !cfg.net || cfg.host, stats: null, mapDirty: true, cfg });
   PARTS.length = 0;
   const mode = cfg.mode; const md = MODES[mode];
   const seed = cfg.seed != null ? cfg.seed : (cfg.mapIdx || 0) + 1 + Object.keys(MODES).indexOf(mode) * 10;
@@ -7904,7 +7905,7 @@ function startMatch(cfg) {
   }
   INP.camU = INP.camP = 0; if (typeof R3 !== 'undefined') R3.uyaw = R3.upit = 0;
   G.auto = !!(window.NC_AUTO && !cfg.net); if (G.auto && G.me) G.me.bot = mkAI(G.me, 0.85);
-  if (G.vs) G.cd = 3.2 + BRIEF_T; // briefing screen, then the normal countdown
+  if (G.vs) G.cd = 3.2 + G.briefLen; // briefing screen, then the normal countdown
   { const R = mulberry(seed * 5 + 3), W = G.map.W * T, H = G.map.H * T; G.rocks = [];
     for (let i = 0; i < 34; i++) { const side = i % 4, r = 18 + R() * 50, o = 110 + R() * 380; const x = side === 0 ? -o : side === 1 ? W + o : R() * W, y = side === 2 ? -o : side === 3 ? H + o + 60 : R() * H;
       G.rocks.push({ x, y, r, s: R() * 10, rot: R() * 6, vr: (R() - 0.5) * 0.3, sh: Array.from({ length: 8 }, () => 0.75 + R() * 0.3), col: mixHex('#4a3a7a', '#1a0f3a', R()) }); } }
@@ -9815,7 +9816,7 @@ function frame(now, bg) {
   if (G.on) {
     if (!G.paused) {
       G.t += dt;
-      if (G.cd > 0) { const before = Math.ceil(G.cd); if (!(G.vs && G.cd > 3.2 && !G.briefOn)) G.cd -= dt; if (Math.ceil(G.cd) !== before && G.cd > 0 && before <= 4) AU.play('beep'); if (G.cd <= 0) { AU.play('go'); G.goT = G.t; for (const e of G.ents) if (e.type === 'b' && e.alive && visibleTo(e, G.me.team)) spawnBeam(e); } }
+      if (G.cd > 0) { const before = Math.ceil(G.cd); if (G.net && G.me) G.me.st.spawnProt = Math.max(G.me.st.spawnProt || 0, G.cd + 0.5); if (!(G.vs && G.cd > 3.2 && !G.briefOn)) G.cd -= dt; if (Math.ceil(G.cd) !== before && G.cd > 0 && before <= 4) AU.play('beep'); if (G.cd <= 0) { AU.play('go'); G.goT = G.t; for (const e of G.ents) if (e.type === 'b' && e.alive && visibleTo(e, G.me.team)) spawnBeam(e); } }
       if (G.cd <= 0) updInput();
       if (G.cd <= 0) {
         for (let i = G.ents.length - 1; i >= 0; i--) { const e = G.ents[i]; updEnt(e, dt); if (!e.alive && (e.type === 'd' || e.decoy || e.minion)) G.ents.splice(i, 1); }
@@ -12174,7 +12175,7 @@ R3.menu = function (o) {
 // brokers at once, publishes to the ones that are up and merges what it hears, so players on
 // GitHub Pages, phones and claude.ai can all meet in the same arenas without a server of our own.
 const RELAY_BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];
-const RELAY_NS = 'novaclash/v4/';
+const RELAY_NS = 'novaclash/v5/'; // v5: keyframe + delta presence
 const KV_NS = 'novaclash/acct1/'; // retained messages: the account cloud (see account.js)
 const RELAY = (() => {
   const enc = new TextEncoder(), dec = new TextDecoder();
@@ -12294,19 +12295,34 @@ const RELAY = (() => {
       if (!this.dirty && now - this.lastSent < 1000) return;
       this.flush(false);
     }
+    // a full keyframe once a second (and at once when someone new shows up); in between only the keys
+    // that differ from that keyframe, so names, loadouts, broken-wall lists and other slow fields ride along once
     flush(force) {
-      const body = JSON.stringify(this.mine); this.dirty = false; this.lastSent = performance.now();
-      const u8 = enc.encode('{"s":' + (++this.seq) + ',"p":' + body + '}');
+      const now = performance.now(); this.dirty = false; this.lastSent = now; let u8;
+      if (force || this.wantKey || !this.kf || now - this.kf.at > 1000) {
+        this.wantKey = false; const vals = {}; for (const k in this.mine) vals[k] = JSON.stringify(this.mine[k]);
+        this.kf = { id: ((this.kf && this.kf.id) | 0) % 1e6 + 1, at: now, vals };
+        u8 = enc.encode('{"s":' + (++this.seq) + ',"k":' + this.kf.id + ',"p":' + JSON.stringify(this.mine) + '}');
+      } else {
+        const V = this.kf.vals; let d = '', n = 0;
+        for (const k in this.mine) { const j = JSON.stringify(this.mine[k]); if (j !== V[k]) { d += (n++ ? ',' : '') + JSON.stringify(k) + ':' + j; } }
+        for (const k in V) if (!(k in this.mine)) d += (n++ ? ',' : '') + JSON.stringify(k) + ':null';
+        u8 = enc.encode('{"s":' + (++this.seq) + ',"b":' + this.kf.id + ',"d":{' + d + '}}');
+      }
       if (u8.length > 12000) return;
       for (const l of hub.pubLinks()) l.pub(this.topic + me, u8);
     }
     got(peer, m) {
       if (m.bye) { if (this.peersM.delete(peer)) this.notify(); return; }
-      const s = m.s | 0, p = m.p; if (!p || typeof p !== 'object') return;
-      const cur = this.peersM.get(peer);
+      const s = m.s | 0, cur = this.peersM.get(peer);
       if (cur && s <= cur.s && s > cur.s - 1000) return; // duplicate from a second broker, or out of order
+      let p = m.p, base = cur && cur.base;
+      if (p && typeof p === 'object') base = { id: m.k | 0, p };
+      else if (m.d && typeof m.d === 'object' && base && base.id === (m.b | 0)) { p = Object.assign({}, base.p); for (const k in m.d) { if (k === '__proto__') continue; if (m.d[k] === null) delete p[k]; else p[k] = m.d[k]; } }
+      else return; // a delta against a keyframe we never got: the next keyframe (within a second) catches us up
+      if (!cur) this.wantKey = true; // someone new: send them a full keyframe right away
       const fresh = !cur || JSON.stringify(cur.p) !== JSON.stringify(p);
-      this.peersM.set(peer, { s, p, at: Date.now() });
+      this.peersM.set(peer, { s, p, base, at: Date.now() });
       this.snapC = null;
       if (!cur || this.subs.length && fresh && this.key === 'lobby') this.notify();
     }
@@ -12690,7 +12706,9 @@ const NET = {
         ho: G.hold ? [G.hold.team, Math.round(G.hold.t * 10) / 10] : null, zs: G.zoneState, tm: Object.keys(this.tm).map(k => [k, this.tm[k], this.slot[k] == null ? -1 : this.slot[k]]),
         wb: G.broken && G.broken.length ? G.broken.slice(-160) : null,
         oc: G.oc ? [G.oc.id, Math.round(G.oc.x), Math.round(G.oc.y), G.oc.ph, Math.round(G.oc.t * 10) / 10, G.oc.tm, String(G.oc.n || '').slice(0, 16), String(G.oc.pr || '').slice(0, 64)] : null,
-        bt: this.hostedBots().map(b => [b.id, b.def.idx, Math.round(b.x), Math.round(b.y), Math.round(b.aim * 100), Math.ceil(b.hp), b.maxHp, b.alive ? 1 : 0, b.team, b.lvl, b.skin, b.cores, b.bounty, b.name, b.lastKiller || '', Math.round(b.vx), Math.round(b.vy), Math.round(b.z || 0), b.minion ? 1 : 0]),
+        // bots: the roster (who they are) only changes when bots come and go, so the delta relay sends it once; bt is the moving part
+        bi: this.hostedBots().map(b => [b.id, b.def.idx, b.team, b.lvl, b.skin, b.name, b.minion ? 1 : 0]),
+        bt: this.hostedBots().map(b => [b.id, Math.round(b.x), Math.round(b.y), Math.round(b.aim * 100), Math.ceil(b.hp), b.maxHp, b.alive ? 1 : 0, b.cores, b.bounty, b.lastKiller || '', Math.round(b.vx), Math.round(b.vy), Math.round(b.z || 0)]),
         bs: this.botShots.map(x => [x.id].concat(x.r)),
         co: G.mode === 'rush' ? G.picks.filter(p => p.k === 'core').slice(0, 30).map(p => [p.id, Math.round(p.x), Math.round(p.y)]) : null,
         pc: G.mode === 'rush' ? G.ents.filter(e => e.remote).map(e => [e.peer, e.cores]).concat([[this.myPeer, me.cores]]) : null,
@@ -12833,15 +12851,16 @@ const NET = {
     this.applyMyTeam();
     // bots
     const ids = new Set();
+    const roster = new Map(); for (const r of (Array.isArray(H.bi) ? H.bi.slice(0, 12) : [])) if (Array.isArray(r) && r.length >= 7) roster.set(String(r[0]), r);
     for (const b of (Array.isArray(H.bt) ? H.bt.slice(0, 12) : [])) {
-      if (!Array.isArray(b) || b.length < 18) continue; const id = String(b[0]); if (id.startsWith('p:')) continue; ids.add(id);
+      if (!Array.isArray(b) || b.length < 13) continue; const id = String(b[0]); if (id.startsWith('p:')) continue; ids.add(id);
       let e = G.ents.find(x => x.id === id && x.netBot);
-      const def = BRAWLERS[clamp(b[1] | 0, 0, BRAWLERS.length - 1)];
-      if (!e) { e = mkBrawler(def, { id, team: b[8] ? 1 : 0, lvl: clamp(b[9] | 0, 1, 11), skin: clamp(b[10] | 0, 0, SKINS.length - 1), name: String(b[13] || 'Bot').slice(0, 22), x: fin(b[2]), y: fin(b[3]), auth: false }); e.netBot = true; e.minion = !!b[18]; e.alive = !!b[7]; if (e.minion) { spawnBeam(e); } G.ents.push(e); }
+      if (!e) { const r = roster.get(id); if (!r) continue; const def = BRAWLERS[clamp(r[1] | 0, 0, BRAWLERS.length - 1)];
+        e = mkBrawler(def, { id, team: r[2] ? 1 : 0, lvl: clamp(r[3] | 0, 1, 11), skin: clamp(r[4] | 0, 0, SKINS.length - 1), name: String(r[5] || 'Bot').slice(0, 22), x: fin(b[1]), y: fin(b[2]), auth: false }); e.netBot = true; e.minion = !!r[6]; e.alive = !!b[6]; if (e.minion) { spawnBeam(e); } G.ents.push(e); }
       const wasAlive = e.alive;
-      this.syncEnt(e, [b[2], b[3], b[4], b[5], b[6], b[7], b[15], b[16], b[17]].map(v => fin(v)), hp.peer, fin(hp.presence.t, undefined)); if (e.alive) e.hp = this.predHp(id, e.hp, hp.presence);
-      e.cores = b[11] | 0; e.bounty = clamp(b[12] | 0, 0, 9);
-      if (wasAlive && !e.alive) this.botDied(e, String(b[14]));
+      this.syncEnt(e, [b[1], b[2], b[3], b[4], b[5], b[6], b[10], b[11], b[12]].map(v => fin(v)), hp.peer, fin(hp.presence.t, undefined)); if (e.alive) e.hp = this.predHp(id, e.hp, hp.presence);
+      e.cores = b[7] | 0; e.bounty = clamp(b[8] | 0, 0, 9);
+      if (wasAlive && !e.alive) this.botDied(e, String(b[9]));
     }
     for (const e of G.ents.filter(x => x.netBot && !ids.has(x.id))) { if (e.minion && e.alive) this.botDied(e, ''); G.ents.splice(G.ents.indexOf(e), 1); }
     // bot shots
@@ -14582,16 +14601,20 @@ function briefFoe() {
   if (G.mode === 'swarm') return `<div class="bteam s1 bfoe" style="--tc:#9dff3d"><h3>INCOMING</h3><div class="bbig">${modeIco('swarm')}<b>${typeof SWARM_WAVES !== 'undefined' ? SWARM_WAVES : 8} WAVES</b><p>Invaders pour in from the far side. Your team shares its lives: hold the line together.</p></div></div>`;
   return '';
 }
+// the line-ups as they stand (online, players keep arriving while you read); Resonance from the actual teams
+function briefTeams() { const me = G.me, mt = me.team || 0; return [G.ents.filter(e => e.type === 'b' && e.team === mt && !e.minion && !e.decoy).sort((a, b) => (b === me) - (a === me)), G.ents.filter(e => e.type === 'b' && e.team !== mt && !e.minion && !e.decoy)]; }
+function briefRes(team) { return G.mode === 'duel' || G.mode === 'orbit' || team.length < 2 || typeof resonanceOf !== 'function' ? null : resonanceOf(team.slice(0, 3).map(e => elemOf(e.def))); }
+function briefBody() { const [T0, T1] = briefTeams(); return `${briefTeam(T0, 0, briefRes(T0))}<div class="bvs"><span>VS</span></div>${T1.length ? briefTeam(T1, 1, briefRes(T1)) : briefFoe()}`; }
+function briefSig() { const [T0, T1] = briefTeams(); return T0.concat(T1).map(e => e.id + ':' + e.def.id).join(','); }
 function briefShow() {
-  const me = G.me; if (!me) return; const mt = me.team || 0, md = MODES[G.mode];
-  const T0 = G.ents.filter(e => e.type === 'b' && e.team === mt && !e.minion && !e.decoy).sort((a, b) => (b === me) - (a === me)), T1 = G.ents.filter(e => e.type === 'b' && e.team !== mt && !e.minion && !e.decoy);
-  const R = G.res || [], mu = G.mut && typeof MUTATORS !== 'undefined' ? MUTATORS.find(m => m.id === G.mut) : null;
+  const me = G.me; if (!me) return; const md = MODES[G.mode];
+  const mu = G.mut && typeof MUTATORS !== 'undefined' ? MUTATORS.find(m => m.id === G.mut) : null;
   const el = document.createElement('div'); el.id = 'brief'; el.style.setProperty('--mc', md.c);
   el.innerHTML = `<div class="bbg"><i class="bl"></i><i class="br"></i><i class="bscan"></i></div>
     <div class="bhead"><span class="bmico">${modeIco(G.mode)}</span><div><b>${md.n}</b><small>${esc(G.mapName || '')}${G.tod === 1 ? ' · ☀ Golden hour' : G.tod === 2 ? ' · ☾ Neon night' : ''}</small></div><p>${md.d}</p>${mu ? `<span class="bmut" style="--c:${mu.c}">MUTATOR · <b>${mu.n}</b> · ${mu.d}</span>` : ''}</div>
-    <div class="bbody">${briefTeam(T0, 0, R[mt])}<div class="bvs"><span>VS</span></div>${T1.length ? briefTeam(T1, 1, R[1 - mt]) : briefFoe()}</div>
-    <div class="bfoot"><div class="bbar"><i></i></div><span class="bcd">Battle in <b>8</b></span><button class="bskip">Skip ▸ <small>Space</small></button></div>`;
-  document.body.appendChild(el); G.briefOn = 1; G.briefT0 = performance.now();
+    <div class="bbody">${briefBody()}</div>
+    <div class="bfoot"><div class="bbar"><i></i></div><span class="bcd">${G.net ? 'Deploying in' : 'Battle in'} <b>${Math.ceil(G.briefLen || BRIEF_T)}</b></span><button class="bskip">Skip ▸ <small>Space</small></button></div>`;
+  document.body.appendChild(el); G.briefOn = 1; G.briefT0 = performance.now(); G.briefSig = briefSig();
   el.addEventListener('pointerdown', ev => { ev.stopPropagation(); briefSkip(); });
   el.querySelectorAll('canvas[data-bp]').forEach((cv, i) => setTimeout(() => { try { drawPortrait(cv, BY_ID[cv.dataset.bp], +cv.dataset.bs); } catch (e) { } }, i * 30));
   AU.play('reveal', 2); AU.play('dash', 0.7, 0.5);
@@ -14600,8 +14623,9 @@ function briefSkip() { if (G.vs && G.cd > 3.2) { G.cd = 3.2; AU.play('click'); }
 function briefTick() {
   const el = document.getElementById('brief'), live = G.on && G.vs && G.cd > 3.2 && !G.over;
   if (!live) { if (el && !el.classList.contains('out')) { el.classList.add('out'); setTimeout(() => el.remove(), 420); } return; }
-  if (!el) { if (!G.briefOn && UI.el && UI.el.className === 'scr-game') briefShow(); return; }
-  const left = G.cd - 3.2, f = 1 - left / BRIEF_T, b = el.querySelector('.bbar i'), c = el.querySelector('.bcd b');
+  if (!el) { if (!G.briefOn && UI.el && UI.el.className === 'scr-game' && G.me) { G.bwT0 = G.bwT0 || performance.now(); if (!G.me.pending || performance.now() - G.bwT0 > 2500) briefShow(); } return; }
+  if (G.net) { const sg = briefSig(); if (sg !== G.briefSig) { G.briefSig = sg; const bb = el.querySelector('.bbody'); if (bb) { bb.classList.add('live'); bb.innerHTML = briefBody(); bb.querySelectorAll('canvas[data-bp]').forEach(cv => { try { drawPortrait(cv, BY_ID[cv.dataset.bp], +cv.dataset.bs); } catch (e) { } }); } } }
+  const left = G.cd - 3.2, f = 1 - left / (G.briefLen || BRIEF_T), b = el.querySelector('.bbar i'), c = el.querySelector('.bcd b');
   if (b) b.style.width = (clamp(f, 0, 1) * 100).toFixed(1) + '%'; if (c) { const n = Math.ceil(left); if (c.textContent !== String(n)) c.textContent = n; }
 }
 

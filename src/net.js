@@ -319,7 +319,9 @@ const NET = {
         ho: G.hold ? [G.hold.team, Math.round(G.hold.t * 10) / 10] : null, zs: G.zoneState, tm: Object.keys(this.tm).map(k => [k, this.tm[k], this.slot[k] == null ? -1 : this.slot[k]]),
         wb: G.broken && G.broken.length ? G.broken.slice(-160) : null,
         oc: G.oc ? [G.oc.id, Math.round(G.oc.x), Math.round(G.oc.y), G.oc.ph, Math.round(G.oc.t * 10) / 10, G.oc.tm, String(G.oc.n || '').slice(0, 16), String(G.oc.pr || '').slice(0, 64)] : null,
-        bt: this.hostedBots().map(b => [b.id, b.def.idx, Math.round(b.x), Math.round(b.y), Math.round(b.aim * 100), Math.ceil(b.hp), b.maxHp, b.alive ? 1 : 0, b.team, b.lvl, b.skin, b.cores, b.bounty, b.name, b.lastKiller || '', Math.round(b.vx), Math.round(b.vy), Math.round(b.z || 0), b.minion ? 1 : 0]),
+        // bots: the roster (who they are) only changes when bots come and go, so the delta relay sends it once; bt is the moving part
+        bi: this.hostedBots().map(b => [b.id, b.def.idx, b.team, b.lvl, b.skin, b.name, b.minion ? 1 : 0]),
+        bt: this.hostedBots().map(b => [b.id, Math.round(b.x), Math.round(b.y), Math.round(b.aim * 100), Math.ceil(b.hp), b.maxHp, b.alive ? 1 : 0, b.cores, b.bounty, b.lastKiller || '', Math.round(b.vx), Math.round(b.vy), Math.round(b.z || 0)]),
         bs: this.botShots.map(x => [x.id].concat(x.r)),
         co: G.mode === 'rush' ? G.picks.filter(p => p.k === 'core').slice(0, 30).map(p => [p.id, Math.round(p.x), Math.round(p.y)]) : null,
         pc: G.mode === 'rush' ? G.ents.filter(e => e.remote).map(e => [e.peer, e.cores]).concat([[this.myPeer, me.cores]]) : null,
@@ -462,15 +464,16 @@ const NET = {
     this.applyMyTeam();
     // bots
     const ids = new Set();
+    const roster = new Map(); for (const r of (Array.isArray(H.bi) ? H.bi.slice(0, 12) : [])) if (Array.isArray(r) && r.length >= 7) roster.set(String(r[0]), r);
     for (const b of (Array.isArray(H.bt) ? H.bt.slice(0, 12) : [])) {
-      if (!Array.isArray(b) || b.length < 18) continue; const id = String(b[0]); if (id.startsWith('p:')) continue; ids.add(id);
+      if (!Array.isArray(b) || b.length < 13) continue; const id = String(b[0]); if (id.startsWith('p:')) continue; ids.add(id);
       let e = G.ents.find(x => x.id === id && x.netBot);
-      const def = BRAWLERS[clamp(b[1] | 0, 0, BRAWLERS.length - 1)];
-      if (!e) { e = mkBrawler(def, { id, team: b[8] ? 1 : 0, lvl: clamp(b[9] | 0, 1, 11), skin: clamp(b[10] | 0, 0, SKINS.length - 1), name: String(b[13] || 'Bot').slice(0, 22), x: fin(b[2]), y: fin(b[3]), auth: false }); e.netBot = true; e.minion = !!b[18]; e.alive = !!b[7]; if (e.minion) { spawnBeam(e); } G.ents.push(e); }
+      if (!e) { const r = roster.get(id); if (!r) continue; const def = BRAWLERS[clamp(r[1] | 0, 0, BRAWLERS.length - 1)];
+        e = mkBrawler(def, { id, team: r[2] ? 1 : 0, lvl: clamp(r[3] | 0, 1, 11), skin: clamp(r[4] | 0, 0, SKINS.length - 1), name: String(r[5] || 'Bot').slice(0, 22), x: fin(b[1]), y: fin(b[2]), auth: false }); e.netBot = true; e.minion = !!r[6]; e.alive = !!b[6]; if (e.minion) { spawnBeam(e); } G.ents.push(e); }
       const wasAlive = e.alive;
-      this.syncEnt(e, [b[2], b[3], b[4], b[5], b[6], b[7], b[15], b[16], b[17]].map(v => fin(v)), hp.peer, fin(hp.presence.t, undefined)); if (e.alive) e.hp = this.predHp(id, e.hp, hp.presence);
-      e.cores = b[11] | 0; e.bounty = clamp(b[12] | 0, 0, 9);
-      if (wasAlive && !e.alive) this.botDied(e, String(b[14]));
+      this.syncEnt(e, [b[1], b[2], b[3], b[4], b[5], b[6], b[10], b[11], b[12]].map(v => fin(v)), hp.peer, fin(hp.presence.t, undefined)); if (e.alive) e.hp = this.predHp(id, e.hp, hp.presence);
+      e.cores = b[7] | 0; e.bounty = clamp(b[8] | 0, 0, 9);
+      if (wasAlive && !e.alive) this.botDied(e, String(b[9]));
     }
     for (const e of G.ents.filter(x => x.netBot && !ids.has(x.id))) { if (e.minion && e.alive) this.botDied(e, ''); G.ents.splice(G.ents.indexOf(e), 1); }
     // bot shots

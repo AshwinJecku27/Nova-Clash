@@ -1426,16 +1426,20 @@ function briefFoe() {
   if (G.mode === 'swarm') return `<div class="bteam s1 bfoe" style="--tc:#9dff3d"><h3>INCOMING</h3><div class="bbig">${modeIco('swarm')}<b>${typeof SWARM_WAVES !== 'undefined' ? SWARM_WAVES : 8} WAVES</b><p>Invaders pour in from the far side. Your team shares its lives: hold the line together.</p></div></div>`;
   return '';
 }
+// the line-ups as they stand (online, players keep arriving while you read); Resonance from the actual teams
+function briefTeams() { const me = G.me, mt = me.team || 0; return [G.ents.filter(e => e.type === 'b' && e.team === mt && !e.minion && !e.decoy).sort((a, b) => (b === me) - (a === me)), G.ents.filter(e => e.type === 'b' && e.team !== mt && !e.minion && !e.decoy)]; }
+function briefRes(team) { return G.mode === 'duel' || G.mode === 'orbit' || team.length < 2 || typeof resonanceOf !== 'function' ? null : resonanceOf(team.slice(0, 3).map(e => elemOf(e.def))); }
+function briefBody() { const [T0, T1] = briefTeams(); return `${briefTeam(T0, 0, briefRes(T0))}<div class="bvs"><span>VS</span></div>${T1.length ? briefTeam(T1, 1, briefRes(T1)) : briefFoe()}`; }
+function briefSig() { const [T0, T1] = briefTeams(); return T0.concat(T1).map(e => e.id + ':' + e.def.id).join(','); }
 function briefShow() {
-  const me = G.me; if (!me) return; const mt = me.team || 0, md = MODES[G.mode];
-  const T0 = G.ents.filter(e => e.type === 'b' && e.team === mt && !e.minion && !e.decoy).sort((a, b) => (b === me) - (a === me)), T1 = G.ents.filter(e => e.type === 'b' && e.team !== mt && !e.minion && !e.decoy);
-  const R = G.res || [], mu = G.mut && typeof MUTATORS !== 'undefined' ? MUTATORS.find(m => m.id === G.mut) : null;
+  const me = G.me; if (!me) return; const md = MODES[G.mode];
+  const mu = G.mut && typeof MUTATORS !== 'undefined' ? MUTATORS.find(m => m.id === G.mut) : null;
   const el = document.createElement('div'); el.id = 'brief'; el.style.setProperty('--mc', md.c);
   el.innerHTML = `<div class="bbg"><i class="bl"></i><i class="br"></i><i class="bscan"></i></div>
     <div class="bhead"><span class="bmico">${modeIco(G.mode)}</span><div><b>${md.n}</b><small>${esc(G.mapName || '')}${G.tod === 1 ? ' · ☀ Golden hour' : G.tod === 2 ? ' · ☾ Neon night' : ''}</small></div><p>${md.d}</p>${mu ? `<span class="bmut" style="--c:${mu.c}">MUTATOR · <b>${mu.n}</b> · ${mu.d}</span>` : ''}</div>
-    <div class="bbody">${briefTeam(T0, 0, R[mt])}<div class="bvs"><span>VS</span></div>${T1.length ? briefTeam(T1, 1, R[1 - mt]) : briefFoe()}</div>
-    <div class="bfoot"><div class="bbar"><i></i></div><span class="bcd">Battle in <b>8</b></span><button class="bskip">Skip ▸ <small>Space</small></button></div>`;
-  document.body.appendChild(el); G.briefOn = 1; G.briefT0 = performance.now();
+    <div class="bbody">${briefBody()}</div>
+    <div class="bfoot"><div class="bbar"><i></i></div><span class="bcd">${G.net ? 'Deploying in' : 'Battle in'} <b>${Math.ceil(G.briefLen || BRIEF_T)}</b></span><button class="bskip">Skip ▸ <small>Space</small></button></div>`;
+  document.body.appendChild(el); G.briefOn = 1; G.briefT0 = performance.now(); G.briefSig = briefSig();
   el.addEventListener('pointerdown', ev => { ev.stopPropagation(); briefSkip(); });
   el.querySelectorAll('canvas[data-bp]').forEach((cv, i) => setTimeout(() => { try { drawPortrait(cv, BY_ID[cv.dataset.bp], +cv.dataset.bs); } catch (e) { } }, i * 30));
   AU.play('reveal', 2); AU.play('dash', 0.7, 0.5);
@@ -1444,7 +1448,8 @@ function briefSkip() { if (G.vs && G.cd > 3.2) { G.cd = 3.2; AU.play('click'); }
 function briefTick() {
   const el = document.getElementById('brief'), live = G.on && G.vs && G.cd > 3.2 && !G.over;
   if (!live) { if (el && !el.classList.contains('out')) { el.classList.add('out'); setTimeout(() => el.remove(), 420); } return; }
-  if (!el) { if (!G.briefOn && UI.el && UI.el.className === 'scr-game') briefShow(); return; }
-  const left = G.cd - 3.2, f = 1 - left / BRIEF_T, b = el.querySelector('.bbar i'), c = el.querySelector('.bcd b');
+  if (!el) { if (!G.briefOn && UI.el && UI.el.className === 'scr-game' && G.me) { G.bwT0 = G.bwT0 || performance.now(); if (!G.me.pending || performance.now() - G.bwT0 > 2500) briefShow(); } return; }
+  if (G.net) { const sg = briefSig(); if (sg !== G.briefSig) { G.briefSig = sg; const bb = el.querySelector('.bbody'); if (bb) { bb.classList.add('live'); bb.innerHTML = briefBody(); bb.querySelectorAll('canvas[data-bp]').forEach(cv => { try { drawPortrait(cv, BY_ID[cv.dataset.bp], +cv.dataset.bs); } catch (e) { } }); } } }
+  const left = G.cd - 3.2, f = 1 - left / (G.briefLen || BRIEF_T), b = el.querySelector('.bbar i'), c = el.querySelector('.bcd b');
   if (b) b.style.width = (clamp(f, 0, 1) * 100).toFixed(1) + '%'; if (c) { const n = Math.ceil(left); if (c.textContent !== String(n)) c.textContent = n; }
 }

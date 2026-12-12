@@ -984,3 +984,4 @@ img.ico{object-fit:contain;-webkit-user-drag:none;user-select:none}
 .trsum{display:flex;gap:14px}.trsum span{display:flex;flex-direction:column;align-items:center;line-height:1}.trsum svg{width:34px;height:34px}.trsum b{font:16px var(--lab)}.trsum small{font:700 11px "Baloo 2";color:var(--mut)}
 .trp{flex:1;display:flex;flex-direction:column;gap:5px}.trp small{font:700 13px "Baloo 2";color:#d8ccff}.trp .mbar{height:12px}
 @media (max-width:700px){.roadhd,.trbar{flex-wrap:wrap}.setcols{grid-template-columns:1fr}.setpg .statsum{display:none}}
+.bbody.live .bcard,.bbody.live .bres,.bbody.live .bcmb,.bbody.live .bvs span{animation:none}.bbody.live .bcard::after{display:none}
