@@ -561,7 +561,7 @@ R3.grade = function (dt) {
   const low = me && me.alive ? clamp(1 - me.hp / me.maxHp / 0.3, 0, 1) * (0.25 + Math.sin(G.t * 6) * 0.08) : 0;
   U.uDmg.value = me ? Math.min(1, Math.max(G.dmgFlash || 0, low)) : 0;
   U.uPunch.value = G.supCine && G.supCine.t < 0.25 ? (1 - G.supCine.t / 0.25) * 0.8 : Math.max(0, U.uPunch.value - dt * 4);
-  G.impact = Math.max(0, (G.impact || 0) - dt * 7); U.uImp.value = G.on && shakeK() > 0 ? clamp(G.impact * 1.7 - 0.25, 0, 1) : 0;
+  G.impact = Math.max(0, (G.impact || 0) - (R3.rdt || dt) * 7); U.uImp.value = G.on && shakeK() > 0 ? clamp(G.impact * 1.7 - 0.25, 0, 1) : 0;
   U.uAb.value = R3.q > 0 ? 0.0012 : 0; U.uStreak.value = R3.q > 1 ? 1 : 0; U.uGrain.value = R3.q > 0 ? 0.018 : 0; U.uTilt.value = R3.q > 1 ? 1 : 0;
   U.uAsp.value = VW / Math.max(1, VH); { const sv = G.on ? G.surgeV || 0 : 0; U.uSurge.value = sv * (0.6 + 0.4 * Math.max(R3.beatV || 0, 0.5 + 0.5 * Math.sin(G.t * 7.2)) ); }
   for (let i = 0; i < 4; i++) { const w = R3.waves[i], u = U.uW.value[i]; if (!w || w.t >= w.life) { u.w = 0; continue; }
@@ -1132,10 +1132,11 @@ R3.syncEnts = function (dt) {
     v.fno = fno;
     if (e.type === 'b' && G.map.warps && G.map.warps.length) { if (v.wx != null && e.alive && Math.abs(e.x - v.wx) + Math.abs(e.y - v.wy) > 4 * T) warpFx(e, v.wx, v.wy); v.wx = e.x; v.wy = e.y; }
     // pilots pop out of existence when they fall and spring back in on respawn
-    if (v.st) { if (v.was && !e.alive && !e.pending) { v.st.die = 0.001; if (e.type === 'b' && v.pal) { const pc = [v.pal.c1, v.pal.c2, mixHex(v.pal.c1, '#ffffff', 0.5), mixHex(v.pal.c2, '#2a2050', 0.45)]; R3.chunks(e.x, e.y, 0.9 + (e.z || 0) / T, pc, 14, 3.4, 0.2, 0); R3.chunks(e.x, e.y, 1.1, ['#ffd23a', '#ffffff'], 4, 2.6, 0.16, 1); } } else if (!v.was && e.alive) { v.st.spawn = 1; v.st.die = 0; if (e.type === 'b' && v.pal && G.on && G.cd <= 0) { R3.chunks(e.x, e.y, 0.15, [v.pal.c1, v.pal.c2, '#ffffff'], 12, 3, 0.11, 1); R3.flash(e.x, e.y, v.pal.c2, 150, 1.1); ring(e.x, e.y, v.pal.c2, 130, 0.5, 8); ring(e.x, e.y, '#ffffff', 80, 0.35, 5); } } v.was = e.alive; if (v.st.die > 0) v.st.die += dt / 0.55; if (v.st.die >= 1) v.st.die = 0; v.st.spawn = Math.max(0, v.st.spawn - dt / 0.45); }
+    if (v.st) { if (v.was && !e.alive && !e.pending) { v.st.die = 0.001; if (e.type === 'b' && v.pal) { const pc = [v.pal.c1, v.pal.c2, mixHex(v.pal.c1, '#ffffff', 0.5), mixHex(v.pal.c2, '#2a2050', 0.45)]; R3.chunks(e.x, e.y, 0.9 + (e.z || 0) / T, pc, 14, 3.4, 0.2, 0); R3.chunks(e.x, e.y, 1.1, ['#ffd23a', '#ffffff'], 4, 2.6, 0.16, 1); } } else if (!v.was && e.alive) { v.st.spawn = 1; v.st.die = 0; if (e.type === 'b' && G.on && G.cd <= 0) v.dropF = 0; if (e.type === 'b' && v.pal && G.on && G.cd <= 0) { R3.chunks(e.x, e.y, 0.15, [v.pal.c1, v.pal.c2, '#ffffff'], 12, 3, 0.11, 1); R3.flash(e.x, e.y, v.pal.c2, 150, 1.1); ring(e.x, e.y, v.pal.c2, 130, 0.5, 8); ring(e.x, e.y, '#ffffff', 80, 0.35, 5); } } v.was = e.alive; if (v.st.die > 0) v.st.die += dt / 0.55; if (v.st.die >= 1) v.st.die = 0; v.st.spawn = Math.max(0, v.st.spawn - dt / 0.45); }
     const vis = (e.alive || (v.st && v.st.die > 0)) && (e.type !== 'b' || visibleTo(e, G.me.team) || !e.alive) && !(e.type === 'b' && e.pending);
-    v.root.visible = vis; if (!vis) continue;
-    v.root.position.set(e.x / T, (e.z || 0) / T, e.y / T);
+    const dz = vis && typeof DIR !== 'undefined' ? DIR.dropZ(e, v, dt) : 0;
+    v.root.visible = vis && dz >= 0; if (!vis || dz < 0) continue;
+    v.root.position.set(e.x / T, (e.z || 0) / T + dz, e.y / T);
     if (e.hkx || e.hky) { v.root.position.x += e.hkx * 0.16; v.root.position.z += e.hky * 0.16; const hd = Math.exp(-dt * 13); e.hkx *= hd; e.hky *= hd; if (Math.abs(e.hkx) + Math.abs(e.hky) < 0.01) e.hkx = e.hky = 0; }
     if (e.type === 'b') { const gt = e.st && e.st.giant > 0 ? (e.st.giant < 0.6 ? 1 + 0.55 * e.st.giant / 0.6 : 1.55) : 1; v.gs = lerp(v.gs || 1, gt, 0.15); v.root.scale.setScalar(v.gs);
       if (v.gs > 1.05 && e.alive) { R3.sa.add(e.x / T, 0.15, e.y / T, 2.6 * v.gs, 2.6 * v.gs, t, '#ffb43a', 1.4, 0.35 + 0.15 * Math.sin(t * 8), 3); if (Math.random() < 0.4) R3.sn.add(e.x / T + rnd(-0.7, 0.7), 0.4 + Math.random() * 2.2, e.y / T + rnd(-0.7, 0.7), 0.2, 0.2, t, '#ffd23a', 1, 0.9, 11); } }
@@ -1680,6 +1681,7 @@ R3.frame = function (g, dt) {
     else if (me && me.alive) { lx = clamp(me.vx || 0, -400, 400) * 0.0028 * T; ly = clamp(me.vy || 0, -400, 400) * 0.0022 * T; }
     const kl = 1 - Math.exp(-dt * 4); R3.lx = (R3.lx || 0) + (lx - (R3.lx || 0)) * kl; R3.ly = (R3.ly || 0) + (ly - (R3.ly || 0)) * kl; fx += R3.lx; fy += R3.ly; }
   if (G.boss && G.boss.alive && me) { const d = Math.hypot(G.boss.x - fx, G.boss.y - fy); if (d < 17 * T) { const k = G.mode === 'raid' ? 0.5 : 0.4 * clamp(1.3 - d / (14 * T), 0, 1); fx = lerp(fx, G.boss.x, k); fy = lerp(fy, G.boss.y, k); } }
+  if (typeof DIR !== 'undefined') [fx, fy] = DIR.focus(fx, fy);
   { // keep the arena framed: centre it when it fits, otherwise stop ~1.5 tiles past the rim
     const tanH = Math.tan(R3.cam.fov * Math.PI / 360), cd = R3.cd || R3.camDist(), hw = cd * tanH * (VW / Math.max(1, VH)), hh = cd * tanH / Math.sin(R3.PITCH);
     fx = clamp(fx, Math.min(m.W / 2, hw - 1.5) * T, Math.max(m.W / 2, m.W - hw + 1.5) * T); fy = clamp(fy, Math.min(m.H / 2, hh - 3.2) * T, Math.max(m.H / 2, m.H - hh + 3.2) * T); }
@@ -1705,6 +1707,7 @@ R3.frame = function (g, dt) {
       cam.lookAt(lerp(tx, mx, fly), 0.4, lerp(tz, mz - sgn * sz * 0.05, fly)); } }
   // recoil kick: the view jolts back against your shot and settles in ~0.15 s
   if (G.kick) { const kd = Math.exp(-dt * 16); G.kick.x *= kd; G.kick.y *= kd; const ks = 0.16 * shakeK(); cam.position.x += G.kick.x * ks * sgn; cam.position.z += G.kick.y * ks * sgn; if (Math.abs(G.kick.x) + Math.abs(G.kick.y) < 0.01) G.kick = null; }
+  if (typeof DIR !== 'undefined') { const rl = DIR.rollNow(); if (Math.abs(rl) > 0.0005) cam.rotateZ(rl); }
   if (G.tod === 1) R3.key.position.set(tx - 13, 8.5, tz + 7 * sgn); else R3.key.position.set(tx - 7, 16, tz + 6 * sgn); // golden hour: a low sun throws long shadows R3.key.target.position.set(tx, 0, tz); R3.rim.position.set(tx + 6, 7, tz - 12 * sgn); R3.rim.target.position.set(tx, 0.5, tz); R3.fill.position.set(tx - 8, 4, tz + 8 * sgn); R3.fill.target.position.set(tx, 0.5, tz);
   R3.space.position.copy(cam.position); if (R3.space.userData.tick) R3.space.userData.tick(G.t);
   R3.uTime.value = G.t; R3.uCloud.value = R3.q > 0 ? 0.3 : 0;

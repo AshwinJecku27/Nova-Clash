@@ -175,6 +175,7 @@ const AU = {
       case 'bloom': this.tone({ f: 520, f2: 780, t: 0.3, type: 'triangle', v: 0.07 * vol, rev: 1 }); this.noise({ f: 6000, t: 0.25, v: 0.04 * vol, q: 3, rev: 1 }); break;
       case 'emote': { const n = [0, 4, 7, 9, 12, 16][p | 0] || 0; this.tone({ f: 523 * Math.pow(2, n / 12), f2: 523 * Math.pow(2, (n + 5) / 12), t: 0.18, type: 'triangle', v: 0.09 * vol, rev: 1 }); this.tone({ f: 1046 * Math.pow(2, n / 12), t: 0.12, type: 'sine', v: 0.05 * vol, delay: 0.09, rev: 1 }); break; }
       case 'whoosh': if (!this.can('wh', 90)) return; this.noise({ f: 400, f2: 2600, t: 0.22, v: 0.08, q: 1.2 }); break;
+      case 'cheer': { const v = Math.min(1.5, vol * p); this.noise({ f: 900, f2: 1800, t: 1.3, at: 0.18, v: 0.11 * v, q: 0.5, rev: 1 }); this.noise({ f: 2600, f2: 3400, t: 0.9, at: 0.1, v: 0.05 * v, q: 1.2, rev: 1 }); [0, 0.22, 0.5].forEach((d, i) => this.tone({ f: 1900 + i * 260, f2: 2500 + i * 200, t: 0.18, type: 'sine', v: 0.03 * v, delay: d + 0.1 })); this.tone({ f: 110, f2: 55, t: 0.35, v: 0.22 * v }); break; }
       case 'heart': this.tone({ f: 70, f2: 45, t: 0.14, type: 'sine', v: 0.35 }); this.tone({ f: 65, f2: 40, t: 0.16, type: 'sine', v: 0.28, delay: 0.17 }); break;
       case 'step': { if (!this.can('st', 120)) return; const sf = this.surf || 0; // the arena floor decides the footstep
         if (sf === 1) { this.noise({ f: R(1800, 2600) * p, f2: 900, t: 0.09, v: 0.05 * vol, q: 2.5 }); this.noise({ f: R(3000, 4200), t: 0.05, v: 0.025 * vol, q: 3, delay: 0.025 }); } // snow crunch

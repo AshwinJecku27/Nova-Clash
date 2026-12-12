@@ -603,7 +603,7 @@ const BTN = {}; // screen-space button rects for touch/click
 function drawHUD(g, dt) {
   const me = G.me; g.setTransform(DPR, 0, 0, DPR, 0, 0);
   // cinema letterbox: full during the intro and the finale, half-height while a super plays
-  { const want = G.over ? 1 : G.cd > 0 ? Math.min(1, G.cd / 0.5) : G.supCine ? 0.6 : 0; G.barK = G.t < 0.05 && G.cd > 0 ? 1 : lerp(G.barK || 0, want, 1 - Math.exp(-dt * 8));
+  { const want = G.over ? 1 : G.cd > 0 ? Math.min(1, G.cd / 0.5) : G.supCine ? 0.6 : DIR.fk > 0.3 ? 0.5 : 0; G.barK = G.t < 0.05 && G.cd > 0 ? 1 : lerp(G.barK || 0, want, 1 - Math.exp(-dt * 8));
     cineBars(g); }
   // low hp vignette & damage flash
   G.dmgFlash = Math.max(0, (G.dmgFlash || 0) - dt * 1.5); G.ammoShk = Math.max(0, (G.ammoShk || 0) - dt * 2);
@@ -676,6 +676,7 @@ function drawHUD(g, dt) {
   drawSupCine(g, dt);
   if (G.tip >= 0 && G.cd <= 0 && !G.over && !(R3.dcK > 0.2) && !(INP.keys.tab || G.sbOpen)) { G.tipT += dt; const T2 = INP.touchOn ? TIPS_T : TIPS; const L = 8; if (G.tipT > L) G.tip = -1; else { const a = Math.min(1, G.tipT * 3, (L - G.tipT) * 2), txt = T2[G.tip % T2.length], sm = INP.touchOn && VH < 520, fnt = sm ? '700 13px "Baloo 2"' : '700 16px "Baloo 2"'; g.save(); g.globalAlpha = a; g.font = fnt; const w = Math.min(INP.touchOn && VH < 520 ? VW - 330 : VW - 40, g.measureText(txt).width + 70), x = VW / 2 - w / 2, y = (INP.touchOn && VH < 520 ? 84 : VH - (INP.touchOn ? 260 : 150)) - (1 - a) * 20; g.fillStyle = '#0b0420'; rr(g, x - 3, y - 3, w + 6, 46, 16); g.fill(); g.fillStyle = '#2a1878'; rr(g, x, y, w, 40, 14); g.fill(); g.fillStyle = '#ffd23a'; g.beginPath(); g.arc(x + 22, y + 20, 11, 0, TAU); g.fill(); g.fillStyle = '#0b0420'; g.font = '900 15px "Russo One"'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('!', x + 22, y + 21); g.fillStyle = '#fff'; g.font = fnt; g.textAlign = 'left'; g.fillText(txt, x + 42, y + 21, w - 52); g.restore(); } }
   if (G.net && me.pending) { g.textAlign = 'center'; g.fillStyle = 'rgba(8,3,24,0.8)'; rr(g, VW / 2 - 200, VH * 0.45 - 34, 400, 64, 14); g.fill(); g.font = '800 18px "Russo One"'; g.fillStyle = '#7dffef'; g.fillText(NET.hostCache && NET.hostCache.ph === 'end' ? 'Round ending, next one soon…' : 'Syncing with arena…', VW / 2, VH * 0.45); return; }
+  DIR.draw(g, dt);
   // dead banner
   if (!me.alive && !G.over) {
     const dy0 = VH * (0.25 + 0.36 * smooth01(clamp(R3.dcK || 0, 0, 1))); // slide down while the death cam frames your killer
@@ -700,7 +701,8 @@ function drawHUD(g, dt) {
     }
   }
   // game over banner
-  if (G.over) {
+  if (G.over && DIR.finActive()) { DIR.drawFin(g); G.overT = 0; }
+  else if (G.over) {
     const f = Math.min(1, (G.overT = (G.overT || 0) + dt) * 2), r = G.result.res;
     g.fillStyle = `rgba(3,0,12,${0.28 * f})`; g.fillRect(0, 0, VW, VH);
     g.textAlign = 'center'; g.textBaseline = 'middle'; g.save(); g.translate(VW / 2, VH * 0.42); g.scale(0.6 + f * 0.4, 0.6 + f * 0.4);
@@ -1058,6 +1060,7 @@ function frame(now, bg) {
   if (!rafQ) { rafQ = true; requestAnimationFrame(frame); }
   let dt = Math.min(0.05, (now - lastT) / 1000 || 0.016); lastT = now;
   if (document.body.classList.contains('showfps')) { FPSC.t += (now - (FPSC.l || now)) / 1000; FPSC.l = now; FPSC.n++; if (FPSC.t > 0.5) { const el = document.getElementById('fps'); if (el) el.textContent = Math.round(FPSC.n / FPSC.t) + ' FPS' + (R3.ok ? ` · ${['low', 'med', 'high'][R3.q]} ${Math.round(R3.r.getPixelRatio() * 100)}%` : ''); FPSC.t = 0; FPSC.n = 0; } }
+  if (G.on && typeof DIR !== 'undefined') DIR.tick(dt);
   if (G.on && G.hitstop > 0) { G.hitstop -= dt; dt *= 0.08; } else if (G.on && G.slowT > 0) { G.slowT -= dt; dt *= 0.3; }
   const pf0 = PROF.on ? performance.now() : 0;
   if (G.on) {

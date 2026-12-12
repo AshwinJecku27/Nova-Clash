@@ -5343,6 +5343,7 @@ const AU = {
       case 'bloom': this.tone({ f: 520, f2: 780, t: 0.3, type: 'triangle', v: 0.07 * vol, rev: 1 }); this.noise({ f: 6000, t: 0.25, v: 0.04 * vol, q: 3, rev: 1 }); break;
       case 'emote': { const n = [0, 4, 7, 9, 12, 16][p | 0] || 0; this.tone({ f: 523 * Math.pow(2, n / 12), f2: 523 * Math.pow(2, (n + 5) / 12), t: 0.18, type: 'triangle', v: 0.09 * vol, rev: 1 }); this.tone({ f: 1046 * Math.pow(2, n / 12), t: 0.12, type: 'sine', v: 0.05 * vol, delay: 0.09, rev: 1 }); break; }
       case 'whoosh': if (!this.can('wh', 90)) return; this.noise({ f: 400, f2: 2600, t: 0.22, v: 0.08, q: 1.2 }); break;
+      case 'cheer': { const v = Math.min(1.5, vol * p); this.noise({ f: 900, f2: 1800, t: 1.3, at: 0.18, v: 0.11 * v, q: 0.5, rev: 1 }); this.noise({ f: 2600, f2: 3400, t: 0.9, at: 0.1, v: 0.05 * v, q: 1.2, rev: 1 }); [0, 0.22, 0.5].forEach((d, i) => this.tone({ f: 1900 + i * 260, f2: 2500 + i * 200, t: 0.18, type: 'sine', v: 0.03 * v, delay: d + 0.1 })); this.tone({ f: 110, f2: 55, t: 0.35, v: 0.22 * v }); break; }
       case 'heart': this.tone({ f: 70, f2: 45, t: 0.14, type: 'sine', v: 0.35 }); this.tone({ f: 65, f2: 40, t: 0.16, type: 'sine', v: 0.28, delay: 0.17 }); break;
       case 'step': { if (!this.can('st', 120)) return; const sf = this.surf || 0; // the arena floor decides the footstep
         if (sf === 1) { this.noise({ f: R(1800, 2600) * p, f2: 900, t: 0.09, v: 0.05 * vol, q: 2.5 }); this.noise({ f: R(3000, 4200), t: 0.05, v: 0.025 * vol, q: 3, delay: 0.025 }); } // snow crunch
@@ -6210,7 +6211,8 @@ function kill(t, src) {
     if (killer.local && t.type === 'b') { const tag = wasSpree >= 3 ? 'SHUTDOWN!' : G.killedBy && t.id === G.killedBy ? 'REVENGE!' : null;
       if (tag) { (G.pops = G.pops || []).push({ txt: tag + (wasSpree >= 3 ? ` · ${wasSpree} STREAK ENDED` : ''), c: wasSpree >= 3 ? '#ff8a2a' : '#ff3df2', t: 0, life: 1.6, size: 38, y: 0.36 }); if (tag === 'REVENGE!') G.killedBy = null; } }
     if (killer.kfx && t.type === 'b') koFx(killer.kfx, t.x, t.y);
-    if (killer.local) { if (!G.net) G.hitstop = Math.max(G.hitstop || 0, 0.06); AU.play('kill'); G.myKillFlash = 1; G.myKoT = G.t; G.hitMk = { t: 0, big: true }; G.impact = 1; ring(t.x, t.y, '#ffd23a', 220, 0.55, 12); ring(t.x, t.y, '#ffffff', 140, 0.4, 6); R3.flash && R3.flash(t.x, t.y, '#ffd23a', 220, 1.4); koPopup(); G.hitstop = 0.09; G.zoomP = Math.max(G.zoomP || 0, 0.07); }
+    if (t.type === 'b' && typeof DIR !== 'undefined') DIR.anyKill(t, killer);
+    if (killer.local) { if (!G.net) G.hitstop = Math.max(G.hitstop || 0, 0.06); AU.play('kill'); G.myKillFlash = 1; G.myKoT = G.t; G.hitMk = { t: 0, big: true }; G.impact = 1; ring(t.x, t.y, '#ffd23a', 220, 0.55, 12); ring(t.x, t.y, '#ffffff', 140, 0.4, 6); R3.flash && R3.flash(t.x, t.y, '#ffd23a', 220, 1.4); koPopup(); G.hitstop = 0.09; G.zoomP = Math.max(G.zoomP || 0, 0.07); if (typeof DIR !== 'undefined') DIR.onKill(t, killer); }
     else if (killer.bot && Math.random() < 0.3) quickChat(killer, [0, 3, 5][Math.random() * 3 | 0]);
     pushFeed(killer, t);
   } else pushFeed(null, t);
@@ -6465,7 +6467,7 @@ function castSuper(e, ang, dist, seed, od) {
   AU.play('super'); AU.sk = k; AU.play('supk', 1, e.local ? 1 : 0.4 * soundFalloff(e)); ring(e.x, e.y - 20, col, 90, 0.4, 5);
   { const sg = G.sigils || (G.sigils = []); if (sg.length > 8) sg.shift(); sg.push({ k, x: e.x, y: e.y, tx, ty, a: ang, c: col, c1, t: 0, life: 1.25 }); }
   if (R3.wave) R3.wave(e.x, e.y, e.local ? 1 : 0.55, e.local ? 0.55 : 0.4, e.local ? 0.8 : 0.6);
-  if (e.local) { G.shake = Math.max(G.shake, 6); e.supN = (e.supN || 0) + 1; G.supCine = { t: 0, n: supName(e.def), p: e.def.name, c: col, c1, d: e.def, sk: e.skin }; G.zoomP = 0.14; G.hitstop = Math.max(G.hitstop || 0, 0.06); for (let i = 0; i < 2; i++) ring(e.x, e.y - 20, i ? c1 : '#ffffff', 160 + i * 60, 0.45, 8); }
+  if (e.local) { if (typeof DIR !== 'undefined') DIR.onSuper(e); G.shake = Math.max(G.shake, 6); e.supN = (e.supN || 0) + 1; G.supCine = { t: 0, n: supName(e.def), p: e.def.name, c: col, c1, d: e.def, sk: e.skin }; G.zoomP = 0.14; G.hitstop = Math.max(G.hitstop || 0, 0.06); for (let i = 0; i < 2; i++) ring(e.x, e.y - 20, i ? c1 : '#ffffff', 160 + i * 60, 0.45, 8); }
   e.supT = G.t; R3.flash(e.x, e.y, col, 130, 0.9); elemSuper(e.x, e.y, elemOf(e.def), col);
   const X = sigOf(e.def).x || {}, Q = (dt2, fn) => e.q.push({ at: G.t + dt2, fn });
   switch (k) {
@@ -7116,6 +7118,7 @@ function botSkill(glory, diff) { return clamp(0.35 + (+glory || 0) / 900 + (+dif
 
 function startMatch(cfg) {
   // cfg: {mode, mapIdx, def, lvl, skin, lo, name, glory, net:{...} }
+  if (typeof DIR !== 'undefined') DIR.reset();
   Object.assign(G, { ot: 0, hitMk: null, broken: [], brokenK: '', surge: 0, surgeV: 0, oc: null, ocDone: 0, ocReq: 0, hooks: [], sbOpen: false, fp: [], pings: [], pingN: null, pingT: -9, sigils: [], dmgDirs: [], kick: null, ammoShk: 0, hitN: 0, orbT: null, mut: !cfg.net && cfg.mut && cfg.mode !== 'practice' && cfg.mode !== 'raid' ? cfg.mut : null, tip: cfg.tip != null ? cfg.tip : -1, tipT: 0, tele: [], metW: null, mid: Math.random(), boss: null, on: true, mode: cfg.mode, ents: [], projs: [], areas: [], picks: [], twalls: [], feed: [], t: 0, score: [0, 0], prog: [0, 0], over: false, result: null, shake: 0, cd: 3.2, coreT: 3, hold: null, ring: null, uid: 1, myKillFlash: 0, dmgFlash: 0, hitstop: 0, slowT: 0, pops: [], streak: 0, lastKo: -99, vs: !cfg.net && cfg.mode !== 'orbit' && cfg.mode !== 'practice' && cfg.mode !== 'swarm', killedBy: null, netDeath: 0, net: !!cfg.net, host: !cfg.net || cfg.host, stats: null, mapDirty: true, cfg });
   PARTS.length = 0;
   const mode = cfg.mode; const md = MODES[mode];
@@ -7242,6 +7245,7 @@ function ballGoal(team) {
   (G.pops = G.pops || []).push({ txt: G.score[team] >= BALL_GOALS ? (mine ? 'WINNING GOAL!' : 'THEY SCORE · GAME OVER') : mine ? 'GOAL!' : 'THEY SCORE!', c: mine ? '#ffd23a' : '#ff3d6e', t: 0, life: 2.2, size: 64 });
   AU.play('goal', mine ? 1 : 0.8); G.shake = Math.max(G.shake || 0, 10); if (mine) hap([30, 40, 60]);
   if (G.score[team] >= BALL_GOALS) G.ballEnd = team;
+  if (typeof DIR !== 'undefined') DIR.onGoal(b.x, b.y, mine);
 }
 function updBall(dt) {
   const b = G.ball, m = G.map; if (!b) return;
@@ -7368,7 +7372,7 @@ function starfall(dt) {
   });
 }
 function endMatch(win) {
-  if (G.over) return; G.over = true; G.overT = 0; G.slowT = 1.4;
+  if (G.over) return; G.over = true; G.overT = 0; G.slowT = 1.4; if (typeof DIR !== 'undefined') DIR.final();
   const me = G.me;
   let res;
   if (G.mode === 'orbit') { const place = me.alive ? 1 : me.place || 10; res = place <= 4 ? 'win' : place >= 8 ? 'lose' : 'draw'; G.result = { res, place }; }
@@ -8436,7 +8440,7 @@ const BTN = {}; // screen-space button rects for touch/click
 function drawHUD(g, dt) {
   const me = G.me; g.setTransform(DPR, 0, 0, DPR, 0, 0);
   // cinema letterbox: full during the intro and the finale, half-height while a super plays
-  { const want = G.over ? 1 : G.cd > 0 ? Math.min(1, G.cd / 0.5) : G.supCine ? 0.6 : 0; G.barK = G.t < 0.05 && G.cd > 0 ? 1 : lerp(G.barK || 0, want, 1 - Math.exp(-dt * 8));
+  { const want = G.over ? 1 : G.cd > 0 ? Math.min(1, G.cd / 0.5) : G.supCine ? 0.6 : DIR.fk > 0.3 ? 0.5 : 0; G.barK = G.t < 0.05 && G.cd > 0 ? 1 : lerp(G.barK || 0, want, 1 - Math.exp(-dt * 8));
     cineBars(g); }
   // low hp vignette & damage flash
   G.dmgFlash = Math.max(0, (G.dmgFlash || 0) - dt * 1.5); G.ammoShk = Math.max(0, (G.ammoShk || 0) - dt * 2);
@@ -8509,6 +8513,7 @@ function drawHUD(g, dt) {
   drawSupCine(g, dt);
   if (G.tip >= 0 && G.cd <= 0 && !G.over && !(R3.dcK > 0.2) && !(INP.keys.tab || G.sbOpen)) { G.tipT += dt; const T2 = INP.touchOn ? TIPS_T : TIPS; const L = 8; if (G.tipT > L) G.tip = -1; else { const a = Math.min(1, G.tipT * 3, (L - G.tipT) * 2), txt = T2[G.tip % T2.length], sm = INP.touchOn && VH < 520, fnt = sm ? '700 13px "Baloo 2"' : '700 16px "Baloo 2"'; g.save(); g.globalAlpha = a; g.font = fnt; const w = Math.min(INP.touchOn && VH < 520 ? VW - 330 : VW - 40, g.measureText(txt).width + 70), x = VW / 2 - w / 2, y = (INP.touchOn && VH < 520 ? 84 : VH - (INP.touchOn ? 260 : 150)) - (1 - a) * 20; g.fillStyle = '#0b0420'; rr(g, x - 3, y - 3, w + 6, 46, 16); g.fill(); g.fillStyle = '#2a1878'; rr(g, x, y, w, 40, 14); g.fill(); g.fillStyle = '#ffd23a'; g.beginPath(); g.arc(x + 22, y + 20, 11, 0, TAU); g.fill(); g.fillStyle = '#0b0420'; g.font = '900 15px "Russo One"'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('!', x + 22, y + 21); g.fillStyle = '#fff'; g.font = fnt; g.textAlign = 'left'; g.fillText(txt, x + 42, y + 21, w - 52); g.restore(); } }
   if (G.net && me.pending) { g.textAlign = 'center'; g.fillStyle = 'rgba(8,3,24,0.8)'; rr(g, VW / 2 - 200, VH * 0.45 - 34, 400, 64, 14); g.fill(); g.font = '800 18px "Russo One"'; g.fillStyle = '#7dffef'; g.fillText(NET.hostCache && NET.hostCache.ph === 'end' ? 'Round ending, next one soon…' : 'Syncing with arena…', VW / 2, VH * 0.45); return; }
+  DIR.draw(g, dt);
   // dead banner
   if (!me.alive && !G.over) {
     const dy0 = VH * (0.25 + 0.36 * smooth01(clamp(R3.dcK || 0, 0, 1))); // slide down while the death cam frames your killer
@@ -8533,7 +8538,8 @@ function drawHUD(g, dt) {
     }
   }
   // game over banner
-  if (G.over) {
+  if (G.over && DIR.finActive()) { DIR.drawFin(g); G.overT = 0; }
+  else if (G.over) {
     const f = Math.min(1, (G.overT = (G.overT || 0) + dt) * 2), r = G.result.res;
     g.fillStyle = `rgba(3,0,12,${0.28 * f})`; g.fillRect(0, 0, VW, VH);
     g.textAlign = 'center'; g.textBaseline = 'middle'; g.save(); g.translate(VW / 2, VH * 0.42); g.scale(0.6 + f * 0.4, 0.6 + f * 0.4);
@@ -8891,6 +8897,7 @@ function frame(now, bg) {
   if (!rafQ) { rafQ = true; requestAnimationFrame(frame); }
   let dt = Math.min(0.05, (now - lastT) / 1000 || 0.016); lastT = now;
   if (document.body.classList.contains('showfps')) { FPSC.t += (now - (FPSC.l || now)) / 1000; FPSC.l = now; FPSC.n++; if (FPSC.t > 0.5) { const el = document.getElementById('fps'); if (el) el.textContent = Math.round(FPSC.n / FPSC.t) + ' FPS' + (R3.ok ? ` · ${['low', 'med', 'high'][R3.q]} ${Math.round(R3.r.getPixelRatio() * 100)}%` : ''); FPSC.t = 0; FPSC.n = 0; } }
+  if (G.on && typeof DIR !== 'undefined') DIR.tick(dt);
   if (G.on && G.hitstop > 0) { G.hitstop -= dt; dt *= 0.08; } else if (G.on && G.slowT > 0) { G.slowT -= dt; dt *= 0.3; }
   const pf0 = PROF.on ? performance.now() : 0;
   if (G.on) {
@@ -8913,6 +8920,127 @@ function frame(now, bg) {
     if (PROF.on) { const t2 = performance.now(), f = t2 - pf0; PROF.n++; PROF.upd += PROF.t1 - pf0; if (f > PROF.max) { PROF.max = f; PROF.worst = [PROF.t1 - pf0, (PROF.tg || t2) - PROF.t1, t2 - (PROF.tg || t2), G.t].map(v => +v.toFixed(1)); } if (f > 16.7) PROF.slow++; if (PROF.tg) PROF.hud += t2 - PROF.tg; PROF.tg = 0; }
   } else { if (document.body.classList.contains('xhair')) document.body.classList.remove('xhair'); if (UI.menuFrame) UI.menuFrame(dt, now / 1000); }
 }
+
+// ===================== MATCH DIRECTOR =====================
+// the broadcast layer over a match: pilots drop in from orbit, your takedowns get a kill cam (focus pull, dutch roll,
+// slow-mo) and an elimination card, the score gets called like a sportscast (lead changes, match point, comebacks)
+// and the deciding moment freezes on a GAME! stamp before the victory sweep
+const DIR = {
+  roll: 0, rollA: 0, rollT: 0, fk: 0, fx: 0, fy: 0, fT: 0, cards: [], fin: null, ni: 0,
+  reset() { Object.assign(this, { roll: 0, rollA: 0, rollT: 0, fk: 0, fT: 0, cards: [], calls: [], fin: null, ni: 0, fb: 0, t10: 0, last: null, lead: -1, mp: [0, 0], deficit: 0, evX: null, evY: null, evT: -9, flare: 0 }); },
+  // real-time tick (runs outside slow-mo so the camera beats keep their rhythm)
+  tick(rdt) {
+    R3.rdt = rdt; if (!G.on) return;
+    this.fT -= rdt; this.rollT -= rdt;
+    this.fk += ((this.fT > 0 ? 1 : 0) - this.fk) * (1 - Math.exp(-rdt * (this.fT > 0 ? 9 : 3.5)));
+    this.roll += ((this.rollT > 0 ? this.rollA : 0) - this.roll) * (1 - Math.exp(-rdt * (this.rollT > 0 ? 10 : 3)));
+    this.flare = Math.max(0, this.flare - rdt * 2.2);
+    if (this.fin) this.fin.t += rdt;
+    for (const c of this.cards) c.t += rdt; this.cards = this.cards.filter(c => c.t < 2.4);
+    this.busy = (G.pops || []).some(q => q.t < q.life * 0.75); if (this.calls && this.calls.length && !(this.busy && this.calls[0].t < 0.05)) { this.calls[0].t += rdt; if (this.calls[0].t > 2) this.calls.shift(); }
+    if (G.cd <= 0 && !G.over && G.me) { this.momentum(); if (!this.t10 && G.time <= 10 && G.time > 9 && G.mode !== 'practice' && G.mode !== 'orbit' && G.mode !== 'raid' && G.mode !== 'swarm') { this.t10 = 1; this.call('FINAL 10 SECONDS', '#ff3d6e', 'Make it count!', true); AU.play('alarm'); } }
+  },
+  // camera hooks, called from R3.frame
+  focus(fx, fy) { if (this.fk < 0.002 || this.evX == null) return [fx, fy]; const k = smooth01(clamp(this.fk, 0, 1)) * 0.5; return [lerp(fx, this.fx, k), lerp(fy, this.fy, k)]; },
+  rollNow() { return this.roll * shakeK(); },
+  ev(x, y) { this.evX = x; this.evY = y; this.evT = G.t; },
+  call(txt, c, sub, big) { this.calls = (this.calls || []).filter(q => q.txt !== txt).slice(-2); this.calls.push({ txt, sub, c, t: 0, big }); },
+  anyKill(t, k) { this.ev(t.x, t.y); if (this.fb || G.mode === 'practice' || G.mode === 'orbit' || !G.me || t.minion || t.decoy) return; this.fb = 1;
+    const mine = k === G.me, ally = k.team === G.me.team; this.call('FIRST BLOOD', mine ? '#ffd23a' : ally ? '#3aa0ff' : '#ff3d6e', `${String(k.name).slice(0, 14)} draws first`, true); AU.play('cheer', 1); },
+  // your takedown: the camera leans toward the fall, the world drops into slow-mo and a card slides in
+  onKill(t, k) {
+    const st = Math.min(5, G.streak || 1), big = st >= 2; this.ev(t.x, t.y);
+    this.fx = t.x; this.fy = t.y; this.fT = 0.35 + st * 0.12;
+    this.rollA = (Math.random() < 0.5 ? -1 : 1) * (0.035 + st * 0.016); this.rollT = 0.32 + st * 0.08;
+    if (!G.net) G.slowT = Math.max(G.slowT || 0, 0.16 + st * 0.07);
+    G.zoomP = Math.max(G.zoomP || 0, 0.08 + st * 0.035); this.flare = big ? 1 : 0.5;
+    if (t.type === 'b' && t.def) { this.cards = this.cards.filter(c => c.t < 1.6); this.cards.push({ d: t.def, sk: t.skin || 0, n: String(t.name || t.def.name).slice(0, 16), st, t: 0, c: t.team === G.me.team ? '#3aa0ff' : '#ff3d6e', y: this.cards.length }); }
+    if (big) { AU.play('cheer', 0.8 + st * 0.15); if (R3.wave) R3.wave(t.x, t.y, 0.3 + st * 0.06, 0.3, 0.6); }
+    if (st >= 3 && !G.net) G.hitstop = Math.max(G.hitstop || 0, 0.12);
+  },
+  onGoal(x, y, mine) { this.ev(x, y); this.fx = x; this.fy = y; this.fT = 0.9; this.rollA = (mine ? -1 : 1) * 0.06; this.rollT = 0.7; this.flare = 1; AU.play('cheer', mine ? 1.2 : 0.8); },
+  onSuper(e) { if (!e.local) return; this.rollA = (Math.random() < 0.5 ? -1 : 1) * 0.045; this.rollT = 0.45; },
+  // sportscast calls on every score swing
+  momentum() {
+    const s = G.score; if (!s || !['hunt', 'skirmish', 'duel', 'ball'].includes(G.mode)) return;
+    if (!this.last) { this.last = [s[0], s[1]]; return; }
+    if (s[0] === this.last[0] && s[1] === this.last[1]) return;
+    this.last = [s[0], s[1]]; const my = G.me.team, en = 1 - my, lead = s[0] > s[1] ? 0 : s[1] > s[0] ? 1 : -1, pop = (txt, c, sub, size) => { this.calls = (this.calls || []).filter(q => q.txt !== txt).slice(-2); this.calls.push({ txt, sub, c, t: 0, big: (size || 34) > 40 }); };
+    if (lead !== this.lead) {
+      if (lead === -1) { pop('TIED UP!', '#7dffef', `${s[my]} – ${s[en]}`); AU.play('superReady'); }
+      else if (lead === my) { if (this.deficit >= 2) { pop('COMEBACK!', '#ffd23a', `from ${this.deficit} down`, 46); AU.play('cheer', 1.4); AU.play('win'); this.flare = 1; } else { pop('YOU TAKE THE LEAD', '#4dff9a'); AU.play('upgrade'); } this.deficit = 0; }
+      else { pop('ENEMY TAKES THE LEAD', '#ff3d6e'); AU.play('lose'); }
+      this.lead = lead;
+    }
+    this.deficit = Math.max(this.deficit, s[en] - s[my]);
+    const goal = G.mode === 'skirmish' ? (typeof SKIRM_GOAL !== 'undefined' ? SKIRM_GOAL : 12) : G.mode === 'duel' || G.mode === 'ball' ? 3 : 0;
+    if (goal) for (const tm of [my, en]) if (s[tm] === goal - 1 && !this.mp[tm]) { this.mp[tm] = 1; pop('MATCH POINT', tm === my ? '#ffd23a' : '#ff3d6e', tm === my ? 'One more to win it!' : 'Hold them off!', 44); AU.play('alarm'); }
+  },
+  // the deciding blow: freeze, impact frame, GAME! stamp, then the victory sweep takes over
+  final() {
+    const recent = G.t - this.evT < 0.8, x = recent ? this.evX : G.me ? G.me.x : 0, y = recent ? this.evY : G.me ? G.me.y : 0;
+    G.pops = []; this.calls = []; this.cards = [];
+    this.fin = { t: 0, txt: G.time <= 0.05 && !recent ? 'TIME!' : 'GAME!' };
+    if (!G.net) G.hitstop = Math.max(G.hitstop || 0, 0.32); G.impact = 1; this.fx = x; this.fy = y; this.fT = 1.2; this.rollA = -0.07; this.rollT = 0.9;
+    AU.play('explode', 1.4, 0.9); AU.play('cheer', 1.3); hap([60, 40, 120]);
+    if (R3.wave) R3.wave(x, y, 0.8, 0.45, 0.8); ring(x, y, '#ffffff', 300, 0.6, 14); flash(x, y, '#ffffff', 400, 0.4);
+  },
+  finActive() { return this.fin && this.fin.t < 0.85; },
+  // ---------- drawing (screen space, inside drawHUD) ----------
+  draw(g, dt) {
+    if (this.flare > 0.01) { const a = this.flare; g.save(); g.globalCompositeOperation = 'lighter'; const gr = g.createRadialGradient(VW / 2, VH / 2, Math.min(VW, VH) * 0.35, VW / 2, VH / 2, Math.max(VW, VH) * 0.75); gr.addColorStop(0, 'rgba(255,210,58,0)'); gr.addColorStop(1, `rgba(255,190,40,${0.28 * a})`); g.fillStyle = gr; g.fillRect(0, 0, VW, VH); g.restore(); }
+    for (const c of this.cards) this.card(g, c);
+    // broadcast lane under the scoreboard: one call at a time, queued
+    const q = this.calls && this.calls[0]; if (q && !G.over && q.t > 0) { const t = q.t, sc = Math.min(1, VW / 760), inn = Math.min(1, t / 0.12), out = t > 1.7 ? (t - 1.7) / 0.3 : 0;
+      g.save(); g.translate(VW / 2, 118 * sc - out * 20); const k = (t < 0.12 ? 1.5 - inn * 0.5 : 1) * sc * (q.big ? 1.15 : 1); g.scale(k, k); g.globalAlpha = 1 - out;
+      hype(g, q.txt, 28, q.c, t); if (q.sub) { g.font = '800 13px "Russo One"'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 4; g.strokeStyle = '#0b0420'; g.strokeText(q.sub, 0, 30); g.fillStyle = '#fff'; g.fillText(q.sub, 0, 30); }
+      g.restore(); }
+  },
+  card(g, c) {
+    const sc = Math.min(1, VW / 760), w = 270 * sc, h = 76 * sc, inn = Math.min(1, c.t / 0.22), out = c.t > 2 ? (c.t - 2) / 0.4 : 0, e = 1 - Math.pow(1 - inn, 3);
+    const x = 18 * sc - (1 - e) * (w + 40) - out * (w + 40), y = VH * 0.56 + c.y * (h + 10);
+    g.save(); g.translate(x, y); g.transform(1, 0, -0.12, 1, 0, 0);
+    g.fillStyle = 'rgba(8,3,24,0.86)'; rr(g, 0, 0, w, h, 12 * sc); g.fill(); g.lineWidth = 3; g.strokeStyle = '#ffd23a'; g.stroke();
+    g.fillStyle = '#ffd23a'; g.fillRect(0, h - 5 * sc, w * Math.max(0, 1 - c.t / 2.2), 4 * sc);
+    // portrait, greyed, with a red slash that rips across it
+    const ps = h - 12 * sc; g.save(); rr(g, 6 * sc, 6 * sc, ps, ps, 9 * sc); g.clip(); const pg = g.createLinearGradient(0, 0, 0, h); pg.addColorStop(0, hexA(c.c, 0.55)); pg.addColorStop(1, '#0a0420'); g.fillStyle = pg; g.fillRect(0, 0, ps + 12, h);
+    g.drawImage(figGrey(c.d, c.sk), 6 * sc - ps * 0.14, 6 * sc - ps * 0.06, ps * 1.28, ps * 1.28);
+    const sl = clamp((c.t - 0.18) / 0.14, 0, 1); if (sl > 0) { g.lineCap = 'round'; g.strokeStyle = '#0b0420'; g.lineWidth = 11 * sc; g.beginPath(); g.moveTo(6 * sc, 6 * sc + ps); g.lineTo(6 * sc + ps * sl, 6 * sc + ps * (1 - sl)); g.stroke(); g.strokeStyle = '#ff3d6e'; g.lineWidth = 6 * sc; g.stroke(); }
+    g.restore();
+    g.textAlign = 'left'; g.textBaseline = 'middle'; g.font = `800 ${Math.round(11 * sc)}px "Russo One"`; g.fillStyle = '#ffd23a'; g.fillText(c.st >= 2 ? ['', '', 'DOUBLE TAKEDOWN', 'TRIPLE TAKEDOWN', 'RAMPAGE', 'UNSTOPPABLE'][c.st] : 'ELIMINATED', ps + 18 * sc, 20 * sc);
+    g.font = `400 ${Math.round(20 * sc)}px Bungee`; g.fillStyle = '#fff'; g.fillText(c.n.toUpperCase(), ps + 18 * sc, 42 * sc);
+    for (let i = 0; i < Math.min(5, c.st); i++) { const px = ps + 22 * sc + i * 15 * sc, py = 60 * sc, pop = clamp((c.t - 0.3 - i * 0.06) / 0.12, 0, 1); g.fillStyle = i < c.st ? '#ffd23a' : '#3a2a6a'; g.beginPath(); for (let k = 0; k < 4; k++) { const a = k / 4 * TAU; g.lineTo(px + Math.cos(a) * 5 * sc * pop, py + Math.sin(a) * 5 * sc * pop); } g.closePath(); g.fill(); }
+    g.restore();
+  },
+  // the GAME! stamp with anime speed lines; holds the victory banner until it clears
+  drawFin(g) {
+    const f = this.fin, t = f.t, col = G.result && G.result.res === 'lose' ? '#ff3d6e' : '#ffd23a', sl = Math.min(1, t / 0.08), out = t > 0.68 ? (t - 0.68) / 0.17 : 0;
+    g.save(); g.fillStyle = `rgba(3,0,12,${0.45 * (1 - out)})`; g.fillRect(0, 0, VW, VH);
+    g.translate(VW / 2, VH * 0.42); g.globalAlpha = 1 - out;
+    const R1 = Math.hypot(VW, VH); for (let i = 0; i < 48; i++) { const h = Math.sin(i * 77.3) * 43758.5, fr = h - Math.floor(h), an = i / 48 * TAU + fr * 0.1, w = 0.004 + fr * 0.01, r0 = Math.min(VW, VH) * (0.2 + fr * 0.15 + t * 0.2);
+      g.fillStyle = i % 3 ? 'rgba(255,255,255,0.8)' : hexA(col, 0.9); g.beginPath(); g.moveTo(Math.cos(an) * r0, Math.sin(an) * r0); g.lineTo(Math.cos(an - w) * R1, Math.sin(an - w) * R1); g.lineTo(Math.cos(an + w) * R1, Math.sin(an + w) * R1); g.closePath(); g.fill(); }
+    const k = t < 0.1 ? 2.6 - sl * 1.6 : 1 + Math.sin(Math.min(1, (t - 0.1) / 0.15) * Math.PI) * 0.06; g.scale(k, k); g.rotate(-0.09);
+    otext(g, f.txt, 0, 0, Math.min(150, VW * 0.16), col, 18); g.restore();
+    if (t < 0.07) { g.fillStyle = `rgba(255,255,255,${0.9 * (1 - t / 0.07)})`; g.fillRect(0, 0, VW, VH); }
+  },
+  // ---------- drop-ins (render side, so they play for every client) ----------
+  // returns the height (world units) a pilot view should be drawn above the ground, or -1 to hide it
+  dropZ(e, v, dt) {
+    if (e.type !== 'b') return 0;
+    if (G.cd > 0 && G.on) { if (v.dropAt == null) v.dropAt = 3.35 - (this.ni++ % 8) * 0.17; if (G.cd > v.dropAt) return -1; if (v.dropF == null) v.dropF = 0; }
+    if (v.dropF == null) return 0;
+    v.dropF += dt / 0.42; const f = Math.min(1, v.dropF), z = (1 - f * f) * 16;
+    if (f < 1) { const x = e.x / T, y = e.y / T; for (let i = 0; i < 3; i++) R3.sa.add(x, z + 0.8 + i * 1.3, y, 0.9 - i * 0.2, 2.6 + i * 0.6, 0, v.pal ? v.pal.c2 : '#7dffef', 1.4, 0.55 - i * 0.12, 6); R3.sa.add(x, 0.05, y, 1.6 + f * 1.4, 1.6 + f * 1.4, 0, v.pal ? v.pal.c2 : '#ffffff', 1.2, 0.35 + f * 0.4, 0); return z; }
+    v.dropF = null; this.land(e, v); return 0;
+  },
+  land(e, v) {
+    const c = v.pal ? v.pal.c2 : '#7dffef', near = G.me && Math.hypot(G.me.x - e.x, G.me.y - e.y) < 9 * T;
+    R3.chunks(e.x, e.y, 0.1, [c, '#ffffff', v.pal ? v.pal.c1 : c], 14, 3.6, 0.14, 0); R3.flash(e.x, e.y, c, 200, 1.6); ring(e.x, e.y, c, 150, 0.45, 9); ring(e.x, e.y, '#ffffff', 90, 0.3, 4); burst(e.x, e.y, c, 14, 380, 0.5, 3);
+    for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; addP({ k: 'puff', x: e.x + Math.cos(a) * 18, y: e.y + Math.sin(a) * 12, vx: Math.cos(a) * 160, vy: Math.sin(a) * 110, life: 0.4, c: '#ffffff', s: 11, drag: 5 }); }
+    if (near || e.local) { AU.play('land', 1, e.local ? 1 : 0.6); if (R3.wave) R3.wave(e.x, e.y, 0.35, 0.2, 0.45); }
+    if (e.local) { G.shake = Math.max(G.shake || 0, 9); hap(30); }
+  },
+};
 
 // ===================== 3D ENGINE (three.js) =====================
 // The match is simulated on a flat 2D plane (world px, T px per tile). This renders it as a real
@@ -9477,7 +9605,7 @@ R3.grade = function (dt) {
   const low = me && me.alive ? clamp(1 - me.hp / me.maxHp / 0.3, 0, 1) * (0.25 + Math.sin(G.t * 6) * 0.08) : 0;
   U.uDmg.value = me ? Math.min(1, Math.max(G.dmgFlash || 0, low)) : 0;
   U.uPunch.value = G.supCine && G.supCine.t < 0.25 ? (1 - G.supCine.t / 0.25) * 0.8 : Math.max(0, U.uPunch.value - dt * 4);
-  G.impact = Math.max(0, (G.impact || 0) - dt * 7); U.uImp.value = G.on && shakeK() > 0 ? clamp(G.impact * 1.7 - 0.25, 0, 1) : 0;
+  G.impact = Math.max(0, (G.impact || 0) - (R3.rdt || dt) * 7); U.uImp.value = G.on && shakeK() > 0 ? clamp(G.impact * 1.7 - 0.25, 0, 1) : 0;
   U.uAb.value = R3.q > 0 ? 0.0012 : 0; U.uStreak.value = R3.q > 1 ? 1 : 0; U.uGrain.value = R3.q > 0 ? 0.018 : 0; U.uTilt.value = R3.q > 1 ? 1 : 0;
   U.uAsp.value = VW / Math.max(1, VH); { const sv = G.on ? G.surgeV || 0 : 0; U.uSurge.value = sv * (0.6 + 0.4 * Math.max(R3.beatV || 0, 0.5 + 0.5 * Math.sin(G.t * 7.2)) ); }
   for (let i = 0; i < 4; i++) { const w = R3.waves[i], u = U.uW.value[i]; if (!w || w.t >= w.life) { u.w = 0; continue; }
@@ -10048,10 +10176,11 @@ R3.syncEnts = function (dt) {
     v.fno = fno;
     if (e.type === 'b' && G.map.warps && G.map.warps.length) { if (v.wx != null && e.alive && Math.abs(e.x - v.wx) + Math.abs(e.y - v.wy) > 4 * T) warpFx(e, v.wx, v.wy); v.wx = e.x; v.wy = e.y; }
     // pilots pop out of existence when they fall and spring back in on respawn
-    if (v.st) { if (v.was && !e.alive && !e.pending) { v.st.die = 0.001; if (e.type === 'b' && v.pal) { const pc = [v.pal.c1, v.pal.c2, mixHex(v.pal.c1, '#ffffff', 0.5), mixHex(v.pal.c2, '#2a2050', 0.45)]; R3.chunks(e.x, e.y, 0.9 + (e.z || 0) / T, pc, 14, 3.4, 0.2, 0); R3.chunks(e.x, e.y, 1.1, ['#ffd23a', '#ffffff'], 4, 2.6, 0.16, 1); } } else if (!v.was && e.alive) { v.st.spawn = 1; v.st.die = 0; if (e.type === 'b' && v.pal && G.on && G.cd <= 0) { R3.chunks(e.x, e.y, 0.15, [v.pal.c1, v.pal.c2, '#ffffff'], 12, 3, 0.11, 1); R3.flash(e.x, e.y, v.pal.c2, 150, 1.1); ring(e.x, e.y, v.pal.c2, 130, 0.5, 8); ring(e.x, e.y, '#ffffff', 80, 0.35, 5); } } v.was = e.alive; if (v.st.die > 0) v.st.die += dt / 0.55; if (v.st.die >= 1) v.st.die = 0; v.st.spawn = Math.max(0, v.st.spawn - dt / 0.45); }
+    if (v.st) { if (v.was && !e.alive && !e.pending) { v.st.die = 0.001; if (e.type === 'b' && v.pal) { const pc = [v.pal.c1, v.pal.c2, mixHex(v.pal.c1, '#ffffff', 0.5), mixHex(v.pal.c2, '#2a2050', 0.45)]; R3.chunks(e.x, e.y, 0.9 + (e.z || 0) / T, pc, 14, 3.4, 0.2, 0); R3.chunks(e.x, e.y, 1.1, ['#ffd23a', '#ffffff'], 4, 2.6, 0.16, 1); } } else if (!v.was && e.alive) { v.st.spawn = 1; v.st.die = 0; if (e.type === 'b' && G.on && G.cd <= 0) v.dropF = 0; if (e.type === 'b' && v.pal && G.on && G.cd <= 0) { R3.chunks(e.x, e.y, 0.15, [v.pal.c1, v.pal.c2, '#ffffff'], 12, 3, 0.11, 1); R3.flash(e.x, e.y, v.pal.c2, 150, 1.1); ring(e.x, e.y, v.pal.c2, 130, 0.5, 8); ring(e.x, e.y, '#ffffff', 80, 0.35, 5); } } v.was = e.alive; if (v.st.die > 0) v.st.die += dt / 0.55; if (v.st.die >= 1) v.st.die = 0; v.st.spawn = Math.max(0, v.st.spawn - dt / 0.45); }
     const vis = (e.alive || (v.st && v.st.die > 0)) && (e.type !== 'b' || visibleTo(e, G.me.team) || !e.alive) && !(e.type === 'b' && e.pending);
-    v.root.visible = vis; if (!vis) continue;
-    v.root.position.set(e.x / T, (e.z || 0) / T, e.y / T);
+    const dz = vis && typeof DIR !== 'undefined' ? DIR.dropZ(e, v, dt) : 0;
+    v.root.visible = vis && dz >= 0; if (!vis || dz < 0) continue;
+    v.root.position.set(e.x / T, (e.z || 0) / T + dz, e.y / T);
     if (e.hkx || e.hky) { v.root.position.x += e.hkx * 0.16; v.root.position.z += e.hky * 0.16; const hd = Math.exp(-dt * 13); e.hkx *= hd; e.hky *= hd; if (Math.abs(e.hkx) + Math.abs(e.hky) < 0.01) e.hkx = e.hky = 0; }
     if (e.type === 'b') { const gt = e.st && e.st.giant > 0 ? (e.st.giant < 0.6 ? 1 + 0.55 * e.st.giant / 0.6 : 1.55) : 1; v.gs = lerp(v.gs || 1, gt, 0.15); v.root.scale.setScalar(v.gs);
       if (v.gs > 1.05 && e.alive) { R3.sa.add(e.x / T, 0.15, e.y / T, 2.6 * v.gs, 2.6 * v.gs, t, '#ffb43a', 1.4, 0.35 + 0.15 * Math.sin(t * 8), 3); if (Math.random() < 0.4) R3.sn.add(e.x / T + rnd(-0.7, 0.7), 0.4 + Math.random() * 2.2, e.y / T + rnd(-0.7, 0.7), 0.2, 0.2, t, '#ffd23a', 1, 0.9, 11); } }
@@ -10596,6 +10725,7 @@ R3.frame = function (g, dt) {
     else if (me && me.alive) { lx = clamp(me.vx || 0, -400, 400) * 0.0028 * T; ly = clamp(me.vy || 0, -400, 400) * 0.0022 * T; }
     const kl = 1 - Math.exp(-dt * 4); R3.lx = (R3.lx || 0) + (lx - (R3.lx || 0)) * kl; R3.ly = (R3.ly || 0) + (ly - (R3.ly || 0)) * kl; fx += R3.lx; fy += R3.ly; }
   if (G.boss && G.boss.alive && me) { const d = Math.hypot(G.boss.x - fx, G.boss.y - fy); if (d < 17 * T) { const k = G.mode === 'raid' ? 0.5 : 0.4 * clamp(1.3 - d / (14 * T), 0, 1); fx = lerp(fx, G.boss.x, k); fy = lerp(fy, G.boss.y, k); } }
+  if (typeof DIR !== 'undefined') [fx, fy] = DIR.focus(fx, fy);
   { // keep the arena framed: centre it when it fits, otherwise stop ~1.5 tiles past the rim
     const tanH = Math.tan(R3.cam.fov * Math.PI / 360), cd = R3.cd || R3.camDist(), hw = cd * tanH * (VW / Math.max(1, VH)), hh = cd * tanH / Math.sin(R3.PITCH);
     fx = clamp(fx, Math.min(m.W / 2, hw - 1.5) * T, Math.max(m.W / 2, m.W - hw + 1.5) * T); fy = clamp(fy, Math.min(m.H / 2, hh - 3.2) * T, Math.max(m.H / 2, m.H - hh + 3.2) * T); }
@@ -10621,6 +10751,7 @@ R3.frame = function (g, dt) {
       cam.lookAt(lerp(tx, mx, fly), 0.4, lerp(tz, mz - sgn * sz * 0.05, fly)); } }
   // recoil kick: the view jolts back against your shot and settles in ~0.15 s
   if (G.kick) { const kd = Math.exp(-dt * 16); G.kick.x *= kd; G.kick.y *= kd; const ks = 0.16 * shakeK(); cam.position.x += G.kick.x * ks * sgn; cam.position.z += G.kick.y * ks * sgn; if (Math.abs(G.kick.x) + Math.abs(G.kick.y) < 0.01) G.kick = null; }
+  if (typeof DIR !== 'undefined') { const rl = DIR.rollNow(); if (Math.abs(rl) > 0.0005) cam.rotateZ(rl); }
   if (G.tod === 1) R3.key.position.set(tx - 13, 8.5, tz + 7 * sgn); else R3.key.position.set(tx - 7, 16, tz + 6 * sgn); // golden hour: a low sun throws long shadows R3.key.target.position.set(tx, 0, tz); R3.rim.position.set(tx + 6, 7, tz - 12 * sgn); R3.rim.target.position.set(tx, 0.5, tz); R3.fill.position.set(tx - 8, 4, tz + 8 * sgn); R3.fill.target.position.set(tx, 0.5, tz);
   R3.space.position.copy(cam.position); if (R3.space.userData.tick) R3.space.userData.tick(G.t);
   R3.uTime.value = G.t; R3.uCloud.value = R3.q > 0 ? 0.3 : 0;
@@ -13567,7 +13698,7 @@ requestAnimationFrame(frame); performance.mark('b5');
 // the CSS splash covers shader warm-up; it fades once the title has drawn a couple of real frames
 { let n = 0; const bt = document.getElementById('boot'); const f = () => { if (++n < 3) return requestAnimationFrame(f); if (bt) { bt.classList.add('out'); setTimeout(() => bt.remove(), 500); } }; requestAnimationFrame(f); setTimeout(() => { n = 9; f(); }, 4000); }
 document.addEventListener('visibilitychange', () => { if (document.hidden) ACCT.flush(); if (document.hidden && AU.ctx) AU.ctx.suspend(); else if (AU.ctx) AU.ctx.resume(); });
-window.NC = { PROF, PARTS, ACCT, RELAY, G, SAVE, UI, NET, SOC, BRAWLERS, startMatch, R3, INP, SIG, AU, FORGE, dbg: { hurt, explosion, doAttack, doSuper, mkBrawler, breakCrystal, forgeCode, forgeDecode, forgeFeat, forgeUnreached, forgeFinal } };
+window.NC = { PROF, PARTS, ACCT, RELAY, G, SAVE, UI, NET, SOC, BRAWLERS, startMatch, R3, INP, SIG, AU, FORGE, DIR, dbg: { hurt, kill, explosion, doAttack, doSuper, mkBrawler, breakCrystal, forgeCode, forgeDecode, forgeFeat, forgeUnreached, forgeFinal } };
 addEventListener('pagehide', () => ACCT.flush());
 
 }
