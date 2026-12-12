@@ -584,9 +584,11 @@ function drawPings(g) {
 }
 function drawPops(g, dt) {
   G.pops = (G.pops || []).filter(p => (p.t += dt) < p.life);
-  G.pops.forEach((p, i) => {
+  // stack pops that share a slot: newer ones take the slot, older ones slide up out of the way (only the newest 3 per slot show)
+  const pst = {}; for (let i = G.pops.length - 1; i >= 0; i--) { const p = G.pops[i], k = (p.y || 0) + (p.small ? 's' : 'b'), o = pst[k] || { y: 0, n: 0 }; p.so = o.y; p.sn = o.n; const h = p.small ? p.size * 1.25 : p.size * (p.sub ? 1.5 : 1.2); o.y += h * Math.min(1, p.t / 0.15); o.n++; pst[k] = o; p.sy = lerp(p.sy == null ? p.so : p.sy, p.so, Math.min(1, dt * 14)); }
+  G.pops.forEach((p, i) => { if (p.sn >= 3) return;
     const f = p.t / p.life, s = f < 0.12 ? 0.3 + f / 0.12 * 0.9 : f < 0.2 ? 1.2 - (f - 0.12) / 0.08 * 0.2 : 1;
-    g.save(); g.globalAlpha = f > 0.75 ? 1 - (f - 0.75) / 0.25 : 1; g.translate(VW / 2, VH * (p.y || (p.small ? 0.7 : 0.24)) - i * 10 - (f > 0.75 ? (f - 0.75) * 120 : 0)); g.scale(s, s); g.rotate(-0.05);
+    g.save(); g.globalAlpha = (f > 0.75 ? 1 - (f - 0.75) / 0.25 : 1) * (p.sn ? 0.85 : 1); g.translate(VW / 2, VH * (p.y || (p.small ? 0.7 : 0.24)) - (p.sy || 0) - (f > 0.75 ? (f - 0.75) * 120 : 0)); g.scale(s, s); g.rotate(-0.05);
     if (p.small) otext(g, p.txt, 0, 0, p.size, p.c, 8); else { g.globalCompositeOperation = 'lighter'; for (let k = 0; k < 12; k++) { const a = k / 12 * TAU + p.t * 2; g.fillStyle = hexA(p.c, 0.12); g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, 170, a, a + 0.13); g.closePath(); g.fill(); } g.globalCompositeOperation = 'source-over'; hype(g, p.txt, p.size * 0.78, p.c, p.t); } if (p.sub) otext(g, p.sub, 0, p.size * 0.78, p.size * 0.4, '#ffffff', 6); g.restore();
   });
 }

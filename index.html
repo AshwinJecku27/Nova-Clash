@@ -9955,9 +9955,11 @@ function drawPings(g) {
 }
 function drawPops(g, dt) {
   G.pops = (G.pops || []).filter(p => (p.t += dt) < p.life);
-  G.pops.forEach((p, i) => {
+  // stack pops that share a slot: newer ones take the slot, older ones slide up out of the way (only the newest 3 per slot show)
+  const pst = {}; for (let i = G.pops.length - 1; i >= 0; i--) { const p = G.pops[i], k = (p.y || 0) + (p.small ? 's' : 'b'), o = pst[k] || { y: 0, n: 0 }; p.so = o.y; p.sn = o.n; const h = p.small ? p.size * 1.25 : p.size * (p.sub ? 1.5 : 1.2); o.y += h * Math.min(1, p.t / 0.15); o.n++; pst[k] = o; p.sy = lerp(p.sy == null ? p.so : p.sy, p.so, Math.min(1, dt * 14)); }
+  G.pops.forEach((p, i) => { if (p.sn >= 3) return;
     const f = p.t / p.life, s = f < 0.12 ? 0.3 + f / 0.12 * 0.9 : f < 0.2 ? 1.2 - (f - 0.12) / 0.08 * 0.2 : 1;
-    g.save(); g.globalAlpha = f > 0.75 ? 1 - (f - 0.75) / 0.25 : 1; g.translate(VW / 2, VH * (p.y || (p.small ? 0.7 : 0.24)) - i * 10 - (f > 0.75 ? (f - 0.75) * 120 : 0)); g.scale(s, s); g.rotate(-0.05);
+    g.save(); g.globalAlpha = (f > 0.75 ? 1 - (f - 0.75) / 0.25 : 1) * (p.sn ? 0.85 : 1); g.translate(VW / 2, VH * (p.y || (p.small ? 0.7 : 0.24)) - (p.sy || 0) - (f > 0.75 ? (f - 0.75) * 120 : 0)); g.scale(s, s); g.rotate(-0.05);
     if (p.small) otext(g, p.txt, 0, 0, p.size, p.c, 8); else { g.globalCompositeOperation = 'lighter'; for (let k = 0; k < 12; k++) { const a = k / 12 * TAU + p.t * 2; g.fillStyle = hexA(p.c, 0.12); g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, 170, a, a + 0.13); g.closePath(); g.fill(); } g.globalCompositeOperation = 'source-over'; hype(g, p.txt, p.size * 0.78, p.c, p.t); } if (p.sub) otext(g, p.sub, 0, p.size * 0.78, p.size * 0.4, '#ffffff', 6); g.restore();
   });
 }
@@ -11977,6 +11979,11 @@ R3.syncEnts = function (dt) {
       if (e.st.burn > 0 && Math.random() < 0.4) addP({ k: 'dot', x: e.x + rnd(-12, 12), y: e.y - rnd(10, 50), vx: 0, vy: -100, life: 0.35, c: '#ff8a2a', s: 12 });
       if (e.st.stun > 0) for (let i = 0; i < 3; i++) { const an = t * 6 + i * 2.1; R3.sa.add(e.x / T + Math.cos(an) * 0.35, 2.2 + (e.z || 0) / T, e.y / T + Math.sin(an) * 0.3, 0.3, 0.3, 0, '#ffd23a', 2, 1, 2); }
       if (e.st.buff > 0) R3.sa.add(e.x / T, 0.7, e.y / T, 1.5, 1.5, 0, '#ff3df2', 1, 0.35, 0);
+      // completed Augment Sets: each set adds its own ground sigil and orbiting motes in the set colour
+      if (e.setB && e.alive && typeof AUG_SETS !== 'undefined') { let j = 0; const hz = (e.z || 0) / T; for (const k in e.setB) { const S = AUG_SETS[k]; if (!S) continue; const rr = 1.5 + j * 0.35, dir = j & 1 ? -1 : 1;
+        R3.sa.add(e.x / T, 0.05 + j * 0.01, e.y / T, rr, rr, t * 1.4 * dir, S.c, 1.3, 0.28, 3);
+        for (let i = 0; i < 2; i++) { const an = t * 2.2 * dir + i * Math.PI + j * 1.3, hy = 0.5 + j * 0.35 + Math.sin(t * 2.5 + i) * 0.15 + hz; R3.sa.add(e.x / T + Math.cos(an) * (0.55 + j * 0.08), hy, e.y / T + Math.sin(an) * (0.45 + j * 0.06), 0.34, 0.34, 0, S.c, 1.6, 0.85, 0); }
+        j++; } }
       if (e.st.mark > 0 && e.alive) { const hy = 2.45 + (e.z || 0) / T, pu = 1 + Math.sin(t * 9) * 0.08; R3.sa.add(e.x / T, hy, e.y / T, 0.55 * pu, 0.55 * pu, t * 2, '#ff3d6e', 2, 0.95, 3); R3.sa.add(e.x / T, hy, e.y / T, 0.32, 0.32, t * 2, '#ff3d6e', 2, 0.9, 15); }
       if (e.st.slow > 0 && e.alive) { R3.sa.add(e.x / T, 0.1, e.y / T, 1.4, 1.4, t, '#7ad8ff', 1.4, 0.5, 3); if (Math.random() < 0.15) addP({ k: 'dot', x: e.x + rnd(-16, 16), y: e.y - rnd(0, 40), vx: 0, vy: 40, life: 0.5, c: '#bff4ff', s: 6 }); }
       if (e.odT > 0) R3.sa.add(e.x / T, 0.7, e.y / T, 2.2, 2.2, 0, v.pal.c2, 1, 0.45, 0);

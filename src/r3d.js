@@ -1325,6 +1325,11 @@ R3.syncEnts = function (dt) {
       if (e.st.burn > 0 && Math.random() < 0.4) addP({ k: 'dot', x: e.x + rnd(-12, 12), y: e.y - rnd(10, 50), vx: 0, vy: -100, life: 0.35, c: '#ff8a2a', s: 12 });
       if (e.st.stun > 0) for (let i = 0; i < 3; i++) { const an = t * 6 + i * 2.1; R3.sa.add(e.x / T + Math.cos(an) * 0.35, 2.2 + (e.z || 0) / T, e.y / T + Math.sin(an) * 0.3, 0.3, 0.3, 0, '#ffd23a', 2, 1, 2); }
       if (e.st.buff > 0) R3.sa.add(e.x / T, 0.7, e.y / T, 1.5, 1.5, 0, '#ff3df2', 1, 0.35, 0);
+      // completed Augment Sets: each set adds its own ground sigil and orbiting motes in the set colour
+      if (e.setB && e.alive && typeof AUG_SETS !== 'undefined') { let j = 0; const hz = (e.z || 0) / T; for (const k in e.setB) { const S = AUG_SETS[k]; if (!S) continue; const rr = 1.5 + j * 0.35, dir = j & 1 ? -1 : 1;
+        R3.sa.add(e.x / T, 0.05 + j * 0.01, e.y / T, rr, rr, t * 1.4 * dir, S.c, 1.3, 0.28, 3);
+        for (let i = 0; i < 2; i++) { const an = t * 2.2 * dir + i * Math.PI + j * 1.3, hy = 0.5 + j * 0.35 + Math.sin(t * 2.5 + i) * 0.15 + hz; R3.sa.add(e.x / T + Math.cos(an) * (0.55 + j * 0.08), hy, e.y / T + Math.sin(an) * (0.45 + j * 0.06), 0.34, 0.34, 0, S.c, 1.6, 0.85, 0); }
+        j++; } }
       if (e.st.mark > 0 && e.alive) { const hy = 2.45 + (e.z || 0) / T, pu = 1 + Math.sin(t * 9) * 0.08; R3.sa.add(e.x / T, hy, e.y / T, 0.55 * pu, 0.55 * pu, t * 2, '#ff3d6e', 2, 0.95, 3); R3.sa.add(e.x / T, hy, e.y / T, 0.32, 0.32, t * 2, '#ff3d6e', 2, 0.9, 15); }
       if (e.st.slow > 0 && e.alive) { R3.sa.add(e.x / T, 0.1, e.y / T, 1.4, 1.4, t, '#7ad8ff', 1.4, 0.5, 3); if (Math.random() < 0.15) addP({ k: 'dot', x: e.x + rnd(-16, 16), y: e.y - rnd(0, 40), vx: 0, vy: 40, life: 0.5, c: '#bff4ff', s: 6 }); }
       if (e.odT > 0) R3.sa.add(e.x / T, 0.7, e.y / T, 2.2, 2.2, 0, v.pal.c2, 1, 0.45, 0);
