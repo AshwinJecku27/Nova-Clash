@@ -75,6 +75,15 @@ function trialPilot() {
   return null;
 }
 const PQ = [];
+// skin tiers by price, so each pilot's wardrobe reads as a ladder
+const SKIN_T = p => p <= 0 ? ['Default', '#9a8fc0'] : p < 55 ? ['Rare', '#30f0ff'] : p < 75 ? ['Epic', '#c04dff'] : ['Legendary', '#ffd23a'];
+// portraits only get painted once they scroll into view (the skins view can hold hundreds)
+let PIO = null;
+function lazyPortraits(list) {
+  if (!('IntersectionObserver' in window)) return queuePortraits(list);
+  if (!PIO) PIO = new IntersectionObserver(es => { const v = []; for (const e of es) if (e.isIntersecting) { v.push(e.target); PIO.unobserve(e.target); } if (v.length) queuePortraits(v); }, { rootMargin: '300px' });
+  for (const c of list) PIO.observe(c);
+}
 function queuePortraits(list) {
   for (const c of list) { const d = BY_ID[c.dataset.p]; if (!d) continue; const sk = +(c.dataset.s || 0), o = { locked: c.dataset.l === '1', noBg: c.dataset.nb === '1' };
     if (FIGM.has(figKey(d, sk, o.locked)) || (o.locked && FIGM.has(figKey(d, sk, false)))) drawPortrait(c, d, sk, o);
@@ -125,6 +134,12 @@ const UI = {
       case 'pilots': this.pilots(); break;
       case 'pilot': this.pilot(v); break;
       case 'pf': { const f = this.pf(), [k, x] = v.split(':'), val = k === 'rar' ? +x : x, none = k === 'own' ? 'all' : k === 'rar' ? -1 : ''; f[k] = f[k] === val ? none : val; SAVE.save(); AU.play('click'); this.el.querySelectorAll(`.fchip[data-v^="${k}:"]`).forEach(c => c.classList.toggle('on', c.dataset.v === k + ':' + f[k])); this.pilotGrid(); break; }
+      case 'pview': { const f = this.pf(); f.view = v; SAVE.save(); AU.play('click'); this.el.querySelectorAll('.pview .btn').forEach(x => x.classList.toggle('on', x.dataset.v === v)); this.pilotGrid(); break; }
+      case 'wskin': { const [id, si] = v.split(':'), i = +si, p = SAVE.own(id) && SAVE.pilot(id); this.sel = id;
+        if (!p) { this.tab = 'stats'; this.pilot(id); break; }
+        if (p.skins.includes(i)) { p.skin = i; SAVE.save(); AU.play('pickup'); hap(10); this.pilotGrid(); this.toast(`${SKINS[i].n} ${BY_ID[id].name} equipped`); }
+        else { this.tab = 'skins'; this.skinPick = i; this.pilot(id); }
+        break; }
       case 'pdir': { const f = this.pf(); f.dir = -f.dir; SAVE.save(); b.textContent = f.dir > 0 ? '↑' : '↓'; AU.play('click'); this.pilotGrid(); break; }
       case 'pqx': { this.pq = ''; const q = document.getElementById('pq'); if (q) { q.value = ''; q.focus(); } this.pilotGrid(); break; }
       case 'pfclear': SAVE.d.pf = null; this.pq = ''; SAVE.save(); this.pilots(); break;
@@ -371,7 +386,7 @@ const UI = {
     const s = SAVE.d, owned = BRAWLERS.filter(b => SAVE.own(b.id)).length, tp = trialPilot(), f = this.pf();
     const chip = (k, v, label, c) => `<button class="fchip${f[k] === v ? ' on' : ''}" data-a="pf" data-v="${k}:${v}"${c ? ` style="--c:${c}"` : ''}>${label}</button>`;
     const opt = (cur, list) => list.map(([v, n]) => `<option value="${v}"${cur === v ? ' selected' : ''}>${n}</option>`).join('');
-    this.set(`${this.bar()}<div class="page"><div class="phead"><button class="btn ghost sm" data-a="home">← Back</button><h1>Pilots <span class="mut">${owned}/${BRAWLERS.length}</span></h1>${tp ? `<button class="trialbar pop" data-a="trial" data-v="${tp.id}" style="--c:${RARITIES[tp.rar].c}"><canvas data-p="${tp.id}" data-s="0" data-nb="1" width="64" height="64"></canvas><span><small>Pilot of the Day · free trial</small><b>${tp.name}</b></span><em>Play a bot match ▶</em></button>` : ''}</div>
+    this.set(`${this.bar()}<div class="page"><div class="phead"><button class="btn ghost sm" data-a="home">← Back</button><h1>Pilots <span class="mut">${owned}/${BRAWLERS.length}</span></h1><div class="seg pview">${[['grid', 'Pilots'], ['skins', 'Skins']].map(([k, n]) => `<button class="btn sm ${(f.view || 'grid') === k ? 'on' : ''}" data-a="pview" data-v="${k}">${n}</button>`).join('')}</div>${tp ? `<button class="trialbar pop" data-a="trial" data-v="${tp.id}" style="--c:${RARITIES[tp.rar].c}"><canvas data-p="${tp.id}" data-s="0" data-nb="1" width="64" height="64"></canvas><span><small>Pilot of the Day · free trial</small><b>${tp.name}</b></span><em>Play a bot match ▶</em></button>` : ''}</div>
       <div class="pfbar pan">
         <div class="pfrow"><label class="psearch">${SEARCH_IC}<input id="pq" type="text" placeholder="Search pilots, roles, attacks…" value="${esc(this.pq || '')}" autocomplete="off" spellcheck="false"><button class="pqx" data-a="pqx" aria-label="Clear search">×</button></label>
           <label class="psel"><small>Sort</small><select id="psort">${opt(f.sort, [['rar', 'Rarity'], ['name', 'Name'], ['lvl', 'Power level'], ['g', 'Glory'], ['diff', 'Difficulty'], ['hp', 'Health'], ['spd', 'Speed'], ['rng', 'Range']])}</select></label>
@@ -409,11 +424,25 @@ const UI = {
         <canvas data-p="${b.id}" data-s="${own ? p.skin : 0}" data-l="${own || tr ? 0 : 1}" width="150" height="150"></canvas>
         <span class="fav${fv ? ' on' : ''}" data-a="fav" data-v="${b.id}" title="Favourite">★</span>${up ? '<span class="upb" title="Upgrade ready">▲</span>' : ''}<span class="rolei" title="${b.role}">${ROLE_IC[b.role]}</span>
         <div class="cn">${b.name}</div>
-        <div class="cm">${own ? `<span class="lv">P${p.lvl}</span><span>◆ ${p.g}</span>` : `<span>${ico('signal')}${RARITIES[b.rar].cost}</span>`}</div>
+        <div class="cm">${own ? `<span class="lv">P${p.lvl}</span><span>◆ ${p.g}</span><span class="skc" title="Skins collected">✦${p.skins.length}</span>` : `<span>${ico('signal')}${RARITIES[b.rar].cost}</span>`}</div>
         <div class="dpip" style="--c:${DIFF_C[b.diff]}">${'●'.repeat(b.diff)}${'○'.repeat(4 - b.diff)}</div>
       </button>`; };
     const gk = { rar: b => b.rar, role: b => b.role, el: b => elemOf(b), diff: b => b.diff, own: b => SAVE.own(b.id) ? 0 : 1 }[f.grp];
     const gname = { rar: k => [RARITIES[k].n, RARITIES[k].c], role: k => [ROLE_IC[k] + ' ' + k, '#30f0ff'], el: k => [EL_N[k], ELEM[k].c2], diff: k => [DIFFS[k], DIFF_C[k]], own: k => [k ? 'Locked' : 'Owned', k ? '#9a8fc0' : '#4dff9a'] }[f.grp];
+    if (f.view === 'skins') { // wardrobe: every pilot's skins in one row, collection progress up front
+      const row = b => { const own = SAVE.own(b.id), p = SAVE.pilot(b.id), have = own ? p.skins.length : 0, rc = RARITIES[b.rar].c;
+        const order = SKINS.map((sk, i) => i).sort((a, c) => SKINS[a].p - SKINS[c].p || a - c);
+        return `<div class="srow pan${own ? '' : ' locked'}" style="--c:${rc}"><button class="shead" data-a="pilot" data-v="${b.id}"><canvas data-p="${b.id}" data-s="${own ? p.skin : 0}" data-l="${own ? 0 : 1}" width="84" height="84"></canvas>
+          <span class="sinfo"><b>${b.name}</b><small>${RARITIES[b.rar].n} ${b.role}</small><span class="sprog"><i style="width:${Math.round(have / SKINS.length * 100)}%"></i></span><em>${own ? `${have}/${SKINS.length} skins` : 'Locked pilot'}</em></span></button>
+          <div class="sstrip">${order.map(i => { const sk = SKINS[i], ho = own && p.skins.includes(i), eq = own && p.skin === i, [tn, tc] = SKIN_T(sk.p);
+            return `<button class="sk${ho ? ' own' : ''}${eq ? ' eq' : ''}" data-a="wskin" data-v="${b.id}:${i}" style="--t:${tc}" title="${sk.n} ${b.name} · ${tn}"><i class="skt">${tn}</i><canvas data-p="${b.id}" data-s="${i}" data-nb="1" width="96" height="96"></canvas><b>${sk.n}</b><span>${eq ? 'Equipped' : ho ? 'Equip' : own ? `${ico('prisms')}${sk.p}` : '🔒'}</span></button>`; }).join('')}</div></div>`; };
+      const html = L.length ? L.map(row).join('') : `<div class="pempty pan">${SEARCH_IC}<b>No pilots match</b><span class="mut">Try a different search or clear the filters.</span><button class="btn sm" data-a="pfclear">Clear filters</button></div>`;
+      g.classList.add('wardrobe'); g.innerHTML = html; lazyPortraits(g.querySelectorAll('canvas[data-p]'));
+      const tot = L.reduce((n, b) => n + (SAVE.own(b.id) ? SAVE.pilot(b.id).skins.length : 0), 0);
+      document.getElementById('pcount').innerHTML = `<b>${tot}</b> of ${L.length * SKINS.length} skins collected across ${L.length} pilot${L.length === 1 ? '' : 's'}`;
+      return;
+    }
+    g.classList.remove('wardrobe');
     let html = '';
     if (!L.length) html = `<div class="pempty pan">${SEARCH_IC}<b>No pilots match</b><span class="mut">Try a different search or clear the filters.</span><button class="btn sm" data-a="pfclear">Clear filters</button></div>`;
     else if (!gk) html = L.map(card).join('');
@@ -448,7 +477,11 @@ const UI = {
         <h3>Mods <span class="mut">2 slots · Power ${MOD_LVL}</span></h3><div class="items mods">${itemRow('mod', Object.keys(MODS), MOD_LVL, MOD_COST, p.modsOwn, p.mods)}</div>
         <h3>Overdrive <span class="mut">Power ${OD_LVL}</span></h3><div class="items"><button class="item pan od ${p.od ? 'on' : ''} ${lv < OD_LVL ? 'lock' : ''}" data-a="buyOD" ${own && !p.od ? '' : 'disabled'}><b>Overdrive Core</b><p>Charge it by dealing damage. When unleashed: +22% speed, +15% damage, 15% damage resistance, and your next Super is amplified.</p><span class="ip">${p.od ? 'Installed' : lv < OD_LVL ? `Power ${OD_LVL}` : `${ico('flux')}${OD_COST}`}</span></button></div>`;
     } else {
-      tabC = `<div class="skins">${SKINS.map((sk, i) => `<button class="skin pan pop tilt ${p.skin === i ? 'on' : ''}" data-a="skin" data-v="${i}" ${own ? '' : 'disabled'}><canvas data-p="${id}" data-s="${i}" width="120" height="120"></canvas><b>${sk.n}</b><span>${p.skins.includes(i) ? (p.skin === i ? 'Equipped' : 'Owned') : `${ico('prisms')}${sk.p}`}</span></button>`).join('')}</div>`;
+      const ord = SKINS.map((sk, i) => i).sort((a, c) => SKINS[a].p - SKINS[c].p || a - c), mine = ord.filter(i => own && p.skins.includes(i)), more = ord.filter(i => !(own && p.skins.includes(i))), pick = this.skinPick; this.skinPick = null;
+      const sb = i => { const sk = SKINS[i], [tn, tc] = SKIN_T(sk.p), ho = own && p.skins.includes(i); return `<button class="skin pan pop tilt ${p.skin === i && ho ? 'on' : ''}${pick === i ? ' pick' : ''}" data-a="skin" data-v="${i}" style="--t:${tc}" ${own ? '' : 'disabled'}><i class="skt">${tn}</i><canvas data-p="${id}" data-s="${i}" width="120" height="120"></canvas><b>${sk.n}</b><span>${ho ? (p.skin === i ? 'Equipped' : 'Equip') : `${ico('prisms')}${sk.p}`}</span></button>`; };
+      tabC = `<div class="skhead"><b>${d.name}'s wardrobe</b><span class="sprog"><i style="width:${Math.round(mine.length / SKINS.length * 100)}%"></i></span><em>${mine.length}/${SKINS.length} collected</em></div>
+        <h3>Your skins <span class="mut">${mine.length}</span></h3><div class="skins">${mine.map(sb).join('') || '<p class="mut">Unlock this pilot to start a collection.</p>'}</div>
+        ${more.length ? `<h3>Get more <span class="mut">${more.length} · Prisms ${ico('prisms')}${fmt(SAVE.d.prisms)}</span></h3><div class="skins">${more.map(sb).join('')}</div>` : '<p class="mut">Every skin collected. Nice.</p>'}`;
     }
     this.set(`${this.bar()}<div class="page detail">
       <div class="phead"><button class="btn ghost sm" data-a="pilots">← Pilots</button></div>
@@ -731,6 +764,7 @@ const UI = {
       <h3>Graphics</h3>
       <div class="setgrid"><div class="fl">Quality<div class="seg" id="gq">${[['auto', 'Auto'], [0, 'Low'], [1, 'Medium'], [2, 'High']].map(([v, n]) => `<button class="btn sm ${String(gfx().q) === String(v) ? 'on' : ''}" data-q="${v}">${n}</button>`).join('')}</div></div>
       <label class="fl">Screen shake<input type="range" id="gsh" min="0" max="1" step="0.1" value="${gfx().shake}"></label></div>
+      <div class="fl">Camera<div class="seg" id="gcam">${[['act', 'Action'], ['classic', 'Classic']].map(([v, n]) => `<button class="btn sm ${(s.cam === 'classic' ? 'classic' : 'act') === v ? 'on' : ''}" data-c="${v}">${n}</button>`).join('')}</div><small class="mut" id="gcamt">${s.cam === 'classic' ? 'High tactical view of the whole arena.' : 'Low, close chase view: walls and bushes tower around you, and walls turn see-through so you never lose a pilot.'}</small></div>
       <label class="chk"><input type="checkbox" id="gdmg" ${gfx().dmg ? 'checked' : ''}> Show damage numbers</label>
       <label class="chk"><input type="checkbox" id="gfps" ${gfx().fps ? 'checked' : ''}> Show frame rate</label>
       <label class="chk"><input type="checkbox" id="gwx" ${gfx().wx ? 'checked' : ''}> Weather and ambient particles</label>
@@ -748,6 +782,7 @@ const UI = {
     document.getElementById('gq').addEventListener('click', e => { const b = e.target.closest('[data-q]'); if (!b) return; const v = b.dataset.q; gfx().q = v === 'auto' ? 'auto' : +v; SAVE.save(); applyGfx(); this.el.querySelectorAll('#gq .btn').forEach(x => x.classList.toggle('on', x === b)); });
     const gb = (id, k) => { const el = document.getElementById(id); el.addEventListener('change', () => { gfx()[k] = el.checked ? 1 : 0; SAVE.save(); applyGfx(); }); };
     gb('gdmg', 'dmg'); gb('gfps', 'fps'); gb('gwx', 'wx'); gb('gvib', 'vib');
+    document.getElementById('gcam').addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (!b) return; s.cam = b.dataset.c; SAVE.save(); AU.play('click'); this.el.querySelectorAll('#gcam .btn').forEach(x => x.classList.toggle('on', x === b)); document.getElementById('gcamt').textContent = s.cam === 'classic' ? 'High tactical view of the whole arena.' : 'Low, close chase view: walls and bushes tower around you, and walls turn see-through so you never lose a pilot.'; });
     const gs = document.getElementById('gsh'); gs.addEventListener('input', () => { gfx().shake = +gs.value; SAVE.save(); });
     const cg = document.getElementById('chatg'); cg.addEventListener('change', () => { s.chatG = cg.checked ? 1 : 0; if (!s.chatG) SOC.unread.g = 0; SAVE.save(); SOC.badge(); });
   },
@@ -767,9 +802,13 @@ const UI = {
     box.innerHTML = rew.map((x, i) => { const d = x.p && BY_ID[x.p], c = x.nw ? RARITIES[d.rar].c : x.p ? '#ff3df2' : CUR[x.k][0];
       const face = x.p ? `${x.nw ? '<em class="rnew">NEW!</em>' : '<em class="rnew sk">SKIN</em>'}<canvas data-p="${x.p}" data-s="${x.s || 0}" data-nb="1" width="180" height="180"></canvas><b>${esc(d.name)}</b><small>${esc(x.nw ? RARITIES[d.rar].n + ' pilot' : SKINS[x.s].n + ' skin')}</small>`
         : `<span class="bigico">${ico(x.k)}</span><b data-v="${x.v}">+0</b><small>${CUR[x.k][1]}</small>`;
-      return `<div class="rw2${x.p ? ' big' : ''}" style="--c:${c};--i:${i}" data-i="${i}"><div class="rwin"><div class="rwf rwback"><span>${ico('pod')}</span><i>?</i></div><div class="rwf rwfront">${face}</div></div></div>`; }).join('');
+      return `<div class="rw2${x.p ? ' big' : ''}" style="--c:${c};--i:${i}" data-i="${i}"><div class="rwtilt"><div class="rwptr"><div class="rwin">${'<i class="rwthk"></i>'.repeat(7)}<div class="rwf rwback"><span>${ico('pod')}</span><i>?</i></div><div class="rwf rwfront">${face}<i class="rwglare"></i></div></div></div></div></div>`; }).join('');
     const P = POD_FX.pos(); box.querySelectorAll('.rw2').forEach(el => { const b = el.getBoundingClientRect(); el.style.setProperty('--dx', (P.cx - b.left - b.width / 2) + 'px'); el.style.setProperty('--dy', (P.cy - b.top - b.height / 2) + 'px'); });
     this.paintPortraits(); AU.play('whoosh');
+    // cards lean toward the pointer (or a dragging finger) with a moving glare and parallax
+    const tilt = e => { for (const el of box.querySelectorAll('.rw2')) { const b = el.getBoundingClientRect(); if (!b.width) continue; const dx = e ? clamp((e.clientX - b.left - b.width / 2) / (b.width * 1.6), -1, 1) : 0, dy = e ? clamp((e.clientY - b.top - b.height / 2) / (b.height * 1.6), -1, 1) : 0;
+      const st = el.style; st.setProperty('--ry', (dx * 24).toFixed(1) + 'deg'); st.setProperty('--rx', (-dy * 20).toFixed(1) + 'deg'); st.setProperty('--px', (-dx * 7).toFixed(1) + 'px'); st.setProperty('--py', (-dy * 7).toFixed(1) + 'px'); st.setProperty('--gx', (50 + dx * 45).toFixed(0) + '%'); st.setProperty('--gy', (40 + dy * 45).toFixed(0) + '%'); } };
+    const scr = this.el.querySelector('.podscr'); if (scr) { scr.addEventListener('pointermove', tilt); scr.addEventListener('pointerleave', () => tilt(null)); }
     const q = this.podQ = { rew, i: 0, tm: 0 }; q.tm = setTimeout(() => POD_FX.skipRev ? this.podSkipFlips() : this.podFlip(), 520 + rew.length * 120);
   },
   // flip the next card: an orb flies from the core, the card turns over where it lands

@@ -897,7 +897,7 @@ function drawButtons(g, sc) {
     actBtn(g, ox, oy, orr, '#ff3df2', me.odT > 0 ? me.odT / 5.5 : me.od, me.od >= 1 || me.odT > 0, (x, y) => { g.font = '900 11px "Russo One"'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.fillText('OVR', x, y + 1); }, touch ? '' : 'F');
   } else BTN.od = null;
   g.textBaseline = 'alphabetic';
-  if (!touch && G.t < 25) { g.globalAlpha = clamp((25 - G.t) / 3, 0, 1) * 0.7; g.font = '600 12px "Baloo 2"'; g.textAlign = 'center'; g.fillStyle = '#fff'; g.fillText('WASD move · Mouse aim · Click attack · Space auto-aim · Wheel zoom · 1-6 quick chat · G ping (or click the minimap) · Tab scores', VW / 2, VH - 14); g.globalAlpha = 1; }
+  if (!touch && G.t < 25) { g.globalAlpha = clamp((25 - G.t) / 3, 0, 1) * 0.7; g.font = '600 12px "Baloo 2"'; g.textAlign = 'center'; g.fillStyle = '#fff'; g.fillText('WASD move · Mouse aim · Click attack · Space auto-aim · Wheel zoom · 1-6 quick chat · G ping (or click the minimap) · C camera · Tab scores', VW / 2, VH - 14); g.globalAlpha = 1; }
   // quick chat
   const cx = VW - 36, cy = port ? 170 : 160; BTN.chat = { cx, cy, r: 22 };
   actBtn(g, cx, cy, 20, '#7dffef', 0, INP.chatOpen, (x, y) => { g.fillStyle = '#ffffff'; rr(g, x - 10, y - 8, 20, 14, 5); g.fill(); g.beginPath(); g.moveTo(x - 4, y + 5); g.lineTo(x - 7, y + 10); g.lineTo(x + 2, y + 5); g.fill(); });
@@ -934,6 +934,7 @@ function setupInput() {
       if (k === 'escape') UI.confirmExit();
       if (k >= '1' && k <= '6' && G.cd <= 0) quickChat(G.me, +k - 1);
       if (k === 'g' && G.cd <= 0 && G.me && G.me.alive) doPing(INP.mouse.wx, INP.mouse.wy, G.me);
+      if (k === 'c' && SAVE.d) { SAVE.d.cam = SAVE.d.cam === 'classic' ? 'act' : 'classic'; SAVE.save(); G.pops.push({ txt: SAVE.d.cam === 'classic' ? 'CLASSIC CAM' : 'ACTION CAM', c: '#9dfcff', t: 0, life: 1.1, size: 22, y: 0.3 }); }
     }
     if (!v && k === 'e' && INP.aimMode === 'super') { INP.aimMode = null; doSuper(G.me, INP.aimAng, INP.aimDist); }
   };

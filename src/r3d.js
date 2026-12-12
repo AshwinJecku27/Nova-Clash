@@ -189,7 +189,7 @@ function buildPilot(d, pal) {
     part(g, G3.box, M.w, 0.11, 0.1, 0.1, 0, -armL, 0); part(g, G3.box, M.n, 0.112, 0.025, 0.104, 0, -armL + 0.04, 0);
     return g;
   };
-  P.armR = mkArm(1); P.armL = mkArm(-1); P.armLen = armL; P.two = !!TWO_HAND[d.wep]; P.bk = d.body; P.ak = d.atk.k;
+  P.armR = mkArm(1); P.armL = mkArm(-1); P.armLen = armL; P.two = !!TWO_HAND[d.wep]; P.bk = d.body; P.ak = d.atk.k; P.wep = d.wep;
   const wp = limbGroup(rig, 0.2, B.sh - 0.08, shz); P.wpn = wp; wp.scale.setScalar(1.15);
   let muz = 0.4;
   switch (d.wep) {
@@ -252,7 +252,7 @@ function animPilot(P, t, mv, fire, hit, vf, vs, st, an) {
   P.eyes.scale.set(1, blink * (fire > 0.25 ? 0.5 : 1) * (hit > 0.15 ? 1.3 : 1), hit > 0.15 ? 1.2 : 1);
   // weapon arm aims forward; recoil kicks it back and up
   const rec = fire * fire, L = P.armLen, sR = P.armR.userData.s0, sL = P.armL.userData.s0;
-  let dx = 0.85 - rec * 0.25, dy = -0.5 + rec * 0.35 + (P.hover ? -0.1 : 0), dz = 0.05, wx = -rec * 0.07, wry = 0, wrz = 0, twist = 0, spinY = 0, push = 0, both = null, pitch = 0;
+  let dx = 0.85 - rec * 0.38, dy = -0.5 + rec * 0.5 + (P.hover ? -0.1 : 0), dz = 0.05, wx = -rec * 0.11, wry = 0, wrz = 0, twist = 0, spinY = 0, push = -rec * 0.07, both = null, pitch = rec * 0.06;
   // attack-specific motion
   const aa = an ? an.a : 9, ak = P.ak;
   if (aa < 0.5) {
@@ -753,6 +753,31 @@ function cloudify(m, key) {
     sh.fragmentShader = CLOUD_FS + sh.fragmentShader.replace('#include <dithering_fragment>', 'gl_FragColor.rgb *= 1.0 - cloudK() * uCloud;\n#include <dithering_fragment>'); };
   return m;
 }
+// x-ray: world meshes standing between the camera and a pilot you can see dissolve into an ordered dither,
+// so a low camera can hug the walls and bushes without ever losing sight of the fight
+R3.uXP = { value: [0, 1, 2, 3, 4].map(() => new TH3.Vector4()) }; R3.uCP = { value: new TH3.Vector3() };
+const XRAY_FS = `uniform vec4 uXP[5]; uniform vec3 uCP; varying vec3 vXW;
+float xB2(vec2 p) { return mod(2.0 * p.x + 3.0 * p.y, 4.0); }
+float xBayer(vec2 f) { vec2 p = mod(floor(f), 4.0); return (4.0 * xB2(mod(p, 2.0)) + xB2(floor(p * 0.5))) / 16.0; }
+float xrayK() { float k = 0.0;
+  for (int i = 0; i < 5; i++) { vec4 p = uXP[i]; if (p.w <= 0.0) continue; vec3 d = p.xyz - uCP; float L = length(d); vec3 n = d / L; float t = dot(vXW - uCP, n);
+    if (t > L - 0.45) continue; float r = length(vXW - uCP - n * t), rad = 0.05 + 1.05 * t / L;
+    k = max(k, (1.0 - smoothstep(rad * 0.55, rad, r)) * p.w * smoothstep(0.25, 0.6, t / L)); }
+  return k; }
+`;
+function xray(m, key) {
+  const prev = m.onBeforeCompile, pk = m.customProgramCacheKey && m.customProgramCacheKey !== TH3.Material.prototype.customProgramCacheKey ? m.customProgramCacheKey() : '';
+  m.customProgramCacheKey = () => pk + key;
+  m.onBeforeCompile = (sh, r) => { if (prev) prev(sh, r); sh.uniforms.uXP = R3.uXP; sh.uniforms.uCP = R3.uCP;
+    sh.vertexShader = 'varying vec3 vXW;\n' + sh.vertexShader.replace('#include <fog_vertex>', `#include <fog_vertex>
+  { vec4 xw = vec4(transformed, 1.0);
+#ifdef USE_INSTANCING
+    xw = instanceMatrix * xw;
+#endif
+    vXW = (modelMatrix * xw).xyz; }`);
+    sh.fragmentShader = XRAY_FS + sh.fragmentShader.replace('void main() {', 'void main() {\n\t{ float xk = xrayK(); if (xk * 0.97 > xBayer(gl_FragCoord.xy) + 0.02) discard; }'); };
+  return m;
+}
 function mToon(c, o) { return new TH3.MeshToonMaterial(Object.assign({ color: new TH3.Color(c), gradientMap: toonGrad() }, o || {})); }
 const SWAY = '\n\t{ float sw = sin(uTime * 1.7 + instanceMatrix[3].x * 0.9 + instanceMatrix[3].z * 1.3) + iW * sin(uTime * 24.0 + instanceMatrix[3].z * 3.0) * 2.4; transformed.x += sw * 0.05 * max(0.0, position.y - 0.1); transformed.z += cos(uTime * 1.3 + instanceMatrix[3].x) * 0.035 * max(0.0, position.y - 0.1); }';
 // inverted-hull ink for world meshes; the foliage version sways and vanishes while a bush is see-through
@@ -938,6 +963,7 @@ R3.buildWorld = function () {
     sh.vertexShader = 'uniform float uTime; attribute float iA; attribute float iW; varying float vIA;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vIA = iA;' + SWAY);
     sh.fragmentShader = 'varying float vIA;\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.a *= vIA;'); };
   R3.fernMat.customProgramCacheKey = () => 'fern2';
+  for (const [mt, k] of [[R3.wallMat, 'xw'], [R3.crysMat, 'xc'], [R3.inkW, 'xi'], [R3.fernMat, 'xf'], [R3.inkF, 'xif']]) xray(mt, k);
   R3.tiles = new TH3.Group(); W.add(R3.tiles); R3.buildTiles();
   // god rays: soft slanted shafts of light drifting across the arena (faked with additive cards)
   R3.shafts = [];
@@ -1123,6 +1149,72 @@ function mkView(e) {
   R3.world.add(v.root); return v;
 }
 R3._bp = buildPilot; R3._ap = animPilot;
+// ---------- weapon FX: everything starts at the weapon in the pilot's hand ----------
+// muzzle blasts and shell casings for guns, sweeping 3D slash ribbons for blades and fists, an overhead
+// throw arc for lobbers, glowing sigils for casters, a charging core for beams
+const SLASH_VS = `uniform float uA0, uA1, uR0, uR1, uV; varying vec2 vU;
+void main() { float a = mix(uA0, uA1, uv.x), r = mix(uR0, uR1, uv.y); vec3 p = uV > 0.5 ? vec3(cos(a) * r, sin(a) * r, 0.0) : vec3(cos(a) * r, 0.0, sin(a) * r); vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); }`;
+const SLASH_FS = `uniform vec3 uC; uniform float uK, uS; varying vec2 vU;
+void main() { float u = uS > 0.5 ? 1.0 - abs(vU.x * 2.0 - 1.0) : vU.x, lead = pow(u, 1.5), edge = smoothstep(0.0, 0.4, vU.y) * smoothstep(1.0, 0.8, vU.y);
+  float core = smoothstep(0.55, 0.82, vU.y) * smoothstep(1.0, 0.86, vU.y) * smoothstep(0.55, 1.0, u), streak = 0.75 + 0.25 * sin(vU.y * 40.0 + u * 6.0);
+  vec3 c = mix(uC * (0.75 + 0.35 * u), vec3(1.0), clamp(core * 0.95 + pow(u, 6.0) * 0.5, 0.0, 1.0)); float a = clamp((lead * edge * 0.95 * streak + core * 1.2) * uK, 0.0, 0.95); if (a < 0.01) discard; gl_FragColor = vec4(c, a); }`;
+R3.slash = function (x, y, z, yaw, vert, a0, a1, r0, r1, col, k, sym) {
+  const L = R3.slashes || (R3.slashes = []); let m = L[R3.sli];
+  if (!m) { m = new TH3.Mesh(R3.slashG || (R3.slashG = new TH3.PlaneGeometry(1, 1, 28, 1)), new TH3.ShaderMaterial({ uniforms: { uA0: { value: 0 }, uA1: { value: 1 }, uR0: { value: 0 }, uR1: { value: 1 }, uV: { value: 0 }, uC: { value: new TH3.Color() }, uK: { value: 1 }, uS: { value: 0 } }, vertexShader: SLASH_VS, fragmentShader: SLASH_FS, transparent: true, depthWrite: false, side: TH3.DoubleSide }));
+    m.frustumCulled = false; m.renderOrder = 6; m.rotation.order = 'YXZ'; L.push(m); R3.scene.add(m); }
+  R3.sli++; const u = m.material.uniforms; m.visible = true; m.position.set(x, y, z); m.rotation.set(0, yaw, 0);
+  u.uA0.value = a0; u.uA1.value = a1; u.uR0.value = r0; u.uR1.value = r1; u.uV.value = vert ? 1 : 0; u.uC.value.set(col); u.uK.value = k; u.uS.value = sym ? 1 : 0;
+};
+const _wt = new TH3.Vector3();
+function wpnTip(P) { P.wpn.updateWorldMatrix(true, false); return P.wpn.localToWorld(_wt.set(P.wep === 'staff' ? 0.02 : P.muz || 0.4, P.wep === 'staff' ? 0.7 : 0.03, 0)); }
+const GUNS = { spread: 1, burst: 1, bolt: 1, pierce: 1, ricochet: 1, flame: 1, split: 1, homing: 1, chain: 1, lob: 1, mine: 1, beam: 1 };
+R3.wpnFx = function (e, v, P, an, t) {
+  const aa = an.a; if (aa > 0.5 || !e.alive || R3.q < 0 || v.st.die > 0) return;
+  const ak = P.ak, c2 = v.pal.c2, c1 = v.pal.c1, A = R3.sa, N = R3.sn, X = e.x / T, Z = e.y / T, hz = (e.z || 0) / T, S = (P.rigS || 1) * (v.gs || 1), yaw = P.root.rotation.y;
+  const ax = Math.cos(e.aim), az = Math.sin(e.aim), ro = vrot(ax, az), fresh = v.fxA !== e.atkT; v.fxA = e.atkT;
+  const near = e === G.me || Math.hypot(e.x - CAM.x, e.y - CAM.y) < 14 * T;
+  if (!near) return;
+  // the shot leaves the barrel: star, glow and a flame tongue along the aim, in the pilot's colours
+  if (GUNS[ak] && aa < 0.12 && ak !== 'lob' && ak !== 'mine' && ak !== 'beam') {
+    const p = wpnTip(P), f = aa / 0.12, k = 1 - f, big = ak === 'spread' || ak === 'bolt' || ak === 'pierce' ? 1.35 : 1;
+    const ms = 1.7 * big * (0.6 + k * 0.6); N.add(p.x, p.y, p.z, ms * 1.25, ms * 1.25, ro + 0.4, c2, 1, k * 0.95, 9); A.add(p.x, p.y, p.z, ms, ms, ro + t * 9, '#ffffff', 2.4, k, 9);
+    A.add(p.x, p.y, p.z, 3 * big, 3 * big, 0, c2, 1.6, k * 0.9, 0);
+    const len = (ak === 'bolt' || ak === 'pierce' || ak === 'ricochet' ? 2.6 : ak === 'flame' ? 1.8 : 1.4) * (0.7 + f * 0.6);
+    const fan = ak === 'spread' ? [-0.32, 0, 0.32] : [0];
+    for (const d of fan) { const ca = Math.cos(e.aim + d), sa2 = Math.sin(e.aim + d); N.add(p.x + ca * len * 0.45, p.y, p.z + sa2 * len * 0.45, len * 1.05, 0.62 * big, vrot(ca, sa2), c2, 1, k * 0.9, 6); A.add(p.x + ca * len * 0.45, p.y, p.z + sa2 * len * 0.45, len, 0.5 * big, vrot(ca, sa2), c2, 1.8, k, 6); A.add(p.x + ca * len * 0.4, p.y, p.z + sa2 * len * 0.4, len * 0.7, 0.2 * big, vrot(ca, sa2), '#ffffff', 2, k, 6); }
+    if (ak === 'bolt' || ak === 'pierce' || ak === 'ricochet') A.add(p.x + ax * 0.25, p.y, p.z + az * 0.25, 0.4 + f * 1.6, (0.4 + f * 1.6) * 0.75, ro, c2, 1.6, k * 0.9, 3);
+    if (fresh) { if (ak === 'spread' || ak === 'burst' || ak === 'bolt' || ak === 'pierce' || ak === 'ricochet') R3.chunks(p.x * T, p.z * T, p.y, ['#ffd23a', '#ffb43a', '#fff2a0'], ak === 'spread' ? 3 : 1, 1.3, 0.055, 0);
+      if (e === G.me || ak === 'spread' || ak === 'bolt') R3.flash(p.x * T, p.z * T, c2, ak === 'spread' || ak === 'bolt' ? 70 : 40, 0.6); }
+  }
+  // burst / flame: the barrel keeps spitting for the whole volley
+  if ((ak === 'burst' || ak === 'flame') && aa >= 0.12 && aa < 0.34) { const p = wpnTip(P), on = ((aa * 28) | 0) % 2 === 0, k = 1 - aa / 0.34;
+    if (on || ak === 'flame') { A.add(p.x, p.y, p.z, 0.9 * k + 0.3, 0.9 * k + 0.3, t * 13, ak === 'flame' ? '#ffd07a' : '#ffffff', 2, 0.9 * k, ak === 'flame' ? 4 : 9); A.add(p.x + ax * 0.5, p.y, p.z + az * 0.5, 1.2, 0.36, ro, c2, 1.6, k * 0.8, 6); } }
+  // melee swing: a ribbon of light follows the weapon around the body
+  if (ak === 'cone' && aa < 0.34) { const sw = g => { const f = clamp(g, 0, 1), w = f < 0.25 ? -f / 0.25 : -1 + ease3((f - 0.25) / 0.6) * 2.2; return -w * 1.25; }, f = aa / 0.34;
+    if (f > 0.22) { const h = sw(f), tl = sw(Math.max(0.25, f - 0.22)), k = f < 0.85 ? 1 : 1 - (f - 0.85) / 0.15, fist = P.wep === 'gauntlet';
+      R3.slash(X, hz + 0.62 * S, Z, yaw, 0, tl, h, 0.3 * S, (fist ? 1.7 : 2.4) * S, c2, k);
+      R3.slash(X, hz + 0.66 * S, Z, yaw, 0, (tl + h) / 2, h, 1.1 * S, (fist ? 1.55 : 2.2) * S, '#ffffff', k * 0.7);
+      if (fist && f > 0.5 && f < 0.7) { const p = wpnTip(P), q = (f - 0.5) / 0.2; A.add(p.x, p.y, p.z, 0.6 + q * 1.8, 0.6 + q * 1.8, 0, c2, 2, 1 - q, 3); A.add(p.x, p.y, p.z, 1.4, 1.4, t * 7, '#ffffff', 2, (1 - q) * 0.8, 7); }
+      if (fresh || (f > 0.45 && !v.fxS)) { v.fxS = 1; if (e === G.me) R3.flash(e.x + ax * 60, e.y + az * 60, c2, 60, 0.5); } } else v.fxS = 0; }
+  // spin throw: a full circle of light trails the spin
+  if (ak === 'boom' && aa < 0.42) { const f = aa / 0.42, sp = ease3(f) * TAU, h = 1.37 - sp, k = f < 0.8 ? 1 : (1 - f) / 0.2;
+    R3.slash(X, hz + 0.6 * S, Z, yaw, 0, h + Math.min(2.4, sp), h, 0.4 * S, 1.35 * S, c2, k); R3.slash(X, hz + 0.62 * S, Z, yaw, 0, h + Math.min(1, sp), h, 0.95 * S, 1.3 * S, '#ffffff', k * 0.6); }
+  // two-handed shove: a crescent shockwave rolls forward off the palms
+  if (ak === 'wave' && aa > 0.08 && aa < 0.46) { const f = (aa - 0.08) / 0.38, r = (0.5 + ease3(f) * 2.6) * S, k = 1 - f;
+    R3.slash(X, hz + 0.5 * S, Z, yaw, 0, -0.85, 0.85, r, r + 0.55 * S, c2, k, 1); R3.slash(X, hz + 0.5 * S, Z, yaw, 0, -0.6, 0.6, r + 0.2 * S, r + 0.45 * S, '#ffffff', k * 0.7, 1); }
+  // overhead throw: the arm draws an arc of light over the shoulder
+  if ((ak === 'lob' || ak === 'mine') && aa < 0.42) { const f = aa / 0.42; if (f > 0.25) { const g = ease3((f - 0.3) / 0.5), h = 2.3 - g * 2.2, k = f < 0.8 ? 1 : (1 - f) / 0.2;
+      R3.slash(X, hz + 0.5 * S, Z, yaw, 1, Math.min(2.7, h + 1.4), h, 0.5 * S, 1.45 * S, c2, k); R3.slash(X, hz + 0.5 * S, Z, yaw, 1, Math.min(2.7, h + 0.6), h, 1.1 * S, 1.4 * S, '#ffffff', k * 0.7); if (f < 0.55) { const p = wpnTip(P); A.add(p.x, p.y, p.z, 1, 1, 0, c2, 1.6, 0.8, 0); } } }
+  // casters: a spinning sigil blooms between the hands, a rune lights the floor
+  if ((ak === 'homing' || ak === 'chain' || ak === 'split') && aa < 0.42) { const p = wpnTip(P), f = aa / 0.42, k = Math.sin(Math.min(1, f * 1.4) * Math.PI), sz = 0.9 + f * 0.9;
+    A.add(p.x, p.y, p.z, sz, sz, t * 4, c2, 2, k, 12); A.add(p.x, p.y, p.z, sz * 0.7, sz * 0.7, -t * 6, '#ffffff', 2, k * 0.8, 3); A.add(p.x, p.y, p.z, sz * 1.8, sz * 1.8, 0, c2, 1.3, k * 0.6, 0);
+    for (let i = 0; i < 4; i++) { const q = t * 7 + i * TAU / 4, rr = 0.55 * (1 - f * 0.5); N.add(p.x + Math.cos(q) * rr, p.y + Math.sin(q * 1.3) * 0.15, p.z + Math.sin(q) * rr, 0.22, 0.22, q, i % 2 ? '#ffffff' : c1, 1.2, k, 11); }
+    A.add(X, 0.06 + hz, Z, 2.2 * S, 2.2 * S, t * 2, c2, 1.8, k * 0.7, 7); A.add(X, 0.07 + hz, Z, 2.6 * S, 2.6 * S, -t * 1.5, c2, 1.6, k * 0.5, 3); }
+  // beams: a core charges at the muzzle with crackling arcs
+  if (ak === 'beam' && aa < 0.4) { const p = wpnTip(P), f = aa / 0.4, k = Math.sin(f * Math.PI);
+    A.add(p.x, p.y, p.z, 0.9 + k * 0.5, 0.9 + k * 0.5, t * 10, '#ffffff', 2.2, k, 9); A.add(p.x, p.y, p.z, 2.4, 2.4, 0, c2, 1.6, k * 0.8, 0);
+    for (let i = 0; i < 3; i++) A.add(p.x, p.y, p.z, 0.9 + Math.random() * 0.6, 0.12, Math.random() * TAU, i ? c2 : '#ffffff', 2, k, 6); }
+};
 R3.syncEnts = function (dt) {
   const t = G.t, fno = R3.fno = (R3.fno || 0) + 1;
   for (const e of G.ents) {
@@ -1149,6 +1241,7 @@ R3.syncEnts = function (dt) {
       if (e.alive && e.hp < e.maxHp * 0.3 && Math.random() < dt * 7) addP({ k: 'smoke', x: e.x + rnd(-10, 10), y: e.y - 50 - (e.z || 0), vx: rnd(-20, 20), vy: rnd(-70, -40), life: rnd(0.6, 1), c: '#3a3050', s: rnd(9, 14) }); // battle damage
       P.hurt = e.alive && e.maxHp ? clamp(1 - e.hp / (e.maxHp * 0.3), 0, 1) : 0;
       const stepped = animPilot(P, t + (e.idn || (e.idn = Math.random() * 10)), e.alive ? e.mv : 0, e.fire || 0, Math.max(0, e.flashT || 0) * 6, vf, vs, v.st, an);
+      R3.wpnFx(e, v, P, an, t);
       if (stepped && e.alive && !e.z && FOOT[G.mode] && (e.mv || 0) > 0.3) { const fp = G.fp || (G.fp = []), sp = Math.hypot(e.vx || 0, e.vy || 0) || 1, ux = (e.vx || 0) / sp, uy = (e.vy || 0) / sp, sd = (v.fs = -(v.fs || 1)) * (P.bk === 'heavy' ? 10 : 7); fp.push({ x: e.x - uy * sd, y: e.y + 4 + ux * sd, ux, uy, t: G.t, w: P.bk === 'heavy' ? 13 : 9 }); if (fp.length > 150) fp.shift(); }
       if (stepped && e.alive && !e.z) { const hv = P.bk === 'heavy'; for (let i = 0; i < (hv ? 3 : 1); i++) addP({ k: 'puff', x: e.x + rnd(-14, 14), y: e.y + rnd(-2, 6), vx: rnd(-40, 40), vy: rnd(-30, -5), life: hv ? 0.5 : 0.35, c: v.pal.c1, s: hv ? rnd(7, 10) : rnd(4, 6) }); if (hv && e.local) G.shake = Math.max(G.shake, 0.6); }
       if (an.s < 0.6 && e.alive) { const k = 1 - an.s / 0.6; R3.sa.add(e.x / T, 1, e.y / T, 3.2 * (1.2 - k * 0.5), 3.2 * (1.2 - k * 0.5), 0, v.pal.c2, 1.4, k * 0.7, 0); R3.sa.add(e.x / T, 0.06, e.y / T, 3 * (1.4 - k), 3 * (1.4 - k), t * 3, v.pal.c1, 2, k, 7); }
@@ -1227,7 +1320,7 @@ R3.syncPicks = function () {
   for (const [p, o] of R3.picks) if (!seen.has(p)) { R3.world.remove(o); R3.picks.delete(p); }
 };
 const PH = 0.62, PZ = 22; // planar effects float at chest height, nudged south to undo the 2D height offset
-function vrot(vx, vy) { return G.flip ? Math.atan2(vy * 0.85, -vx) : Math.atan2(-vy * 0.85, vx); }
+function vrot(vx, vy) { const k = Math.sin(R3.PITCH) + 0.03; return G.flip ? Math.atan2(vy * k, -vx) : Math.atan2(-vy * k, vx); }
 R3.syncProjs = function () {
   const A = R3.sa, N = R3.sn, GA = R3.ga, iT = 1 / T, LC = R3.lc || (R3.lc = []), me = G.me, mx = me ? me.x : 0, my = me ? me.y : 0; LC.length = 0;
   for (const p of G.projs) {
@@ -1644,11 +1737,18 @@ R3.aim3 = function (dt) {
 // ---------- camera / frame ----------
 // wide tactical view: about 21 tiles across in landscape (the whole arena width), 12 on phones held
 // upright, and always enough depth to see what's coming. Mouse wheel / pinch nudges it.
+// Action cam (default): a low, close chase view. The walls rise up around you, bushes tower, and the view
+// stretches far ahead toward the fight. Classic keeps the old high tactical view.
 R3.PITCH = 0.96;
+R3.act = () => !(SAVE.d && SAVE.d.cam === 'classic');
+R3.camSet = function () {
+  const a = R3.act(), fov = a ? 50 : 40; R3.PITCH = a ? 0.62 : 0.96;
+  if (R3.cam.fov !== fov) { R3.cam.fov = fov; R3.cam.updateProjectionMatrix(); }
+};
 function smooth01(x) { return x * x * (3 - 2 * x); }
 R3.camDist = function () {
-  const asp = VW / Math.max(1, VH), tanH = Math.tan(R3.cam.fov * Math.PI / 360), port = asp < 1;
-  const wantW = port ? 12.5 : 21, wantH = port ? 17 : 12.5;
+  const asp = VW / Math.max(1, VH), tanH = Math.tan(R3.cam.fov * Math.PI / 360), port = asp < 1, a = R3.act();
+  const wantW = a ? (port ? 9.5 : 15) : (port ? 12.5 : 21), wantH = a ? (port ? 11 : 8.5) : (port ? 17 : 12.5);
   const z = clamp((SAVE.d && SAVE.d.zoom) || 1, 0.75, 1.3);
   return Math.max(wantW / (2 * tanH * asp), wantH * Math.sin(R3.PITCH) / (2 * tanH)) * (G.mode === 'raid' ? 1.12 : 1) * z / (1 + (G.zoomP || 0));
 };
@@ -1664,8 +1764,8 @@ R3.proj = function (xpx, h, ypx) {
 };
 R3.frame = function (g, dt) {
   R3.fdt = dt;
-  R3.dt = dt;
-  const me = G.me, m = G.map;
+  R3.dt = dt; R3.camSet();
+  const me = G.me, m = G.map, act = R3.act();
   if (G.mapDirty && R3.tiles) { R3.buildTiles(); G.mapDirty = false; }
   G.zoomP = G.over ? lerp(G.zoomP || 0, 0.42, 1 - Math.exp(-dt * 1.6)) : Math.max(0, (G.zoomP || 0) - dt * 0.4); // push in on the finish
   let fx = me ? me.x : m.W * T / 2, fy = me ? me.y : m.H * T / 2;
@@ -1677,14 +1777,17 @@ R3.frame = function (g, dt) {
     if (R3.dcK > 0.001 && R3.dcX != null) { const k = smooth01(clamp(R3.dcK, 0, 1)); fx = lerp(fx, R3.dcX, k); fy = lerp(fy, R3.dcY, k); } }
   // look-ahead toward the cursor, measured on screen so the camera never chases its own aim point
   { const fl = me && me.team === 1 && G.mode !== 'orbit' ? -1 : 1; let lx = 0, ly = 0;
-    if (me && me.alive && INP.hasMouse && !INP.touchOn) { lx = clamp(INP.mouse.x / VW * 2 - 1, -1, 1) * 1.4 * T * fl; ly = clamp(INP.mouse.y / VH * 2 - 1, -1, 1) * 1.1 * T * fl; }
+    if (me && me.alive && INP.hasMouse && !INP.touchOn) { lx = clamp(INP.mouse.x / VW * 2 - 1, -1, 1) * (act ? 1.1 : 1.4) * T * fl; ly = clamp(INP.mouse.y / VH * 2 - 1, -1, 1) * (act ? 0.7 : 1.1) * T * fl; }
     else if (me && me.alive) { lx = clamp(me.vx || 0, -400, 400) * 0.0028 * T; ly = clamp(me.vy || 0, -400, 400) * 0.0022 * T; }
-    const kl = 1 - Math.exp(-dt * 4); R3.lx = (R3.lx || 0) + (lx - (R3.lx || 0)) * kl; R3.ly = (R3.ly || 0) + (ly - (R3.ly || 0)) * kl; fx += R3.lx; fy += R3.ly; }
+    const kl = 1 - Math.exp(-dt * 4); R3.lx = (R3.lx || 0) + (lx - (R3.lx || 0)) * kl; R3.ly = (R3.ly || 0) + (ly - (R3.ly || 0)) * kl; fx += R3.lx; fy += R3.ly; if (act && me && me.alive) fy -= 0.25 * T * fl; }
   if (G.boss && G.boss.alive && me) { const d = Math.hypot(G.boss.x - fx, G.boss.y - fy); if (d < 17 * T) { const k = G.mode === 'raid' ? 0.5 : 0.4 * clamp(1.3 - d / (14 * T), 0, 1); fx = lerp(fx, G.boss.x, k); fy = lerp(fy, G.boss.y, k); } }
   if (typeof DIR !== 'undefined') [fx, fy] = DIR.focus(fx, fy);
   { // keep the arena framed: centre it when it fits, otherwise stop ~1.5 tiles past the rim
     const tanH = Math.tan(R3.cam.fov * Math.PI / 360), cd = R3.cd || R3.camDist(), hw = cd * tanH * (VW / Math.max(1, VH)), hh = cd * tanH / Math.sin(R3.PITCH);
-    fx = clamp(fx, Math.min(m.W / 2, hw - 1.5) * T, Math.max(m.W / 2, m.W - hw + 1.5) * T); fy = clamp(fy, Math.min(m.H / 2, hh - 3.2) * T, Math.max(m.H / 2, m.H - hh + 3.2) * T); }
+    if (act) { // low camera: the near side shows only a few tiles, the far side a lot, so frame each edge by what it really shows
+      const xm = hw * 0.55, lo = Math.min(m.H / 2, G.flip ? 0.5 : 2.5), hi = Math.max(m.H / 2, m.H - (G.flip ? 2.5 : 0.5));
+      fx = clamp(fx, Math.min(m.W / 2, xm) * T, Math.max(m.W / 2, m.W - xm) * T); fy = clamp(fy, lo * T, hi * T);
+    } else { fx = clamp(fx, Math.min(m.W / 2, hw - 1.5) * T, Math.max(m.W / 2, m.W - hw + 1.5) * T); fy = clamp(fy, Math.min(m.H / 2, hh - 3.2) * T, Math.max(m.H / 2, m.H - hh + 3.2) * T); } }
   G.flip = !!(me && me.team === 1 && G.mode !== 'orbit');
   // critically damped follow: eases in and out with no overshoot, same feel at any frame rate
   { const st = 0.16, om = 2 / st, xx = om * dt, ex = 1 / (1 + xx + 0.48 * xx * xx + 0.235 * xx * xx * xx);
@@ -1708,6 +1811,13 @@ R3.frame = function (g, dt) {
   // recoil kick: the view jolts back against your shot and settles in ~0.15 s
   if (G.kick) { const kd = Math.exp(-dt * 16); G.kick.x *= kd; G.kick.y *= kd; const ks = 0.16 * shakeK(); cam.position.x += G.kick.x * ks * sgn; cam.position.z += G.kick.y * ks * sgn; if (Math.abs(G.kick.x) + Math.abs(G.kick.y) < 0.01) G.kick = null; }
   if (typeof DIR !== 'undefined') { const rl = DIR.rollNow(); if (Math.abs(rl) > 0.0005) cam.rotateZ(rl); }
+  { // x-ray: you, plus the nearest pilots you can see, punch see-through holes in anything blocking the view
+    const xp = R3.uXP.value; R3.uCP.value.copy(cam.position); let n = 0;
+    if (me && me.alive) xp[n++].set(me.x / T, 0.55 + (me.z || 0) / T, me.y / T, 1);
+    if (me) { const L = R3._xl || (R3._xl = []); L.length = 0;
+      for (const e of G.ents) { if (e === me || !e.alive || (e.type !== 'b' && e.type !== 'boss' && !e.boss) || (e.team !== me.team && !visibleTo(e, me.team))) continue; const d = Math.hypot(e.x - me.x, e.y - me.y); if (d < 16 * T) L.push([d, e]); }
+      L.sort((a, b) => a[0] - b[0]); for (let i = 0; i < L.length && n < 5; i++) { const e = L[i][1]; xp[n++].set(e.x / T, 0.55 + (e.z || 0) / T, e.y / T, e.team === me.team ? 0.75 : 0.95); } }
+    for (; n < 5; n++) xp[n].w = 0; }
   if (G.tod === 1) R3.key.position.set(tx - 13, 8.5, tz + 7 * sgn); else R3.key.position.set(tx - 7, 16, tz + 6 * sgn); // golden hour: a low sun throws long shadows R3.key.target.position.set(tx, 0, tz); R3.rim.position.set(tx + 6, 7, tz - 12 * sgn); R3.rim.target.position.set(tx, 0.5, tz); R3.fill.position.set(tx - 8, 4, tz + 8 * sgn); R3.fill.target.position.set(tx, 0.5, tz);
   R3.space.position.copy(cam.position); if (R3.space.userData.tick) R3.space.userData.tick(G.t);
   R3.uTime.value = G.t; R3.uCloud.value = R3.q > 0 ? 0.3 : 0;
@@ -1731,9 +1841,10 @@ R3.frame = function (g, dt) {
     R3.sa.add(X, 1.12, Z, 1.7 + b, 2 + b, 0, WARP_C, 1.4, 0.45 + b * 0.5, 0); R3.sa.add(X, 1.12, Z, 0.7, 0.9, 0, '#f0d8ff', 1.6, ready ? 0.5 : 0.2, 0);
     if (Math.random() < dt * 5) addP({ k: 'spark', x: w.x + rnd(-26, 26), y: w.y - rnd(0, 20), vx: rnd(-10, 10), vy: rnd(-90, -50), life: rnd(0.5, 0.9), c: Math.random() < 0.3 ? '#ffffff' : WARP_C, s: rnd(2, 3.5) }); }
   if (P3.storm && G.ring) { const r = G.ring.r / T; P3.storm.scale.set(r, 7, r); P3.storm.position.set(G.ring.x / T, 3.5, G.ring.y / T); }
-  R3.bi = 0;
+  R3.bi = 0; R3.sli = 0;
   R3.syncEnts(dt); R3.syncPicks(); R3.syncProjs(); R3.syncParts(); R3.lasers(); R3.cache(); R3.pings(); R3.rifts(); R3.dcMark(); R3.storm(dt); R3.hooks(dt); R3.ballFx(dt);
   for (let i = R3.bi; i < R3.beams.length; i++) R3.beams[i].visible = false;
+  if (R3.slashes) for (let i = R3.sli; i < R3.slashes.length; i++) R3.slashes[i].visible = false;
   if (R3.grass && R3.grassP) { let n = 0; for (const e of G.ents) { if (n >= 8) break; if (e.type !== 'b' || !e.alive || (e.z || 0) > 30 || Math.abs(e.x / T - tx) > 14 || Math.abs(e.y / T - tz) > 11) continue; if (me && e.team !== me.team && !visibleTo(e, me.team)) continue; R3.grassP[n++].set(e.x / T, e.y / T, 0, 1); } for (; n < 8; n++) R3.grassP[n].set(0, 0, 0, 0); }
   if (R3.grass && R3.grassB) { const L = R3.gbL; for (let i = L.length - 1; i >= 0; i--) { const b = L[i]; b.t += dt; if (b.t >= b.life) L.splice(i, 1); }
     for (let i = 0; i < 4; i++) { const b = L[i]; if (!b) { R3.grassB[i].set(0, 0, -99, 0); continue; } const f = b.t / b.life, e = 1 - Math.pow(1 - f, 2.2); R3.grassB[i].set(b.x, b.z, 0.2 + e * b.r, b.s * (1 - f) * (1 - f)); } }
@@ -1843,16 +1954,28 @@ R3.fig = function (g, d, p, a, t, mv, opt) {
 // feet. Cracks are painted into an emissive texture so they glow through the shell; a tap meter rings the pad.
 function mkPod3() {
   const P = { g: new TH3.Group() }, ink = inkW(0.035);
-  const hx = document.createElement('canvas'); hx.width = 512; hx.height = 256; { const c = hx.getContext('2d'); c.fillStyle = '#ffffff'; c.fillRect(0, 0, 512, 256);
-    const gr = c.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(1, 'rgba(40,20,90,0.35)'); c.fillStyle = gr; c.fillRect(0, 0, 512, 256);
-    c.strokeStyle = 'rgba(30,10,70,0.22)'; c.lineWidth = 3; for (let y = -10, r = 0; y < 270; y += 27, r++) for (let x = (r & 1) * 16 - 16; x < 530; x += 32) { c.beginPath(); for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2 + Math.PI / 6; c.lineTo(x + Math.cos(a) * 15, y + Math.sin(a) * 15); } c.closePath(); c.stroke(); } }
+  // shell livery: eight armour gores with bevelled seams, a star badge front and back, rivets, a hazard band
+  const hx = document.createElement('canvas'); hx.width = 1024; hx.height = 512; { const c = hx.getContext('2d'), W = 1024, H = 512, n = 8, pw = W / n;
+    const gr = c.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.45, '#f2eeff'); gr.addColorStop(1, '#a89ad0'); c.fillStyle = gr; c.fillRect(0, 0, W, H);
+    for (let i = 0; i < n; i++) { const x0 = i * pw - pw / 2; // each panel: lighter in the middle, darker toward its seams
+      const pg = c.createLinearGradient(x0, 0, x0 + pw, 0); pg.addColorStop(0, 'rgba(40,20,100,0.5)'); pg.addColorStop(0.2, 'rgba(255,255,255,0.0)'); pg.addColorStop(0.5, 'rgba(255,255,255,0.35)'); pg.addColorStop(0.8, 'rgba(255,255,255,0.0)'); pg.addColorStop(1, 'rgba(40,20,100,0.5)');
+      for (const o of [0, W]) { c.fillStyle = pg; c.fillRect(x0 + o, 0, pw, H); } }
+    const seam = (x0, y0, x1, y1) => { c.lineCap = 'round'; c.strokeStyle = 'rgba(25,10,60,0.8)'; c.lineWidth = 10; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke(); c.strokeStyle = 'rgba(255,255,255,0.75)'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(x0 + 4, y0 + 2); c.lineTo(x1 + 4, y1 + 2); c.stroke(); };
+    for (let i = 0; i <= n; i++) { const x = i * pw - pw / 2; seam(x, 30, x, 230); seam(x, 290, x, 470); }
+    for (const y of [118, 400]) { seam(0, y, W, y); for (let i = 0; i < n * 2; i++) { const x = i * pw / 2 + pw / 4; c.fillStyle = 'rgba(25,10,60,0.5)'; c.beginPath(); c.arc(x, y + 14, 5, 0, TAU); c.fill(); c.fillStyle = '#ffffff'; c.beginPath(); c.arc(x - 1.5, y + 12.5, 2.2, 0, TAU); c.fill(); } }
+    c.save(); c.beginPath(); c.rect(0, 430, W, 40); c.clip(); c.fillStyle = 'rgba(25,10,60,0.42)'; for (let x = -60; x < W + 60; x += 36) { c.beginPath(); c.moveTo(x, 430); c.lineTo(x + 18, 430); c.lineTo(x + 58, 470); c.lineTo(x + 40, 470); c.closePath(); c.fill(); } c.restore();
+    const star = (cx, cy, r, ri) => { c.beginPath(); for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + k * Math.PI / 5, rr = k % 2 ? ri : r; c.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr); } c.closePath(); };
+    for (const cx of [0, W / 2, W]) { const cy = 140 - 70; // badge sits in the upper hemisphere, facing the camera
+      c.fillStyle = 'rgba(20,8,55,0.6)'; c.beginPath(); c.arc(cx, cy + 40, 58, 0, TAU); c.fill(); c.strokeStyle = 'rgba(255,255,255,0.9)'; c.lineWidth = 5; c.stroke();
+      star(cx, cy + 42, 44, 19); c.fillStyle = '#ffffff'; c.fill(); c.strokeStyle = 'rgba(25,10,60,0.7)'; c.lineWidth = 4; c.stroke(); } }
   const map = new TH3.CanvasTexture(hx); map.colorSpace = TH3.SRGBColorSpace; map.wrapS = TH3.RepeatWrapping;
-  P.cc = document.createElement('canvas'); P.cc.width = 512; P.cc.height = 256; P.cx = P.cc.getContext('2d'); P.cx.fillStyle = '#000'; P.cx.fillRect(0, 0, 512, 256);
+  P.cc = document.createElement('canvas'); P.cc.width = 1024; P.cc.height = 512; P.cx = P.cc.getContext('2d'); P.cx.fillStyle = '#000'; P.cx.fillRect(0, 0, 1024, 512);
   P.em = new TH3.CanvasTexture(P.cc); P.em.colorSpace = TH3.SRGBColorSpace; P.em.wrapS = TH3.RepeatWrapping;
   P.bm = new TH3.MeshToonMaterial({ color: new TH3.Color('#c04dff'), map, gradientMap: toonGrad(), emissive: new TH3.Color('#ffffff'), emissiveMap: P.em, emissiveIntensity: 1.6 });
-  P.uRim = { value: new TH3.Color('#ffffff') };
-  P.bm.onBeforeCompile = s => { s.uniforms.uRim = P.uRim; s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform vec3 uRim;\nvoid main() {').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\t{ float fr = 1.0 - clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0); totalEmissiveRadiance += uRim * pow(fr, 2.5) * 0.9; }'); };
-  P.bm.customProgramCacheKey = () => 'pod3';
+  P.uRim = { value: new TH3.Color('#ffffff') }; P.uT = { value: 0 };
+  // a hard-edged cartoon gloss spot that glides over the shell, plus the coloured rim
+  P.bm.onBeforeCompile = s => { s.uniforms.uRim = P.uRim; s.uniforms.uT = P.uT; s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform vec3 uRim; uniform float uT;\nvoid main() {').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\t{ float fr = 1.0 - clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0); totalEmissiveRadiance += uRim * pow(fr, 2.5) * 0.9;\n\t  vec3 gd = normalize(vec3(-0.55 + sin(uT * 0.9) * 0.35, 0.55 + sin(uT * 0.6) * 0.12, 0.75)); float gl = dot(normal, gd); totalEmissiveRadiance += vec3(1.0) * (smoothstep(0.955, 0.965, gl) * 0.85 + smoothstep(0.86, 0.99, gl) * 0.12); }'); };
+  P.bm.customProgramCacheKey = () => 'pod3b';
   const body = new TH3.Mesh(new TH3.CapsuleGeometry(0.6, 0.45, 12, 32), P.bm); body.position.y = 1.0; body.castShadow = true; body.add(new TH3.Mesh(body.geometry, ink));
   P.spin = new TH3.Group(); P.g.add(P.spin); P.spin.add(body); P.body = body;
   const dark = mToon('#2a1878'), band = new TH3.Mesh(new TH3.CylinderGeometry(0.66, 0.66, 0.24, 40), dark); band.position.y = 1.0; band.castShadow = true; band.add(new TH3.Mesh(band.geometry, ink)); P.spin.add(band);
@@ -1871,10 +1994,14 @@ function mkPod3() {
 }
 // paint the cracks (2D pod coords, ±80 × ±104) onto the front of the emissive shell texture
 function pod3Cracks(P, cracks, col) {
-  const c = P.cx, W = 512, H = 256; c.fillStyle = '#000'; c.fillRect(0, 0, W, H); c.lineCap = 'round'; c.lineJoin = 'round';
+  const c = P.cx, W = 1024, H = 512; c.fillStyle = '#000'; c.fillRect(0, 0, W, H); c.lineCap = 'round'; c.lineJoin = 'round';
+  { // the seams and badge glow faintly in the pod's colour; the badge star burns brighter
+    c.strokeStyle = hexA(col, 0.5); c.lineWidth = 2.5; for (let i = 0; i <= 8; i++) { const x = i * W / 8 - W / 16; c.beginPath(); c.moveTo(x, 34); c.lineTo(x, 226); c.moveTo(x, 294); c.lineTo(x, 466); c.stroke(); }
+    for (const y of [118, 400]) { c.beginPath(); c.moveTo(0, y); c.lineTo(W, y); c.stroke(); }
+    for (const cx of [0, W / 2, W]) { c.strokeStyle = hexA(col, 0.8); c.lineWidth = 6; c.beginPath(); c.arc(cx, 110, 58, 0, TAU); c.stroke(); c.fillStyle = hexA(mixHex(col, '#ffffff', 0.5), 0.28); c.beginPath(); for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + k * Math.PI / 5, rr = k % 2 ? 19 : 44; c.lineTo(cx + Math.cos(a) * rr, 112 + Math.sin(a) * rr); } c.closePath(); c.fill(); } }
   const U = x => (x / 80 * 0.2) * W, V = y => (y + 104) / 208 * H;
   for (const off of [0, W, -W]) for (const k of cracks) for (const L of [k.pts, k.br]) {
-    for (const [w, st] of [[16, hexA(col, 0.35)], [8, mixHex(col, '#ffffff', 0.4)], [3, '#ffffff']]) { c.strokeStyle = st; c.lineWidth = L === k.pts ? w : w * 0.65; c.beginPath(); L.forEach(([x, y], i) => i ? c.lineTo(U(x) + off, V(y)) : c.moveTo(U(x) + off, V(y))); c.stroke(); } }
+    for (const [w, st] of [[32, hexA(col, 0.35)], [16, mixHex(col, '#ffffff', 0.4)], [6, '#ffffff']]) { c.strokeStyle = st; c.lineWidth = L === k.pts ? w : w * 0.65; c.beginPath(); L.forEach(([x, y], i) => i ? c.lineTo(U(x) + off, V(y)) : c.moveTo(U(x) + off, V(y))); c.stroke(); } }
   P.em.needsUpdate = true;
 }
 R3.pod3 = function (M, o, t) {
@@ -1885,7 +2012,7 @@ R3.pod3 = function (M, o, t) {
   const pxu = o.h / 2.3;
   P.g.position.set((q.sx || 0) / pxu, -(q.dy || 0) / pxu, 0);
   P.spin.rotation.set(0, Math.sin(t * 0.7) * 0.3 + (q.ry || 0), q.rz || 0); P.spin.scale.set(q.kx || 1, q.ky || 1, q.kx || 1);
-  P.bm.emissiveIntensity = 1.4 + ch * 2.5 + (q.hot || 0) * 4; P.neon.emissiveIntensity = 1.7 + ch * 2 + (q.hot || 0) * 3; P.gem.rotation.y = t * 1.8;
+  P.uT.value = t; P.bm.emissiveIntensity = 1.4 + ch * 2.5 + (q.hot || 0) * 4; P.neon.emissiveIntensity = 1.7 + ch * 2 + (q.hot || 0) * 3; P.gem.rotation.y = t * 1.8;
   P.light.intensity = show ? 1.2 + q.cracks.length * 0.5 + ch * 3 + (q.hot || 0) * 8 : 0;
   P.base.visible = !!q.meter && show; P.segs.forEach((m, i) => { const on = i < q.taps; m.visible = q.taps != null && q.meter && show; m.material.color.set(on ? mixHex(col, '#ffffff', 0.25) : '#5a4aa8'); m.material.opacity = on ? 1 : 0.5; });
   // motes orbiting the pod, pulled in tighter as it charges
