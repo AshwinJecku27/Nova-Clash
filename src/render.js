@@ -949,7 +949,7 @@ function drawButtons(g, sc) {
     actBtn(g, ox, oy, orr, '#ff3df2', me.odT > 0 ? me.odT / 5.5 : me.od, me.od >= 1 || me.odT > 0, (x, y) => { g.font = '900 11px "Russo One"'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.fillText('OVR', x, y + 1); }, touch ? '' : 'F');
   } else BTN.od = null;
   // rift dash
-  { const dx = touch ? (port ? bx + 40 : bx + 30) : VW - 150, dy = touch ? (port ? by - 215 : by - 122) : VH - 140, dr = touch ? 28 : 22, left = Math.max(0, (me.rdT || 0) - G.t), cd = RD_CD * (me.aug && me.aug.fleet ? 0.75 : 1);
+  { const dx = touch ? (port ? bx + 40 : bx + 30) : VW - 150, dy = touch ? (port ? by - 215 : by - 122) : VH - 140, dr = touch ? 28 : 22, left = Math.max(0, (me.rdT || 0) - G.t), cd = rdCd(me);
     BTN.dash = { cx: dx, cy: dy, r: dr };
     actBtn(g, dx, dy, dr, '#7dffef', left > 0 ? 1 - left / cd : 1, left <= 0, (x, y) => { g.strokeStyle = '#fff'; g.lineWidth = 2.5; g.lineCap = 'round'; g.beginPath(); g.moveTo(x - 9, y - 6); g.lineTo(x - 2, y); g.lineTo(x - 9, y + 6); g.moveTo(x - 1, y - 6); g.lineTo(x + 6, y); g.lineTo(x - 1, y + 6); g.stroke(); }, touch ? '' : 'SHIFT'); }
   g.textBaseline = 'alphabetic';

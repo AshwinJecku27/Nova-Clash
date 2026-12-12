@@ -869,10 +869,14 @@ function updPicks(dt) {
 // ===================== RIFT DASH =====================
 // every pilot can blink-dash a short hop with a sliver of invulnerability; 4.5s cooldown
 const RD_CD = 4.5;
+function rdCd(e) { return RD_CD * (e.aug && e.aug.fleet ? 0.75 : 1) * (e.aug && e.aug.dcd ? 0.6 : 1); }
 function rDashReady(e) { return e && e.alive && !e.dash && !e.leap && !(e.st.stun > 0) && (e.rdT || 0) <= G.t && G.cd <= 0 && !G.over; }
 function rDash(e, ang) {
   if (!rDashReady(e)) return false;
-  e.rdT = G.t + RD_CD * (e.aug && e.aug.fleet ? 0.75 : 1); e.dodgeT = G.t + 0.24;
+  e.rdT = G.t + rdCd(e); e.dodgeT = G.t + 0.24;
+  if (e.aug) { if (e.aug.dreload && e.auth) e.ammo = Math.min(e.maxAmmo, e.ammo + 1); if (e.aug.dcd) e.st.haste = Math.max(e.st.haste || 0, 1.2);
+    if (e.aug.dtrail) { const x0 = e.x, y0 = e.y, x1 = e.x + Math.cos(ang) * 172, y1 = e.y + Math.sin(ang) * 172, wp = augFus(e, 'warp'); addP({ k: 'beam', x: x0, y: y0 - 20, x2: x1, y2: y1 - 20, life: 0.35, c: '#ff7af0', w: 22 }); for (let i = 0; i <= 4; i++) burst(x0 + (x1 - x0) * i / 4, y0 + (y1 - y0) * i / 4 - 16, '#ff7af0', 5, 220, 0.35, 3);
+      if (e.auth) for (const t of targetsOf(e.team)) { if (!t.alive) continue; const L = 172, u = clamp(((t.x - x0) * (x1 - x0) + (t.y - y0) * (y1 - y0)) / (L * L), 0, 1), px = x0 + (x1 - x0) * u, py = y0 + (y1 - y0) * u; if (dist2(px, py, t.x, t.y) < ((t.r || 24) + 36) ** 2) hurt(t, 600 * (wp ? 2 : 1) * (e.dmgMul || 1), e, { aug: 1, noCrit: true, stun: wp ? 0.4 : 0 }); } } }
   e.dash = { vx: Math.cos(ang) * 1150, vy: Math.sin(ang) * 1150, t: 0.15, dmg: 0, dodge: 1, hit: new Set() };
   const c = palOf(e.def, e.skin).c2; ring(e.x, e.y - 10, c, 60, 0.3, 4); for (let i = 0; i < 8; i++) addP({ k: 'spark', x: e.x, y: e.y - 20, vx: -Math.cos(ang) * rnd(200, 420) + rnd(-90, 90), vy: -Math.sin(ang) * rnd(200, 420) + rnd(-90, 90), life: 0.3, c, s: 2.5, drag: 2 });
   if (typeof R3 !== 'undefined' && R3.fx3 && (e.local || (G.me && dist2(e.x, e.y, G.me.x, G.me.y) < (10 * T) ** 2))) R3.fx3('tor', e.x, e.y, { r0: 0.4, r: 1.3, c, life: 0.3 });

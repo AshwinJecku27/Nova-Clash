@@ -38,6 +38,9 @@ const AUGS = [
   { id: 'martyr', n: 'Martyr', r: 4, c: '#ffa03a', d: 'Explode for 2400 damage when you are taken down.', x: '-20% max health.', i: '<circle cx="11" cy="14" r="7"/><path d="M15 9l3-3M18 6l2-1M18 6l1-2"/>' },
   { id: 'hole', n: 'Singularity', r: 3, c: '#9a5aff', d: 'Your Super tears open a black hole that drags in and crushes foes.', i: '<circle cx="12" cy="12" r="3.2"/><path d="M12 3a9 9 0 019 9M21 12a9 9 0 01-9 9M12 21a9 9 0 01-9-9M3 12a9 9 0 019-9" stroke-dasharray="4 3"/>' },
   { id: 'chrono', n: 'Chrono Loop', r: 3, c: '#4dd8ff', d: 'Near death, time rewinds your health to 4 seconds ago (every 15s).', i: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M4 5l3 2M7 3v4H3"/>' },
+  { id: 'dreload', n: 'Quickdraw Step', r: 0, c: '#ffe14d', d: 'Rift Dash reloads 1 ammo.', i: '<path d="M3 12h8M7 8l4 4-4 4"/><rect x="14" y="6" width="6" height="12" rx="1.5"/>' },
+  { id: 'dtrail', n: 'Afterimage', r: 1, c: '#ff7af0', d: 'Rift Dash leaves a searing trail that blasts foes for 600.', i: '<path d="M2 16h6M4 12h8M2 8h6"/><circle cx="17" cy="12" r="4"/>' },
+  { id: 'dcd', n: 'Phase Runner', r: 2, c: '#7dffef', d: 'Rift Dash recharges 40% faster and gives a burst of speed.', i: '<path d="M4 18l6-6-6-6M12 18l6-6-6-6"/>' },
   { id: 'crit', n: 'Lucky Star', r: 1, c: '#ffd23a', d: '18% chance for any hit to deal double damage.', i: '<path d="M12 2.4l2.9 6 6.6.8-4.8 4.6 1.2 6.6L12 17.2l-5.9 3.2 1.2-6.6-4.8-4.6 6.6-.8z"/><path d="M12 8v5M12 15.4v.1"/>' },
 ];
 const AUG_NOECHO = { dash: 1, leap: 1, blink: 1, hook: 1, cloak: 1, rewind: 1, decoy: 1, shield: 1, turret: 1, wall: 1 };
@@ -46,11 +49,12 @@ const AUG_AT = [20, 52, 88], AUG_AT_P = [4, 14, 26], AUG_AT_R = [12, 37, 62, 87,
 function augLeg(n) { return G.mut === 'rift' ? n === 3 || n === 6 : n >= 3; }
 function augOn() { return (!(SAVE.d && SAVE.d.augOff) || !!(G.cfg && G.cfg.gaunt)) && G.mode !== 'raid' && !G.trial; }
 function augHas(e, id) { return !!(e && e.aug && e.aug[id]); }
-function augStr(e) { return e && e.augL ? e.augL.map(id => AUG[id].idx.toString(36)).join('') : ''; }
+const AUG_CH = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
+function augStr(e) { return e && e.augL ? e.augL.map(id => AUG_CH[AUG[id].idx]).join('') : ''; }
 // remote copies only need the ids (their owner applies stat changes and sends the results)
 function augSet(e, s) {
   if (typeof s !== 'string' || s === (e.augS || '')) return; e.augS = s; const L = [];
-  for (const ch of s.slice(0, 6)) { const a = AUGS[parseInt(ch, 36)]; if (a && !L.includes(a.id)) L.push(a.id); }
+  for (const ch of s.slice(0, 16)) { const a = AUGS[AUG_CH.indexOf(ch)]; if (a && !L.includes(a.id)) L.push(a.id); }
   const add = L.filter(id => !(e.augL || []).includes(id)); e.augL = L; e.aug = {}; for (const id of L) e.aug[id] = 1;
   for (const id of add) augFx(e, AUG[id]);
   augFusCheck(e);
@@ -244,6 +248,7 @@ const AUG_FUS = [
   { id: 'ricoshock', a: 'bounce', b: 'chain', n: 'Pinball Wizard', c: '#c6ff6a', d: 'Shots bounce twice more.' },
   { id: 'horizon', a: 'hole', b: 'chain', n: 'Event Horizon', c: '#c08aff', d: 'Black holes grow huge and last longer.' },
   { id: 'loop', a: 'chrono', b: 'regen', n: 'Infinite Loop', c: '#7af0ff', d: 'Chrono Loop recharges in 8 seconds.' },
+  { id: 'warp', a: 'dtrail', b: 'dcd', n: 'Warp Drive', c: '#c0a0ff', d: 'Afterimage trails hit twice as hard and stun.' },
   { id: 'cryo', a: 'frost', b: 'chain', n: 'Cryo Arc', c: '#bff4ff', d: 'Chilling hits can freeze foes solid.' },
   { id: 'wild', a: 'burn', b: 'bounty', n: 'Wildfire', c: '#ff5a1a', d: 'Takedown blasts set everything ablaze.' },
   { id: 'titan', a: 'colossus', b: 'heart', n: 'Titanforge', c: '#ffb43a', d: 'Another +10% damage and a crushing presence.' },

@@ -7567,10 +7567,14 @@ function updPicks(dt) {
 // ===================== RIFT DASH =====================
 // every pilot can blink-dash a short hop with a sliver of invulnerability; 4.5s cooldown
 const RD_CD = 4.5;
+function rdCd(e) { return RD_CD * (e.aug && e.aug.fleet ? 0.75 : 1) * (e.aug && e.aug.dcd ? 0.6 : 1); }
 function rDashReady(e) { return e && e.alive && !e.dash && !e.leap && !(e.st.stun > 0) && (e.rdT || 0) <= G.t && G.cd <= 0 && !G.over; }
 function rDash(e, ang) {
   if (!rDashReady(e)) return false;
-  e.rdT = G.t + RD_CD * (e.aug && e.aug.fleet ? 0.75 : 1); e.dodgeT = G.t + 0.24;
+  e.rdT = G.t + rdCd(e); e.dodgeT = G.t + 0.24;
+  if (e.aug) { if (e.aug.dreload && e.auth) e.ammo = Math.min(e.maxAmmo, e.ammo + 1); if (e.aug.dcd) e.st.haste = Math.max(e.st.haste || 0, 1.2);
+    if (e.aug.dtrail) { const x0 = e.x, y0 = e.y, x1 = e.x + Math.cos(ang) * 172, y1 = e.y + Math.sin(ang) * 172, wp = augFus(e, 'warp'); addP({ k: 'beam', x: x0, y: y0 - 20, x2: x1, y2: y1 - 20, life: 0.35, c: '#ff7af0', w: 22 }); for (let i = 0; i <= 4; i++) burst(x0 + (x1 - x0) * i / 4, y0 + (y1 - y0) * i / 4 - 16, '#ff7af0', 5, 220, 0.35, 3);
+      if (e.auth) for (const t of targetsOf(e.team)) { if (!t.alive) continue; const L = 172, u = clamp(((t.x - x0) * (x1 - x0) + (t.y - y0) * (y1 - y0)) / (L * L), 0, 1), px = x0 + (x1 - x0) * u, py = y0 + (y1 - y0) * u; if (dist2(px, py, t.x, t.y) < ((t.r || 24) + 36) ** 2) hurt(t, 600 * (wp ? 2 : 1) * (e.dmgMul || 1), e, { aug: 1, noCrit: true, stun: wp ? 0.4 : 0 }); } } }
   e.dash = { vx: Math.cos(ang) * 1150, vy: Math.sin(ang) * 1150, t: 0.15, dmg: 0, dodge: 1, hit: new Set() };
   const c = palOf(e.def, e.skin).c2; ring(e.x, e.y - 10, c, 60, 0.3, 4); for (let i = 0; i < 8; i++) addP({ k: 'spark', x: e.x, y: e.y - 20, vx: -Math.cos(ang) * rnd(200, 420) + rnd(-90, 90), vy: -Math.sin(ang) * rnd(200, 420) + rnd(-90, 90), life: 0.3, c, s: 2.5, drag: 2 });
   if (typeof R3 !== 'undefined' && R3.fx3 && (e.local || (G.me && dist2(e.x, e.y, G.me.x, G.me.y) < (10 * T) ** 2))) R3.fx3('tor', e.x, e.y, { r0: 0.4, r: 1.3, c, life: 0.3 });
@@ -8520,6 +8524,9 @@ const AUGS = [
   { id: 'martyr', n: 'Martyr', r: 4, c: '#ffa03a', d: 'Explode for 2400 damage when you are taken down.', x: '-20% max health.', i: '<circle cx="11" cy="14" r="7"/><path d="M15 9l3-3M18 6l2-1M18 6l1-2"/>' },
   { id: 'hole', n: 'Singularity', r: 3, c: '#9a5aff', d: 'Your Super tears open a black hole that drags in and crushes foes.', i: '<circle cx="12" cy="12" r="3.2"/><path d="M12 3a9 9 0 019 9M21 12a9 9 0 01-9 9M12 21a9 9 0 01-9-9M3 12a9 9 0 019-9" stroke-dasharray="4 3"/>' },
   { id: 'chrono', n: 'Chrono Loop', r: 3, c: '#4dd8ff', d: 'Near death, time rewinds your health to 4 seconds ago (every 15s).', i: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M4 5l3 2M7 3v4H3"/>' },
+  { id: 'dreload', n: 'Quickdraw Step', r: 0, c: '#ffe14d', d: 'Rift Dash reloads 1 ammo.', i: '<path d="M3 12h8M7 8l4 4-4 4"/><rect x="14" y="6" width="6" height="12" rx="1.5"/>' },
+  { id: 'dtrail', n: 'Afterimage', r: 1, c: '#ff7af0', d: 'Rift Dash leaves a searing trail that blasts foes for 600.', i: '<path d="M2 16h6M4 12h8M2 8h6"/><circle cx="17" cy="12" r="4"/>' },
+  { id: 'dcd', n: 'Phase Runner', r: 2, c: '#7dffef', d: 'Rift Dash recharges 40% faster and gives a burst of speed.', i: '<path d="M4 18l6-6-6-6M12 18l6-6-6-6"/>' },
   { id: 'crit', n: 'Lucky Star', r: 1, c: '#ffd23a', d: '18% chance for any hit to deal double damage.', i: '<path d="M12 2.4l2.9 6 6.6.8-4.8 4.6 1.2 6.6L12 17.2l-5.9 3.2 1.2-6.6-4.8-4.6 6.6-.8z"/><path d="M12 8v5M12 15.4v.1"/>' },
 ];
 const AUG_NOECHO = { dash: 1, leap: 1, blink: 1, hook: 1, cloak: 1, rewind: 1, decoy: 1, shield: 1, turret: 1, wall: 1 };
@@ -8528,11 +8535,12 @@ const AUG_AT = [20, 52, 88], AUG_AT_P = [4, 14, 26], AUG_AT_R = [12, 37, 62, 87,
 function augLeg(n) { return G.mut === 'rift' ? n === 3 || n === 6 : n >= 3; }
 function augOn() { return (!(SAVE.d && SAVE.d.augOff) || !!(G.cfg && G.cfg.gaunt)) && G.mode !== 'raid' && !G.trial; }
 function augHas(e, id) { return !!(e && e.aug && e.aug[id]); }
-function augStr(e) { return e && e.augL ? e.augL.map(id => AUG[id].idx.toString(36)).join('') : ''; }
+const AUG_CH = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
+function augStr(e) { return e && e.augL ? e.augL.map(id => AUG_CH[AUG[id].idx]).join('') : ''; }
 // remote copies only need the ids (their owner applies stat changes and sends the results)
 function augSet(e, s) {
   if (typeof s !== 'string' || s === (e.augS || '')) return; e.augS = s; const L = [];
-  for (const ch of s.slice(0, 6)) { const a = AUGS[parseInt(ch, 36)]; if (a && !L.includes(a.id)) L.push(a.id); }
+  for (const ch of s.slice(0, 16)) { const a = AUGS[AUG_CH.indexOf(ch)]; if (a && !L.includes(a.id)) L.push(a.id); }
   const add = L.filter(id => !(e.augL || []).includes(id)); e.augL = L; e.aug = {}; for (const id of L) e.aug[id] = 1;
   for (const id of add) augFx(e, AUG[id]);
   augFusCheck(e);
@@ -8726,6 +8734,7 @@ const AUG_FUS = [
   { id: 'ricoshock', a: 'bounce', b: 'chain', n: 'Pinball Wizard', c: '#c6ff6a', d: 'Shots bounce twice more.' },
   { id: 'horizon', a: 'hole', b: 'chain', n: 'Event Horizon', c: '#c08aff', d: 'Black holes grow huge and last longer.' },
   { id: 'loop', a: 'chrono', b: 'regen', n: 'Infinite Loop', c: '#7af0ff', d: 'Chrono Loop recharges in 8 seconds.' },
+  { id: 'warp', a: 'dtrail', b: 'dcd', n: 'Warp Drive', c: '#c0a0ff', d: 'Afterimage trails hit twice as hard and stun.' },
   { id: 'cryo', a: 'frost', b: 'chain', n: 'Cryo Arc', c: '#bff4ff', d: 'Chilling hits can freeze foes solid.' },
   { id: 'wild', a: 'burn', b: 'bounty', n: 'Wildfire', c: '#ff5a1a', d: 'Takedown blasts set everything ablaze.' },
   { id: 'titan', a: 'colossus', b: 'heart', n: 'Titanforge', c: '#ffb43a', d: 'Another +10% damage and a crushing presence.' },
@@ -10223,7 +10232,7 @@ function drawButtons(g, sc) {
     actBtn(g, ox, oy, orr, '#ff3df2', me.odT > 0 ? me.odT / 5.5 : me.od, me.od >= 1 || me.odT > 0, (x, y) => { g.font = '900 11px "Russo One"'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.fillText('OVR', x, y + 1); }, touch ? '' : 'F');
   } else BTN.od = null;
   // rift dash
-  { const dx = touch ? (port ? bx + 40 : bx + 30) : VW - 150, dy = touch ? (port ? by - 215 : by - 122) : VH - 140, dr = touch ? 28 : 22, left = Math.max(0, (me.rdT || 0) - G.t), cd = RD_CD * (me.aug && me.aug.fleet ? 0.75 : 1);
+  { const dx = touch ? (port ? bx + 40 : bx + 30) : VW - 150, dy = touch ? (port ? by - 215 : by - 122) : VH - 140, dr = touch ? 28 : 22, left = Math.max(0, (me.rdT || 0) - G.t), cd = rdCd(me);
     BTN.dash = { cx: dx, cy: dy, r: dr };
     actBtn(g, dx, dy, dr, '#7dffef', left > 0 ? 1 - left / cd : 1, left <= 0, (x, y) => { g.strokeStyle = '#fff'; g.lineWidth = 2.5; g.lineCap = 'round'; g.beginPath(); g.moveTo(x - 9, y - 6); g.lineTo(x - 2, y); g.lineTo(x - 9, y + 6); g.moveTo(x - 1, y - 6); g.lineTo(x + 6, y); g.lineTo(x - 1, y + 6); g.stroke(); }, touch ? '' : 'SHIFT'); }
   g.textBaseline = 'alphabetic';
@@ -13981,7 +13990,7 @@ function drawPortrait(cv, def, skin, opt = {}) {
 function newsTicker() {
   const mt = todayMut(), tp = trialPilot();
   const W = typeof WAR_EV !== 'undefined' ? WAR_EV : [], ev = W.length ? W[Math.floor(Date.now() / 3.6e6) % W.length] : null;
-  const items = [`<button data-a="gaunt"><i style="--c:#ffd23a"></i>NEW MODE · RIFT GAUNTLET <b>a roguelike run of duels</b> · your best: ${SAVE.d.gBest || 0} rounds · tap to start a run</button>`, `<button data-a="trophies"><i style="--c:#ff7af0"></i>NEW · RIFT AUGMENTS <b>draft 3 upgrades every match</b> · 36 augments, 15 fusions, 6 Legendaries, 5 Cursed</button>`, `<button data-a="trophies"><i style="--c:#b98aff"></i>RIFT CODEX <b>${typeof augCodex === 'function' ? Object.keys(augCodex().a).length : 0}/36 discovered</b> · find every fusion</button>`, `<button data-a="pilots"><i style="--c:#ff7a2e"></i>ELEMENTS <b>7 elements · 28 reactions</b> · stack two on a foe to set them off</button>`,
+  const items = [`<button data-a="gaunt"><i style="--c:#ffd23a"></i>NEW MODE · RIFT GAUNTLET <b>a roguelike run of duels</b> · your best: ${SAVE.d.gBest || 0} rounds · tap to start a run</button>`, `<button data-a="trophies"><i style="--c:#ff7af0"></i>NEW · RIFT AUGMENTS <b>draft 3 upgrades every match</b> · 39 augments, 16 fusions, 6 Legendaries, 5 Cursed</button>`, `<button data-a="trophies"><i style="--c:#b98aff"></i>RIFT CODEX <b>${typeof augCodex === 'function' ? Object.keys(augCodex().a).length : 0}/39 discovered</b> · find every fusion</button>`, `<button data-a="pilots"><i style="--c:#ff7a2e"></i>ELEMENTS <b>7 elements · 28 reactions</b> · stack two on a foe to set them off</button>`,
     `<button data-a="mut"><i style="--c:${mt.c}"></i>TODAY'S MUTATOR <b>${mt.n}</b> · ${mt.d}</button>`,
     tp ? `<button data-a="pilots"><i style="--c:#ffd23a"></i>PILOT OF THE DAY <b>${tp.name}</b> · try free</button>` : '',
     `<button data-a="modes"><i style="--c:#ff3d6e"></i>WAR ZONE <b>arena events mid-match</b> · ${ev ? `${ev[0][0] + ev[0].slice(1).toLowerCase()} and more` : 'storms, quakes, barrages'} · cover regrows</button>`,
@@ -15604,9 +15613,9 @@ const maxMast = () => Math.max(0, ...Object.values(SAVE.d.p).map(p => mastTier(p
 const ownedN = () => BRAWLERS.filter(b => SAVE.own(b.id)).length;
 const TROPHIES = [
   { id: 'cx10', n: 'Rift Scholar', d: 'Discover 10 Rift Augments', v: s => s.codex && s.codex.a ? Object.keys(s.codex.a).length : 0, g: 10, r: { k: 'prisms', v: 30 } },
-  { id: 'cxall', n: 'Rift Master', d: 'Discover every Rift Augment', v: s => s.codex && s.codex.a ? Object.keys(s.codex.a).length : 0, g: 36, r: { k: 'prisms', v: 120 } },
+  { id: 'cxall', n: 'Rift Master', d: 'Discover every Rift Augment', v: s => s.codex && s.codex.a ? Object.keys(s.codex.a).length : 0, g: 39, r: { k: 'prisms', v: 120 } },
   { id: 'fus3', n: 'Alchemist', d: 'Discover 3 Augment Fusions', v: s => s.codex && s.codex.f ? Object.keys(s.codex.f).length : 0, g: 3, r: { k: 'cores', v: 200 } },
-  { id: 'fusall', n: 'Grand Alchemist', d: 'Discover all 15 Augment Fusions', v: s => s.codex && s.codex.f ? Object.keys(s.codex.f).length : 0, g: 15, r: { k: 'prisms', v: 150 } },
+  { id: 'fusall', n: 'Grand Alchemist', d: 'Discover all 16 Augment Fusions', v: s => s.codex && s.codex.f ? Object.keys(s.codex.f).length : 0, g: 16, r: { k: 'prisms', v: 150 } },
   { id: 'leg10', n: 'Legend Drafter', d: 'Draft 10 Legendary augments', v: s => (s.codex && s.codex.leg) || 0, g: 10, r: { k: 'flux', v: 3000 } },
   { id: 'gnt5', n: 'Gauntlet Runner', d: 'Clear 5 rounds in one Rift Gauntlet run', v: s => s.gBest || 0, g: 5, r: { k: 'flux', v: 1500 } },
   { id: 'gnt10', n: 'Champion Slayer', d: 'Clear 10 rounds in one Rift Gauntlet run', v: s => s.gBest || 0, g: 10, r: { k: 'prisms', v: 60 } },
