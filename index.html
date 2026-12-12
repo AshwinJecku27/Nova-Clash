@@ -7451,7 +7451,7 @@ function botUpdate(e, dt) {
     const inRange = aim.d - (t.type === 'boss' ? 46 : 0) <= atkRange(e) * 0.97;
     const lobby = e.def.atk.k === 'lob' || e.def.atk.k === 'mine';
     const canSee = lobby || los(e.x, e.y, t.x, t.y);
-    const vis = t.type !== 'b' || visibleTo(t, e.team) || ai.sk > 0.85;
+    const vis = t.type !== 'b' || visibleTo(t, e.team) || ai.sk > 0.85 || (t.cores > 0 && rushThreat(e.team));
     if (inRange && canSee && vis && ai.fireT <= 0 && canAttack(e)) {
       const hpLow = t.hp < t.maxHp * 0.35;
       if (e.ammo >= 2 || hpLow || aim.d < atkRange(e) * 0.6 || e.ammo >= e.maxAmmo - 0.01 || ai.sk < 0.4) { doAttack(e, aim.a, aim.d); ai.fireT = rnd(0.12, 0.45) * lerp(1.6, 0.8, ai.sk); }
@@ -7500,11 +7500,12 @@ function botDecide(e, ai) {
     const d = Math.hypot(o.x - e.x, o.y - e.y);
     const vis = o.type !== 'b' || visibleTo(o, e.team);
     if (vis) ai.mem.set(o.id, { x: o.x, y: o.y, t: G.t });
-    const mem = ai.mem.get(o.id);
-    if (!vis && (!mem || G.t - mem.t > 2.5 * sk)) continue;
-    if (d > 13 * T) continue;
+    const mem = ai.mem.get(o.id), hunt = o.type === 'b' && rushThreat(e.team) && o.cores > 0;
+    if (!hunt && !vis && (!mem || G.t - mem.t > 2.5 * sk)) continue;
+    if (!hunt && d > 13 * T) continue;
     let s = -d / T;
-    if (o.type === 'b') { s += (1 - o.hp / o.maxHp) * 4; if (o.decoy) s -= 3 * sk; if (o.cores) s += o.cores * 0.6; if (G.mode === 'hunt') s += o.bounty * 0.3; }
+    if (hunt) s += 9 + o.cores * 0.6 + (d > 13 * T ? d / T - 13 : 0); // carriers win the game for them: they come first, even across the map
+    if (o.type === 'b') { s += (1 - o.hp / o.maxHp) * 4; if (o.decoy) s -= 3 * sk; if (o.cores) s += o.cores * (G.mode === 'rush' && teamCores(1 - e.team) > teamCores(e.team) ? 1.2 : 0.6); if (G.mode === 'hunt') s += o.bounty * 0.3; }
     else if (o.type === 'boss') s += 1.5; else s -= 2;
     if (o === ai.tgt) s += 1.5;
     if (!vis) s -= 2;
@@ -7534,7 +7535,8 @@ function botDecide(e, ai) {
   const nearAllies = allies.filter(o => Math.hypot(o.x - e.x, o.y - e.y) < 6 * T).length;
   const mustHold = G.mode === 'uplink' && Math.hypot(e.x - center.x, e.y - center.y) < 3 * T && (G.prog || [0, 0])[e.team] > 80;
   const outnumbered = threats.length >= nearAllies + 2 && hpF < 0.6 && sk > 0.5;
-  if ((hpF < lerp(0.2, 0.38, sk) || outnumbered) && threats.length && !mustHold && !e.decoy && !(G.ball && G.ball.h === e)) {
+  const lastStand = G.mode === 'rush' && G.hold && G.hold.team !== e.team && G.hold.t < 7;
+  if ((lastStand ? hpF < 0.15 : (hpF < lerp(0.2, 0.38, sk) || outnumbered)) && threats.length && !mustHold && !e.decoy && !(G.ball && G.ball.h === e)) {
     state = 'retreat';
     const th = threats[0]; const fog = nearestFog(e, th.x, th.y);
     const sp = e.spawn; goal = fog && Math.hypot(fog.x - th.x, fog.y - th.y) > 3 * T ? fog : { x: lerp(e.x, sp.x, 0.6) + (e.x - th.x) * 0.5, y: lerp(e.y, sp.y, 0.6) + (e.y - th.y) * 0.5 };
@@ -7605,6 +7607,13 @@ function botObjective(e, ai) {
     const my = teamCores(e.team), en = teamCores(1 - e.team);
     if (e.cores > 0 && my >= 10 && my > en) { const sp = e.spawn; return { x: lerp(cx, sp.x, 0.85), y: lerp(cy, sp.y, 0.85), prio: e.cores >= 3 }; }
     let best = null, bd = 1e9; for (const p of G.picks) if (p.k === 'core') { const d = Math.hypot(p.x - e.x, p.y - e.y); if (d < bd) { bd = d; best = p; } }
+    // they're winning (countdown, or about to start one): go take the cores back off their carriers, wherever they hide
+    if (rushThreat(e.team)) { let c = null, cs = -1e9; for (const o of G.ents) if (o.type === 'b' && o.alive && o.team !== e.team && o.cores > 0 && !o.decoy) { const v = o.cores * 2 - Math.hypot(o.x - e.x, o.y - e.y) / T; if (v > cs) { cs = v; c = o; } }
+      if (c) { if (best && bd < 2.2 * T) return { x: best.x, y: best.y, prio: 1 }; const d = Math.hypot(c.x - e.x, c.y - e.y); return { x: c.x, y: c.y, prio: d > Math.max(atkRange(e) * 1.2, 4 * T) }; } }
+    // we're counting down: escort the carriers, standing between them and the nearest foe
+    if (G.hold && G.hold.team === e.team) { let c = null; for (const o of G.ents) if (o.type === 'b' && o.alive && o.team === e.team && o !== e && o.cores > 0 && (!c || o.cores > c.cores)) c = o;
+      if (c) { let f = null, fd = 1e9; for (const o of G.ents) if (o.type === 'b' && o.alive && o.team !== e.team && !o.decoy) { const d = Math.hypot(o.x - c.x, o.y - c.y); if (d < fd) { fd = d; f = o; } }
+        const a = f ? Math.atan2(f.y - c.y, f.x - c.x) : Math.atan2(cy - c.y, cx - c.x), r = Math.min(3 * T, fd * 0.5); return { x: c.x + Math.cos(a) * r, y: c.y + Math.sin(a) * r, prio: Math.hypot(c.x - e.x, c.y - e.y) > 6 * T }; } }
     if (best && bd < 9 * T) return { x: best.x, y: best.y, prio: bd < 3 * T };
     return { x: cx + (e.spawn.x - cx) * 0.25, y: cy + (e.spawn.y - cy) * 0.25, hold: 1 };
   }
@@ -7690,6 +7699,8 @@ function botTech(e, ai, t) {
   }
   if (go) doTech(e, a);
 }
+// Core Rush: the other team is counting down, or sits on 8+ cores ahead of us and about to start
+function rushThreat(team) { if (G.mode !== 'rush') return false; if (G.hold) return G.hold.team !== team; const en = teamCores(1 - team); return en >= 8 && en > teamCores(team); }
 function teamCores(team) { let n = 0; for (const e of G.ents) if (e.type === 'b' && e.team === team && e.alive && !e.decoy) n += e.cores; return n; }
 
 // ===================== MATCH / MODES =====================

@@ -175,6 +175,7 @@ A neon sci-fi arena brawler, 3v3 and battle royale, playable in the browser. It'
 - **Loading screens**: match deploy card (pilot portrait, element, quirk, mode objective, map preview, tips, staged progress) and an animated boot screen
 - **Home screen**: flip pilots with arrows or ←/→, element/quirk/mastery at a glance, element aura on the stage, map shown on the mode button, Enter to play
 - **Camera v3**: 6x steadier aim in close fights, no zoom pumping, supers no longer skew your controls · **Heals charge Super**: healing teammates fills your Super
+- **Core Rush bots**: chase down carriers hiding at the back with 10+ cores, guard their own carriers, no more camping mid
 - **Settings:** graphics quality (Auto, Low, Medium or High), screen shake, damage numbers, weather and an FPS counter.
 - **Presentation:** VS intros, KO-streak popups, hit-stop and slow-mo finishers, Super cast banners with camera punch, spawn beams, KO ghosts, level-up celebrations, a synthwave music sequencer and WebAudio SFX. Plays on desktop and touch.
 
