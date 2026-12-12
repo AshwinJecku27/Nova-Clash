@@ -27,7 +27,8 @@ const AUGS = [
 ];
 const AUG_NOECHO = { dash: 1, leap: 1, blink: 1, hook: 1, cloak: 1, rewind: 1, decoy: 1, shield: 1, turret: 1, wall: 1 };
 const AUG = {}; AUGS.forEach((a, i) => { a.idx = i; AUG[a.id] = a; });
-const AUG_AT = [20, 52, 88], AUG_AT_P = [4, 14, 26], AUG_LIFE = 10;
+const AUG_AT = [20, 52, 88], AUG_AT_P = [4, 14, 26], AUG_AT_R = [12, 37, 62, 87, 112, 137], AUG_LIFE = 10;
+function augLeg(n) { return G.mut === 'rift' ? n === 3 || n === 6 : n >= 3; }
 function augOn() { return !(SAVE.d && SAVE.d.augOff) && G.mode !== 'raid' && !G.trial; }
 function augHas(e, id) { return !!(e && e.aug && e.aug[id]); }
 function augStr(e) { return e && e.augL ? e.augL.map(id => AUG[id].idx.toString(36)).join('') : ''; }
@@ -80,20 +81,20 @@ function augBotPick(e, opts) {
 function augReset() { G.augClk = 0; G.augN = 0; G.augW = 0; G.draft = null; const d = document.getElementById('augd'); if (d) d.remove(); }
 function augTick(dt) {
   if (!G.on || G.over || G.cd > 0 || !augOn()) { if (G.draft && (G.over || !G.on)) augClose(); return; }
-  G.augClk = (G.augClk || 0) + dt; const AT = G.mode === 'practice' ? AUG_AT_P : AUG_AT;
+  G.augClk = (G.augClk || 0) + dt; const AT = G.mode === 'practice' ? AUG_AT_P : G.mut === 'rift' ? AUG_AT_R : AUG_AT;
   if (G.mode === 'swarm') { augSwarm(dt); return; }
   // you
   const me = G.me;
   if (me && !G.draft && (G.augN || 0) < AT.length && G.augClk >= AT[G.augN]) {
     G.augN = (G.augN || 0) + 1; let s = 1 + Math.floor(Math.random() * 2147483000); const r01 = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
-    const opts = augOffer(me, r01, G.augN >= 3); if (opts.length) { G.draft = { opts, t: 0, life: AUG_LIFE, n: G.augN, lab: G.augN + '/3' }; augShow(); AU.play('pickup', 0.7); AU.play('superReady'); }
+    const opts = augOffer(me, r01, augLeg(G.augN)); if (opts.length) { G.draft = { opts, t: 0, life: AUG_LIFE, n: G.augN, lab: G.augN + '/' + AT.length }; augShow(); AU.play('pickup', 0.7); AU.play('superReady'); }
   }
   augLegend(dt);
   if (G.draft) { G.draft.t += dt; augBar(); if (G.draft.t >= G.draft.life) augPick(0, true); }
   // bots this machine controls draft on the same beat, a touch staggered
   for (const e of G.ents) if (e.type === 'b' && e.bot && e.auth && !e.minion && !e.local) {
     const n = e.augN || 0; if (n >= AT.length || G.augClk < AT[n] + 1 + ((e.def.idx * 7) % 5) * 0.6) continue; e.augN = n + 1;
-    const opts = augOffer(e, Math.random, e.augN >= 3); if (opts.length) augGive(e, augBotPick(e, opts));
+    const opts = augOffer(e, Math.random, augLeg(e.augN)); if (opts.length) augGive(e, augBotPick(e, opts));
   }
 }
 // Swarm Siege plays as a roguelike: a draft as each new wave begins, Legendaries on waves 4 and 7

@@ -238,6 +238,7 @@ const MUTATORS = [
   { id: 'vamp', n: 'Vampire Void', d: 'Heal for 30% of the damage you deal.', c: '#c04dff' },
   { id: 'long', n: 'Long Shot', d: 'Attack range +35% for everyone.', c: '#ff8a2a' },
   { id: 'tank', n: 'Juggernauts', d: 'Double health for all, supers charge 1.5x faster.', c: '#8a7aff' },
+  { id: 'rift', n: 'Rift Storm', d: 'Rift drafts every 25s: six per match, Legendaries on the 3rd and 6th.', c: '#ff7af0' },
 ];
 function todayMut() { return MUTATORS[Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5) % MUTATORS.length]; }
 const MAP_NAMES = {
