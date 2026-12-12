@@ -1211,6 +1211,8 @@ img.ico{object-fit:contain;-webkit-user-drag:none;user-select:none}
 .ghr u{text-decoration:none;font:800 10px "Russo One";color:#2a1000;background:#ffd23a;border-radius:5px;padding:1px 5px}
 @media (max-height:520px){.ghall{display:none}}
 @media (max-height:800px){.ghr:nth-of-type(n+4){display:none}.ghr{padding:1px 10px}.ghr b{font-size:17px}.results.gaunt:has(.ghall){gap:6px}.grt>div{padding:5px 4px 4px}.grecap{margin:2px auto}}
+.gquote.nem{font-style:normal;color:#ffb0c0}.gquote.nem b{color:#fff}
+.gtrack i.nm{color:#ff5a7a;border-color:#ff3d6e;box-shadow:0 0 10px #ff3d6e88;font-size:15px}
 </style></head><body>
 <div id="boot"><div class="bplan"><i></i><b></b><s><u style="--a:0deg;--c:#ff8a2a"></u><u style="--a:51deg;--c:#8ae6ff"></u><u style="--a:103deg;--c:#fff06a"></u><u style="--a:154deg;--c:#b46aff"></u><u style="--a:206deg;--c:#ffe88a"></u><u style="--a:257deg;--c:#9dff4a"></u><u style="--a:309deg;--c:#e8ecff"></u></s></div><div class="blogo">NOVA<span>CLASH</span></div><div class="bbar"><i></i></div><div class="btip" id="btip">Warming up the arena…</div></div><script>(function(){var t=["Warming up the arena…","Charging 7 elements…","Teaching bots new tricks…","Polishing 62 pilots…","Raising the walls…","Calibrating the arena cam…"],i=0,e=document.getElementById("btip");var h=setInterval(function(){if(!document.getElementById("boot")){clearInterval(h);return}i=(i+1)%t.length;e.style.opacity=0;setTimeout(function(){e.textContent=t[i];e.style.opacity=.7},180)},900)})();</script>
 <canvas id="cv"></canvas><div id="ui"></div>
@@ -8092,7 +8094,7 @@ function startMatch(cfg) {
   // cfg: {mode, mapIdx, def, lvl, skin, lo, name, glory, net:{...} }
   if (typeof DIR !== 'undefined') DIR.reset();
   if (typeof augReset === 'function') augReset();
-  Object.assign(G, { regrow: [], warN: null, warLast: -1, warEv: null, well: null, warSup: 0, warBlood: 0, warFast: 0, holes: [], omen: null, omT: 0, ot: 0, hitMk: null, broken: [], brokenK: '', surge: 0, surgeV: 0, oc: null, ocDone: 0, ocReq: 0, hooks: [], sbOpen: false, fp: [], pings: [], pingN: null, pingT: -9, sigils: [], dmgDirs: [], kick: null, ammoShk: 0, hitN: 0, orbT: null, mut: !cfg.net && cfg.mut && cfg.mode !== 'practice' && cfg.mode !== 'raid' ? cfg.mut : null, tip: cfg.tip != null ? cfg.tip : -1, tipT: 0, tele: [], metW: null, mid: Math.random(), boss: null, on: true, mode: cfg.mode, ents: [], projs: [], areas: [], picks: [], twalls: [], feed: [], t: 0, score: [0, 0], prog: [0, 0], over: false, result: null, shake: 0, cd: 3.2, coreT: 3, hold: null, ring: null, uid: 1, myKillFlash: 0, dmgFlash: 0, hitstop: 0, slowT: 0, pops: [], streak: 0, lastKo: -99, vs: cfg.mode !== 'orbit' && cfg.mode !== 'practice' && !cfg.trial && !(SAVE.d && SAVE.d.briefOff), briefLen: cfg.net ? 6 : BRIEF_T, briefOn: 0, killedBy: null, netDeath: 0, net: !!cfg.net, host: !cfg.net || cfg.host, stats: null, mapDirty: true, cfg });
+  Object.assign(G, { regrow: [], warN: null, warLast: -1, warEv: null, well: null, warSup: 0, warBlood: 0, warFast: 0, holes: [], omen: null, omT: 0, gTk: null, ot: 0, hitMk: null, broken: [], brokenK: '', surge: 0, surgeV: 0, oc: null, ocDone: 0, ocReq: 0, hooks: [], sbOpen: false, fp: [], pings: [], pingN: null, pingT: -9, sigils: [], dmgDirs: [], kick: null, ammoShk: 0, hitN: 0, orbT: null, mut: !cfg.net && cfg.mut && cfg.mode !== 'practice' && cfg.mode !== 'raid' ? cfg.mut : null, tip: cfg.tip != null ? cfg.tip : -1, tipT: 0, tele: [], metW: null, mid: Math.random(), boss: null, on: true, mode: cfg.mode, ents: [], projs: [], areas: [], picks: [], twalls: [], feed: [], t: 0, score: [0, 0], prog: [0, 0], over: false, result: null, shake: 0, cd: 3.2, coreT: 3, hold: null, ring: null, uid: 1, myKillFlash: 0, dmgFlash: 0, hitstop: 0, slowT: 0, pops: [], streak: 0, lastKo: -99, vs: cfg.mode !== 'orbit' && cfg.mode !== 'practice' && !cfg.trial && !(SAVE.d && SAVE.d.briefOff), briefLen: cfg.net ? 6 : BRIEF_T, briefOn: 0, killedBy: null, netDeath: 0, net: !!cfg.net, host: !cfg.net || cfg.host, stats: null, mapDirty: true, cfg });
   PARTS.length = 0;
   const mode = cfg.mode; const md = MODES[mode];
   const seed = cfg.seed != null ? cfg.seed : (cfg.mapIdx || 0) + 1 + Object.keys(MODES).indexOf(mode) * 10;
@@ -9003,8 +9005,8 @@ function gOmenTick(dt, R) {
 }
 const GNT_PODS = { 3: 0, 5: 1, 8: 0, 10: 2, 15: 2, 20: 3 };
 function gauntDaily() { const t = SAVE.today(); let h = 7; for (const c of t) h = (h * 31 + c.charCodeAt(0)) >>> 0; const pool = AUGS.filter(a => a.r === 1 || a.r === 2); return { day: t, seed: h % 1e6, start: pool[h % pool.length].id }; }
-function gauntStartDaily() { const D = gauntDaily(); gauntStart.hold = 1; gauntStart(); gauntStart.hold = 0; GNT.seed = D.seed; GNT.daily = D.day; GNT.augs = [D.start]; gauntLaunch(); }
-function gauntStart() { GNT = { round: 1, lives: 3, augs: [], cleared: 0, flux: 0, pods: 0, draft: 0, owed: 0, path: 'norm', seed: (Math.random() * 1e6) | 0 }; AU.play('reveal', 1.3); if (!gauntStart.hold) gauntLaunch(); }
+function gauntStartDaily() { const D = gauntDaily(); gauntStart.hold = 1; gauntStart(); gauntStart.hold = 0; GNT.seed = D.seed; GNT.daily = D.day; GNT.augs = [D.start]; GNT.owed = 0; gauntLaunch(); }
+function gauntStart() { GNT = { round: 1, lives: 3, augs: [], cleared: 0, flux: 0, pods: 0, draft: 0, owed: 1, path: 'norm', seed: (Math.random() * 1e6) | 0 }; AU.play('reveal', 1.3); if (!gauntStart.hold) gauntLaunch(); }
 function gauntChamp(r) { return r % 5 === 0; }
 function gauntTitan(r) { return r % 10 === 0; }
 function gauntLaunch(path) {
@@ -9014,9 +9016,12 @@ function gauntLaunch(path) {
 }
 // called from startMatch once the duel is set up
 function gauntSetup(cfg) {
-  const R = cfg.gaunt, me = G.me, rv = G.ents.find(e => e.type === 'b' && e.team === 1); if (!me || !rv) return;
+  const R = cfg.gaunt, me = G.me; let rv = G.ents.find(e => e.type === 'b' && e.team === 1); if (!me || !rv) return;
   for (const id of R.augs) augGive(me, id, true); for (const id of R.evo || []) augGive(me, id, true);
   const r = R.round, champ = gauntChamp(r);
+  // a Nemesis: the rival that knocked you back returns for a rematch
+  const N = R.nem; R.nemNow = 0; if (N && r >= N.r && !champ && BY_ID[N.d]) { const d = BY_ID[N.d], i = G.ents.indexOf(rv), nv = mkBrawler(d, { team: 1, lvl: rv.lvl, lo: { tech: d.tech[0], trait: d.tr[0], mods: ['plating', 'coolant'], od: 1 }, x: rv.x, y: rv.y, name: N.n, skin: N.sk || 0 });
+    nv.bot = mkAI(nv, rv.bot.sk); G.ents[i] = nv; rv = nv; rv.nemesis = 1; rv.talkP = GNT_TALK.length - 1; R.nemNow = 1; R.nem = null; }
   rv.bot.sk = Math.min(1, 0.42 + r * 0.055); rv.lvl = Math.min(11, Math.max(rv.lvl, 3 + r));
   const elite = R.path === 'elite', gold = R.path === 'gold';
   const hk = (1 + Math.max(0, r - 1) * 0.07 + (champ ? 0.3 : 0)) * (elite ? 1.25 : 1); rv.maxHp = Math.round(rv.maxHp * hk); rv.hp = rv.maxHp; rv.dmgMul = (rv.dmgMul || 1) * (1 + Math.max(0, r - 1) * 0.04);
@@ -9024,6 +9029,7 @@ function gauntSetup(cfg) {
   for (let k = 0; k < n; k++) { const o = augOffer(rv, rnd, champ && k === n - 1); if (o.length) augGive(rv, augBotPick(rv, o), true); }
   if (champ) { augGive(rv, 'colossus', true); const tr = GNT_TR[(r / 5 - 1) % GNT_TR.length]; rv.name = tr.n.toUpperCase(); rv.champ = tr; rv.chT = 4; }
   else rv.name = rv.name.replace(' [BOT]', '');
+  if (rv.nemesis) { for (let k = 0; k < 2; k++) { const o = augOffer(rv, rnd, false); if (o.length) augGive(rv, augBotPick(rv, o), true); } rv.name = 'NEMESIS ' + rv.name; }
   if (elite) rv.name = 'ELITE ' + rv.name;
   if (gold) { R.twist = R.twist || ['blood', 'fast', 'sup'][(R.seed + r) % 3]; if (R.twist === 'blood') G.warBlood = 1e9; else if (R.twist === 'fast') G.warFast = 1e9; else G.warSup = 1e9; }
   const OM = gauntOmen(R, r); if (OM) { G.omen = OM.id; R.omen = OM.id; G.mapName = `Gauntlet · Round ${r} · ${OM.n}`; } else { R.omen = null; G.mapName = `Gauntlet · Round ${r}`; } R.draft = R.owed;
@@ -9051,11 +9057,12 @@ const GNT_TALK = [
   { start: ['...', 'Begin.', 'Show me your build.'], kill: ['Predictable.', 'Again.'], hit: ['Hm.', 'Interesting.'], low: ['Impressive.', 'Not yet.'], lose: ['Well fought.', 'You earned that.'], i: 0 },
   { start: ["LET'S GOOO!", 'Big fight energy!', 'Round {r}, baby!'], kill: ['BOOM!', 'GET REKT!', 'Highlight reel!'], hit: ['Ouch! Nice!', 'OK OK OK!'], low: ['Clutch time!', "I'm fine! I'm fine!"], lose: ['GG GG!', 'That was sick!'], i: 5 },
   { start: ['The Rift chose me.', 'I see your future. It is short.'], kill: ['As foretold.', 'The Rift wills it.'], hit: ['A ripple...', 'You disturb the Rift.'], low: ['The Rift... wavers.'], lose: ['The Rift remembers.', 'Until next time.'], i: 1 },
+  { start: ['Remember me?', 'Back for more?', 'I beat you once.'], kill: ['Just like last time!', 'History repeats.'], hit: ['You got stronger...', 'Lucky.'], low: ['No... not again!'], lose: ['Fine. We are even.', 'This is not over.'], i: 3 },
 ];
 function gTalk(e, k, R) { const P = GNT_TALK[e.talkP], L = P && P[k]; if (!L || !e.alive) return; e.chat = { i: P.i, t: G.t, n: ((e.chat && e.chat.n) || 0) + 1, txt: L[(Math.random() * L.length) | 0].replace('{r}', R.round), c: e.champ ? e.champ.c : '#ff3d6e', d: 2.6 }; AU.play('emote', P.i, 0.5); }
 function gauntTalk(R) {
   const me = G.me, rv = G.ents.find(e => e.type === 'b' && e.team === 1 && !e.minion); if (!me || !rv) return;
-  if (rv.talkP == null) { rv.talkP = (R.seed + R.round * 7) % GNT_TALK.length; G.gTk = { d: me.deaths, k: rv.deaths, low: 0, hit: 0 }; }
+  if (rv.talkP == null) rv.talkP = (R.seed + R.round * 7) % (GNT_TALK.length - 1); if (!G.gTk) G.gTk = { d: me.deaths, k: rv.deaths, low: 0, hit: 0 };
   const S = G.gTk; if (!S.start && G.augClk > 3.4) { S.start = 1; gTalk(rv, 'start', R); }
   if (me.deaths > S.d) { S.d = me.deaths; gTalk(rv, 'kill', R); }
   if (rv.deaths > S.k) { S.k = rv.deaths; S.low = 0; }
@@ -9082,12 +9089,12 @@ function gauntRes(ui) {
   const S = R.st = R.st || { dmg: 0, ko: 0, dg: 0, dth: 0, t: 0, ch: 0, top: 0 }; S.dmg += me.dmgDone || 0; S.ko += me.kills || 0; S.dg += me.dodN || 0; S.dth += me.deaths || 0; S.t += G.t || 0; S.top = Math.max(S.top, Math.round(me.dmgDone || 0));
   if (r.res === 'win' && gauntChamp(R.round) && !gauntTitan(R.round)) S.ch++;
   if (r.res === 'win') {
-    R.cleared++; R.owed++; const wasTi = gauntTitan(R.round); R.sh = (R.sh || 0) + (wasTi ? 5 : gauntChamp(R.round) ? 3 : R.path === 'elite' ? 2 : 1); if (wasTi) R.titans = (R.titans || 0) + 1, s.gTitans = (s.gTitans || 0) + 1; let f = Math.round((30 + R.round * 12) * (R.omen ? 1.3 : 1)) + (wasTi ? 220 : gauntChamp(R.round) ? 80 : 0) + (R.path === 'gold' ? 120 : 0); const healed = R.path === 'rest' && R.lives < 3; if (healed) R.lives++; else if (R.path === 'rest') f += 60; R.twist = null; R.flux += f; s.flux += f; const pod = GNT_PODS[R.cleared]; let podTxt = '';
+    R.cleared++; R.owed++; const wasTi = gauntTitan(R.round), rev = R.nemNow; R.nemNow = 0; R.sh = (R.sh || 0) + (rev ? 2 : 0) + (wasTi ? 5 : gauntChamp(R.round) ? 3 : R.path === 'elite' ? 2 : 1); if (wasTi) R.titans = (R.titans || 0) + 1, s.gTitans = (s.gTitans || 0) + 1; let f = Math.round((30 + R.round * 12) * (R.omen ? 1.3 : 1)) + (wasTi ? 220 : gauntChamp(R.round) ? 80 : 0) + (R.path === 'gold' ? 120 : 0); const healed = R.path === 'rest' && R.lives < 3; if (healed) R.lives++; else if (R.path === 'rest') f += 60; R.twist = null; R.flux += f; s.flux += f; const pod = GNT_PODS[R.cleared]; let podTxt = '';
     if (pod != null) { s.pods[pod] = (s.pods[pod] || 0) + 1; R.pods++; podTxt = `<div class="quest-done pop">Milestone: ${['Nova Pod', 'Super Pod', 'Mega Pod', 'Hyper Pod'][pod] || 'Pod'} earned!</div>`; }
     s.gBest = Math.max(s.gBest || 0, R.cleared); R.round++; col = '#ffd23a';
     if (R.daily) { const DB = s.gDay && s.gDay.d === R.daily ? s.gDay : (s.gDay = { d: R.daily, b: 0, rw: 0 }); DB.b = Math.max(DB.b, R.cleared); if (DB.b >= 3 && !DB.rw) { DB.rw = 1; s.pods[1] = (s.pods[1] || 0) + 1; podTxt += '<div class="quest-done pop">Daily Rift Run: 3 rounds cleared · Super Pod earned!</div>'; } }
     const nx = gauntChamp(R.round), nt = gauntTitan(R.round);
-    head = `<h1 class="rt">${wasTi ? 'Titan slain!' : `Round ${R.round - 1} cleared!`}</h1><p class="gsub">${gauntLives(R.lives)}${healed ? ' <b style="color:#4dff9a">+1 life</b>' : ''} · +${f} Flux${nt ? ' · <b style="color:#b98aff">THE RIFT TITAN awaits</b>' : nx ? ' · <b style="color:#ff9a3c">A RIFT CHAMPION awaits</b>' : ''}</p>`;
+    head = `<h1 class="rt">${wasTi ? 'Titan slain!' : rev ? 'Revenge!' : `Round ${R.round - 1} cleared!`}</h1><p class="gsub">${gauntLives(R.lives)}${healed ? ' <b style="color:#4dff9a">+1 life</b>' : ''} · +${f} Flux${nt ? ' · <b style="color:#b98aff">THE RIFT TITAN awaits</b>' : nx ? ' · <b style="color:#ff9a3c">A RIFT CHAMPION awaits</b>' : ''}</p>`;
     const rvq = G.ents.find(e => e.type === 'b' && e.team === 1 && e.talkP != null), LQ = rvq && GNT_TALK[rvq.talkP].lose; if (LQ) head += `<p class="gquote">“${LQ[(Math.random() * LQ.length) | 0]}” <small>— ${esc(rvq.name)}</small></p>`;
     R.choose = 1; const tw = ['Blood Moon', 'Hyperspeed', 'Supercharge'][(R.seed + R.round) % 3];
     const path = (k, c, ic, n, d, rw) => `<button class="gpath" data-a="gNext" data-v="${k}" style="--c:${c}"><span>${ic}</span><b>${n}</b><p>${d}</p><em>${rw}</em></button>`;
@@ -9099,7 +9106,9 @@ function gauntRes(ui) {
     btns = `<button class="btn ghost" data-a="gEnd">Cash out</button>`;
   } else {
     if (r.res === 'lose') R.lives--; col = r.res === 'lose' ? '#ff3d6e' : '#7dffef';
-    R.path = 'norm'; if (R.lives > 0) { head = `<h1 class="rt">${r.res === 'lose' ? 'Knocked back' : 'Stalemate'}</h1><p class="gsub">${gauntLives(R.lives)} · ${R.lives} ${R.lives === 1 ? 'life' : 'lives'} left</p>`; btns = `<button class="btn ghost" data-a="gEnd">End run</button><button class="btn play sm2" data-a="gNext">Retry round ${R.round}</button>`; }
+    const kv = G.ents.find(e => e.type === 'b' && e.team === 1 && !e.minion && e.def); let nemTxt = '';
+    if (r.res === 'lose' && kv && !gauntChamp(R.round) && R.lives > 0) { const nm = String(kv.name).replace(/^(NEMESIS |ELITE )+/, ''); R.nem = { d: kv.def.id, n: nm, r: R.round + 2, sk: kv.skin || 0 }; nemTxt = `<p class="gquote nem">⚔ <b>${esc(nm)}</b> will remember this. Expect a rematch in round ${R.round + 2}: beat them for <b>+2 shards</b>.</p>`; }
+    R.path = 'norm'; if (R.lives > 0) { head = `<h1 class="rt">${r.res === 'lose' ? 'Knocked back' : 'Stalemate'}</h1><p class="gsub">${gauntLives(R.lives)} · ${R.lives} ${R.lives === 1 ? 'life' : 'lives'} left</p>${nemTxt}`; btns = `<button class="btn ghost" data-a="gEnd">End run</button><button class="btn play sm2" data-a="gNext">Retry round ${R.round}</button>`; }
     else { s.gBest = Math.max(s.gBest || 0, R.cleared); s.gRuns = (s.gRuns || 0) + 1; head = `<h1 class="rt">Run over</h1><p class="gsub">${R.cleared} ${R.cleared === 1 ? 'round' : 'rounds'} cleared · best ${s.gBest} · +${R.flux} Flux total</p>`; body = gauntRecap(R) + gauntHall(R); btns = `<button class="btn ghost" data-a="home">Base</button><button class="btn play sm2" data-a="${R.daily ? 'gauntD' : 'gaunt'}">${R.daily ? 'Retry daily' : 'New run'}</button>`; GNT = null; }
   }
   SAVE.save(); AU.play(r.res === 'win' ? 'win' : 'lose');
@@ -9120,7 +9129,7 @@ function gauntRecap(R) {
   const sets = Object.keys(AUG_SETS).filter(k => R.augs.filter(id => AUG_SET_OF[id] === k).length >= 3).map(k => `<span class="augset" style="--c:${AUG_SETS[k].c}">${AUG_SETS[k].ico} ${AUG_SETS[k].n}</span>`).join('');
   return `<div class="grecap pop"><small>RUN RECAP</small><div class="grt">${tiles.map((t, i) => `<div style="--c:${t[3]};--i:${i}"><i>${t[0]}</i><b>${t[1]}</b><span>${t[2]}</span></div>`).join('')}</div>${sets ? `<div class="grsets">${sets}</div>` : ''}</div>`;
 }
-function gauntTrack(R) { const n = Math.max(10, Math.ceil((R.cleared + 2) / 5) * 5), out = []; for (let i = 1; i <= n; i++) out.push(`<i class="${i <= R.cleared ? 'ok' : i === R.round && GNT ? 'gcur' : ''}${gauntTitan(i) ? ' ti' : gauntChamp(i) ? ' ch' : ''}" title="Round ${i}${gauntTitan(i) ? ' · Rift Titan' : gauntChamp(i) ? ' · Champion' : ''}">${gauntTitan(i) ? '♜' : gauntChamp(i) ? '♛' : i}</i>`); return `<div class="gtrack">${out.join('')}</div>`; }
+function gauntTrack(R) { const n = Math.max(10, Math.ceil((R.cleared + 2) / 5) * 5), out = []; for (let i = 1; i <= n; i++) out.push(`<i class="${i <= R.cleared ? 'ok' : i === R.round && GNT ? 'gcur' : ''}${gauntTitan(i) ? ' ti' : gauntChamp(i) ? ' ch' : R.nem && R.nem.r === i && i > R.cleared ? ' nm' : ''}" title="Round ${i}${gauntTitan(i) ? ' · Rift Titan' : gauntChamp(i) ? ' · Champion' : R.nem && R.nem.r === i ? ' · Nemesis' : ''}">${gauntTitan(i) ? '♜' : gauntChamp(i) ? '♛' : R.nem && R.nem.r === i && i > R.cleared ? '⚔' : i}</i>`); return `<div class="gtrack">${out.join('')}</div>`; }
 
 // Singularity: black holes from Supers (spawned on every client, damage dealt by the owner)
 function augHole(e, x, y) {

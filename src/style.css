@@ -1171,3 +1171,5 @@ img.ico{object-fit:contain;-webkit-user-drag:none;user-select:none}
 .ghr u{text-decoration:none;font:800 10px "Russo One";color:#2a1000;background:#ffd23a;border-radius:5px;padding:1px 5px}
 @media (max-height:520px){.ghall{display:none}}
 @media (max-height:800px){.ghr:nth-of-type(n+4){display:none}.ghr{padding:1px 10px}.ghr b{font-size:17px}.results.gaunt:has(.ghall){gap:6px}.grt>div{padding:5px 4px 4px}.grecap{margin:2px auto}}
+.gquote.nem{font-style:normal;color:#ffb0c0}.gquote.nem b{color:#fff}
+.gtrack i.nm{color:#ff5a7a;border-color:#ff3d6e;box-shadow:0 0 10px #ff3d6e88;font-size:15px}
