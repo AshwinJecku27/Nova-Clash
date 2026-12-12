@@ -1178,3 +1178,4 @@ img.ico{object-fit:contain;-webkit-user-drag:none;user-select:none}
 .gh:hover{transform:translateY(-3px) scale(1.03)}.gh i{font-style:normal;font-size:30px;color:var(--c);text-shadow:0 0 12px var(--c)}.gh b{font:20px "Lilita One","Russo One"}.gh span{font:700 12px "Baloo 2";color:#d9d2ff;text-align:center;line-height:1.2}.gh em{font:800 11px "Baloo 2";font-style:normal;color:var(--c)}
 .gh.off{filter:grayscale(.8) brightness(.6);cursor:not-allowed}
 @media (max-width:640px){.gheat{grid-template-columns:1fr}.gh{flex-direction:row;flex-wrap:wrap;justify-content:center;padding:8px}}
+.gauntcard.rush{background:linear-gradient(160deg,#2e0f4a,#100526)!important;box-shadow:inset 0 0 0 2px #c9a2ff,0 0 26px #c9a2ff44!important}.gauntcard.rush .mico{color:#c9a2ff;filter:drop-shadow(0 0 10px #c9a2ff)}

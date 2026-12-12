@@ -229,6 +229,7 @@ Five new Augment Fusions for the new augments: Reaper, Dynamo, Tempest, Aegis an
 Nemesis: the rival who knocks you back returns two rounds later for a revenge match worth +2 shards; Gauntlet runs now open with a starter draft
 Rift Heat: reach round 5 to unlock Heated runs and round 10 for Inferno, with tougher rivals and up to 2x Flux
 Titan Raid now has Rift Drafts too: you and your allies draft augments mid-fight against a tougher Titan
+Titan Rush: a five-Titan boss gauntlet with drafts between fights
 - **Settings:** graphics quality (Auto, Low, Medium or High), screen shake, damage numbers, weather and an FPS counter.
 - **Presentation:** VS intros, KO-streak popups, hit-stop and slow-mo finishers, Super cast banners with camera punch, spawn beams, KO ghosts, level-up celebrations, a synthwave music sequencer and WebAudio SFX. Plays on desktop and touch.
 
