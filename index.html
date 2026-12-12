@@ -1122,6 +1122,18 @@ img.ico{object-fit:contain;-webkit-user-drag:none;user-select:none}
 @media (max-height:520px){.results.gaunt{gap:3px;padding:8px 12px}}
 .gauntcard.daily{background:linear-gradient(160deg,#0e3a4a,#120838)!important;box-shadow:inset 0 0 0 2px #7dffef,0 0 26px #7dffef44!important}.gauntcard.daily .mico{color:#7dffef;filter:drop-shadow(0 0 8px #7dffef)}.gauntcard.daily p b{font-size:inherit;display:inline}
 .gauntcard.daily p b{font:inherit!important;font-weight:800!important;text-transform:none!important;letter-spacing:0!important}
+
+.rsplash{text-align:center;max-width:560px}
+.rsplash .rsk{font:800 12px "Russo One";letter-spacing:4px;color:#ff7af0;text-shadow:0 0 10px #ff7af0}
+.rsplash h2{font:34px "Russo One";margin:4px 0 2px;background:linear-gradient(90deg,#ff7af0,#ffd23a,#7dffef);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 2px 0 #0b0420)}
+.rsplash .rsf{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
+.rsplash .rsi{text-align:left;padding:10px 12px;border-radius:14px;background:linear-gradient(160deg,color-mix(in srgb,var(--c) 22%,#1a0c38),#120828);box-shadow:inset 0 0 0 1.5px var(--c),0 0 14px color-mix(in srgb,var(--c) 30%,transparent);animation:augCard .5s cubic-bezier(.2,1.4,.4,1) both;animation-delay:calc(var(--i) * 90ms)}
+.rsplash .rsi b{display:block;font:15px "Russo One";color:var(--c)}
+.rsplash .rsi span{font:600 13px "Baloo 2";color:#e8e0ff;line-height:1.25}
+@media (max-height:520px),(max-width:560px){.rsplash h2{font-size:24px}.rsplash .rsf{gap:6px;margin:8px 0}.rsplash .rsi{padding:6px 8px}.rsplash .rsi span{font-size:11px}.rsplash .rsi b{font-size:13px}}
+.rsplash h2{background:none!important;color:#ffd23a!important;-webkit-text-fill-color:#ffd23a;filter:none!important;text-shadow:0 3px 0 #0b0420,0 0 18px #ff7af0aa}
+.rsplash .rsi span{display:block;line-height:1.22!important}
+@media (max-height:520px){.rsplash>p.mut{display:none}.rsplash h2{font-size:22px;margin:0}.rsplash .rsk{font-size:10px}.rsplash .rsi span{font-size:10.5px}.rsplash .row{margin-top:2px}}
 </style></head><body>
 <div id="boot"><div class="bplan"><i></i><b></b><s><u style="--a:0deg;--c:#ff8a2a"></u><u style="--a:51deg;--c:#8ae6ff"></u><u style="--a:103deg;--c:#fff06a"></u><u style="--a:154deg;--c:#b46aff"></u><u style="--a:206deg;--c:#ffe88a"></u><u style="--a:257deg;--c:#9dff4a"></u><u style="--a:309deg;--c:#e8ecff"></u></s></div><div class="blogo">NOVA<span>CLASH</span></div><div class="bbar"><i></i></div><div class="btip" id="btip">Warming up the arena…</div></div><script>(function(){var t=["Warming up the arena…","Charging 7 elements…","Teaching bots new tricks…","Polishing 62 pilots…","Raising the walls…","Calibrating the arena cam…"],i=0,e=document.getElementById("btip");var h=setInterval(function(){if(!document.getElementById("boot")){clearInterval(h);return}i=(i+1)%t.length;e.style.opacity=0;setTimeout(function(){e.textContent=t[i];e.style.opacity=.7},180)},900)})();</script>
 <canvas id="cv"></canvas><div id="ui"></div>
@@ -14143,6 +14155,8 @@ const UI = {
       case 'mode': if (!SOC.isLeader()) { this.deny('The party leader picks the mode'); this.home(); break; } s.mode = v; SAVE.save(); NET.lobbyPresence(); this.home(); break;
       case 'play': this.play(); break;
       case 'gaunt': gauntStart(); break;
+      case 'riftOk': SAVE.d.seenRift = 1; SAVE.save(); this.closeModal(); break;
+      case 'riftGo': SAVE.d.seenRift = 1; SAVE.save(); this.closeModal(); gauntStart(); break;
       case 'gauntD': gauntStartDaily(); break;
       case 'gNext': gauntLaunch(v); break;
       case 'gEnd': { const R = GNT; GNT = null; this.home(); if (R) this.toast(`Run banked: ${R.cleared} rounds · +${R.flux} Flux`); break; }
@@ -14214,6 +14228,16 @@ const UI = {
     t.textContent = m; t.className = 'show' + (bad ? ' bad' : ''); clearTimeout(this.toastT); this.toastT = setTimeout(() => t.className = '', 2200);
   },
   modal(html) { let m = document.getElementById('modal'); if (!m) { m = document.createElement('div'); m.id = 'modal'; this.el.appendChild(m); } m.innerHTML = `<div class="mbox pan">${html}</div>`; m.style.display = 'flex'; },
+  riftSplash() {
+    const F = [['#ff7af0', 'RIFT AUGMENTS', 'Draft run-changing upgrades mid-match: 39 augments, 16 fusions, Legendaries and Cursed cards.'],
+      ['#ffd23a', 'RIFT GAUNTLET', 'New roguelike mode: chain duels, keep your build, beat boss Champions. Plus a Daily Rift Run.'],
+      ['#7dffef', 'RIFT DASH', 'Every pilot can dodge-hop through attacks. Shift on desktop, the » button on touch.'],
+      ['#ff3d5a', 'ARENA EVENTS', 'Blood Moon, Hyperspeed, Meteor Showers and Rift Surges shake up every fight.']];
+    this.modal(`<div class="rsplash"><div class="rsk">NEW SEASON</div><h2>THE RIFT IS OPEN</h2><p class="mut">Nova Clash just got a lot wilder.</p>
+      <div class="rsf">${F.map(([c, t, d], i) => `<div class="rsi" style="--c:${c};--i:${i}"><b>${t}</b><span>${d}</span></div>`).join('')}</div>
+      <div class="row"><button class="btn ghost" data-a="riftOk">Got it</button><button class="btn play sm2" data-a="riftGo">Try the Gauntlet</button></div></div>`);
+    AU.play('reveal', 1.2);
+  },
   closeModal() { const m = document.getElementById('modal'); if (m) m.style.display = 'none'; },
   set(html, scr) {
     if (this.scr === 'pod' && scr !== 'pod' && POD_FX.owed) { POD_FX.owed = 0; const rw = podRewards(POD_FX.r); this.toast('Pod rewards: ' + rw.map(x => x.t).join(' · ')); }
@@ -14357,6 +14381,7 @@ const UI = {
   },
   // ---------- HOME ----------
   home() {
+    if (!SAVE.d.seenRift && !this.riftQ) { this.riftQ = 1; const tryShow = (n) => setTimeout(() => { if (this.scr !== 'home' || SAVE.d.seenRift) return; const m = document.getElementById('modal'); if (m && m.style.display !== 'none' && n < 40) return tryShow(n + 1); this.riftSplash(); }, 900); tryShow(0); }
     if (this.dailyLater) { this.dailyLater = 0; setTimeout(() => { if (this.scr === 'home') this.dailyCheck(); }, 600); }
     const s = SAVE.d, d = BY_ID[s.sel], p = SAVE.pilot(s.sel), md = MODES[s.mode], nPods = podCount();
     const pathPend = pathClaimable(), roadPend = roadClaimable();

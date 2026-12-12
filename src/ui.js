@@ -207,6 +207,8 @@ const UI = {
       case 'mode': if (!SOC.isLeader()) { this.deny('The party leader picks the mode'); this.home(); break; } s.mode = v; SAVE.save(); NET.lobbyPresence(); this.home(); break;
       case 'play': this.play(); break;
       case 'gaunt': gauntStart(); break;
+      case 'riftOk': SAVE.d.seenRift = 1; SAVE.save(); this.closeModal(); break;
+      case 'riftGo': SAVE.d.seenRift = 1; SAVE.save(); this.closeModal(); gauntStart(); break;
       case 'gauntD': gauntStartDaily(); break;
       case 'gNext': gauntLaunch(v); break;
       case 'gEnd': { const R = GNT; GNT = null; this.home(); if (R) this.toast(`Run banked: ${R.cleared} rounds · +${R.flux} Flux`); break; }
@@ -278,6 +280,16 @@ const UI = {
     t.textContent = m; t.className = 'show' + (bad ? ' bad' : ''); clearTimeout(this.toastT); this.toastT = setTimeout(() => t.className = '', 2200);
   },
   modal(html) { let m = document.getElementById('modal'); if (!m) { m = document.createElement('div'); m.id = 'modal'; this.el.appendChild(m); } m.innerHTML = `<div class="mbox pan">${html}</div>`; m.style.display = 'flex'; },
+  riftSplash() {
+    const F = [['#ff7af0', 'RIFT AUGMENTS', 'Draft run-changing upgrades mid-match: 39 augments, 16 fusions, Legendaries and Cursed cards.'],
+      ['#ffd23a', 'RIFT GAUNTLET', 'New roguelike mode: chain duels, keep your build, beat boss Champions. Plus a Daily Rift Run.'],
+      ['#7dffef', 'RIFT DASH', 'Every pilot can dodge-hop through attacks. Shift on desktop, the » button on touch.'],
+      ['#ff3d5a', 'ARENA EVENTS', 'Blood Moon, Hyperspeed, Meteor Showers and Rift Surges shake up every fight.']];
+    this.modal(`<div class="rsplash"><div class="rsk">NEW SEASON</div><h2>THE RIFT IS OPEN</h2><p class="mut">Nova Clash just got a lot wilder.</p>
+      <div class="rsf">${F.map(([c, t, d], i) => `<div class="rsi" style="--c:${c};--i:${i}"><b>${t}</b><span>${d}</span></div>`).join('')}</div>
+      <div class="row"><button class="btn ghost" data-a="riftOk">Got it</button><button class="btn play sm2" data-a="riftGo">Try the Gauntlet</button></div></div>`);
+    AU.play('reveal', 1.2);
+  },
   closeModal() { const m = document.getElementById('modal'); if (m) m.style.display = 'none'; },
   set(html, scr) {
     if (this.scr === 'pod' && scr !== 'pod' && POD_FX.owed) { POD_FX.owed = 0; const rw = podRewards(POD_FX.r); this.toast('Pod rewards: ' + rw.map(x => x.t).join(' · ')); }
@@ -421,6 +433,7 @@ const UI = {
   },
   // ---------- HOME ----------
   home() {
+    if (!SAVE.d.seenRift && !this.riftQ) { this.riftQ = 1; const tryShow = (n) => setTimeout(() => { if (this.scr !== 'home' || SAVE.d.seenRift) return; const m = document.getElementById('modal'); if (m && m.style.display !== 'none' && n < 40) return tryShow(n + 1); this.riftSplash(); }, 900); tryShow(0); }
     if (this.dailyLater) { this.dailyLater = 0; setTimeout(() => { if (this.scr === 'home') this.dailyCheck(); }, 600); }
     const s = SAVE.d, d = BY_ID[s.sel], p = SAVE.pilot(s.sel), md = MODES[s.mode], nPods = podCount();
     const pathPend = pathClaimable(), roadPend = roadClaimable();

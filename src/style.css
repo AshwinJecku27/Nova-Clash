@@ -1082,3 +1082,15 @@ img.ico{object-fit:contain;-webkit-user-drag:none;user-select:none}
 @media (max-height:520px){.results.gaunt{gap:3px;padding:8px 12px}}
 .gauntcard.daily{background:linear-gradient(160deg,#0e3a4a,#120838)!important;box-shadow:inset 0 0 0 2px #7dffef,0 0 26px #7dffef44!important}.gauntcard.daily .mico{color:#7dffef;filter:drop-shadow(0 0 8px #7dffef)}.gauntcard.daily p b{font-size:inherit;display:inline}
 .gauntcard.daily p b{font:inherit!important;font-weight:800!important;text-transform:none!important;letter-spacing:0!important}
+
+.rsplash{text-align:center;max-width:560px}
+.rsplash .rsk{font:800 12px "Russo One";letter-spacing:4px;color:#ff7af0;text-shadow:0 0 10px #ff7af0}
+.rsplash h2{font:34px "Russo One";margin:4px 0 2px;background:linear-gradient(90deg,#ff7af0,#ffd23a,#7dffef);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 2px 0 #0b0420)}
+.rsplash .rsf{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
+.rsplash .rsi{text-align:left;padding:10px 12px;border-radius:14px;background:linear-gradient(160deg,color-mix(in srgb,var(--c) 22%,#1a0c38),#120828);box-shadow:inset 0 0 0 1.5px var(--c),0 0 14px color-mix(in srgb,var(--c) 30%,transparent);animation:augCard .5s cubic-bezier(.2,1.4,.4,1) both;animation-delay:calc(var(--i) * 90ms)}
+.rsplash .rsi b{display:block;font:15px "Russo One";color:var(--c)}
+.rsplash .rsi span{font:600 13px "Baloo 2";color:#e8e0ff;line-height:1.25}
+@media (max-height:520px),(max-width:560px){.rsplash h2{font-size:24px}.rsplash .rsf{gap:6px;margin:8px 0}.rsplash .rsi{padding:6px 8px}.rsplash .rsi span{font-size:11px}.rsplash .rsi b{font-size:13px}}
+.rsplash h2{background:none!important;color:#ffd23a!important;-webkit-text-fill-color:#ffd23a;filter:none!important;text-shadow:0 3px 0 #0b0420,0 0 18px #ff7af0aa}
+.rsplash .rsi span{display:block;line-height:1.22!important}
+@media (max-height:520px){.rsplash>p.mut{display:none}.rsplash h2{font-size:22px;margin:0}.rsplash .rsk{font-size:10px}.rsplash .rsi span{font-size:10.5px}.rsplash .row{margin-top:2px}}
