@@ -3,17 +3,17 @@
 // sky palettes per arena: zenith, horizon, haze below the horizon, sun colour, sun height (0..1), cloud cover (0..1)
 const SKYS = {
   day:      { z: '#3f72bd', h: '#c5d6e4', g: '#9aa69a', s: '#fff2d6', e: 0.62, c: 0.45 },
-  hunt:     { z: '#3f72bd', h: '#c9dae6', g: '#8e9c86', s: '#fff2d6', e: 0.62, c: 0.5 },
+  hunt:     { z: '#3a78d0', h: '#d4e4ee', g: '#7f9a6a', s: '#fff2d6', e: 0.62, c: 0.5 },
   rush:     { z: '#4a7cc0', h: '#d8d4c8', g: '#a39a85', s: '#fff0d0', e: 0.6, c: 0.35 },
-  uplink:   { z: '#6f8fb8', h: '#e4ebf2', g: '#d6dde4', s: '#ffffff', e: 0.45, c: 0.75 },
+  uplink:   { z: '#5c8ccc', h: '#eaf2f8', g: '#d6dde4', s: '#ffffff', e: 0.45, c: 0.75 },
   orbit:    { z: '#3c78c6', h: '#ecdcc0', g: '#cdb48c', s: '#fff4dc', e: 0.72, c: 0.15 },
   raid:     { z: '#4d4a4c', h: '#b88e6c', g: '#5a5048', s: '#ffb070', e: 0.35, c: 0.85, smoke: 1 },
   skirmish: { z: '#33426e', h: '#f2a466', g: '#6a5a48', s: '#ffb46a', e: 0.16, c: 0.45 },
   duel:     { z: '#4a7ac0', h: '#dcd8cc', g: '#a39d90', s: '#fff2d6', e: 0.55, c: 0.4 },
   swarm:    { z: '#6e7c86', h: '#c0c6c0', g: '#6c7258', s: '#f4f0e0', e: 0.5, c: 0.9 },
-  ball:     { z: '#3a70c0', h: '#cfe0ec', g: '#7a9a70', s: '#fff4dc', e: 0.66, c: 0.3 },
-  practice: { z: '#4778bc', h: '#d0dce4', g: '#8e9a82', s: '#fff2d6', e: 0.6, c: 0.4 },
-  gold:     { z: '#3d4f80', h: '#f6b37a', g: '#7a6450', s: '#ffb270', e: 0.12, c: 0.4 },
+  ball:     { z: '#3576cc', h: '#d6e6f0', g: '#70a066', s: '#fff4dc', e: 0.66, c: 0.3 },
+  practice: { z: '#3e7ccc', h: '#d8e6ee', g: '#82a070', s: '#fff2d6', e: 0.6, c: 0.4 },
+  gold:     { z: '#3a4a8a', h: '#ffbe86', g: '#6a5a68', s: '#ffbc7a', e: 0.14, c: 0.4 },
   night:    { z: '#060c1e', h: '#26354f', g: '#141a22', s: '#c8d8ff', e: 0.5, c: 0.3, stars: 1 },
 };
 function skyOf(mode) { const t = G && G.tod; return t === 1 ? SKYS.gold : t === 2 ? SKYS.night : SKYS[mode] || SKYS.day; }
@@ -87,7 +87,7 @@ function worldR(W, m, th, R) {
     const g = new TH3.ShapeGeometry(s); g.rotateX(Math.PI / 2); const uv = g.attributes.uv, p = g.attributes.position; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / 5, p.getZ(i) / 5);
     const nm = g.attributes.normal; for (let i = 0; i < nm.count; i++) nm.setXYZ(i, 0, 1, 0);
     { const ix = g.index.array; for (let i = 0; i < ix.length; i += 3) { const t = ix[i]; ix[i] = ix[i + 2]; ix[i + 2] = t; } } // face up
-    const mt = mToon(mixHex(gA, gB, 0.25), { map: nt }); const ap = new TH3.Mesh(g, mt); ap.name = 'apron'; ap.position.y = -0.03; ap.receiveShadow = true; W.add(ap); }
+    const mt = stylize(mToon(mixHex(gA, gB, 0.25), { map: nt }), 'ap', { macro: 0.85, ao: 0, rim: 0, scale: 0.7 }); const ap = new TH3.Mesh(g, mt); ap.name = 'apron'; ap.position.y = -0.03; ap.receiveShadow = true; W.add(ap); }
   // hills: a big displaced sheet, sunk deep under the arena (pits look down into the dark) and rising into ridges far out
   { const S = 340, N = 110, g = new TH3.PlaneGeometry(S, S, N, N); g.rotateX(-Math.PI / 2); const p = g.attributes.position, col = new Float32Array(p.count * 3), uv = g.attributes.uv;
     const cA = lin(gA), cB = lin(gB), cR = lin(snow ? '#f4f7fa' : mixHex(th.dirt[0], '#8a8378', 0.4));
@@ -98,7 +98,7 @@ function worldR(W, m, th, R) {
       const t = clamp(0.5 + n * 0.6, 0, 1), hi = clamp(y / 14, 0, 1), c = cA.map((v, k) => v + (cB[k] - v) * t).map((v, k) => v + (cR[k] - v) * hi * (snow ? 1 : 0.6));
       const dk = d < R0 + 2 ? 0.15 : 1; col[i * 3] = c[0] * dk; col[i * 3 + 1] = c[1] * dk; col[i * 3 + 2] = c[2] * dk; }
     g.setAttribute('color', new TH3.BufferAttribute(col, 3)); g.computeVertexNormals();
-    const hl = new TH3.Mesh(g, mToon('#ffffff', { vertexColors: true, map: nt })); hl.position.set(cx, 0, cz); hl.receiveShadow = true; W.add(hl); }
+    const hl = new TH3.Mesh(g, stylize(mToon('#ffffff', { vertexColors: true, map: nt }), 'hl', { macro: 0.85, ao: 0, rim: 0.25, scale: 0.5 })); hl.position.set(cx, 0, cz); hl.receiveShadow = true; W.add(hl); }
   // perimeter: a low weathered stone/concrete wall hugging the arena, broken into blocks
   { const segs = []; const add = (x, z, l, rot) => segs.push([x, z, l, rot]);
     for (let x = 0; x < m.W; x += 2) { add(x + 1, -0.32, Math.min(2, m.W - x), 0); add(x + 1, m.H + 0.32, Math.min(2, m.W - x), 0); }
@@ -106,8 +106,8 @@ function worldR(W, m, th, R) {
     for (const [x, z] of [[-0.32, -0.32], [m.W + 0.32, -0.32], [-0.32, m.H + 0.32], [m.W + 0.32, m.H + 0.32]]) add(x, z, 0.64, 0);
     const bg = new TH3.BoxGeometry(1, 1, 1, 2, 1, 1); bg.translate(0, 0.5, 0);
     const wc = steel ? '#5c5f63' : snow ? '#9aa3ac' : sand ? '#b49a74' : mixHex(th.front, '#8c8880', 0.5);
-    const im = new TH3.InstancedMesh(bg, mToon(wc, { map: nt }), segs.length), mx = new TH3.Matrix4(), q = new TH3.Quaternion(), up = new TH3.Vector3(0, 1, 0);
-    segs.forEach(([x, z, l, r], k) => { const hgt = 0.34 + hash3(x, z, 3) * 0.12; q.setFromAxisAngle(up, (r ? Math.PI / 2 : 0) + (hash3(x, z, 4) - 0.5) * 0.05); mx.compose(new TH3.Vector3(x, -0.05, z), q, new TH3.Vector3(l - 0.05, hgt, 0.42)); im.setMatrixAt(k, mx); });
+    const SC = styCover(mode, th), im = new TH3.InstancedMesh(bg, stylize(mToon(wc, { map: nt, flatShading: true }), 'pm', { cover: SC[0], coverK: SC[1] * 0.8, ao: 0.4, macro: 0.75, rim: 0.4, base: -0.05, scale: 1.3 }), segs.length), mx = new TH3.Matrix4(), q = new TH3.Quaternion(), up = new TH3.Vector3(0, 1, 0);
+    segs.forEach(([x, z, l, r], k) => { const hgt = 0.24 + hash3(x, z, 3) * 0.1; q.setFromAxisAngle(up, (r ? Math.PI / 2 : 0) + (hash3(x, z, 4) - 0.5) * 0.05); mx.compose(new TH3.Vector3(x, -0.05, z), q, new TH3.Vector3(l - 0.05, hgt, 0.42)); im.setMatrixAt(k, mx); });
     im.name = 'perim'; im.castShadow = im.receiveShadow = true; W.add(im); }
   // scatter: trees on green maps, snowy pines on the ice, boulders everywhere, scrap and tanks at the foundry
   const ring = (n, r0, r1, seed) => { const out = []; for (let i = 0; i < n * 3 && out.length < n; i++) { const a = R() * TAU, d = r0 + Math.pow(R(), 0.8) * (r1 - r0), x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d;
@@ -116,17 +116,17 @@ function worldR(W, m, th, R) {
   const inst = (geo, mat, pts, fn) => { const im = new TH3.InstancedMesh(geo, mat, pts.length); pts.forEach((pt, k) => { fn(pt, k); im.setMatrixAt(k, mx); }); im.castShadow = true; im.receiveShadow = true; W.add(im); return im; };
   const rockG = (() => { const g = new TH3.IcosahedronGeometry(1, 1), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 0.75 + hash3(x * 3, y * 3, z * 3) * 0.45; p.setXYZ(i, x * k * 1.2, Math.max(y * k * 0.8, -0.3), z * k); } g.computeVertexNormals(); return g; })();
   const rockC = snow ? '#8a939c' : sand ? '#a8875e' : steel ? '#3c3a38' : mixHex(th.dirt[0], '#7d786e', 0.5);
-  inst(rockG, mToon(rockC, { map: nt, flatShading: true }), ring(steel ? 26 : 34, R0 - 0.5, R0 + 30), ([x, z, s, r]) => { q.setFromAxisAngle(up, r); mx.compose(V.set(x, -0.1, z), q, Sv.set(s * 0.9, s * 0.8, s * 0.9)); });
+  inst(rockG, stylize(mToon(rockC, { map: nt, flatShading: true }), 'rk', { cover: styCover(mode, th)[0], coverK: styCover(mode, th)[1], ao: 0.35, macro: 0.8, rim: 0.4, base: -0.1, scale: 0.9 }), ring(steel ? 26 : 34, R0 - 0.5, R0 + 30), ([x, z, s, r]) => { q.setFromAxisAngle(up, r); mx.compose(V.set(x, -0.1, z), q, Sv.set(s * 0.9, s * 0.8, s * 0.9)); });
   if (green || snow) {
     const pts = ring(green ? 90 : 70, R0 + 1.5, R0 + 46), pine = snow || mode === 'swarm';
     const trunkG = new TH3.CylinderGeometry(0.09, 0.15, 1, 6).translate(0, 0.5, 0);
-    inst(trunkG, mToon('#4a3a2c'), pts, ([x, z, s]) => { mx.compose(V.set(x, -0.05, z), q.identity(), Sv.set(s * 1.4, s * (pine ? 1.6 : 2.0), s * 1.4)); });
+    inst(trunkG, stylize(mToon('#5a4432'), 'tr', { macro: 0.6, ao: 0.4, rim: 0.3, scale: 2 }), pts, ([x, z, s]) => { mx.compose(V.set(x, -0.05, z), q.identity(), Sv.set(s * 1.4, s * (pine ? 1.6 : 2.0), s * 1.4)); });
     let cg;
     if (pine) { const parts = [0, 1, 2].map(i => new TH3.ConeGeometry(0.9 - i * 0.22, 1.3, 8).translate(0, 1.2 + i * 0.7, 0)); cg = TH3.BufferGeometryUtils.mergeGeometries(parts); }
     else { const parts = [[0, 2.1, 0, 1], [0.45, 1.75, 0.2, 0.72], [-0.4, 1.8, -0.25, 0.76], [0.1, 2.6, -0.1, 0.7]].map(([x, y, z, r]) => { const g = new TH3.IcosahedronGeometry(r, 1); const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const k = 0.85 + hash3(p.getX(i) * 5, p.getY(i) * 5, p.getZ(i) * 5) * 0.3; p.setXYZ(i, p.getX(i) * k + x, p.getY(i) * k * 0.85 + y, p.getZ(i) * k + z); } return g; }); cg = TH3.BufferGeometryUtils.mergeGeometries(parts); }
     cg.computeVertexNormals();
     const leaf = snow ? '#3e5446' : mode === 'skirmish' ? '#5a6a34' : mode === 'swarm' ? '#3e4c2c' : '#3f6430';
-    const cm = inst(cg, mToon(leaf, { flatShading: true }), pts, ([x, z, s, r]) => { q.setFromAxisAngle(up, r); mx.compose(V.set(x, -0.05, z), q, Sv.set(s, s * (pine ? 1.25 : 1), s)); });
+    const cm = inst(cg, stylize(mToon(leaf, { flatShading: true }), 'lf', { cover: snow ? '#f4f8fc' : mixHex(leaf, '#e8e870', 0.45), coverK: snow ? 0.9 : 0.6, ao: 0.3, macro: 0.7, rim: 0.6, scale: 0.8 }), pts, ([x, z, s, r]) => { q.setFromAxisAngle(up, r); mx.compose(V.set(x, -0.05, z), q, Sv.set(s, s * (pine ? 1.25 : 1), s)); });
     pts.forEach(([x, z], k) => cm.setColorAt(k, new TH3.Color(snow ? '#ffffff' : '#ffffff').multiplyScalar(0.75 + hash3(x, z, 7) * 0.4)));
     if (snow) { const caps = TH3.BufferGeometryUtils.mergeGeometries([0, 1, 2].map(i => new TH3.ConeGeometry(0.62 - i * 0.16, 0.5, 8).translate(0, 1.62 + i * 0.7, 0)));
       inst(caps, mToon('#f2f6fa'), pts, ([x, z, s, r]) => { q.setFromAxisAngle(up, r); mx.compose(V.set(x, -0.05, z), q, Sv.set(s * 1.02, s * 1.25, s * 1.02)); }); }

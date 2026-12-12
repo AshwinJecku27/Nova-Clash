@@ -546,13 +546,13 @@ R3.init = function () {
     const r = new TH3.WebGLRenderer({ canvas: cv, antialias: false, powerPreference: 'high-performance', stencil: false }); r.debug.checkShaderErrors = /[?&]debug\b/.test(location.search);
     if (!r.getContext()) throw new Error('no gl');
     R3.r = r; R3.cv = cv;
-    r.info.autoReset = false; r.toneMapping = TH3.NeutralToneMapping || TH3.ACESFilmicToneMapping; r.toneMappingExposure = 1.0; r.shadowMap.enabled = true; r.shadowMap.type = TH3.PCFShadowMap;
+    r.info.autoReset = false; r.toneMapping = TH3.NeutralToneMapping || TH3.ACESFilmicToneMapping; r.toneMappingExposure = 1.06; r.shadowMap.enabled = true; r.shadowMap.type = TH3.PCFShadowMap;
     R3.q = (matchMedia('(pointer:coarse)').matches || Math.min(screen.width, screen.height) < 600) ? 1 : 2;
     const sc = R3.scene = new TH3.Scene(); sc.fog = new TH3.FogExp2(0x0a0420, 0.0035); try { sc.environment = envR(r); sc.environmentIntensity = 0.6; } catch (e) {}
     R3.cam = new TH3.PerspectiveCamera(40, 1, 0.3, 1400);
     // lights
     R3.hemi = new TH3.HemisphereLight(0x9fb8ff, 0x2a1050, 0.5); sc.add(R3.hemi);
-    const key = R3.key = new TH3.DirectionalLight(0xfff1e0, 1.2); key.castShadow = true; if ('intensity' in key.shadow) key.shadow.intensity = 0.8; key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -0.0006; key.shadow.normalBias = 0.02;
+    const key = R3.key = new TH3.DirectionalLight(0xfff1e0, 1.2); key.castShadow = true; if ('intensity' in key.shadow) key.shadow.intensity = 0.88; key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -0.0006; key.shadow.normalBias = 0.02;
     Object.assign(key.shadow.camera, { left: -18, right: 18, top: 18, bottom: -18, near: 1, far: 80 }); sc.add(key); sc.add(key.target);
     R3.rim = new TH3.DirectionalLight(0x8ad8ff, 0.85); sc.add(R3.rim); sc.add(R3.rim.target);
     R3.fill = new TH3.DirectionalLight(0xff6ad8, 0.5); sc.add(R3.fill); sc.add(R3.fill.target);
@@ -908,12 +908,13 @@ function islandGeo(th, r, depth, seed) {
 // bushes: alien puffball flora with glowing bulbs
 // one grass tuft: a few tapered blades fanned around the centre, tinted dark at the root and bright at the tip
 function tuftGeo(th) {
-  const P = [], C = [], N = [], I = [], lo = lin(mixHex(th.line, th.a, 0.15)), mid = lin(mixHex(th.line, th.a, 0.55)), hi = lin(mixHex(th.a, '#ffffff', 0.5)), R = mulberry(5);
-  for (let b = 0; b < 4; b++) {
-    const a = b / 4 * TAU + R() * 0.8, h = 0.2 + R() * 0.14, w = 0.035 + R() * 0.015, lean = 0.05 + R() * 0.07, ca = Math.cos(a), sa = Math.sin(a), ox = ca * 0.04, oz = sa * 0.04, v0 = P.length / 3;
-    const pt = (u, y, t) => { const ww = w * (1 - t); P.push(ox + ca * lean * t * t - sa * ww * u, y, oz + sa * lean * t * t + ca * ww * u); N.push(0, 1, 0); const c = t < 0.5 ? lo.map((x, i) => x + (mid[i] - x) * t * 2) : mid.map((x, i) => x + (hi[i] - x) * (t - 0.5) * 2); C.push(...c); };
-    pt(-1, 0, 0); pt(1, 0, 0); pt(-1, h * 0.55, 0.55); pt(1, h * 0.55, 0.55); pt(0, h, 1);
-    I.push(v0, v0 + 1, v0 + 2, v0 + 1, v0 + 3, v0 + 2, v0 + 2, v0 + 3, v0 + 4);
+  const frost = lin(th.a).reduce((a, b) => a + b) / 3 > 0.55, P = [], C = [], N = [], I = [], lo = lin(frost ? mixHex(th.side, '#5a7088', 0.5) : mixHex(mixHex(th.line, th.dirt[1], 0.35), th.a, 0.1)), mid = lin(frost ? mixHex(th.line, '#9fb4c8', 0.4) : th.a), hi = lin(frost ? '#f4f8ff' : mixHex(th.a, '#f6eea0', 0.5)), R = mulberry(5);
+  for (let b = 0; b < 7; b++) {
+    const a = b / 7 * TAU + R() * 0.9, h = 0.18 + R() * 0.2, w = 0.03 + R() * 0.018, lean = 0.06 + R() * 0.1, ca = Math.cos(a), sa = Math.sin(a), rr = R() * 0.07, ox = ca * rr, oz = sa * rr, v0 = P.length / 3, tip = 0.75 + R() * 0.35;
+    const pt = (u, t) => { const ww = w * (1 - t * t * 0.95) * (t < 0.15 ? 0.85 + t : 1), y = h * t, l = lean * t * t; P.push(ox + ca * l - sa * ww * u, y, oz + sa * l + ca * ww * u); N.push(ca * 0.3, 1, sa * 0.3);
+      const c = t < 0.45 ? lo.map((x, i) => x + (mid[i] - x) * t / 0.45) : mid.map((x, i) => x + (hi[i] - x) * Math.min(1, (t - 0.45) / 0.55 * tip)); C.push(...c); };
+    for (const t of [0, 0.33, 0.66]) { pt(-1, t); pt(1, t); } pt(0, 1);
+    for (let k = 0; k < 2; k++) { const q = v0 + k * 2; I.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); } I.push(v0 + 4, v0 + 5, v0 + 6);
   }
   const g = new TH3.BufferGeometry(); g.setAttribute('position', new TH3.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new TH3.Float32BufferAttribute(N, 3)); g.setAttribute('color', new TH3.Float32BufferAttribute(C, 3)); g.setIndex(I); return g;
 }
@@ -942,31 +943,40 @@ function paintFloor(m, th, px) {
   const fc = mkCanvas(m.W * px, m.H * px), fg = fc.getContext('2d'), ec = mkCanvas(m.W * px, m.H * px), eg = ec.getContext('2d'), R = mulberry(m.seed * 7 + 3);
   eg.fillStyle = '#000'; eg.fillRect(0, 0, ec.width, ec.height);
   const cx = m.W / 2, cy = m.H / 2;
+  // one continuous painted ground (no tile checker): base colour, then soft patches of lusher, drier and darker turf and bare earth
+  fg.fillStyle = th.a; fg.fillRect(0, 0, fc.width, fc.height);
+  const blob = (x, y, r, c, a) => { const gr = fg.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, hexA(c, a)); gr.addColorStop(0.6, hexA(c, a * 0.55)); gr.addColorStop(1, hexA(c, 0)); fg.fillStyle = gr; fg.fillRect(x - r, y - r, 2 * r, 2 * r); };
+  const pal = [th.b, mixHex(th.a, th.line, 0.6), mixHex(th.a, '#f0eaa0', 0.28), mixHex(th.a, '#3a5a20', 0.25), mixHex(th.dirt[0], th.a, 0.35)];
+  for (let i = 0; i < m.W * m.H * 0.9; i++) { const k = R() < 0.1 ? 4 : (R() * 4) | 0; blob(R() * fc.width, R() * fc.height, (0.5 + R() * 1.8) * px * (k === 4 ? 0.8 : 1), pal[k], k === 4 ? 0.5 : 0.38); }
+  // worn trails: earth paths running from each base through the middle, where pilots always walk
+  fg.save(); fg.lineCap = 'round'; fg.lineJoin = 'round';
+  for (const [w, a] of [[0.95, 0.22], [0.5, 0.3]]) { fg.strokeStyle = hexA(mixHex(th.dirt[0], th.a, 0.25), a); fg.lineWidth = w * px; fg.beginPath();
+    for (let y = 0; y <= m.H; y += 0.5) { const x = cx + Math.sin(y * 0.55 + m.seed) * 1.6 + Math.sin(y * 1.3) * 0.4; y ? fg.lineTo(x * px, y * px) : fg.moveTo(x * px, y * px); } fg.stroke(); }
+  fg.restore();
   for (let y = 0; y < m.H; y++) for (let x = 0; x < m.W; x++) {
     const v = m.t[y * m.W + x]; if (v === 3) continue;
     const X = x * px, Y = y * px, alt = ((x >> 1) + (y >> 1)) & 1, d = Math.hypot(x + 0.5 - cx, y + 0.5 - cy);
     const plaza = d < 2.3;
-    fg.fillStyle = plaza ? mixHex(th.line, '#ffffff', 0.35) : alt ? th.a : th.b; fg.fillRect(X, Y, px, px);
-    if (plaza) { fg.strokeStyle = hexA(th.side, 0.35); fg.lineWidth = 2; fg.strokeRect(X + 2, Y + 2, px - 4, px - 4); continue; }
+    void alt; if (plaza) continue;
     // blades
     for (let i = 0; i < 7; i++) { const bx = X + R() * px, by = Y + R() * px, h = 4 + R() * 5; fg.strokeStyle = R() < 0.5 ? hexA(th.line, 0.55) : hexA(mixHex(th.a, '#ffffff', 0.45), 0.55); fg.lineWidth = 2; fg.lineCap = 'round'; fg.beginPath(); fg.moveTo(bx, by); fg.lineTo(bx + (R() - 0.5) * 3, by - h); fg.stroke(); }
     const r = R();
     if (r < 0.07) { const fx = X + 10 + R() * (px - 20), fy = Y + 10 + R() * (px - 20), c = [th.bush[0], th.spore, '#ffffff', th.crys][(R() * 4) | 0]; for (let k = 0; k < 5; k++) { const a = k / 5 * TAU; fg.fillStyle = c; fg.beginPath(); fg.arc(fx + Math.cos(a) * 3.5, fy + Math.sin(a) * 3.5, 3, 0, TAU); fg.fill(); } fg.fillStyle = '#fff6b0'; fg.beginPath(); fg.arc(fx, fy, 2.4, 0, TAU); fg.fill(); }
     else if (r < 0.12) { const fx = X + 8 + R() * (px - 16), fy = Y + 8 + R() * (px - 16); fg.fillStyle = hexA(th.side, 0.55); fg.beginPath(); fg.ellipse(fx, fy + 1.5, 6, 3.5, 0, 0, TAU); fg.fill(); fg.fillStyle = mixHex(th.front, '#ffffff', 0.35); fg.beginPath(); fg.ellipse(fx, fy, 5.5, 3.5, 0, 0, TAU); fg.fill(); }
   }
-  // toybox tile bevels: light top/left edge, dark bottom/right edge on each 2x2 slab
-  for (let y = 0; y < m.H; y++) for (let x = 0; x < m.W; x++) {
-    if (m.t[y * m.W + x] === 3 || Math.hypot(x + 0.5 - cx, y + 0.5 - cy) < 2.3) continue; const X = x * px, Y = y * px;
-    if (!(x & 1)) { fg.fillStyle = 'rgba(255,255,255,0.11)'; fg.fillRect(X, Y, 3, px); }
-    if (!(y & 1)) { fg.fillStyle = 'rgba(255,255,255,0.14)'; fg.fillRect(X, Y, px, 3); }
-    if (x & 1) { fg.fillStyle = 'rgba(20,6,40,0.11)'; fg.fillRect(X + px - 3, Y, 3, px); }
-    if (y & 1) { fg.fillStyle = 'rgba(20,6,40,0.14)'; fg.fillRect(X, Y + px - 3, px, 3); }
-  }
   // broad soft colour drift so the turf reads as painted, not a flat checker
   fg.save(); fg.globalCompositeOperation = 'soft-light';
   for (let i = 0; i < m.W * m.H / 18; i++) { const x = R() * m.W * px, y = R() * m.H * px, r = (1.6 + R() * 3.4) * px, c = R() < 0.55 ? '#ffffff' : th.side, gr = fg.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, hexA(c, 0.4)); gr.addColorStop(1, hexA(c, 0)); fg.fillStyle = gr; fg.fillRect(x - r, y - r, 2 * r, 2 * r); }
   fg.restore();
   for (let y = 0; y < m.H; y++) for (let x = 0; x < m.W; x++) if (m.t[y * m.W + x] === 3) fg.clearRect(x * px, y * px, px, px);
+  // the plaza: a round court of worn flagstones, grass creeping in at the joints
+  { const pr = 2.3 * px, X = cx * px, Y = cy * px, st = mixHex(th.front, '#e8e0cc', 0.35); fg.save(); fg.beginPath(); fg.arc(X, Y, pr, 0, TAU); fg.clip();
+    fg.fillStyle = mixHex(st, th.side, 0.35); fg.fillRect(X - pr, Y - pr, pr * 2, pr * 2);
+    for (let ri = 0; ri < 3; ri++) { const r0 = ri * pr / 3, r1 = (ri + 1) * pr / 3, n = ri === 0 ? 1 : 6 + ri * 5;
+      for (let k = 0; k < n; k++) { const a0 = k / n * TAU + ri, a1 = (k + 1) / n * TAU + ri, g = 3; fg.fillStyle = mixHex(st, R() < 0.5 ? '#ffffff' : th.side, R() * 0.25);
+        fg.beginPath(); if (ri === 0) fg.arc(X, Y, r1 - g, 0, TAU); else { fg.arc(X, Y, r1 - g, a0 + 0.02, a1 - 0.02); fg.arc(X, Y, r0 + g, a1 - 0.02, a0 + 0.02, true); } fg.closePath(); fg.fill(); } }
+    for (let i = 0; i < 60; i++) blob(X + (R() - 0.5) * pr * 2, Y + (R() - 0.5) * pr * 2, px * (0.15 + R() * 0.35), R() < 0.5 ? th.side : th.a, 0.3);
+    fg.restore(); }
   // plaza ring
   for (const g2 of [fg, eg]) { g2.strokeStyle = g2 === eg ? hexA(th.neon, 0.7) : hexA('#ffffff', 0.55); g2.lineWidth = 4; g2.beginPath(); g2.arc(cx * px, cy * px, 2.3 * px, 0, TAU); g2.stroke(); g2.lineWidth = 2; g2.beginPath(); g2.arc(cx * px, cy * px, 1.2 * px, 0, TAU); g2.stroke(); }
   // lava cracks on the forge moon
@@ -997,7 +1007,7 @@ R3.buildWorld = function () {
       eg.restore(); } }
   const ftx = new TH3.CanvasTexture(fc); ftx.colorSpace = TH3.SRGBColorSpace; ftx.anisotropy = 8; const etx = new TH3.CanvasTexture(ec); etx.colorSpace = TH3.SRGBColorSpace;
   const floor = new TH3.Mesh(new TH3.PlaneGeometry(m.W, m.H).rotateX(-Math.PI / 2), mToon('#ffffff', { map: ftx, emissiveMap: etx, emissive: new TH3.Color('#ffffff'), emissiveIntensity: 1.2, alphaTest: 0.5 }));
-  floor.position.set(m.W / 2, 0, m.H / 2); floor.receiveShadow = true; R3.floorMat = floor.material; cloudify(floor.material, 'floorC'); W.add(floor);
+  floor.position.set(m.W / 2, 0, m.H / 2); floor.receiveShadow = true; R3.floorMat = floor.material; cloudify(floor.material, 'floorC'); stylize(floor.material, 'fl', { macro: 0.75, ao: 0, rim: 0, scale: 0.9 }); W.add(floor);
   // battle scars: a low-res transparent layer over the turf that keeps every scorch and rubble pile for the whole match
   { const SP = 16, c = mkCanvas(m.W * SP, m.H * SP); R3.scarC = c; R3.scarG = c.getContext('2d'); R3.scarK = SP / T; R3.scarD = false;
     R3.scarTx = new TH3.CanvasTexture(c); R3.scarTx.colorSpace = TH3.SRGBColorSpace;
@@ -1007,9 +1017,9 @@ R3.buildWorld = function () {
   const cells = []; for (let i = 0; i < m.W * m.H; i++) if (m.t[i] !== 3) cells.push(i);
   const solid = (x, y) => x >= 0 && y >= 0 && x < m.W && y < m.H && m.t[y * m.W + x] !== 3;
   const slabG = colorBy(stripGeo(new TH3.BoxGeometry(1, 1, 1)).translate(0, -0.5, 0), (x, y) => mixHex(th.dirt[0], th.dirt[1], clamp(-y, 0, 1))); slabG.computeVertexNormals();
-  const slabM = mToon('#ffffff', { vertexColors: true, flatShading: true });
+  const slabM = stylize(mToon('#ffffff', { vertexColors: true, flatShading: true }), 'sl', { macro: 0.6, ao: 0, rim: 0.3 });
   const slab = new TH3.InstancedMesh(slabG, slabM, cells.length);
-  cells.forEach((i, k) => { const x = i % m.W, y = (i / m.W) | 0; let edge = !solid(x - 1, y) || !solid(x + 1, y) || !solid(x, y - 1) || !solid(x, y + 1); const deep = edge ? 0.7 + hash3(x, y, 1) * 0.9 : 1.6 + hash3(x, y, 2) * 1.6; mx.makeScale(1, deep, 1).setPosition(x + 0.5, -0.005, y + 0.5); slab.setMatrixAt(k, mx); }); W.add(slab);
+  cells.forEach((i, k) => { const x = i % m.W, y = (i / m.W) | 0; let edge = !solid(x - 1, y) || !solid(x + 1, y) || !solid(x, y - 1) || !solid(x, y + 1); const deep = edge ? 0.7 + hash3(x, y, 1) * 0.9 : 1.6 + hash3(x, y, 2) * 1.6; mx.makeScale(1, deep, 1).setPosition(x + 0.5, -0.045, y + 0.5); slab.setMatrixAt(k, mx); }); W.add(slab);
   const lips = [], hang = [];
   for (const i of cells) { const x = i % m.W, y = (i / m.W) | 0;
     if (!solid(x, y + 1)) lips.push([x + 0.5, y + 1, 1.04, 0.1]); if (!solid(x, y - 1)) lips.push([x + 0.5, y, 1.04, 0.1]); if (!solid(x + 1, y)) lips.push([x + 1, y + 0.5, 0.1, 1.04]); if (!solid(x - 1, y)) lips.push([x, y + 0.5, 0.1, 1.04]);
@@ -1037,6 +1047,7 @@ R3.buildWorld = function () {
     sh.fragmentShader = 'varying float vIA;\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.a *= vIA;'); };
   R3.fernMat.customProgramCacheKey = () => 'fern2';
   for (const [mt, k] of [[R3.wallMat, 'xw'], [R3.crysMat, 'xc'], [R3.inkW, 'xi'], [R3.fernMat, 'xf'], [R3.inkF, 'xif']]) xray(mt, k); wallCrackMat(R3.wallMat, 'cw'); wallCrackMat(R3.crysMat, 'cc');
+  { const [cc, ck] = styCover(G.mode, th); stylize(R3.wallMat, 'w', { cover: cc, coverK: ck, ao: 0.42, macro: 0.75, rim: 0.4 }); stylize(R3.crysMat, 'c', { macro: 0.3, ao: 0.3, rim: 0.7 }); stylize(R3.fernMat, 'f', { cover: mixHex(th.bush[2], '#eef08a', 0.3), coverK: 0.5, ao: 0.5, macro: 0.7, rim: 0.55, scale: 1.4 }); }
   R3.tiles = new TH3.Group(); W.add(R3.tiles); R3.buildTiles();
   // god rays: soft slanted shafts of light drifting across the arena (faked with additive cards)
   R3.shafts = [];
@@ -1119,7 +1130,7 @@ R3.buildWorld = function () {
     mvPosition.xz += bend * hh; mvPosition.y -= dot(bend, bend) * hh * 1.6; }
   mvPosition = modelViewMatrix * mvPosition;
   gl_Position = projectionMatrix * mvPosition;`); };
-      cloudify(gm, 'grass2c');
+      cloudify(gm, 'grass2c'); stylize(gm, 'g', { macro: 0.9, ao: 0, rim: 0.3, scale: 0.8 });
       const im = new TH3.InstancedMesh(tuftGeo(th), gm, spots.length); im.receiveShadow = true; im.castShadow = false;
       spots.forEach(([x, z, s, r], k) => { R3._q.setFromAxisAngle(R3._up, r); mx.compose(R3._p.set(x, 0, z), R3._q, R3._s.set(s, s * (0.85 + hash3(k, 3, 3) * 0.4), s)); im.setMatrixAt(k, mx); });
       W.add(im); R3.grass = im;
@@ -1148,9 +1159,11 @@ R3.buildWorld = function () {
   // biome white balance: pull a monochrome theme (all-blue moon, all-green garden) gently back toward neutral, so pilots and effects keep their own colours
   { const c = lin(th.a), mm = (c[0] + c[1] + c[2]) / 3; R3.wb = c.map(v => clamp(Math.pow(mm / Math.max(0.02, v), 0.17), 0.88, 1.1)); }
   // depth fog in the biome's own dusk colour instead of flat navy
-  if (SK) { R3.scene.fog.color.set(mixHex(SK.h, SK.g, 0.3)); R3.scene.fog.density = 0.0105; } else R3.scene.fog.color.set(mixHex(th.dirt[1], '#0a0420', 0.55));
+  if (SK) { R3.scene.fog.color.set(mixHex(SK.h, SK.z, 0.2)); R3.scene.fog.density = 0.0105; } else R3.scene.fog.color.set(mixHex(th.dirt[1], '#0a0420', 0.55));
   // time of day: some matches play at golden hour or under a neon night instead of the usual bright noon
-  if (SK) { const ni = !!SK.stars; R3.key.color.set(mixHex(SK.s, '#ffffff', 0.25)); R3.key.intensity = ni ? 0.55 : 1.15 + SK.e * 0.9; R3.hemi.color.set(mixHex(SK.z, SK.h, 0.5)); R3.hemi.groundColor.set(mixHex(SK.g, '#000000', 0.35)); R3.hemi.intensity = ni ? 0.4 : 1.05;
+  if (SK) { const ni = !!SK.stars; R3.key.color.set(mixHex(SK.s, '#ffffff', 0.25)); R3.key.intensity = ni ? 0.55 : 1.4 + SK.e * 0.9; R3.key.color.set(mixHex(SK.s, '#fff1d8', 0.4)); R3.hemi.color.set(mixHex(SK.z, SK.h, 0.32)); R3.hemi.groundColor.set(mixHex(SK.g, '#3a2c1c', 0.45)); R3.hemi.intensity = ni ? 0.45 : 1.1;
+    R3.styRim.value.set(mixHex(SK.h, '#ffffff', 0.35)); R3.styWarm.value.set(G.mode === 'uplink' ? '#dfe9ff' : ni ? '#c8d4ff' : mixHex(SK.s, '#ffdcae', 0.5));
+    if (ni) { R3.key.color.set('#b4c8ff'); R3.key.intensity = 0.9; R3.hemi.color.set('#5a78b4'); R3.hemi.groundColor.set('#1c2232'); R3.hemi.intensity = 0.8; R3.styRim.value.set('#7a9ae0'); }
     R3.rim.color.set(mixHex(SK.h, '#ffffff', 0.4)); R3.rim.intensity = ni ? 0.5 : 0.4; R3.fill.color.set(SK.z); R3.fill.intensity = ni ? 0.25 : 0.18; if (R3.scene.environmentIntensity != null) R3.scene.environmentIntensity = ni ? 0.25 : 0.55; }
   // compile every shader the arena needs now, rather than hitching on the first frame something new appears
   if (R3.fx3Init() && !R3.f3.warm) { const F = R3.f3, wm = new TH3.Mesh(F.geo.dome, new TH3.ShaderMaterial({ vertexShader: FX3_VS, fragmentShader: FX3_SHELL, uniforms: { uC: { value: new TH3.Color() }, uA: { value: 0 }, uT: { value: 0 }, uM: { value: 0 } }, transparent: true, depthWrite: false, blending: TH3.AdditiveBlending, side: TH3.DoubleSide, toneMapped: false })); wm.position.y = -40; wm.frustumCulled = false; R3.scene.add(wm); F.warm = wm; } // the energy shader compiles with the map, not on the first super
@@ -1508,23 +1521,23 @@ R3.syncParts = function () {
 // ---------- weather: a cheap procedural layer of drifting motes around the camera, one look per biome ----------
 // [count, colour(s), size, fall speed (y/s), drift x, drift z, additive, sway, kind]
 const WX = {
-  hunt: [70, ['#fff27a', '#d6ff8a'], 0.11, 0.08, 0.25, 0.1, 1, 0.5, 'fly'],
-  practice: [40, ['#ffffff', '#fff2b0'], 0.08, -0.05, 0.3, 0.1, 1, 0.4, 'fly'],
+  hunt: [22, ['#fff27a', '#d6ff8a'], 0.08, 0.08, 0.25, 0.1, 1, 0.5, 'fly'],
+  practice: [14, ['#ffffff', '#fff2b0'], 0.07, -0.05, 0.3, 0.1, 1, 0.4, 'fly'],
   rush: [60, ['#e0b0ff', '#ffe14d'], 0.1, 0.35, 0.05, -0.1, 1, 0.3, 'spark'],
   uplink: [140, ['#ffffff', '#dff4ff'], 0.09, -0.9, 0.35, 0.15, 0, 0.6, 'snow'],
   orbit: [90, ['#ffb04d', '#ff6a3d'], 0.09, 0.6, 0.5, -0.2, 1, 0.4, 'ember'],
   raid: [100, ['#ff9a3c', '#8a7aa0'], 0.08, 0.45, 0.2, 0.1, 1, 0.3, 'ember'],
-  skirmish: [60, ['#cfc8ff', '#9dffef'], 0.09, 0.05, 0.12, 0.05, 1, 0.5, 'fly'],
+  skirmish: [24, ['#cfc8ff', '#9dffef'], 0.08, 0.05, 0.12, 0.05, 1, 0.5, 'fly'],
 };
 function fract(v) { return v - Math.floor(v); }
 // time-of-day layer: blinking fireflies under a neon night, slow golden motes at golden hour
 R3.todFx = function (cx, cz) {
-  const o = SAVE.d && SAVE.d.gfx; if ((o && o.wx === 0) || !G.tod || !G.on) return; const night = G.tod === 2, n = R3.q > 0 ? 46 : 22, t = G.t, BX = 24, BZ = 18;
+  const o = SAVE.d && SAVE.d.gfx; if ((o && o.wx === 0) || !G.tod || !G.on) return; const night = G.tod === 2, n = night ? (R3.q > 0 ? 40 : 20) : (R3.q > 0 ? 18 : 9), t = G.t, BX = 24, BZ = 18;
   for (let i = 0; i < n; i++) { const h1 = fract(Math.sin(i * 91.7) * 43758.5453), h2 = fract(Math.sin(i * 17.3) * 24634.6345), h3 = fract(Math.sin(i * 53.1) * 11975.137);
     const x = cx - BX / 2 + fract(h1 + (Math.sin(t * 0.3 + i) * 0.6 + t * (night ? 0.05 : 0.12) * (h3 - 0.3)) / BX - cx / BX) * BX, z = cz - BZ / 2 + fract(h2 + Math.cos(t * 0.27 + i * 1.7) * 0.6 / BZ - cz / BZ) * BZ;
     const y = 0.35 + h3 * (night ? 2 : 3.4) + Math.sin(t * (0.9 + h2) + i * 2) * 0.3, a = night ? Math.max(0, Math.sin(t * (1.1 + h1 * 1.4) + i * 3)) ** 3 : 0.35 + 0.35 * Math.sin(t * 0.8 + i);
     const c = night ? (i % 3 ? '#b6ff6a' : '#6af0ff') : (i % 2 ? '#ffd88a' : '#ffb07a'), s = night ? 0.06 + h2 * 0.05 : 0.05 + h2 * 0.06;
-    R3.sa.add(x, y, z, s * 5, s * 5, 0, c, 1.3, a * 0.45, 0); R3.sa.add(x, y, z, s * 1.4, s * 1.4, 0, '#ffffff', 1.8, a, 0); }
+    R3.sa.add(x, y, z, s * 3.4, s * 3.4, 0, c, 1.3, a * 0.4, 0); R3.sa.add(x, y, z, s * 1.4, s * 1.4, 0, '#ffffff', 1.8, a, 0); }
 };
 R3.weather = function (cx, cz, opt) {
   const o = SAVE.d && SAVE.d.gfx; if (o && o.wx === 0) return;
@@ -2165,23 +2178,26 @@ R3.pod3 = function (M, o, t) {
 function mkMenuScene(th) {
   const sc = new TH3.Scene(), M = { sc, th, cache: new Map() }; try { if (R3.r) { sc.environment = envR(R3.r); sc.environmentIntensity = 0.6; } } catch (e) {}
   sc.fog = new TH3.FogExp2(0x0a0420, 0.006);
-  sc.add(new TH3.HemisphereLight(mixHex('#dfe8ff', th.a, 0.15), mixHex(th.dirt[1], '#2a1a5a', 0.4), 0.5));
-  const key = new TH3.DirectionalLight(0xfff1e0, 1.15); key.position.set(-4, 9, 6); key.castShadow = true; key.shadow.mapSize.set(1024, 1024); key.shadow.bias = -0.0008; key.shadow.normalBias = 0.02; Object.assign(key.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4, near: 1, far: 30 }); sc.add(key);
-  const rim = new TH3.DirectionalLight(0x6ad8ff, 0.9); rim.position.set(4, 3, -6); sc.add(rim);
-  const pink = new TH3.DirectionalLight(0xff7ad8, 0.45); pink.position.set(-5, 1, 3); sc.add(pink);
   M.space = buildSky3(); sc.add(M.space);
-  const toon = mToon('#ffffff', { vertexColors: true, flatShading: true }), ink = inkW(0.035);
+  // the menu always shows the island at a clear midday, lit like the Overgrown Plaza
+  let S0 = SKYS.hunt; if (M.space.userData.paint) { const t0 = G.tod; G.tod = 0; S0 = M.space.userData.paint('hunt') || S0; G.tod = t0; }
+  sc.fog.color.set(mixHex(S0.h, S0.z, 0.2));
+  sc.add(new TH3.HemisphereLight(mixHex(S0.z, S0.h, 0.32), mixHex(S0.g, '#3a2c1c', 0.45), 1.1));
+  const key = new TH3.DirectionalLight(0xfff1d8, 1.7); key.position.set(-4, 9, 6); key.castShadow = true; key.shadow.mapSize.set(1024, 1024); key.shadow.bias = -0.0008; key.shadow.normalBias = 0.02; Object.assign(key.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4, near: 1, far: 30 }); sc.add(key);
+  const rim = new TH3.DirectionalLight(0xbcd6ff, 0.55); rim.position.set(4, 3, -6); sc.add(rim);
+  const pink = new TH3.DirectionalLight(0xffd0b0, 0.2); pink.position.set(-5, 1, 3); sc.add(pink);
+  const SC0 = styCover('hunt', th), toon = stylize(mToon('#ffffff', { vertexColors: true, flatShading: true }), 'mt', { cover: SC0[0], coverK: SC0[1], ao: 0.3, macro: 0.75, rim: 0.4, scale: 1.4 }), ink = inkW(0.035);
   const add = (g, mat, x, y, z, s, ry, shadow) => { const o = new TH3.Mesh(g, mat); o.position.set(x, y, z); o.scale.setScalar(s); o.rotation.y = ry || 0; o.castShadow = shadow !== false; o.receiveShadow = true; const k = new TH3.Mesh(g, ink); o.add(k); return o; };
   // hero island
   const isl = new TH3.Group(); sc.add(isl); M.isl = isl;
   const ig = islandGeo(th, 2.5, 3.4, 11), top = add(ig, toon, 0, 0, 0, 1); top.receiveShadow = true; isl.add(top);
   const pad = new TH3.Mesh(new TH3.CylinderGeometry(0.85, 0.9, 0.08, 28), mToon(mixHex(th.line, '#ffffff', 0.35))); pad.position.y = 0.04; pad.receiveShadow = true; isl.add(pad);
-  M.lights = [0, 1].map(i => { const g = new TH3.CylinderGeometry(0.15, 2.6, 22, 24, 1, true).translate(0, 11, 0), b = new TH3.Mesh(g, mAdd(i ? th.neon : '#30f0ff', { opacity: 0.08, side: TH3.DoubleSide })); b.position.set(i ? 2.6 : -2.6, -3, -5); sc.add(b); return b; });
+  M.lights = [0, 1].map(i => { const g = new TH3.CylinderGeometry(0.15, 2.6, 22, 24, 1, true).translate(0, 11, 0), b = new TH3.Mesh(g, mAdd(i ? '#fff1c8' : '#dff2ff', { opacity: 0.03, side: TH3.DoubleSide })); b.position.set(i ? 2.6 : -2.6, -3, -5); sc.add(b); return b; });
   const ringM = new TH3.Mesh(new TH3.TorusGeometry(0.88, 0.035, 8, 48), mNeon(th.neon, 1.6)); ringM.rotation.x = Math.PI / 2; ringM.position.y = 0.09; isl.add(ringM); M.ring = ringM;
   // element aura: the pad ring takes the pilot's element colour and three element motes orbit them
   M.aura = new TH3.Mesh(new TH3.RingGeometry(0.2, 1.0, 48).rotateX(-Math.PI / 2), mAdd('#ffffff', { opacity: 0.16 })); M.aura.position.y = 0.095; isl.add(M.aura);
   M.motes = [0, 1, 2].map(() => { const m = new TH3.Mesh(geo().oct, mAdd('#ffffff', { opacity: 0.9 })); m.scale.setScalar(0.07); isl.add(m); return m; });
-  const fern = fernGeo(th), fm = mToon('#ffffff', { vertexColors: true, emissive: new TH3.Color(th.bush[0]), emissiveIntensity: 0.08 });
+  const fern = fernGeo(th), fm = stylize(mToon('#ffffff', { vertexColors: true, emissive: new TH3.Color(th.bush[0]), emissiveIntensity: 0.08 }), 'mf', { cover: mixHex(th.bush[2], '#eef08a', 0.3), coverK: 0.5, ao: 0.5, macro: 0.7, rim: 0.55, scale: 1.4 });
   [[-1.95, 0.8, 0.6], [-0.75, -1.8, 0.66], [2.05, -1.25, 0.62], [2.0, 0.8, 0.55]].forEach(([x, z, s], i) => isl.add(add(fern, fm, x, 0, z, s, i)));
   const cg = crystalGeo(th), cm = mToon('#ffffff', { vertexColors: true, flatShading: true, emissive: new TH3.Color(th.crys), emissiveIntensity: 0.35 });
   isl.add(add(cg, cm, 0.95, 0, -1.95, 0.85, 0.5)); isl.add(add(cg, cm, -1.1, 0, -2.0, 0.65, 2));
@@ -2231,7 +2247,7 @@ R3.menu = function (o) {
   M.motes.forEach((m, i) => { m.visible = !!o.d && !o.pod; const a = t * 0.9 + i * 2.094; m.position.set(Math.cos(a) * 0.95, 0.35 + Math.sin(t * 1.7 + i * 2) * 0.28 + i * 0.25, Math.sin(a) * 0.95); m.rotation.y = t * 3; m.rotation.x = t * 2; });
   // world motion
   M.isl.position.y = Math.sin(t * 0.8) * 0.08; M.isl.rotation.y = Math.sin(t * 0.2) * 0.08; M.ring.rotation.z = t * 0.5;
-  if (M.lights) M.lights.forEach((b, i) => { b.rotation.z = Math.sin(t * 0.45 + i * 2.6) * 0.55 + (i ? 0.35 : -0.35); b.material.opacity = 0.07 + Math.sin(t * 1.3 + i) * 0.025 + (AU.beat ? AU.beat() * 0.04 : 0); });
+  if (M.lights) M.lights.forEach((b, i) => { b.rotation.z = Math.sin(t * 0.45 + i * 2.6) * 0.55 + (i ? 0.35 : -0.35); b.material.opacity = 0.026 + Math.sin(t * 1.3 + i) * 0.01 + (AU.beat ? AU.beat() * 0.04 : 0); });
   for (const [m, y, i] of M.minis) { m.position.y = y + Math.sin(t * 0.6 + i * 1.7) * 0.35; m.rotation.y += 0.002; }
   R3.uTime.value = t;
   M.sa.n = 0; M.sn.n = 0; R3.weather(0, -1, { mode: o.biome, t, sa: M.sa, sn: M.sn }); if (o.pod || M.pod) R3.pod3(M, o, t); M.sa.flush(); M.sn.flush();
