@@ -501,11 +501,18 @@ function gauntRes(ui) {
   } else {
     if (r.res === 'lose') R.lives--; col = r.res === 'lose' ? '#ff3d6e' : '#7dffef';
     R.path = 'norm'; if (R.lives > 0) { head = `<h1 class="rt">${r.res === 'lose' ? 'Knocked back' : 'Stalemate'}</h1><p class="gsub">${gauntLives(R.lives)} · ${R.lives} ${R.lives === 1 ? 'life' : 'lives'} left</p>`; btns = `<button class="btn ghost" data-a="gEnd">End run</button><button class="btn play sm2" data-a="gNext">Retry round ${R.round}</button>`; }
-    else { s.gBest = Math.max(s.gBest || 0, R.cleared); s.gRuns = (s.gRuns || 0) + 1; head = `<h1 class="rt">Run over</h1><p class="gsub">${R.cleared} ${R.cleared === 1 ? 'round' : 'rounds'} cleared · best ${s.gBest} · +${R.flux} Flux total</p>`; body = gauntRecap(R); btns = `<button class="btn ghost" data-a="home">Base</button><button class="btn play sm2" data-a="${R.daily ? 'gauntD' : 'gaunt'}">${R.daily ? 'Retry daily' : 'New run'}</button>`; GNT = null; }
+    else { s.gBest = Math.max(s.gBest || 0, R.cleared); s.gRuns = (s.gRuns || 0) + 1; head = `<h1 class="rt">Run over</h1><p class="gsub">${R.cleared} ${R.cleared === 1 ? 'round' : 'rounds'} cleared · best ${s.gBest} · +${R.flux} Flux total</p>`; body = gauntRecap(R) + gauntHall(R); btns = `<button class="btn ghost" data-a="home">Base</button><button class="btn play sm2" data-a="${R.daily ? 'gauntD' : 'gaunt'}">${R.daily ? 'Retry daily' : 'New run'}</button>`; GNT = null; }
   }
   SAVE.save(); AU.play(r.res === 'win' ? 'win' : 'lose');
   ui.set(`<div class="results gaunt ${r.res}" style="--c:${col}"><div class="gtag">${R.daily ? 'DAILY RIFT RUN · ' + R.daily : 'RIFT GAUNTLET'}</div>${head}
     <div class="grow">${gauntTrack(R)}</div>${gauntBuild(R.augs, R.evo)}${body}<div class="row">${btns}</div></div>`, 'results');
+}
+// Rift Hall: your five best runs, each with its pilot and build
+function gauntHall(R) {
+  const s = SAVE.d, H = s.gHist = s.gHist || [], me = G.me; let mine = null;
+  if (R && !R.hallDone) { R.hallDone = 1; if (R.cleared > 0) { mine = { d: SAVE.today(), r: R.cleared, p: me && me.def ? me.def.id : '', b: (R.augs || []).slice(0, 14), e: (R.evo || []).slice(), t: R.titans || 0, dy: R.daily ? 1 : 0, k: Date.now() }; H.push(mine); H.sort((a, b) => b.r - a.r || b.k - a.k); H.length = Math.min(H.length, 5); SAVE.save(); } }
+  if (!H.length) return '';
+  return `<div class="ghall pop"><small>RIFT HALL · YOUR BEST RUNS</small>${H.map((h, i) => { const d = BY_ID[h.p]; return `<div class="ghr${mine && h.k === mine.k ? ' new' : ''}" style="--i:${i}"><em>#${i + 1}</em><b>${h.r}</b><span class="ghp">${d ? esc(d.name) : '?'}${h.dy ? ' · daily' : ''}${h.t ? ' · ♜' + h.t : ''}</span><span class="ghb">${h.b.map(id => AUG[id] ? `<i style="--c:${AUG[id].c}" class="${h.e.includes(id) ? 'evo' : ''}" title="${esc(AUG[id].n)}">${augIco(AUG[id], 12)}</i>` : '').join('')}</span>${mine && h.k === mine.k ? '<u>NEW</u>' : ''}</div>`; }).join('')}</div>`;
 }
 // end-of-run recap: the numbers behind the run
 function gauntRecap(R) {

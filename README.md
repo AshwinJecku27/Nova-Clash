@@ -223,6 +223,7 @@ Augment Evolution: in the Rift Gauntlet, drafting an augment you already own evo
 Codex now lists every Evolution; new Evolutionist trophy; Rift splash and news ticker cover the Titan, Merchant and Evolution
 Augment Lab: in Practice Bay, press L or tap the Lab button to equip any of the 39 augments and test it
 Rift Omens: from round 3, Gauntlet rounds can be warped by Glass Arena, Rift Storm, Lucky Stars, Ricochet Field or Rift Flux for +30% Flux
+Rift Hall: your five best Gauntlet runs with pilot and build; the active omen or twist now shows under the match clock
 - **Settings:** graphics quality (Auto, Low, Medium or High), screen shake, damage numbers, weather and an FPS counter.
 - **Presentation:** VS intros, KO-streak popups, hit-stop and slow-mo finishers, Super cast banners with camera punch, spawn beams, KO ghosts, level-up celebrations, a synthwave music sequencer and WebAudio SFX. Plays on desktop and touch.
 

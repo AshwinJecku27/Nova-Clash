@@ -1201,6 +1201,16 @@ img.ico{object-fit:contain;-webkit-user-drag:none;user-select:none}
 .gomen i{font-style:normal;font-size:22px;color:var(--c);text-shadow:0 0 10px var(--c);width:30px;text-align:center}
 .gomen small{display:block;font:400 10px "Russo One";letter-spacing:2px;color:var(--c)}.gomen span{font:700 13px "Baloo 2";color:#e8e4ff}.gomen b{color:#fff}.gomen em{font-style:normal;color:#ffd23a;margin-left:4px}
 @media (max-height:520px){.gomen{padding:3px 10px 3px 6px}.gomen small{display:none}.gomen span{font-size:11px}}
+.ghall{margin:4px auto;max-width:620px;width:100%;display:flex;flex-direction:column;gap:4px}
+.ghall>small{font:400 11px "Russo One";letter-spacing:3px;color:#b9a8ff;text-align:center}
+.ghr{display:flex;align-items:center;gap:8px;padding:4px 10px;border-radius:11px;background:#140a30cc;border:1.5px solid #ffffff1c;animation:popIn .4s calc(.4s + var(--i)*60ms) backwards}
+.ghr.new{border-color:#ffd23a;box-shadow:0 0 14px #ffd23a55}
+.ghr em{font:800 11px "Russo One";font-style:normal;color:#8f84c8;width:22px}.ghr b{font:400 20px "Lilita One","Russo One";color:#ffd23a;width:30px;text-align:right}
+.ghp{font:700 12px "Baloo 2";color:#e8e4ff;width:130px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ghb{display:flex;gap:2px;flex-wrap:wrap;flex:1}.ghb i{width:17px;height:17px;border-radius:5px;display:grid;place-items:center;color:var(--c);background:color-mix(in srgb,var(--c) 18%,#140a30);border:1px solid color-mix(in srgb,var(--c) 60%,transparent)}.ghb i.evo{box-shadow:0 0 0 1.5px #ffd23a}
+.ghr u{text-decoration:none;font:800 10px "Russo One";color:#2a1000;background:#ffd23a;border-radius:5px;padding:1px 5px}
+@media (max-height:520px){.ghall{display:none}}
+@media (max-height:800px){.ghr:nth-of-type(n+4){display:none}.ghr{padding:1px 10px}.ghr b{font-size:17px}.results.gaunt:has(.ghall){gap:6px}.grt>div{padding:5px 4px 4px}.grecap{margin:2px auto}}
 </style></head><body>
 <div id="boot"><div class="bplan"><i></i><b></b><s><u style="--a:0deg;--c:#ff8a2a"></u><u style="--a:51deg;--c:#8ae6ff"></u><u style="--a:103deg;--c:#fff06a"></u><u style="--a:154deg;--c:#b46aff"></u><u style="--a:206deg;--c:#ffe88a"></u><u style="--a:257deg;--c:#9dff4a"></u><u style="--a:309deg;--c:#e8ecff"></u></s></div><div class="blogo">NOVA<span>CLASH</span></div><div class="bbar"><i></i></div><div class="btip" id="btip">Warming up the arena…</div></div><script>(function(){var t=["Warming up the arena…","Charging 7 elements…","Teaching bots new tricks…","Polishing 62 pilots…","Raising the walls…","Calibrating the arena cam…"],i=0,e=document.getElementById("btip");var h=setInterval(function(){if(!document.getElementById("boot")){clearInterval(h);return}i=(i+1)%t.length;e.style.opacity=0;setTimeout(function(){e.textContent=t[i];e.style.opacity=.7},180)},900)})();</script>
 <canvas id="cv"></canvas><div id="ui"></div>
@@ -9074,11 +9084,18 @@ function gauntRes(ui) {
   } else {
     if (r.res === 'lose') R.lives--; col = r.res === 'lose' ? '#ff3d6e' : '#7dffef';
     R.path = 'norm'; if (R.lives > 0) { head = `<h1 class="rt">${r.res === 'lose' ? 'Knocked back' : 'Stalemate'}</h1><p class="gsub">${gauntLives(R.lives)} · ${R.lives} ${R.lives === 1 ? 'life' : 'lives'} left</p>`; btns = `<button class="btn ghost" data-a="gEnd">End run</button><button class="btn play sm2" data-a="gNext">Retry round ${R.round}</button>`; }
-    else { s.gBest = Math.max(s.gBest || 0, R.cleared); s.gRuns = (s.gRuns || 0) + 1; head = `<h1 class="rt">Run over</h1><p class="gsub">${R.cleared} ${R.cleared === 1 ? 'round' : 'rounds'} cleared · best ${s.gBest} · +${R.flux} Flux total</p>`; body = gauntRecap(R); btns = `<button class="btn ghost" data-a="home">Base</button><button class="btn play sm2" data-a="${R.daily ? 'gauntD' : 'gaunt'}">${R.daily ? 'Retry daily' : 'New run'}</button>`; GNT = null; }
+    else { s.gBest = Math.max(s.gBest || 0, R.cleared); s.gRuns = (s.gRuns || 0) + 1; head = `<h1 class="rt">Run over</h1><p class="gsub">${R.cleared} ${R.cleared === 1 ? 'round' : 'rounds'} cleared · best ${s.gBest} · +${R.flux} Flux total</p>`; body = gauntRecap(R) + gauntHall(R); btns = `<button class="btn ghost" data-a="home">Base</button><button class="btn play sm2" data-a="${R.daily ? 'gauntD' : 'gaunt'}">${R.daily ? 'Retry daily' : 'New run'}</button>`; GNT = null; }
   }
   SAVE.save(); AU.play(r.res === 'win' ? 'win' : 'lose');
   ui.set(`<div class="results gaunt ${r.res}" style="--c:${col}"><div class="gtag">${R.daily ? 'DAILY RIFT RUN · ' + R.daily : 'RIFT GAUNTLET'}</div>${head}
     <div class="grow">${gauntTrack(R)}</div>${gauntBuild(R.augs, R.evo)}${body}<div class="row">${btns}</div></div>`, 'results');
+}
+// Rift Hall: your five best runs, each with its pilot and build
+function gauntHall(R) {
+  const s = SAVE.d, H = s.gHist = s.gHist || [], me = G.me; let mine = null;
+  if (R && !R.hallDone) { R.hallDone = 1; if (R.cleared > 0) { mine = { d: SAVE.today(), r: R.cleared, p: me && me.def ? me.def.id : '', b: (R.augs || []).slice(0, 14), e: (R.evo || []).slice(), t: R.titans || 0, dy: R.daily ? 1 : 0, k: Date.now() }; H.push(mine); H.sort((a, b) => b.r - a.r || b.k - a.k); H.length = Math.min(H.length, 5); SAVE.save(); } }
+  if (!H.length) return '';
+  return `<div class="ghall pop"><small>RIFT HALL · YOUR BEST RUNS</small>${H.map((h, i) => { const d = BY_ID[h.p]; return `<div class="ghr${mine && h.k === mine.k ? ' new' : ''}" style="--i:${i}"><em>#${i + 1}</em><b>${h.r}</b><span class="ghp">${d ? esc(d.name) : '?'}${h.dy ? ' · daily' : ''}${h.t ? ' · ♜' + h.t : ''}</span><span class="ghb">${h.b.map(id => AUG[id] ? `<i style="--c:${AUG[id].c}" class="${h.e.includes(id) ? 'evo' : ''}" title="${esc(AUG[id].n)}">${augIco(AUG[id], 12)}</i>` : '').join('')}</span>${mine && h.k === mine.k ? '<u>NEW</u>' : ''}</div>`; }).join('')}</div>`;
 }
 // end-of-run recap: the numbers behind the run
 function gauntRecap(R) {
@@ -9264,15 +9281,16 @@ function warChip(g, sc) {
   if (warBloodOn()) L.push(['BLOOD MOON', '#ff3d5a', G.warBlood - G.t, 15]);
   if (warFastOn()) L.push(['HYPERSPEED', '#30f0ff', G.warFast - G.t, 12]);
   if (G.well && G.t < G.well.until) L.push(['GRAVITY WELL', '#b46aff', G.well.until - G.t, 9]);
+  if (G.omen && typeof GNT_OMENS !== 'undefined') { const O = GNT_OMENS.find(o => o.id === G.omen); if (O) L.push([O.ic + ' ' + O.n.toUpperCase(), O.c, 1e9, 1e9]); }
   if (!L.length || G.over) return;
   const w = 128 * sc, h = 19 * sc, cx = VW / 2; let y = 12 + 52 * sc + 6 * sc;
   g.save(); g.textAlign = 'center'; g.textBaseline = 'middle';
   for (const [n, c, left, tot] of L) {
-    const a = Math.min(1, (tot - left) * 4), pul = left < 3 ? 0.6 + 0.4 * Math.abs(Math.sin(G.t * 9)) : 1; g.globalAlpha = a * pul;
+    const inf = left > 9999, a = inf ? 1 : Math.min(1, (tot - left) * 4), pul = !inf && left < 3 ? 0.6 + 0.4 * Math.abs(Math.sin(G.t * 9)) : 1; g.globalAlpha = a * pul;
     g.fillStyle = 'rgba(10,4,30,0.78)'; rr(g, cx - w / 2, y, w, h, h / 2); g.fill();
-    g.save(); rr(g, cx - w / 2, y, w, h, h / 2); g.clip(); g.fillStyle = hexA(c, 0.35); g.fillRect(cx - w / 2, y, w * Math.max(0, left / tot), h); g.restore();
+    g.save(); rr(g, cx - w / 2, y, w, h, h / 2); g.clip(); g.fillStyle = hexA(c, 0.35); g.fillRect(cx - w / 2, y, w * (inf ? 1 : Math.max(0, left / tot)), h); g.restore();
     g.strokeStyle = hexA(c, 0.9); g.lineWidth = 1.5; rr(g, cx - w / 2, y, w, h, h / 2); g.stroke();
-    g.font = `800 ${10 * sc}px "Russo One"`; g.fillStyle = '#fff'; g.fillText(`${n} · ${Math.ceil(left)}s`, cx, y + h / 2 + 0.5);
+    g.font = `800 ${10 * sc}px "Russo One"`; g.fillStyle = '#fff'; g.fillText(inf ? n : `${n} · ${Math.ceil(left)}s`, cx, y + h / 2 + 0.5);
     y += h + 4 * sc;
   }
   g.restore();
@@ -14378,7 +14396,7 @@ const UI = {
       case 'gNext': gauntLaunch(v); break;
       case 'gBuy': gauntBuy(v); break;
       case 'gEnd': { const R = GNT; GNT = null; if (!R) { this.home(); break; } SAVE.d.gRuns = (SAVE.d.gRuns || 0) + 1; SAVE.save(); AU.play('reveal', 1.1);
-        this.set(`<div class="results gaunt win" style="--c:#ffd23a"><div class="gtag">${R.daily ? 'DAILY RIFT RUN · ' + R.daily : 'RIFT GAUNTLET'}</div><h1 class="rt">Run banked</h1><p class="gsub">${R.cleared} ${R.cleared === 1 ? 'round' : 'rounds'} cleared · best ${SAVE.d.gBest || 0} · +${R.flux} Flux total</p><div class="grow">${gauntTrack(R)}</div>${gauntBuild(R.augs, R.evo)}${gauntRecap(R)}<div class="row"><button class="btn ghost" data-a="home">Base</button><button class="btn play sm2" data-a="${R.daily ? 'gauntD' : 'gaunt'}">${R.daily ? 'Retry daily' : 'New run'}</button></div></div>`, 'results'); break; }
+        this.set(`<div class="results gaunt win" style="--c:#ffd23a"><div class="gtag">${R.daily ? 'DAILY RIFT RUN · ' + R.daily : 'RIFT GAUNTLET'}</div><h1 class="rt">Run banked</h1><p class="gsub">${R.cleared} ${R.cleared === 1 ? 'round' : 'rounds'} cleared · best ${SAVE.d.gBest || 0} · +${R.flux} Flux total</p><div class="grow">${gauntTrack(R)}</div>${gauntBuild(R.augs, R.evo)}${gauntRecap(R)}${gauntHall(R)}<div class="row"><button class="btn ghost" data-a="home">Base</button><button class="btn play sm2" data-a="${R.daily ? 'gauntD' : 'gaunt'}">${R.daily ? 'Retry daily' : 'New run'}</button></div></div>`, 'results'); break; }
       case 'online': this.online(); break;
       case 'joinArena': if (SOC.members().length > 1) SOC.launch(v); else this.joinOnline(v); break;
       // ----- social -----

@@ -139,15 +139,16 @@ function warChip(g, sc) {
   if (warBloodOn()) L.push(['BLOOD MOON', '#ff3d5a', G.warBlood - G.t, 15]);
   if (warFastOn()) L.push(['HYPERSPEED', '#30f0ff', G.warFast - G.t, 12]);
   if (G.well && G.t < G.well.until) L.push(['GRAVITY WELL', '#b46aff', G.well.until - G.t, 9]);
+  if (G.omen && typeof GNT_OMENS !== 'undefined') { const O = GNT_OMENS.find(o => o.id === G.omen); if (O) L.push([O.ic + ' ' + O.n.toUpperCase(), O.c, 1e9, 1e9]); }
   if (!L.length || G.over) return;
   const w = 128 * sc, h = 19 * sc, cx = VW / 2; let y = 12 + 52 * sc + 6 * sc;
   g.save(); g.textAlign = 'center'; g.textBaseline = 'middle';
   for (const [n, c, left, tot] of L) {
-    const a = Math.min(1, (tot - left) * 4), pul = left < 3 ? 0.6 + 0.4 * Math.abs(Math.sin(G.t * 9)) : 1; g.globalAlpha = a * pul;
+    const inf = left > 9999, a = inf ? 1 : Math.min(1, (tot - left) * 4), pul = !inf && left < 3 ? 0.6 + 0.4 * Math.abs(Math.sin(G.t * 9)) : 1; g.globalAlpha = a * pul;
     g.fillStyle = 'rgba(10,4,30,0.78)'; rr(g, cx - w / 2, y, w, h, h / 2); g.fill();
-    g.save(); rr(g, cx - w / 2, y, w, h, h / 2); g.clip(); g.fillStyle = hexA(c, 0.35); g.fillRect(cx - w / 2, y, w * Math.max(0, left / tot), h); g.restore();
+    g.save(); rr(g, cx - w / 2, y, w, h, h / 2); g.clip(); g.fillStyle = hexA(c, 0.35); g.fillRect(cx - w / 2, y, w * (inf ? 1 : Math.max(0, left / tot)), h); g.restore();
     g.strokeStyle = hexA(c, 0.9); g.lineWidth = 1.5; rr(g, cx - w / 2, y, w, h, h / 2); g.stroke();
-    g.font = `800 ${10 * sc}px "Russo One"`; g.fillStyle = '#fff'; g.fillText(`${n} · ${Math.ceil(left)}s`, cx, y + h / 2 + 0.5);
+    g.font = `800 ${10 * sc}px "Russo One"`; g.fillStyle = '#fff'; g.fillText(inf ? n : `${n} · ${Math.ceil(left)}s`, cx, y + h / 2 + 0.5);
     y += h + 4 * sc;
   }
   g.restore();
