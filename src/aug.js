@@ -23,6 +23,14 @@ const AUGS = [
   { id: 'halo', n: 'Star Halo', r: 3, c: '#ffe14d', d: 'Three blazing stars orbit you, shredding any foe they touch.', i: '<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8.5" stroke-dasharray="3 4"/><path d="M12 1.6l1 2 2 .3-1.5 1.4.4 2-1.9-1-1.9 1 .4-2-1.5-1.4 2-.3z"/>' },
   { id: 'storm', n: 'Thunderhead', r: 3, c: '#9ad8ff', d: 'A storm follows you: lightning strikes the nearest foe every 2.4s.', i: '<path d="M6 10a5 5 0 019.6-1.8A3.6 3.6 0 1117 15H7a3 3 0 01-1-5.8z"/><path d="M12 15l-2 4h3l-1.6 3.4"/>' },
   { id: 'phoenix', n: 'Phoenix Core', r: 3, c: '#ff7a2a', d: 'The first time you fall, you rise in flames at 60% health.', i: '<path d="M12 21c-4 0-6-3-6-6 0-4 4-5 3-10 3 1 4 4 4 6 1-1 1.6-2.6 1.4-4 2.4 2 3.6 4.6 3.6 8 0 3-2 6-6 6z"/><path d="M12 21c-1.6 0-2.6-1.2-2.6-2.6 0-1.8 2.6-3.4 2.6-3.4s2.6 1.6 2.6 3.4c0 1.4-1 2.6-2.6 2.6z"/>' },
+  { id: 'thorns', n: 'Spiked Plating', r: 1, c: '#c8a0ff', d: 'Reflect 22% of the damage you take back at the attacker.', i: '<path d="M12 3l8 3v6c0 5-3.6 8.4-8 10-4.4-1.6-8-5-8-10V6z"/><path d="M12 3V1M20 6l2-1M4 6L2 5M12 22v1"/>' },
+  { id: 'ammo', n: 'Extended Mag', r: 0, c: '#ffd23a', d: '+1 ammo bar.', i: '<rect x="8" y="3" width="8" height="18" rx="2"/><path d="M8 8h8M8 13h8"/>' },
+  { id: 'sniper', n: 'Long Barrel', r: 0, c: '#30f0ff', d: '+20% attack range.', i: '<path d="M2 12h14M16 9v6M19 12h3"/><circle cx="19" cy="12" r="1.2"/>' },
+  { id: 'frost', n: 'Frostbite Rounds', r: 1, c: '#9fe8ff', d: 'Your hits chill foes, slowing them 30% for 1s.', i: '<path d="M12 2v20M3.4 7l17.2 10M3.4 17L20.6 7"/><path d="M9.5 3.5L12 6l2.5-2.5M9.5 20.5L12 18l2.5 2.5"/>' },
+  { id: 'burn', n: 'Ember Rounds', r: 1, c: '#ff7a2a', d: 'Your hits set foes ablaze.', i: '<path d="M12 21c-4 0-6.5-2.8-6.5-6 0-4.5 4.5-6 4-11 3 1.5 5 4.6 5 7 1-1 1.5-2.4 1.3-3.6 2.2 1.8 2.7 4.4 2.7 7.6 0 3.2-2.5 6-6.5 6z"/>' },
+  { id: 'ssh', n: 'Super Shield', r: 1, c: '#7ad8ff', d: 'Casting your Super grants a shield worth 30% of your health.', i: '<path d="M12 2.6l8 3v6c0 5-3.6 8.4-8 10-4.4-1.6-8-5-8-10v-6z"/><path d="M12 7.5l1.4 2.9 3.2.4-2.3 2.2.6 3.2-2.9-1.6-2.9 1.6.6-3.2-2.3-2.2 3.2-.4z"/>' },
+  { id: 'ghost', n: 'Phase Step', r: 1, c: '#d6c8ff', d: 'Taking a heavy hit turns you invisible for 1.5s (every 10s).', i: '<path d="M6 21V10a6 6 0 0112 0v11l-2-2-2 2-2-2-2 2-2-2z"/><circle cx="10" cy="10" r="1"/><circle cx="14" cy="10" r="1"/>' },
+  { id: 'colossus', n: 'Colossus', r: 3, c: '#ff9a3c', d: 'Become a giant: +40% health, +30% damage, a little slower.', i: '<path d="M8 21v-6H6l1-7h10l1 7h-2v6"/><circle cx="12" cy="5" r="2.6"/><path d="M4 12l3-3M20 12l-3-3"/>' },
   { id: 'crit', n: 'Lucky Star', r: 1, c: '#ffd23a', d: '18% chance for any hit to deal double damage.', i: '<path d="M12 2.4l2.9 6 6.6.8-4.8 4.6 1.2 6.6L12 17.2l-5.9 3.2 1.2-6.6-4.8-4.6 6.6-.8z"/><path d="M12 8v5M12 15.4v.1"/>' },
 ];
 const AUG_NOECHO = { dash: 1, leap: 1, blink: 1, hook: 1, cloak: 1, rewind: 1, decoy: 1, shield: 1, turret: 1, wall: 1 };
@@ -50,6 +58,9 @@ function augGive(e, id) {
     case 'siphon': e.supK = (e.supK || 1) * 1.45; break;
     case 'big': e.dmgMul *= 1.1; break;
     case 'od': e.hasOD = true; break;
+    case 'ammo': e.maxAmmo += 1; e.ammo = e.maxAmmo; break;
+    case 'sniper': e.rngMul *= 1.2; break;
+    case 'colossus': e.maxHp = Math.round(e.maxHp * 1.4); e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.4); e.dmgMul *= 1.3; e.spdK = (e.spdK || 1) * 0.9; break;
   }
   augFx(e, a); augFusCheck(e);
   if (e.local) { const C = augCodex(); const first = !C.a[id]; C.a[id] = (C.a[id] || 0) + 1; if (a.r === 3) C.leg = (C.leg || 0) + 1; SAVE.save(); if (first) (G.pops = G.pops || []).push({ txt: 'NEW IN YOUR CODEX', c: '#b98aff', t: 0, life: 1.2, size: 14, y: 0.33 }); }
@@ -144,6 +155,8 @@ function augImg(a) { let im = AUG_IMG[a.id]; if (!im) { im = AUG_IMG[a.id] = new
 function augHurt(t, d, src, o) {
   if (!src || !src.aug || src === t || o.reflect) return;
   if (src.aug.vamp && src.alive && src.hp < src.maxHp && d > 0) heal(src, d * (augFus(src, 'blood') ? 0.26 : 0.14));
+  if (src.aug.frost && t.type === 'b' && !o.dot && !o.reflect && d > 0) { t.st.slow = Math.max(t.st.slow || 0, 1); t.st.slowV = Math.max(t.st.slowV || 0, 0.3); if (augFus(src, 'cryo') && !o.aug && Math.random() < 0.15) t.st.stun = Math.max(t.st.stun || 0, 0.4); }
+  if (src.aug.burn && t.type === 'b' && !o.dot && !o.reflect && d > 0) { t.st.burn = 2; t.st.burnBy = src; }
   if (o.crit && augFus(src, 'fortune')) supGain(src, 0.06 / Math.max(0.2, (src.supK || 1)));
   if (src.aug.chain && !o.aug && !o.dot && d > 0) { const N = augFus(src, 'super') ? 3 : 1, hit = [t]; let from = t;
     for (let j = 0; j < N; j++) { let best = null, bd = (3.2 * T) ** 2; for (const n of targetsOf(src.team)) { if (hit.includes(n) || !n.alive) continue; const q = dist2(n.x, n.y, from.x, from.y); if (q < bd) { bd = q; best = n; } }
@@ -152,12 +165,14 @@ function augHurt(t, d, src, o) {
 function augKill(t, src) {
   if (t.type !== 'b') return;
   if (src && src.aug && src.alive) {
-    if (src.aug.bounty) { const R = augFus(src, 'chainr') ? 208 : 130; explosion(t.x, t.y - 20, '#ff7a2a', R); for (const n of targetsOf(src.team)) if (n !== t && n.alive && dist2(n.x, n.y, t.x, t.y) < R * R) hurt(n, augFus(src, 'chainr') ? 1300 : 1000, src, { aug: 1, noCrit: true, kb: { x: n.x - t.x, y: n.y - t.y } }); }
+    if (src.aug.bounty) { const R = augFus(src, 'chainr') ? 208 : 130; explosion(t.x, t.y - 20, '#ff7a2a', R); for (const n of targetsOf(src.team)) if (n !== t && n.alive && dist2(n.x, n.y, t.x, t.y) < R * R) { hurt(n, augFus(src, 'chainr') ? 1300 : 1000, src, { aug: 1, noCrit: true, kb: { x: n.x - t.x, y: n.y - t.y } }); if (augFus(src, 'wild') && n.type === 'b') { n.st.burn = 3; n.st.burnBy = src; } } }
     if (src.aug.hunt) { src.ammo = src.maxAmmo; src.st.haste = Math.max(src.st.haste || 0, augFus(src, 'apex') ? 6 : 3); if (augFus(src, 'apex')) src.st.buff = Math.max(src.st.buff || 0, 3); if (src.local || !G.net) ring(src.x, src.y - 20, '#ff3d3d', 80, 0.35, 5); }
   }
   if (t.aug && t.aug.nova) { const R = augFus(t, 'chainr') ? 256 : 160; explosion(t.x, t.y - 20, '#ffe14d', R); for (const n of targetsOf(t.team)) if (n.alive && dist2(n.x, n.y, t.x, t.y) < R * R) hurt(n, augFus(t, 'chainr') ? 1800 : 1400, t, { aug: 1, noCrit: true }); }
 }
-function augGuard(t) {
+function augGuard(t, d, src, o) {
+  if (t.aug.thorns && src && src !== t && src.alive && src.type === 'b' && o && !o.reflect && d > 0) hurt(src, d * 0.22, t, { reflect: true, noCrit: true });
+  if (t.aug.ghost && d > t.maxHp * 0.18 && t.hp > 0 && G.t > (t.ghostT || -99) + 10) { t.ghostT = G.t; t.st.cloak = Math.max(t.st.cloak || 0, 1.5); if (t.local || !G.net) ring(t.x, t.y - 20, '#d6c8ff', 70, 0.35, 4); if (t.local) (G.pops = G.pops || []).push({ txt: 'PHASE STEP', c: '#d6c8ff', t: 0, life: 0.9, size: 20, small: 1 }); }
   if (!t.aug || !t.aug.guard || t.hp <= 0 || t.hp > t.maxHp * 0.4 || G.t < (t.guardT || -99) + 18) return;
   t.guardT = G.t; t.st.bubble = Math.round(t.maxHp * (augFus(t, 'fort') ? 0.5 : 0.3)); t.st.bubbleT = 4; ring(t.x, t.y - 20, '#7ad8ff', 90, 0.45, 6); if (typeof R3 !== 'undefined' && R3.fx3) R3.fx3('dome', t.x, t.y, { r0: 0.6, r: 1.2, c: '#7ad8ff', life: 0.6 });
   if (t.local) { AU.play('shield'); (G.pops = G.pops || []).push({ txt: 'LAST BASTION!', c: '#7ad8ff', t: 0, life: 1, size: 24, small: 1 }); }
@@ -201,6 +216,9 @@ const AUG_FUS = [
   { id: 'fortune', a: 'crit', b: 'siphon', n: 'Fortune Engine', c: '#ffd23a', d: 'Every crit charges 6% Super.' },
   { id: 'inferno', a: 'phoenix', b: 'od', n: 'Inferno Heart', c: '#ff7a2a', d: 'Rebirth fills Overdrive and ignites it.' },
   { id: 'ricoshock', a: 'bounce', b: 'chain', n: 'Pinball Wizard', c: '#c6ff6a', d: 'Shots bounce twice more.' },
+  { id: 'cryo', a: 'frost', b: 'chain', n: 'Cryo Arc', c: '#bff4ff', d: 'Chilling hits can freeze foes solid.' },
+  { id: 'wild', a: 'burn', b: 'bounty', n: 'Wildfire', c: '#ff5a1a', d: 'Takedown blasts set everything ablaze.' },
+  { id: 'titan', a: 'colossus', b: 'heart', n: 'Titanforge', c: '#ffb43a', d: 'Another +10% damage and a crushing presence.' },
 ];
 function augFus(e, id) { return !!(e && e.fus && e.fus[id]); }
 function augFusCheck(e) {

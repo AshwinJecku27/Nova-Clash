@@ -204,6 +204,7 @@ function hurt(t, amt, src, o = {}) {
     if (src.mods && src.mods.includes('amp') && src.hp < src.maxHp * 0.5) d *= 1.15;
     if (src.st && src.st.buff > 0) d *= 1.3;
     if (src.st && src.st.giant > 0) d *= 1.35;
+    if (src.fus && src.fus.titan) d *= 1.1;
     if (src.odT > 0) d *= 1.15;
     d *= 1 + (src.cells || 0) * 0.1;
   }
@@ -249,7 +250,7 @@ function hurt(t, amt, src, o = {}) {
   if (o.stun && t.type === 'b') t.st.stun = Math.max(t.st.stun || 0, o.stun);
   if (o.kb && t.type === 'b' && t.auth) { t.kbx = (t.kbx || 0) + o.kb.x; t.kby = (t.kby || 0) + o.kb.y; }
   if (!t.auth) return; // remote-controlled: its owner applies damage
-  t.hp -= d; t.regenT = 0; t.hurtT = 0; if (t.aug) augGuard(t);
+  t.hp -= d; t.regenT = 0; t.hurtT = 0; if (t.aug) augGuard(t, d, src, o);
   if (G.mut === 'vamp' && src && src.type === 'b' && src.alive && src !== t && src.hp < src.maxHp) heal(src, d * 0.3);
   if (t.type === 'b' && t.trait === 'thorns' && src && src.alive && src !== t && !o.reflect) hurt(src, d * 0.15, t, { reflect: true, noCrit: true });
   if (t.hp <= 0) kill(t, src);
@@ -573,6 +574,7 @@ function castSuper(e, ang, dist, seed, od, echo) {
   AU.play('super'); AU.sk = k; AU.play('supk', 1, e.local ? 1 : 0.4 * soundFalloff(e)); ring(e.x, e.y - 20, col, 90, 0.4, 5);
   { const sg = G.sigils || (G.sigils = []); if (sg.length > 8) sg.shift(); sg.push({ k, x: e.x, y: e.y, tx, ty, a: ang, c: col, c1, t: 0, life: 1.25 }); }
   if (R3.wave) R3.wave(e.x, e.y, e.local ? 1 : 0.55, e.local ? 0.55 : 0.4, e.local ? 0.8 : 0.6);
+  if (e.aug && e.aug.ssh && !echo && e.auth) { e.st.bubble = Math.max(e.st.bubble || 0, Math.round(e.maxHp * 0.3)); e.st.bubbleT = Math.max(e.st.bubbleT || 0, 4); }
   if (e.aug && e.aug.echo && !echo && !AUG_NOECHO[k]) e.q.push({ at: G.t + 0.8, fn: () => { if (e.alive) { castSuper(e, ang, dist, seed + 101, false, true); if (e.local || !G.net) addP({ k: 'text', x: e.x, y: e.y - 90, vx: 0, vy: -70, drag: 1.5, life: 1, txt: 'ECHO!', c: '#ff3df2', s: 22 }); } } });
   if (e.local && !echo) { if (typeof DIR !== 'undefined') DIR.onSuper(e); G.shake = Math.max(G.shake, 6); e.supN = (e.supN || 0) + 1; G.supCine = { t: 0, n: supName(e.def), p: e.def.name, c: col, c1, d: e.def, sk: e.skin }; G.zoomP = 0.14; G.hitstop = Math.max(G.hitstop || 0, 0.06); for (let i = 0; i < 2; i++) ring(e.x, e.y - 20, i ? c1 : '#ffffff', 160 + i * 60, 0.45, 8); }
   e.supT = G.t; if (R3.super3) R3.super3(e, col, c1, od, k, tx, ty, ang); R3.flash(e.x, e.y, col, 130, 0.9); elemSuper(e.x, e.y, elemOf(e.def), col);

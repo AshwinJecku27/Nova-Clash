@@ -1293,7 +1293,7 @@ R3.syncEnts = function (dt) {
     v.root.visible = vis && dz >= 0; if (!vis || dz < 0) continue;
     v.root.position.set(e.x / T, (e.z || 0) / T + dz, e.y / T);
     if (e.hkx || e.hky) { v.root.position.x += e.hkx * 0.16; v.root.position.z += e.hky * 0.16; const hd = Math.exp(-dt * 13); e.hkx *= hd; e.hky *= hd; if (Math.abs(e.hkx) + Math.abs(e.hky) < 0.01) e.hkx = e.hky = 0; }
-    if (e.type === 'b') { const gt = e.st && e.st.giant > 0 ? (e.st.giant < 0.6 ? 1 + 0.55 * e.st.giant / 0.6 : 1.55) : 1; v.gs = lerp(v.gs || 1, gt, 0.15); v.root.scale.setScalar(v.gs);
+    if (e.type === 'b') { const gt = e.st && e.st.giant > 0 ? (e.st.giant < 0.6 ? 1 + 0.55 * e.st.giant / 0.6 : 1.55) : e.aug && e.aug.colossus ? 1.35 : 1; v.gs = lerp(v.gs || 1, gt, 0.15); v.root.scale.setScalar(v.gs);
       if (v.gs > 1.05 && e.alive) { R3.sa.add(e.x / T, 0.15, e.y / T, 2.6 * v.gs, 2.6 * v.gs, t, '#ffb43a', 1.4, 0.35 + 0.15 * Math.sin(t * 8), 3); if (Math.random() < 0.4) R3.sn.add(e.x / T + rnd(-0.7, 0.7), 0.4 + Math.random() * 2.2, e.y / T + rnd(-0.7, 0.7), 0.2, 0.2, t, '#ffd23a', 1, 0.9, 11); } }
     if (e.type === 'b') {
       const P = v.P, yaw = -e.aim; let dy = Math.atan2(Math.sin(yaw - P.root.rotation.y), Math.cos(yaw - P.root.rotation.y)); P.root.rotation.y += dy * (1 - Math.exp(-dt * (e.local ? 24 : 16)));
