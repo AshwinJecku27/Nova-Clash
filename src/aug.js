@@ -48,6 +48,11 @@ const AUG = {}; AUGS.forEach((a, i) => { a.idx = i; AUG[a.id] = a; });
 const AUG_AT = [20, 52, 88], AUG_AT_P = [4, 14, 26], AUG_AT_R = [12, 37, 62, 87, 112, 137], AUG_LIFE = 10;
 function augLeg(n) { return G.mut === 'rift' ? n === 3 || n === 6 : n >= 3; }
 function augOn() { return (!(SAVE.d && SAVE.d.augOff) || !!(G.cfg && G.cfg.gaunt)) && (G.mode !== 'raid' || !!(G.cfg && G.cfg.gaunt)) && !G.trial; }
+// Augment Evolution (Rift Gauntlet): drafting an augment you already own evolves it to tier II
+const AUG_EVO = { over: 'Reload 30% faster again.', heart: 'Another +35% max health.', fleet: 'Another +18% move speed.', siphon: 'Super charges 45% faster again.', glass: 'Another +38% damage and -18% health.', big: 'Another +10% damage.', ammo: 'Another ammo bar.', sniper: 'Another +20% range.',
+  vamp: 'Heal for 24% of damage dealt.', crit: '30% chance to crit.', thorns: 'Reflect 38% of damage taken.', frost: 'Chill slows 45% for 1.6s.', burn: 'Burns last 75% longer.', chain: 'Arcs deal 55% damage.', twin: 'Every second attack fires a twin volley.' };
+function augLv(e, id) { return e && e.aug ? e.aug[id] || 0 : 0; }
+function augEvoOk(e, id) { return !!(AUG_EVO[id] && augLv(e, id) === 1 && G.cfg && G.cfg.gaunt); }
 function augHas(e, id) { return !!(e && e.aug && e.aug[id]); }
 // augment schools: collect 3 of one school for a set bonus
 const AUG_SETS = {
@@ -77,24 +82,34 @@ function augSet(e, s) {
   augFusCheck(e);
 }
 function augGive(e, id, quiet) {
-  const a = AUG[id]; if (!a || augHas(e, id)) return; e.aug = e.aug || {}; e.augL = e.augL || []; e.aug[id] = 1; e.augL.push(id); e.augS = augStr(e);
+  const a = AUG[id]; if (!a) return; if (augHas(e, id)) { if (augEvoOk(e, id)) augEvolve(e, id, quiet); return; } e.aug = e.aug || {}; e.augL = e.augL || []; e.aug[id] = 1; e.augL.push(id); e.augS = augStr(e);
   if (e.auth) switch (id) {
-    case 'over': e.rlK = (e.rlK || 1) * 1.3; break;
-    case 'heart': e.maxHp = Math.round(e.maxHp * 1.35); e.hp = e.maxHp; break;
-    case 'glass': e.dmgMul *= 1.38; e.maxHp = Math.round(e.maxHp * 0.82); e.hp = Math.min(e.hp, e.maxHp); break;
-    case 'fleet': e.spdK = (e.spdK || 1) * 1.18; break;
-    case 'siphon': e.supK = (e.supK || 1) * 1.45; break;
-    case 'big': e.dmgMul *= 1.1; break;
     case 'od': e.hasOD = true; break;
     case 'martyr': e.maxHp = Math.round(e.maxHp * 0.8); e.hp = Math.min(e.hp, e.maxHp); break;
-    case 'ammo': e.maxAmmo += 1; e.ammo = e.maxAmmo; break;
-    case 'sniper': e.rngMul *= 1.2; break;
+    default: augStat(e, id); break;
     case 'colossus': e.maxHp = Math.round(e.maxHp * 1.4); e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.4); e.dmgMul *= 1.3; e.spdK = (e.spdK || 1) * 0.9; break;
   }
   if (quiet) { e.fus = e.fus || {}; for (const F of AUG_FUS) if (augHas(e, F.a) && augHas(e, F.b)) e.fus[F.id] = 1; augSetCheck(e, true); return; }
   augFx(e, a); augFusCheck(e); augSetCheck(e);
   if (e.local) { const C = augCodex(); const first = !C.a[id]; C.a[id] = (C.a[id] || 0) + 1; if (a.r === 3) C.leg = (C.leg || 0) + 1; SAVE.save(); if (first) (G.pops = G.pops || []).push({ txt: 'NEW IN YOUR CODEX', c: '#b98aff', t: 0, life: 1.2, size: 14, y: 0.33 }); }
   if (e.local && G.net && NET.publish) try { NET.publish(true); } catch (er) { }
+}
+function augStat(e, id) {
+  switch (id) {
+    case 'over': e.rlK = (e.rlK || 1) * 1.3; break;
+    case 'heart': e.maxHp = Math.round(e.maxHp * 1.35); e.hp = e.maxHp; break;
+    case 'glass': e.dmgMul *= 1.38; e.maxHp = Math.round(e.maxHp * 0.82); e.hp = Math.min(e.hp, e.maxHp); break;
+    case 'fleet': e.spdK = (e.spdK || 1) * 1.18; break;
+    case 'siphon': e.supK = (e.supK || 1) * 1.45; break;
+    case 'big': e.dmgMul *= 1.1; break;
+    case 'ammo': e.maxAmmo += 1; e.ammo = e.maxAmmo; break;
+    case 'sniper': e.rngMul *= 1.2; break;
+  }
+}
+function augEvolve(e, id, quiet) {
+  const a = AUG[id]; e.aug[id] = 2; (e.evo = e.evo || []).push(id); if (e.auth) augStat(e, id); if (quiet || !e.alive || !G.on) return;
+  if (augNear(e)) { for (let i = 0; i < 3; i++) ring(e.x, e.y - 20, i ? a.c : '#ffffff', 90 + i * 70, 0.55, 8); if (typeof R3 !== 'undefined' && R3.fx3) R3.fx3('col', e.x, e.y, { r: 0.9, h: 10, c: a.c, life: 0.8 }); }
+  if (e.local) { (G.pops = G.pops || []).push({ txt: a.n.toUpperCase() + ' II', sub: 'EVOLVED · ' + AUG_EVO[id], c: a.c, t: 0, life: 2, size: 34 }); AU.play('superReady'); AU.play('reveal', 1.4); G.shake = Math.max(G.shake || 0, 5); }
 }
 function augNear(e) { return e.local || (G.me && dist2(e.x, e.y, G.me.x, G.me.y) < (10 * T) ** 2); }
 function augFx(e, a) {
@@ -107,7 +122,8 @@ function augFx(e, a) {
 // three distinct offers, weighted toward commons, never something you already own
 function augOffer(e, rnd01, leg) {
   const pool = AUGS.filter(a => !augHas(e, a.id) && !(a.id === 'od' && e.hasOD && !e.aug) && !(G.mode === 'practice' && a.id === 'nova') && !(G.mode === 'duel' && (a.id === 'chain' || a.id === 'bounty'))), out = [];
-  const w = a => [6, 4, 1.6, 0, 1.1][a.r];
+  if (G.cfg && G.cfg.gaunt) for (const id of e.augL || []) if (augEvoOk(e, id)) pool.push(AUG[id]);
+  const w = a => [6, 4, 1.6, 0, 1.1][a.r] * (augHas(e, a.id) ? 0.7 : 1);
   for (let k = 0; k < 3 && pool.length; k++) { let s = 0; for (const a of pool) s += w(a); let x = rnd01() * s, pick = pool[0]; for (const a of pool) { x -= w(a); if (x <= 0) { pick = a; break; } } out.push(pick.id); pool.splice(pool.indexOf(pick), 1); }
   // the last draft of a match always holds one Legendary
   if (leg) { const leg = AUGS.filter(a => a.r === 3 && !augHas(e, a.id)); if (leg.length && out.length) out[0] = leg[Math.floor(rnd01() * leg.length)].id; }
@@ -178,12 +194,12 @@ function augShow() {
   const D = G.draft; let el = document.getElementById('augd'); if (el) el.remove(); el = document.createElement('div'); el.id = 'augd';
   const touch = matchMedia('(pointer: coarse)').matches, CX = augCodex();
   el.innerHTML = `<div class="augh"><b>RIFT DRAFT</b><span>${D.lab || D.n + '/3'} · ${touch ? 'tap' : 'press 1 2 3 or click'} to pick</span></div><div class="augr">${D.opts.map((id, k) => { const a = AUG[id], R = AUG_R[a.r];
-    return `<button class="augc r${a.r}" data-k="${k}" style="--c:${a.c};--rc:${R.c};animation-delay:${k * 70}ms">${touch ? '' : `<i>${k + 1}</i>`}${CX.a[id] ? '' : '<span class="augnew">NEW</span>'}<div class="augi">${augIco(a, 34)}</div><b>${a.n}</b><em>${R.n}</em><p>${a.d}${a.x ? `<s>CURSE · ${a.x}</s>` : ''}</p>${augSetTag(G.me, id)}${augFusHint(G.me, id)}</button>`; }).join('')}</div><div class="augt"><div></div></div>${G.augRR > 0 ? `<button class="augrr">⟳ Reroll <small>${touch ? 'once' : 'R · once per match'}</small></button>` : ''}`;
+    return `<button class="augc r${a.r}${augHas(G.me, id) ? ' evo' : ''}" data-k="${k}" style="--c:${a.c};--rc:${R.c};animation-delay:${k * 70}ms">${touch ? '' : `<i>${k + 1}</i>`}${augHas(G.me, id) ? '<span class="augnew evo">★ II</span>' : CX.a[id] ? '' : '<span class="augnew">NEW</span>'}<div class="augi">${augIco(a, 34)}</div><b>${a.n}${augHas(G.me, id) ? ' II' : ''}</b><em>${augHas(G.me, id) ? 'EVOLVE' : R.n}</em><p>${augHas(G.me, id) ? AUG_EVO[id] : a.d}${a.x ? `<s>CURSE · ${a.x}</s>` : ''}</p>${augSetTag(G.me, id)}${augFusHint(G.me, id)}</button>`; }).join('')}</div><div class="augt"><div></div></div>${G.augRR > 0 ? `<button class="augrr">⟳ Reroll <small>${touch ? 'once' : 'R · once per match'}</small></button>` : ''}`;
   el.addEventListener('pointerover', ev => { const b = ev.target.closest('.augc'); if (b && b !== el.hov) { el.hov = b; AU.play('click', 1.4); } });
   el.addEventListener('pointerdown', ev => { if (ev.target.closest('.augrr')) { ev.stopPropagation(); ev.preventDefault(); augReroll(); return; } const b = ev.target.closest('.augc'); if (b) { ev.stopPropagation(); ev.preventDefault(); augPick(+b.dataset.k); } });
   document.body.appendChild(el);
 }
-function augSetTag(e, id) { const k = AUG_SET_OF[id]; if (!k) return ''; const S = AUG_SETS[k], n = Math.min(3, augSetN(e, k) + 1), done = e.setB && e.setB[k]; return `<span class="augset${n >= 3 && !done ? ' go' : ''}" style="--sc:${S.c}" title="${S.n}: ${S.d}">${S.ico} ${S.n} ${done ? '✔' : n + '/3'}${n >= 3 && !done ? ' · SET!' : ''}</span>`; }
+function augSetTag(e, id) { const k = AUG_SET_OF[id]; if (!k) return ''; const S = AUG_SETS[k], n = Math.min(3, augSetN(e, k) + (augHas(e, id) ? 0 : 1)), done = e.setB && e.setB[k]; return `<span class="augset${n >= 3 && !done ? ' go' : ''}" style="--sc:${S.c}" title="${S.n}: ${S.d}">${S.ico} ${S.n} ${done ? '✔' : n + '/3'}${n >= 3 && !done ? ' · SET!' : ''}</span>`; }
 function augFusHint(e, id) { const F = AUG_FUS.find(f => (f.a === id && augHas(e, f.b)) || (f.b === id && augHas(e, f.a))); return F ? `<u style="--fc:${F.c}">FUSION · ${F.n}</u>` : ''; }
 function augBar() { const D = G.draft, b = D && document.querySelector('#augd .augt div'); if (b) b.style.transform = `scaleX(${Math.max(0, 1 - D.t / D.life)})`; }
 // HUD: your augments as little glowing chips over the player card
@@ -191,7 +207,8 @@ function augHud(g) {
   const me = G.me; if (!me || !me.augL || !me.augL.length) return; const small = INP.touchOn || VW < 700, s = small ? 22 : 26, n = me.augL.length, x0 = small ? VW / 2 - (n * (s + 6) - 6) / 2 : 22, y0 = small ? VH - s - 10 : VH - 114;
   me.augL.forEach((id, k) => { const a = AUG[id], img = augImg(a); const x = x0 + k * (s + 6);
     g.globalAlpha = 0.85; g.fillStyle = '#140a2e'; g.strokeStyle = a.c; g.lineWidth = 1.5; g.beginPath(); g.roundRect(x, y0, s, s, 7); g.fill(); g.stroke(); g.globalAlpha = 1; if (img.complete) g.drawImage(img, x + 3, y0 + 3, s - 6, s - 6);
-    const sk = AUG_SET_OF[id]; if (sk) { const S = AUG_SETS[sk], on = me.setB && me.setB[sk]; g.fillStyle = S.c; g.globalAlpha = on ? 1 : 0.55; g.beginPath(); g.arc(x + s - 3, y0 + 3, on ? 3.6 : 2.6, 0, TAU); g.fill(); if (on) { g.strokeStyle = '#140a2e'; g.lineWidth = 1; g.stroke(); } g.globalAlpha = 1; } });
+    const sk = AUG_SET_OF[id]; if (sk) { const S = AUG_SETS[sk], on = me.setB && me.setB[sk]; g.fillStyle = S.c; g.globalAlpha = on ? 1 : 0.55; g.beginPath(); g.arc(x + s - 3, y0 + 3, on ? 3.6 : 2.6, 0, TAU); g.fill(); if (on) { g.strokeStyle = '#140a2e'; g.lineWidth = 1; g.stroke(); } g.globalAlpha = 1; }
+    if (me.aug[id] > 1) { g.fillStyle = '#ffd23a'; g.beginPath(); g.roundRect(x - 2, y0 + s - 9, 15, 11, 4); g.fill(); g.fillStyle = '#140a2e'; g.font = '900 8px "Russo One"'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('II', x + 5.5, y0 + s - 3.2); g.textAlign = 'left'; } });
   // set progress pills (desktop): school icon + n/3
   if (!small) { let x = x0 + n * (s + 6) + 4; g.font = '800 11px "Baloo 2"'; g.textBaseline = 'middle'; g.textAlign = 'left';
     for (const k in AUG_SETS) { const c = augSetN(me, k); if (!c) continue; const S = AUG_SETS[k], on = me.setB && me.setB[k], t = on ? `${S.ico} ${S.n}` : `${S.ico} ${c}/3`, w = g.measureText(t).width + 12;
@@ -203,13 +220,13 @@ function augImg(a) { let im = AUG_IMG[a.id]; if (!im) { im = AUG_IMG[a.id] = new
 function augHurt(t, d, src, o) {
   if (!src || !src.aug || src === t || o.reflect) return;
   if (src.aug.pact && src.alive && src.hp < src.maxHp && d > 0 && !o.dot) heal(src, d * 0.32);
-  if (src.aug.vamp && src.alive && src.hp < src.maxHp && d > 0) heal(src, d * (augFus(src, 'blood') ? 0.26 : 0.14));
-  if (src.aug.frost && t.type === 'b' && !o.dot && !o.reflect && d > 0) { if (augNear(t) && Math.random() < 0.6) for (let i = 0; i < 4; i++) addP({ k: 'spark', x: t.x + rnd(-10, 10), y: t.y - 26, vx: rnd(-260, 260), vy: rnd(-300, 40), life: 0.35, c: i % 2 ? '#ffffff' : '#9fe8ff', s: 2.4, drag: 2 }); t.st.slow = Math.max(t.st.slow || 0, 1); t.st.slowV = Math.max(t.st.slowV || 0, 0.3); if (augFus(src, 'cryo') && !o.aug && Math.random() < 0.15) t.st.stun = Math.max(t.st.stun || 0, 0.4); }
-  if (src.aug.burn && t.type === 'b' && !o.dot && !o.reflect && d > 0) { t.st.burn = 2; t.st.burnBy = src; }
+  if (src.aug.vamp && src.alive && src.hp < src.maxHp && d > 0) heal(src, d * (augFus(src, 'blood') ? 0.26 : 0.14) * (src.aug.vamp > 1 ? 1.7 : 1));
+  if (src.aug.frost && t.type === 'b' && !o.dot && !o.reflect && d > 0) { if (augNear(t) && Math.random() < 0.6) for (let i = 0; i < 4; i++) addP({ k: 'spark', x: t.x + rnd(-10, 10), y: t.y - 26, vx: rnd(-260, 260), vy: rnd(-300, 40), life: 0.35, c: i % 2 ? '#ffffff' : '#9fe8ff', s: 2.4, drag: 2 }); const fz = src.aug.frost > 1; t.st.slow = Math.max(t.st.slow || 0, fz ? 1.6 : 1); t.st.slowV = Math.max(t.st.slowV || 0, fz ? 0.45 : 0.3); if (augFus(src, 'cryo') && !o.aug && Math.random() < 0.15) t.st.stun = Math.max(t.st.stun || 0, 0.4); }
+  if (src.aug.burn && t.type === 'b' && !o.dot && !o.reflect && d > 0) { t.st.burn = src.aug.burn > 1 ? 3.5 : 2; t.st.burnBy = src; }
   if (o.crit && augFus(src, 'fortune')) supGain(src, 0.06 / Math.max(0.2, (src.supK || 1)));
   if (src.aug.chain && !o.aug && !o.dot && d > 0) { const N = augFus(src, 'super') ? 3 : 1, hit = [t]; let from = t;
     for (let j = 0; j < N; j++) { let best = null, bd = (3.2 * T) ** 2; for (const n of targetsOf(src.team)) { if (hit.includes(n) || !n.alive) continue; const q = dist2(n.x, n.y, from.x, from.y); if (q < bd) { bd = q; best = n; } }
-      if (!best) break; hit.push(best); addP({ k: 'zap', x: from.x, y: from.y - 30, x2: best.x, y2: best.y - 30, life: 0.18, c: '#fffbe0' }); hurt(best, d * 0.35, src, { aug: 1, noCrit: true }); from = best; } }
+      if (!best) break; hit.push(best); addP({ k: 'zap', x: from.x, y: from.y - 30, x2: best.x, y2: best.y - 30, life: 0.18, c: '#fffbe0' }); hurt(best, d * (src.aug.chain > 1 ? 0.55 : 0.35), src, { aug: 1, noCrit: true }); from = best; } }
 }
 function augKill(t, src) {
   if (t.type !== 'b') return;
@@ -224,7 +241,7 @@ function augGuard(t, d, src, o) {
   if (t.aug.chrono && t.auth && t.hp < t.maxHp * 0.3 && G.t > (t.chT0 || -99) + (augFus(t, 'loop') ? 8 : 15)) { const past = t.hh && t.hh.length ? Math.max(...t.hh) : 0; if (past > t.maxHp * 0.3) { t.chT0 = G.t; t.hp = past; t.st.spawnProt = Math.max(t.st.spawnProt || 0, 0.5);
     if (augNear(t)) { for (let i = 0; i < 3; i++) ring(t.x, t.y - 20, i === 1 ? '#ffffff' : '#4dd8ff', 140 - i * 40, 0.5, 6); if (typeof R3 !== 'undefined' && R3.fx3) R3.fx3('col', t.x, t.y, { r: 0.9, h: 8, c: '#4dd8ff', life: 0.6 }); addP({ k: 'text', x: t.x, y: t.y - 96, vx: 0, vy: -60, drag: 1.5, life: 1.2, txt: 'REWIND!', c: '#4dd8ff', s: 20 }); }
     if (t.local) { AU.play('reveal', 1.6); G.slowT = Math.max(G.slowT || 0, 0.35); hap([20, 30, 50]); } } }
-  if (t.aug.thorns && src && src !== t && src.alive && src.type === 'b' && o && !o.reflect && d > 0) { hurt(src, d * 0.22, t, { reflect: true, noCrit: true }); if (augNear(t)) { const a = Math.atan2(src.y - t.y, src.x - t.x); for (let i = 0; i < 5; i++) { const b = a + rnd(-0.6, 0.6); addP({ k: 'spark', x: t.x, y: t.y - 24, vx: Math.cos(b) * 520, vy: Math.sin(b) * 520, life: 0.22, c: '#c8a0ff', s: 3, drag: 3 }); } } }
+  if (t.aug.thorns && src && src !== t && src.alive && src.type === 'b' && o && !o.reflect && d > 0) { hurt(src, d * (t.aug.thorns > 1 ? 0.38 : 0.22), t, { reflect: true, noCrit: true }); if (augNear(t)) { const a = Math.atan2(src.y - t.y, src.x - t.x); for (let i = 0; i < 5; i++) { const b = a + rnd(-0.6, 0.6); addP({ k: 'spark', x: t.x, y: t.y - 24, vx: Math.cos(b) * 520, vy: Math.sin(b) * 520, life: 0.22, c: '#c8a0ff', s: 3, drag: 3 }); } } }
   if (t.aug.ghost && d > t.maxHp * 0.18 && t.hp > 0 && G.t > (t.ghostT || -99) + 10) { t.ghostT = G.t; t.st.cloak = Math.max(t.st.cloak || 0, 1.5); if (t.local || !G.net) ring(t.x, t.y - 20, '#d6c8ff', 70, 0.35, 4); if (t.local) (G.pops = G.pops || []).push({ txt: 'PHASE STEP', c: '#d6c8ff', t: 0, life: 0.9, size: 20, small: 1 }); }
   if (!t.aug || !t.aug.guard || t.hp <= 0 || t.hp > t.maxHp * 0.4 || G.t < (t.guardT || -99) + 18) return;
   t.guardT = G.t; t.st.bubble = Math.round(t.maxHp * (augFus(t, 'fort') ? 0.5 : 0.3)); t.st.bubbleT = 4; ring(t.x, t.y - 20, '#7ad8ff', 90, 0.45, 6); if (typeof R3 !== 'undefined' && R3.fx3) R3.fx3('dome', t.x, t.y, { r0: 0.6, r: 1.2, c: '#7ad8ff', life: 0.6 });
@@ -369,7 +386,7 @@ function gauntLaunch(path) {
 // called from startMatch once the duel is set up
 function gauntSetup(cfg) {
   const R = cfg.gaunt, me = G.me, rv = G.ents.find(e => e.type === 'b' && e.team === 1); if (!me || !rv) return;
-  for (const id of R.augs) augGive(me, id, true);
+  for (const id of R.augs) augGive(me, id, true); for (const id of R.evo || []) augGive(me, id, true);
   const r = R.round, champ = gauntChamp(r);
   rv.bot.sk = Math.min(1, 0.42 + r * 0.055); rv.lvl = Math.min(11, Math.max(rv.lvl, 3 + r));
   const elite = R.path === 'elite', gold = R.path === 'gold';
@@ -385,7 +402,7 @@ function gauntSetup(cfg) {
 // every 10th round: the Rift Titan. You and two Rift Echo allies (each carrying a few augments) take it down
 function gauntSetupTitan(cfg) {
   const R = cfg.gaunt, me = G.me, b = G.boss; if (!me || !b) return; const r = R.round, k = r / 10, elite = R.path === 'elite', rnd = mulberry(R.seed + r * 97);
-  for (const id of R.augs) augGive(me, id, true);
+  for (const id of R.augs) augGive(me, id, true); for (const id of R.evo || []) augGive(me, id, true);
   for (const e of G.ents) if (e.type === 'b' && e.team === 0 && e !== me) { e.name = 'Rift Echo ' + e.name.replace(' [BOT]', ''); e.echo = 1; for (let i = 0; i < 1 + k; i++) { const o = augOffer(e, rnd, false); if (o.length) augGive(e, augBotPick(e, o), true); } }
   const hk = (0.85 + (k - 1) * 0.35) * (elite ? 1.25 : 1); b.maxHp = Math.round(b.maxHp * hk); b.hp = b.maxHp; b.dm *= 1 + (k - 1) * 0.15 + (elite ? 0.1 : 0);
   b.name = 'RIFT TITAN · ' + b.name.toUpperCase(); b.gT = 6;
@@ -427,11 +444,11 @@ function gauntTick(dt) {
   if (G.augClk > 2.5 && G.augClk - dt <= 2.5 && G.me) { const rv = G.ents.find(e => e.type === 'b' && e.team === 1); if (rv && rv.champ) { (G.pops = G.pops || []).push({ txt: 'RIFT CHAMPION · ' + rv.champ.n.toUpperCase(), c: rv.champ.c, t: 0, life: 2.4, size: 36 }, { txt: rv.champ.d, c: '#ffffff', t: 0, life: 2.2, size: 16, y: 0.36, small: 1 }); AU.play('alarm'); G.shake = Math.max(G.shake || 0, 8); } }
 }
 function gauntLives(n) { return '<span class="glives">' + [0, 1, 2].map(i => `<i class="${i < n ? 'on' : ''}">♥</i>`).join('') + '</span>'; }
-function gauntBuild(ids) { return ids.length ? `<div class="rbuild pop"><small>RUN BUILD</small>${ids.map((id, i) => { const a = AUG[id]; return `<span class="rbi r${a.r}" style="--c:${a.c};--i:${i}">${augIco(a, 18)}${a.n}</span>`; }).join('')}</div>` : ''; }
+function gauntBuild(ids, evo) { evo = evo || []; return ids.length ? `<div class="rbuild pop"><small>RUN BUILD</small>${ids.map((id, i) => { const a = AUG[id]; return `<span class="rbi r${a.r}${evo.includes(id) ? ' evo' : ''}" style="--c:${a.c};--i:${i}">${augIco(a, 18)}${a.n}${evo.includes(id) ? ' <b>II</b>' : ''}</span>`; }).join('')}</div>` : ''; }
 // results between rounds
 function gauntRes(ui) {
   const R = G.cfg.gaunt, me = G.me, r = G.result || { res: 'lose' }, s = SAVE.d; G.on = false; NET.lobbyPresence();
-  R.augs = (me.augL || []).slice(); let head, body = '', btns, col;
+  R.augs = (me.augL || []).slice(); R.evo = (me.evo || []).slice(); let head, body = '', btns, col;
   const S = R.st = R.st || { dmg: 0, ko: 0, dg: 0, dth: 0, t: 0, ch: 0, top: 0 }; S.dmg += me.dmgDone || 0; S.ko += me.kills || 0; S.dg += me.dodN || 0; S.dth += me.deaths || 0; S.t += G.t || 0; S.top = Math.max(S.top, Math.round(me.dmgDone || 0));
   if (r.res === 'win' && gauntChamp(R.round) && !gauntTitan(R.round)) S.ch++;
   if (r.res === 'win') {
@@ -456,7 +473,7 @@ function gauntRes(ui) {
   }
   SAVE.save(); AU.play(r.res === 'win' ? 'win' : 'lose');
   ui.set(`<div class="results gaunt ${r.res}" style="--c:${col}"><div class="gtag">${R.daily ? 'DAILY RIFT RUN · ' + R.daily : 'RIFT GAUNTLET'}</div>${head}
-    <div class="grow">${gauntTrack(R)}</div>${gauntBuild(R.augs)}${body}<div class="row">${btns}</div></div>`, 'results');
+    <div class="grow">${gauntTrack(R)}</div>${gauntBuild(R.augs, R.evo)}${body}<div class="row">${btns}</div></div>`, 'results');
 }
 // end-of-run recap: the numbers behind the run
 function gauntRecap(R) {
@@ -497,6 +514,6 @@ function gauntBuy(k) {
   const R = GNT, o = GNT_SHOP.find(x => x.k === k); if (!R || !o || !o.ok(R) || (R.sh || 0) < o.cost) { AU.play('deny'); return; }
   R.sh -= o.cost; if (k === 'life') R.lives = Math.min(3, R.lives + 1); else if (k === 'draft') R.owed++; else if (k === 'purge') R.augs = R.augs.filter(id => AUG[id].r !== 4);
   AU.play('coin'); const el = document.querySelector('.gshop'); if (el) el.outerHTML = gauntShop(R); const lv = document.querySelector('.results.gaunt .glives'); if (lv) lv.outerHTML = gauntLives(R.lives);
-  const b = document.querySelector('.results.gaunt .rbuild'); if (b && k === 'purge') b.outerHTML = gauntBuild(R.augs);
+  const b = document.querySelector('.results.gaunt .rbuild'); if (b && k === 'purge') b.outerHTML = gauntBuild(R.augs, R.evo);
   if (typeof UI !== 'undefined' && UI.toast) UI.toast(o.n + '!');
 }

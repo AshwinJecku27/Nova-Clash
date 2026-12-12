@@ -199,7 +199,7 @@ function hurt(t, amt, src, o = {}) {
   if (src && src.type === 'b' && !o.net) {
     if (src.trait === 'crit' && !o.noCrit && Math.random() < 0.15) { d *= 2; o.crit = true; }
     if (!o.noCrit && !o.crit && !o.dot && Math.random() < kitSharp(src)) { d *= 2; o.crit = true; }
-    if (src.aug && src.aug.crit && !o.noCrit && !o.crit && !o.dot && Math.random() < 0.18) { d *= 2; o.crit = true; }
+    if (src.aug && src.aug.crit && !o.noCrit && !o.crit && !o.dot && Math.random() < (src.aug.crit > 1 ? 0.3 : 0.18)) { d *= 2; o.crit = true; }
     if (!o.dot) d = kitOut(src, t, d);
     if (src.mods && src.mods.includes('amp') && src.hp < src.maxHp * 0.5) d *= 1.15;
     if (src.st && src.st.buff > 0) d *= 1.3;
@@ -364,7 +364,7 @@ function fireAtk(e, ang, dist, seed, echo) {
   if (odA) { ring(mx, my, OD_COL, 34, 0.18, 3); addP({ k: 'mflash', x: mx, y: my, a: ang, life: 0.1, c: OD_COL, s: 26 + (A.r || 8) }); }
   if (emp) { ring(e.x, e.y - 24, col, 70, 0.3, 5); if (e.local) G.shake = Math.max(G.shake, 4); }
   if (M.echo && !echo) e.q.push({ at: G.t + 0.24, fn: () => fireAtk(e, ang, dist, seed + 7, M.echo) });
-  if (e.aug && e.aug.twin && !echo && seed % 3 === 1) e.q.push({ at: G.t + 0.14, fn: () => { if (e.alive) fireAtk(e, ang + 0.05, dist, seed + 11, e.fus && e.fus.mirror ? 1 : 0.5); } });
+  if (e.aug && e.aug.twin && !echo && seed % (e.aug.twin > 1 ? 2 : 3) === 1) e.q.push({ at: G.t + 0.14, fn: () => { if (e.alive) fireAtk(e, ang + 0.05, dist, seed + 11, e.fus && e.fus.mirror ? 1 : 0.5); } });
   const v = A.v * (emp ? 1.25 : 1), r0 = A.r * (emp ? 1.5 : 1);
   const straight = (a, extra) => {
     let life = rng / v; if (M.accel) life = (Math.sqrt(1 + 2 * M.accel * rng / v) - 1) / M.accel;

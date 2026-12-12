@@ -213,7 +213,7 @@ const UI = {
       case 'gNext': gauntLaunch(v); break;
       case 'gBuy': gauntBuy(v); break;
       case 'gEnd': { const R = GNT; GNT = null; if (!R) { this.home(); break; } SAVE.d.gRuns = (SAVE.d.gRuns || 0) + 1; SAVE.save(); AU.play('reveal', 1.1);
-        this.set(`<div class="results gaunt win" style="--c:#ffd23a"><div class="gtag">${R.daily ? 'DAILY RIFT RUN · ' + R.daily : 'RIFT GAUNTLET'}</div><h1 class="rt">Run banked</h1><p class="gsub">${R.cleared} ${R.cleared === 1 ? 'round' : 'rounds'} cleared · best ${SAVE.d.gBest || 0} · +${R.flux} Flux total</p><div class="grow">${gauntTrack(R)}</div>${gauntBuild(R.augs)}${gauntRecap(R)}<div class="row"><button class="btn ghost" data-a="home">Base</button><button class="btn play sm2" data-a="${R.daily ? 'gauntD' : 'gaunt'}">${R.daily ? 'Retry daily' : 'New run'}</button></div></div>`, 'results'); break; }
+        this.set(`<div class="results gaunt win" style="--c:#ffd23a"><div class="gtag">${R.daily ? 'DAILY RIFT RUN · ' + R.daily : 'RIFT GAUNTLET'}</div><h1 class="rt">Run banked</h1><p class="gsub">${R.cleared} ${R.cleared === 1 ? 'round' : 'rounds'} cleared · best ${SAVE.d.gBest || 0} · +${R.flux} Flux total</p><div class="grow">${gauntTrack(R)}</div>${gauntBuild(R.augs, R.evo)}${gauntRecap(R)}<div class="row"><button class="btn ghost" data-a="home">Base</button><button class="btn play sm2" data-a="${R.daily ? 'gauntD' : 'gaunt'}">${R.daily ? 'Retry daily' : 'New run'}</button></div></div>`, 'results'); break; }
       case 'online': this.online(); break;
       case 'joinArena': if (SOC.members().length > 1) SOC.launch(v); else this.joinOnline(v); break;
       // ----- social -----
