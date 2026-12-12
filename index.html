@@ -875,6 +875,14 @@ img.ico{object-fit:contain;-webkit-user-drag:none;user-select:none}
 .rxl li b{display:block;font-family:"Russo One";font-size:12.5px;background:linear-gradient(90deg,color-mix(in srgb,var(--a),#fff 40%),color-mix(in srgb,var(--b),#fff 15%));-webkit-background-clip:text;background-clip:text;color:transparent;filter:brightness(1.25)}
 .rxl li span{font-size:11px;opacity:.6}.rxl li p{margin:2px 0 0;font-size:12px;opacity:.85}
 .rxo{position:absolute;left:9px;top:10px;width:13px;height:13px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,var(--o) 55%);box-shadow:0 0 8px var(--o)}
+.kitpan{margin-top:10px;padding:12px 14px;background:linear-gradient(135deg,color-mix(in srgb,var(--c) 16%,rgba(14,6,34,.88)),rgba(14,6,34,.88) 65%);border-color:color-mix(in srgb,var(--c) 45%,transparent)}
+.kitpan i{display:block;font-style:normal;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;opacity:.55;font-family:"Russo One"}
+.kitpan b{font-family:"Russo One";font-size:14px}.kitpan p{margin:2px 0 0;font-size:12.5px;opacity:.85}
+.kq{padding-bottom:9px;margin-bottom:9px;border-bottom:1px solid rgba(255,255,255,.08)}.kq b{font-size:17px;color:var(--c)}
+.kgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:9px 14px}
+.ktip{margin:10px 0 0!important;padding:7px 10px;border-radius:10px;background:rgba(255,255,255,.05)}.ktip b{font-size:12px;color:var(--c2);margin-right:6px}
+.rwl{display:block;margin-top:4px;font-style:italic;color:#ffe9a8;font-size:14px}
+.mtit{font-style:normal;color:var(--c);text-transform:none;letter-spacing:0}
 </style></head><body>
 <div id="boot"><div class="bplan"><i></i><b></b></div><div class="blogo">NOVA<span>CLASH</span></div><div class="bbar"><i></i></div><div class="btip">Warming up the arena…</div></div>
 <canvas id="cv"></canvas><div id="ui"></div>
@@ -5377,7 +5385,8 @@ function elemStatus(t, d, src) {
 }
 function elemReact(t, src, a, b) {
   const key = rxKey(a, b), X = RX[key]; if (!X) return; t.rxT = G.t; t.elS = null;
-  const [nm, style, c1, c2] = X, x = t.x, y = t.y, auth = !G.net || t.auth, dm = 1 + ((src.dmgMul || 1) - 1) * 0.6;
+  const [nm, style, c1, c2] = X, x = t.x, y = t.y, auth = !G.net || t.auth, K = typeof kitOf === 'function' && kitOf(src.def);
+  let dm = 1 + ((src.dmgMul || 1) - 1) * 0.6; if (K) { if ((a === K.el && b === K.sx) || (b === K.el && a === K.sx)) dm *= 1.3; if (K.q === 'storm') dm *= 1 + K.qv; }
   // gameplay (only where the target is simulated)
   const foes = (r) => G.ents.filter(e => e.type === 'b' && e.alive && e.team !== src.team && Math.hypot(e.x - x, e.y - y) < r);
   const pull = (r, k) => { for (const e of foes(r)) if (e.auth) { const dx = x - e.x, dy = y - e.y, l = Math.hypot(dx, dy) || 1; e.kbx = (e.kbx || 0) + dx / l * k; e.kby = (e.kby || 0) + dy / l * k; } };
@@ -5457,6 +5466,206 @@ function elemVis(e, v, t) {
   if (e.res && e.alive && R3.q > 0 && !(e.st.cloak > 0)) { const els = e.res.els; for (let i = 0; i < els.length; i++) { const a = t * 1.2 + i / els.length * TAU, E = EL[els[i]]; A.add(x + Math.cos(a) * 0.62, 0.14 + hz, z + Math.sin(a) * 0.5, 0.26, 0.26, t * 2, E.c, 1.5, 0.75, E.cell === 4 ? 11 : E.cell); } }
   // tint the pilot itself while an element sits on it
   if (P && P.mat && P.mat.userData.uStat) { const u = P.mat.userData.uStat.value; const cur = v.stA || 0, tgt = ta; v.stA = cur + (tgt - cur) * 0.25; if (tint) { const c = lin(tint); u.set(c[0], c[1], c[2], v.stA); } else u.w = v.stA; }
+}
+
+// ===================== PILOT KITS =====================
+// Every pilot gets its own kit on top of its attack, Super and element:
+//  expansions: a quirk passive, a homeworld, a combat tip, a takedown line, a victory line, a rival (+6% damage
+//  against them), a signature reaction (+30% power), three mastery titles, an element trace left while moving, and a
+//  personal spawn entrance.
+//  attack visuals: a projectile trail, an impact shape, a muzzle shape, a takedown/crit flourish and a secondary colour
+//  (the element's colour mixed with the skin's accent, so every skin re-tints it).
+//  design: a chest emblem, an extra prop, an eye style, head proportions and an element-glow placement, all built from
+//  the skin palette (only the element glow keeps its element colour).
+const QK = {
+  rush: v => `After a takedown, +${v * 100 | 0}% move speed for 3s`,
+  last: v => `Below 35% health, deal +${v * 100 | 0}% damage`,
+  open: v => `+${v * 100 | 0}% damage to foes at full health`,
+  leech: v => `Heal for ${v * 100 | 0}% of the damage you deal`,
+  reload: v => `Takedowns refill your ammo and add ${v * 100 | 0}% Super`,
+  charged: v => `Start every life with ${v * 100 | 0}% Super`,
+  close: v => `+${v * 100 | 0}% damage within 3.5 tiles`,
+  far: v => `+${v * 100 | 0}% damage beyond 6 tiles`,
+  hunter: v => `+${v * 100 | 0}% damage to foes below half health`,
+  bulwark: v => `Take ${v * 100 | 0}% less damage while standing still`,
+  evade: v => `${v * 100 | 0}% chance to dodge a hit completely`,
+  guard: v => `Take ${v * 100 | 0}% less damage while your Super is ready`,
+  sharp: v => `+${v * 100 | 0}% chance to crit for double damage`,
+  moving: v => `+${v * 100 | 0}% damage while on the move`,
+  spite: v => `When taken down, burst for ${v} damage around you`,
+  mend: v => `Regenerate ${v * 100 | 0}% faster`,
+  shield: v => `Respawn behind a ${v} damage barrier`,
+  storm: v => `Your elemental reactions hit ${v * 100 | 0}% harder`,
+};
+// id: [quirk, value, quirk name, homeworld, tip, takedown line, victory line, rival, signature-reaction partner, design, fx]
+const KIT = {
+  nova: ['rush', 0.2, 'Photon Rush', 'Lumen Reach shipyards', 'Fan up close, then strafe out while you reload.', 'Light the way!', 'Told you I could fly.', 'bolt9', 'shock', 'chev crest wide 1.04 core', 'helix star petal nova'],
+  bolt9: ['moving', 0.1, 'Express Delivery', 'Courier lanes of Halvex', 'Keep moving: every burst hits harder on the run.', 'Package delivered.', 'Signed, sealed, delivered.', 'nova', 'fire', 'bolt dish bar 0.98 back', 'ribbon cross spark rings'],
+  orbit: ['bulwark', 0.15, 'Bedrock Stance', 'Ceres mining belt', 'Plant your feet in a doorway and let them come.', 'Mined out.', 'Strike the mother lode.', 'gravel', 'ice', 'stripe gear bar 1.06 belt', 'smoke burst ring pillar'],
+  luma: ['mend', 0.5, 'Relay Pulse', 'Lyra medical relay', 'Line foes up: the lance pierces every one of them.', 'Diagnosis: defeated.', 'Everyone walks out alive. Mostly.', 'nyx', 'toxic', 'cross plume round 1.0 crown', 'sparkle star ring sigil'],
+  rivet: ['spite', 900, 'Dead Man\'s Fuse', 'Scrapyard moon Juno-9', 'Lob over cover: walls do not stop a good arc.', 'Boom. Custom job.', 'Built it myself.', 'sprocket', 'kin', 'dots spikes slit 1.02 back', 'smoke burst cross shards'],
+  kestrel: ['far', 0.15, 'Hawk Eye', 'Cliffs of Aerie Prime', 'Stay at the edge of your range: far shots hit harder.', 'Gotcha.', 'Gotcha.', 'vesper', 'shock', 'stripe fin slit 0.96 crown', 'comet cross ring rings'],
+  magna: ['last', 0.15, 'Short Fuse', 'Magnetar forge-world Ruhk', 'Wade in when hurt: she burns hottest near the end.', 'Melted.', 'Too hot for you.', 'oberon', 'kin', 'ring horn slit 1.06 core', 'smoke burst petal pillar'],
+  zeph: ['evade', 0.12, 'Tailwind', 'Orion wind belt', 'Throw from max range and catch the glaive on the way back.', 'Gone with the wind.', 'The wind always wins.', 'drift', 'kin', 'wing plume tall 0.98 back', 'ribbon shard ring rings'],
+  cinder: ['open', 0.25, 'Flashpoint', 'Reactor ring of Pyra', 'Open on fresh targets: the first flame hits hardest.', 'Core breach.', 'Still running hot.', 'havoc', 'toxic', 'bolt dish wide 1.02 core', 'smoke burst petal nova'],
+  quasar: ['storm', 0.3, 'Event Math', 'Data-cloud Kepler-442', 'Mix your lobs with a teammate\'s element for big reactions.', 'Calculated.', 'The numbers never lie.', 'orrery', 'light', 'ring dish round 0.96 crown', 'glyph glyph ring sigil'],
+  vega: ['sharp', 0.1, 'Bank Shot', 'Vega trick-shot circuit', 'Bounce shots off walls to tag foes behind cover.', 'Off the wall!', 'Nothing but net.', 'tango', 'shock', 'star fin wide 1.0 knees', 'sparkle star cross rings'],
+  titan: ['guard', 0.2, 'Dreadnought Plating', 'Drydock of Helios Fleet', 'Hold your Super until the push: you are tougher while it is ready.', 'Broadside.', 'Fleet holds the line.', 'aegis', 'fire', 'stripe gear bar 1.08 belt', 'smoke burst ring pillar'],
+  echo: ['charged', 0.35, 'Feedback Loop', 'Dead signal of Tau Relay', 'Start every life with Super half-built: use it early.', 'Signal lost.', 'Signal lost... for you.', 'glitch', 'shock', 'ring dish round 0.94 crown', 'glyph ring ring sigil'],
+  halcyon: ['storm', 0.3, 'Eye of Calm', 'Storm-temple of Nimbus Reach', 'Chain into a frozen foe: Shock plus Frost is your big reaction.', 'Storm passed.', 'Calm after the storm.', 'tempest', 'ice', 'cross plume round 1.0 crown', 'sparkle star ring sigil'],
+  pulsar: ['moving', 0.1, 'Backbeat', 'Neutron-star club Pulse-7', 'Strafe to the rhythm: bursts hit harder on the move.', 'Drop the beat.', 'Encore!', 'pixel', 'void', 'dots ears wide 1.02 core', 'helix cross spark rings'],
+  razor: ['hunter', 0.15, 'Smell Blood', 'Vanta jungle-moon', 'Finish wounded targets: claws hit harder below half health.', 'Hunt over.', 'Purr.', 'lynx', 'kin', 'wing ears slit 1.0 back', 'ribbon cross cross shards'],
+  nyx: ['open', 0.25, 'First Shadow', 'Dark nebula Erebus', 'Pick off fresh targets from the dark: first hits sting most.', 'Into the dark.', 'Shadows remember.', 'luma', 'light', 'star plume slit 0.96 crown', 'comet shard ring sigil'],
+  atlas: ['shield', 1200, 'Prefab Cover', 'Orbital yard Atlas-1', 'Respawn shielded and walk straight back into the fight.', 'Built to last.', 'Under construction: victory.', 'krag', 'void', 'stripe gear bar 1.06 belt', 'smoke ring ring pillar'],
+  flux: ['storm', 0.3, 'Fracture Point', 'Frozen moon Calyx', 'Shatter crowds: Frost plus Kinetic is a brutal reaction.', 'Shattered.', 'Crystal clear.', 'prisma', 'kin', 'star spikes round 0.96 core', 'sparkle shard spark shards'],
+  glitch: ['evade', 0.12, 'Desync', 'Abandoned arcade Byte-9', 'Bounce shots around corners and let the lag save you.', 'Game over.', 'High score!', 'echo', 'shock', 'dots ears bar 1.0 crown', 'glyph glyph spark sigil'],
+  sol: ['far', 0.15, 'Orbital Fire', 'Dying star Ra-Prime', 'Lob from max range: distant strikes hit hardest.', 'Sunset.', 'The sun never sets.', 'lumen', 'light', 'ring crest round 1.02 crown', 'comet burst petal pillar'],
+  zenith: ['far', 0.15, 'Apex Shot', 'Summit observatory Kora', 'Hold the high lane and charge long beams.', 'One shot.', 'Never needed two.', 'kestrel', 'void', 'star fin slit 0.96 crown', 'comet star ring pillar'],
+  voida: ['storm', 0.3, 'Gravity Well', 'Singularity Nadir', 'Pull foes together, then let a teammate detonate them.', 'Fall in.', 'Everything falls to me.', 'omega', 'light', 'ring dish round 0.94 core', 'glyph ring ring sigil'],
+  aegis: ['guard', 0.2, 'Royal Bulwark', 'Andromeda court', 'Keep your Super ready to tank the enemy\'s burst.', 'Kneel.', 'The court is adjourned.', 'titan', 'fire', 'cross crest bar 1.06 belt', 'sparkle star ring pillar'],
+  chrono: ['reload', 0.2, 'Rewind', 'Loop-station Ouroboros', 'Chain takedowns: each one reloads you instantly.', 'Already happened.', 'I saw this coming. Twice.', 'astra', 'void', 'ring gear round 1.0 crown', 'helix glyph spark sigil'],
+  sprocket: ['spite', 900, 'Overloaded Battery', 'Repair bay Cog-3', 'Hang near the brawl: even going down hurts them.', 'Fixed it!', 'Good as new.', 'rivet', 'fire', 'dots dish round 0.94 back', 'smoke burst cross shards'],
+  pixel: ['reload', 0.2, 'Combo Meter', 'Stream-station Byte City', 'Hunt takedowns: each one reloads you for the next.', 'Clip it!', 'GG, chat.', 'pulsar', 'toxic', 'dots ears wide 1.04 core', 'glyph cross spark rings'],
+  moth: ['mend', 0.5, 'Lantern Glow', 'Glowmoss world Lampyr', 'Stay near the light of a fight: you heal fast between hits.', 'Lights out.', 'Drawn to the brightest win.', 'glimmer', 'light', 'wing plume round 1.0 back', 'sparkle ring ring sigil'],
+  gravel: ['bulwark', 0.15, 'Rock Skin', 'Kuiper quarries', 'Hold chokepoints: standing still makes you a wall.', 'Crushed.', 'Rock solid.', 'orbit', 'kin', 'stripe spikes slit 1.06 belt', 'smoke burst ring pillar'],
+  iona: ['far', 0.15, 'Long Lance', 'Ion spires of Teslar', 'Line up foes at long range for piercing shots.', 'Beaded.', 'Perfect alignment.', 'zenith', 'shock', 'stripe fin slit 0.96 crown', 'comet shard ring rings'],
+  drift: ['moving', 0.1, 'Gravity Surf', 'Ring-halo of Saturnine', 'Never stop moving: you hit harder at speed.', 'Wiped out.', 'Surf\'s up.', 'zeph', 'void', 'wing ears wide 1.0 knees', 'ribbon burst spark rings'],
+  oberon: ['last', 0.15, 'Warlord\'s Wrath', 'Red Rift wastes', 'Push when you are hurt: his wrath peaks near death.', 'Kneel to the Rift.', 'The Rift claims all.', 'magna', 'void', 'ring horn slit 1.08 core', 'smoke burst petal pillar'],
+  spectra: ['storm', 0.3, 'Full Spectrum', 'Prism-city Iris', 'Paint targets with light for teammates to detonate.', 'Refracted.', 'Every colour, all at once.', 'prisma', 'void', 'star crest wide 1.0 core', 'sparkle star petal sigil'],
+  tempest: ['storm', 0.3, 'Eye of the Storm', 'Cyclone world Gale', 'Chain lightning through wet, frozen foes for reactions.', 'Struck down.', 'Forecast: victory.', 'halcyon', 'ice', 'bolt crest slit 1.02 crown', 'helix cross cross sigil'],
+  helix: ['leech', 0.08, 'Nanite Mend', 'Bio-lab Spiral-6', 'Keep tagging foes: every hit feeds back into you.', 'Spliced.', 'Healthy as ever.', 'bramble', 'light', 'cross dish round 0.94 back', 'helix glyph ring sigil'],
+  rook: ['bulwark', 0.15, 'Castle', 'War-college Gambit', 'Seed mines and hold position behind them.', 'Checkmate.', 'Checkmate.', 'astra', 'kin', 'cross gear bar 1.02 belt', 'glyph cross cross shards'],
+  comet: ['rush', 0.2, 'Afterburn', 'Racing ring Kuiper Run', 'Dash in, take one down, and keep the speed.', 'Too slow.', 'Personal best.', 'zero', 'ice', 'chev fin wide 0.98 knees', 'comet star petal rings'],
+  nebula: ['storm', 0.3, 'Gas Giant', 'Cloud-nursery Orion-M', 'Flood an area: poison plus a teammate\'s element reacts big.', 'Dissolved.', 'A cloud with a silver lining.', 'fizz', 'fire', 'dots plume round 0.94 core', 'smoke ring ring sigil'],
+  astra: ['sharp', 0.1, 'Foresight', 'Star-temple Oracle', 'Bank shots where they will dodge, not where they are.', 'Foreseen.', 'It was written.', 'chrono', 'void', 'star crest round 0.98 crown', 'sparkle star cross sigil'],
+  omega: ['leech', 0.08, 'Entropy', 'The far end of time', 'Grind foes down: every wave feeds you.', 'The end.', 'Everything ends.', 'voida', 'kin', 'ring horn slit 1.08 core', 'glyph ring ring pillar'],
+  kip: ['reload', 0.2, 'Scrap Recycler', 'Junkyard Tinker Row', 'Take one down and your ammo and Super refill.', 'Scrapped!', 'One man\'s trash...', 'rivet', 'fire', 'dots gear wide 1.04 back', 'smoke cross spark shards'],
+  brick: ['shield', 1200, 'Cargo Plating', 'Freight hub Depot-9', 'Respawn shielded: walk back in and take the hits.', 'Delivered.', 'Heavy lifting done.', 'gravel', 'fire', 'stripe gear bar 1.08 belt', 'smoke burst ring pillar'],
+  pip: ['mend', 0.5, 'Bedside Manner', 'Hospital ship Mercy', 'Stay close to your team and keep the seekers flying.', 'Get well soon!', 'Everyone gets a sticker!', 'helix', 'toxic', 'cross dish round 0.94 crown', 'sparkle star ring sigil'],
+  lynx: ['hunter', 0.15, 'Pounce', 'Bounty moon Felis', 'Pounce on wounded targets for the payout.', 'Bounty claimed.', 'Six feet, all landed.', 'razor', 'kin', 'wing ears slit 1.0 back', 'ribbon cross cross shards'],
+  quark: ['charged', 0.35, 'Spin Up', 'Collider ring CERN-X', 'Your Super starts half-charged: open with it.', 'Annihilated.', 'Obviously.', 'ion', 'ice', 'ring dish round 0.94 core', 'helix glyph spark sigil'],
+  marlin: ['close', 0.15, 'Deep Pressure', 'Ocean-moon Abyssal', 'Get in close: point-blank blasts hit hardest.', 'Sunk.', 'Swimming in it.', 'nimbus', 'shock', 'wing fin wide 1.04 belt', 'ribbon shard petal pillar'],
+  vesper: ['far', 0.15, 'Twilight Lance', 'Dusk-world Vesperine', 'Fire from the edge of sight: far shots hit harder.', 'Nightfall.', 'Goodnight.', 'kestrel', 'void', 'star plume slit 0.96 crown', 'comet star ring rings'],
+  tango: ['moving', 0.1, 'Rocket Step', 'Showboat circuit Rio-3', 'Dance while you shoot: bounces hit harder on the move.', 'And dip!', 'Take a bow.', 'vega', 'fire', 'chev ears wide 1.04 knees', 'ribbon star petal rings'],
+  nimbus: ['mend', 0.5, 'Cheer Squad', 'Weather station Cumulus', 'Stay near allies and keep the spread raining.', 'Rained out!', 'Sunny skies!', 'marlin', 'shock', 'dots dish round 0.94 crown', 'sparkle ring ring sigil'],
+  krag: ['spite', 900, 'Grudge', 'Wandering asteroid Krag', 'Even when he falls, he takes someone with him.', 'Grudge settled.', 'Still mad.', 'atlas', 'kin', 'stripe spikes slit 1.08 belt', 'smoke shard ring pillar'],
+  fizz: ['storm', 0.3, 'Volatile Mix', 'Chem-lab Bubblegum IV', 'Coat areas in poison and let a teammate ignite them.', 'Experiment complete!', 'Science!', 'nebula', 'fire', 'dots dish wide 0.96 back', 'smoke ring cross shards'],
+  ion: ['charged', 0.35, 'Static Build', 'Storm-cloud Ionos', 'Start with Super half-built and spend it early.', 'Discharged.', 'Positively charged.', 'quark', 'ice', 'bolt crest round 0.98 crown', 'helix cross cross sigil'],
+  prisma: ['evade', 0.12, 'Mirror Image', 'Kaleidoscope reef', 'Slip in and out: reflections dodge hits for you.', 'Shattered reflection.', 'Every angle covered.', 'flux', 'void', 'star spikes wide 0.96 core', 'sparkle shard spark shards'],
+  bramble: ['leech', 0.08, 'Photosynthesis', 'Garden moon Verdance', 'Keep the waves rolling: every hit regrows you.', 'Pruned.', 'Bloom where you\'re planted.', 'helix', 'light', 'wing plume round 1.0 back', 'sparkle ring ring sigil'],
+  havoc: ['open', 0.25, 'Meltdown', 'Reactor ring of Pyra', 'Torch fresh targets for the bonus, then back off.', 'Overheated!', 'Do not touch. Still hot.', 'cinder', 'kin', 'bolt horn slit 1.04 core', 'smoke burst petal nova'],
+  lumen: ['sharp', 0.1, 'Beacon', 'Outer-rim lighthouse', 'Wait for the clean shot: crits land often.', 'Lights out.', 'Guiding you home.', 'sol', 'void', 'star crest round 0.98 crown', 'comet star ring pillar'],
+  warden: ['bulwark', 0.15, 'Lockdown', 'Prison station Stillwater', 'Hold a doorway: standing still makes you nearly unbreakable.', 'Locked up.', 'Nobody gets past.', 'titan', 'kin', 'cross gear bar 1.08 belt', 'sparkle star ring pillar'],
+  glimmer: ['evade', 0.12, 'Tag, You\'re It', 'Comet trail Perihelion', 'Dance around seekers: you slip a hit now and then.', 'Tag!', 'Centuries undefeated.', 'moth', 'toxic', 'star plume round 0.96 crown', 'comet star ring sigil'],
+  zero: ['hunter', 0.15, 'Absolute Zero', 'Unlisted', 'Strike the wounded: cold cuts deeper below half health.', '...', '...', 'comet', 'kin', 'chev fin slit 0.96 knees', 'ribbon shard cross shards'],
+  orrery: ['far', 0.15, 'Clockwork Arc', 'Planetarium Antikythera', 'Lob from far away, timed to where they will stand.', 'Right on schedule.', 'As predicted.', 'quasar', 'light', 'ring gear round 0.94 crown', 'glyph glyph ring sigil'],
+  tesser: ['evade', 0.12, 'Phase Shift', 'Somewhere in the 4th dimension', 'Bank shots off walls; you phase out of a hit now and then.', 'Folded.', 'In every timeline.', 'chrono', 'light', 'star dish round 0.96 crown', 'glyph glyph spark sigil'],
+  corsair: ['reload', 0.2, 'Plunder', 'Void-pirate fleet Black Comet', 'Hook a target, take it down, reload, repeat.', 'Plundered!', 'Yo ho, victory.', 'razor', 'void', 'chev horn slit 1.02 back', 'ribbon cross cross shards'],
+};
+function kitOf(d) {
+  if (!d) return null; if (d._kit) return d._kit; const r = KIT[d.id] || KIT.nova, el = elemOf(d), E = (typeof EL !== 'undefined' && EL[el]) || { n: 'Kinetic', A: 'Iron', N: 'Impact', T: 'Juggernaut', c: '#e8ecff' };
+  const [ds, dp, de, dh, dg] = r[9].split(' '), [ft, fi, fm, ff] = r[10].split(' ');
+  return (d._kit = { q: r[0], qv: r[1], qn: r[2], qd: QK[r[0]](r[1]), home: r[3], tip: r[4], kl: r[5], wl: r[6], rival: r[7], sx: r[8], el,
+    titles: [`${E.n} Initiate`, `${E.A} ${d.name[0] + d.name.slice(1).toLowerCase()}`, `${d.name[0] + d.name.slice(1).toLowerCase()}, ${E.T}`],
+    ds: { decal: ds, prop: dp, eyes: de, hs: +dh || 1, glow: dg }, fx: { trail: ft, impact: fi, muzzle: fm, flourish: ff } });
+}
+// the quirk's secondary colour: element colour leaning toward this skin's accent
+function kitCol(e) { const k = kitOf(e.def), E = (typeof EL !== 'undefined' && EL[k.el]) || { c: '#ffffff' }; return mixHex(E.c, palOf(e.def, e.skin).c2, 0.35); }
+
+// ---- gameplay hooks (called from hurt / kill / spawn) ----
+function kitOut(src, t, d) { // damage dealt multiplier
+  const K = kitOf(src.def); if (!K) return d; const v = K.qv;
+  switch (K.q) {
+    case 'last': if (src.hp < src.maxHp * 0.35) d *= 1 + v; break;
+    case 'open': if (t.hp >= t.maxHp * 0.99) d *= 1 + v; break;
+    case 'close': if (Math.hypot(t.x - src.x, t.y - src.y) < 3.5 * T) d *= 1 + v; break;
+    case 'far': if (Math.hypot(t.x - src.x, t.y - src.y) > 6 * T) d *= 1 + v; break;
+    case 'hunter': if (t.hp < t.maxHp * 0.5) d *= 1 + v; break;
+    case 'moving': if (Math.hypot(src.vx || 0, src.vy || 0) > 40) d *= 1 + v; break;
+  }
+  if (t.def && t.def.id === K.rival) d *= 1.06;
+  return d;
+}
+function kitSharp(src) { const K = kitOf(src.def); return K && K.q === 'sharp' ? K.qv : 0; }
+function kitIn(t, d) { // damage taken multiplier (returns -1 for a dodge)
+  const K = kitOf(t.def); if (!K) return d; const v = K.qv;
+  switch (K.q) {
+    case 'bulwark': if (Math.hypot(t.vx || 0, t.vy || 0) < 20) d *= 1 - v; break;
+    case 'guard': if (t.sup >= 1) d *= 1 - v; break;
+    case 'evade': if (Math.random() < v) return -1; break;
+  }
+  return d;
+}
+function kitDealt(src, d) { const K = kitOf(src.def); if (K && K.q === 'leech' && d > 0 && src.alive) heal(src, d * K.qv); }
+function kitKill(killer, t) {
+  if (killer && killer.type === 'b' && killer !== t && killer.auth) { const K = kitOf(killer.def);
+    if (K.q === 'rush') { killer.rushT = G.t + 3; killer.rushV = K.qv; }
+    if (K.q === 'reload') { killer.ammo = killer.maxAmmo; killer.sup = Math.min(1, killer.sup + K.qv); }
+    if (killer.local || !G.net) kitSay(killer, K.kl);
+  }
+  if (t && t.type === 'b' && t.auth) { const K = kitOf(t.def); if (K.q === 'spite') { const c = kitCol(t); if (!G.net || netCtl(t) === 'me') aoe(t.x, t.y, 130, K.qv, t, t.team, c, {}); ring(t.x, t.y, c, 140, 0.4, 8); flash(t.x, t.y - 20, c, 120, 0.2); } }
+}
+function kitSpawn(e) { // a fresh life
+  const K = kitOf(e.def); if (!K) return;
+  if (K.q === 'charged') e.sup = Math.max(e.sup || 0, K.qv);
+  if (K.q === 'shield') { e.st.bubble = K.qv; e.st.bubbleT = 6; }
+  if (K.q === 'mend' && !e.mendOn) { e.mendOn = 1; e.regK = (e.regK || 1) * (1 + K.qv); }
+  kitEntrance(e);
+}
+function kitSpd(e) { return e.rushT > G.t ? 1 + (e.rushV || 0) : 1; }
+// a short line over the pilot's head (takedowns, victory)
+function kitSay(e, txt) { if (!txt || !e) return; addP({ k: 'text', x: e.x, y: e.y - 40, vx: 0, vy: -40, drag: 1.5, life: 1.5, txt, c: palOf(e.def, e.skin).c2, s: 18, rx: '#ffffff' }); }
+
+// ---- attack visuals ----
+function kitMuzzle(e, x, y, a) {
+  const K = kitOf(e.def); if (!K) return; const c = kitCol(e);
+  switch (K.fx.muzzle) {
+    case 'petal': for (let i = 0; i < 5; i++) { const q = a + (i - 2) * 0.32; addP({ k: 'spark', x, y, vx: Math.cos(q) * 260, vy: Math.sin(q) * 260, life: 0.12, c: i % 2 ? c : '#ffffff', s: 3, drag: 6 }); } break;
+    case 'ring': ring(x, y, c, 24, 0.14, 2); break;
+    case 'cross': for (const s of [-1, 1]) { const q = a + s * Math.PI / 2; addP({ k: 'spark', x, y, vx: Math.cos(q) * 220, vy: Math.sin(q) * 220, life: 0.1, c, s: 2.6, drag: 8 }); } addP({ k: 'spark', x, y, vx: Math.cos(a) * 420, vy: Math.sin(a) * 420, life: 0.1, c: '#ffffff', s: 2.6, drag: 6 }); break;
+    default: for (let i = 0; i < 3; i++) { const q = a + rnd(-0.6, 0.6); addP({ k: 'spark', x, y, vx: Math.cos(q) * 300, vy: Math.sin(q) * 300, life: 0.1, c, s: 2, drag: 5 }); }
+  }
+}
+function kitTrail(p, x, y) {
+  const o = p.owner; if (!o || !o.def || o.type !== 'b') return; const K = kitOf(o.def), k60 = Math.min(3, ((typeof R3 !== 'undefined' && R3.fdt) || 1 / 60) * 60), r = Math.random() / k60; if (r > 0.5) return;
+  const c = p.kc || (p.kc = kitCol(o)), t = p.t || 0;
+  switch (K.fx.trail) {
+    case 'helix': for (const s of [-1, 1]) { const q = Math.atan2(p.vy || 0, p.vx || 1) + Math.PI / 2, w = Math.sin(t * 28) * 9 * s; addP({ k: 'dot', x: x + Math.cos(q) * w, y: y + Math.sin(q) * w, vx: 0, vy: 0, life: 0.22, c: s > 0 ? c : '#ffffff', s: 3.4 }); } break;
+    case 'sparkle': if (r < 0.3) addP({ k: 'hstar', x: x + rnd(-6, 6), y: y + rnd(-6, 6), vx: 0, vy: 0, life: 0.3, c: r < 0.1 ? '#ffffff' : c, s: rnd(4, 7), rot: rnd(0, 6) }); break;
+    case 'ribbon': addP({ k: 'dot', x, y, vx: 0, vy: 0, life: 0.16, c, s: 5 }); break;
+    case 'comet': if (r < 0.35) addP({ k: 'spark', x, y, vx: -(p.vx || 0) * 0.3 + rnd(-40, 40), vy: -(p.vy || 0) * 0.3 + rnd(-40, 40), life: 0.24, c: r < 0.12 ? '#ffffff' : c, s: 2.6 }); break;
+    case 'smoke': if (r < 0.18) addP({ k: 'smoke', x, y, vx: rnd(-14, 14), vy: rnd(-30, -10), life: 0.5, c: mixHex(c, '#2a1a44', 0.6), s: rnd(6, 10) }); break;
+    case 'glyph': if (r < 0.14) ring(x, y, c, 12, 0.22, 1.5); break;
+  }
+}
+function kitImpact(p, t) {
+  const o = p.owner; if (!o || !o.def || o.type !== 'b') return; const K = kitOf(o.def), c = p.kc || kitCol(o), x = p.x, y = p.y;
+  switch (K.fx.impact) {
+    case 'star': addP({ k: 'hstar', x, y: y - 10, vx: 0, vy: 0, life: 0.22, c, s: 16, rot: rnd(0, 6) }); break;
+    case 'ring': ring(x, y, c, 34, 0.2, 2.5); break;
+    case 'burst': for (let i = 0; i < 4; i++) { const q = rnd(0, TAU); addP({ k: 'spark', x, y, vx: Math.cos(q) * 300, vy: Math.sin(q) * 300, life: 0.16, c, s: 2.6, drag: 3 }); } break;
+    case 'shard': for (let i = 0; i < 3; i++) { const q = rnd(0, TAU); addP({ k: 'shard', x, y, vx: Math.cos(q) * 220, vy: Math.sin(q) * 220 - 60, life: 0.3, c, s: 7, drag: 5 }); } break;
+    case 'glyph': ring(x, y, c, 22, 0.28, 2); ring(x, y, '#ffffff', 12, 0.2, 1.5); break;
+    case 'cross': for (const q of [0.785, 2.356]) for (const s of [-1, 1]) addP({ k: 'spark', x, y, vx: Math.cos(q) * 340 * s, vy: Math.sin(q) * 340 * s, life: 0.12, c: '#ffffff', s: 2.4, drag: 6 }); break;
+  }
+}
+function kitFlourish(e, x, y) { // takedowns and crits
+  const K = kitOf(e.def); if (!K) return; const c = kitCol(e);
+  switch (K.fx.flourish) {
+    case 'nova': ring(x, y, c, 130, 0.4, 6); ring(x, y, '#ffffff', 80, 0.3, 4); break;
+    case 'pillar': addP({ k: 'pillar', x, y, life: 0.5, c, r: 30 }); break;
+    case 'rings': for (let i = 0; i < 3; i++) ring(x, y, i % 2 ? '#ffffff' : c, 50 + i * 40, 0.3 + i * 0.08, 4 - i); break;
+    case 'shards': for (let i = 0; i < 8; i++) { const q = i / 8 * TAU; addP({ k: 'shard', x, y: y - 20, vx: Math.cos(q) * 280, vy: Math.sin(q) * 280 - 60, life: 0.45, c: i % 2 ? c : '#ffffff', s: 11, drag: 3 }); } break;
+    case 'sigil': ring(x, y, c, 90, 0.6, 3); for (let i = 0; i < 6; i++) { const q = i / 6 * TAU; addP({ k: 'hstar', x: x + Math.cos(q) * 70, y: y + Math.sin(q) * 70, vx: 0, vy: -30, life: 0.5, c, s: 9, rot: q }); } break;
+  }
+}
+// personal entrance on every spawn: the flourish in the pilot's colours plus a rising column of its element
+function kitEntrance(e) { if (!G.on || !e.def) return; kitFlourish(e, e.x, e.y); const c = kitCol(e); for (let i = 0; i < 6; i++) addP({ k: 'dot', x: e.x + rnd(-18, 18), y: e.y + rnd(-6, 6), vx: 0, vy: rnd(-200, -120), life: rnd(0.4, 0.7), c: i % 2 ? c : '#ffffff', s: rnd(4, 7) }); }
+// element trace: faint motes of the pilot's element left behind while moving
+function kitTrace(e, dt) {
+  if (!e.alive || (e.st && e.st.cloak > 0) || Math.hypot(e.vx || 0, e.vy || 0) < 60 || Math.random() > dt * 7) return;
+  const K = kitOf(e.def), E = (typeof EL !== 'undefined' && EL[K.el]) || { c: '#ffffff', c2: '#ffffff' };
+  addP({ k: 'dot', x: e.x + rnd(-8, 8), y: e.y + rnd(-4, 4), vx: rnd(-10, 10), vy: rnd(-40, -16), life: rnd(0.4, 0.7), c: Math.random() < 0.5 ? E.c : E.c2, s: rnd(3, 5) });
 }
 
 // ===================== AUDIO (procedural synth) =====================
@@ -6412,7 +6621,7 @@ function spdOf(e) {
   if (G.mut === 'zoom') s *= 1.35;
   if (st.giant > 0) s *= 0.9;
   if (G.ball && G.ball.h === e) s *= 0.9;
-  if (st.haste > 0) s *= 1.4; if (st.buff > 0) s *= 1.25; if (st.cloak > 0) s *= 1.3; if (e.odT > 0) s *= 1.22;
+  if (st.haste > 0) s *= 1.4; if (st.buff > 0) s *= 1.25; if (st.cloak > 0) s *= 1.3; if (e.odT > 0) s *= 1.22; s *= kitSpd(e);
   if (st.slow > 0) s *= (1 - (st.slowV || 0.3));
   s *= e.spdK || 1;
   if (e.mods.includes('thruster') && tileAt(e.x, e.y) === 2) s *= 1.15;
@@ -6446,6 +6655,8 @@ function hurt(t, amt, src, o = {}) {
   let d = amt;
   if (src && src.type === 'b' && !o.net) {
     if (src.trait === 'crit' && !o.noCrit && Math.random() < 0.15) { d *= 2; o.crit = true; }
+    if (!o.noCrit && !o.crit && !o.dot && Math.random() < kitSharp(src)) { d *= 2; o.crit = true; }
+    if (!o.dot) d = kitOut(src, t, d);
     if (src.mods && src.mods.includes('amp') && src.hp < src.maxHp * 0.5) d *= 1.15;
     if (src.st && src.st.buff > 0) d *= 1.3;
     if (src.st && src.st.giant > 0) d *= 1.35;
@@ -6454,6 +6665,7 @@ function hurt(t, amt, src, o = {}) {
   }
   if (G.net && !o.net && !o.dot && tb && !t.auth && !t.decoy && netCtl(src) === 'me') { NET.hit(t, Math.round(d), src, o); if (G.mut === 'vamp' && src.type === 'b' && src.alive && src.hp < src.maxHp) heal(src, d * 0.3); }
   if (t.type === 'b') {
+    if (t.auth && !o.dot) { const kd = kitIn(t, d); if (kd < 0) { if (t.local || (src && src.local) || !G.net) addP({ k: 'text', x: t.x, y: t.y - 60, vx: 0, vy: -90, drag: 2, life: 0.7, txt: 'DODGE', c: '#ffffff', s: 18 }); return; } d = kd; }
     if (t.st.mark > 0) d *= 1.15;
     if (o.fx && o.fx.exec && t.hp < t.maxHp * 0.35) d *= 1 + o.fx.exec;
     if (t.st.shield > 0) d *= (1 - (t.st.shieldV || 0.6));
@@ -6481,6 +6693,7 @@ function hurt(t, amt, src, o = {}) {
     if (src.hasOD && src.odT <= 0) src.od = Math.min(1, src.od + d / 16000);
     src.dmgDone += d;
     if (src.trait === 'vamp' && d > 0) heal(src, d * 0.12);
+    if (!o.dot && !o.reflect) kitDealt(src, d);
   }
   if (src && src.type === 'b' && src !== t && (src.auth || o.net)) {
     if (o.burn || src.trait === 'burn') { if (t.type === 'b') { t.st.burn = 2; t.st.burnBy = src; } }
@@ -6534,6 +6747,7 @@ function kill(t, src) {
     else if (killer.bot && Math.random() < 0.3) quickChat(killer, [0, 3, 5][Math.random() * 3 | 0]);
     pushFeed(killer, t);
   } else pushFeed(null, t);
+  if (t.type === 'b') { kitKill(killer, t); if (killer && killer.type === 'b' && killer !== t) kitFlourish(killer, t.x, t.y); }
   MODE_HOOK.onKill && MODE_HOOK.onKill(t, killer);
 }
 function pushFeed(k, v) { G.feed.unshift({ k: k ? k.name : 'The Void', kc: k ? teamCol(k) : '#ff3d6e', v: v.name, vc: teamCol(v), t: 4, kd: k && k.def ? k.def : null, ks: k ? k.skin || 0 : 0, vd: v.def || null, vs: v.skin || 0, me: k === G.me || v === G.me }); G.feed.length = Math.min(G.feed.length, 5); }
@@ -6573,7 +6787,7 @@ function fireAtk(e, ang, dist, seed, echo) {
   if (!echo && vol > 0.15) { if (!e.local) soundFalloff(e); else AU._px = sx; AU.play('voice', e.def.idx, vol * (emp ? 1.4 : 1)); }
   if (emp && e.local) AU.play('emp');
   flash(mx, my, col, 34 * (emp ? 1.8 : 1), 0.1); addP({ k: 'mflash', x: mx, y: my, a: ang, life: 0.08, c: col, s: (18 + (A.r || 8)) * (emp ? 1.6 : 1) });
-  muzzleFx(A.k, mx, my, ang, col, emp, elemOf(e.def));
+  muzzleFx(A.k, mx, my, ang, col, emp, elemOf(e.def)); kitMuzzle(e, mx, my, ang);
   if (emp) { ring(e.x, e.y - 24, col, 70, 0.3, 5); if (e.local) G.shake = Math.max(G.shake, 4); }
   if (M.echo && !echo) e.q.push({ at: G.t + 0.24, fn: () => fireAtk(e, ang, dist, seed + 7, M.echo) });
   const v = A.v * (emp ? 1.25 : 1), r0 = A.r * (emp ? 1.5 : 1);
@@ -6729,7 +6943,7 @@ function updProjs(dt) {
           const g = p.sg; if (g && p.life0) { const f = Math.min(1, p.t / p.life0); if (g.far) dmg *= 1 + g.far * f; if (g.close) dmg *= 1 + g.close * Math.max(0, 1 - f * 2); }
           if (p.owner && p.owner.local) AU.hk = p.kind; hurt(t, dmg, p.owner, { ch: p.ch, fx: p.fx, kb: p.kb ? { x: p.vx / Math.hypot(p.vx, p.vy) * p.kb, y: p.vy / Math.hypot(p.vx, p.vy) * p.kb } : null, stun: p.stun, slow: p.slow }); AU.hk = null;
           if (g && (g.pop || (g.patch && (p.kind !== 'flame' || !(p.hit.size > 1))))) sigLand(p, p.x, p.y + 24);
-          impactFx(p, t);
+          impactFx(p, t); kitImpact(p, t);
           if (p.hook && t.type === 'b' && p.owner) hookPull(p, t);
           if (p.kind === 'chain' && p.jumps > 0) chainZap(p, t);
           if (p.split) splitProj(p, t);
@@ -7033,7 +7247,7 @@ function updEnt(e, dt) {
 }
 function respawn(e) {
   e.alive = true; e.hp = e.maxHp; e.ammo = e.maxAmmo; e.x = e.spawn.x; e.y = e.spawn.y; e.st = { spawnProt: 2 }; e.dash = e.leap = null; e.z = 0; e.q = []; e.hist = [];
-  flash(e.x, e.y - 30, '#7dffef', 120, 0.5); ring(e.x, e.y, '#7dffef', 100, 0.5, 6); spawnBeam(e);
+  flash(e.x, e.y - 30, '#7dffef', 120, 0.5); ring(e.x, e.y, '#7dffef', 100, 0.5, 6); spawnBeam(e); kitSpawn(e);
 }
 function updDeploy(e, dt) {
   if (!e.alive) return;
@@ -7497,6 +7711,7 @@ function startMatch(cfg) {
     for (let i = 0; i < 34; i++) { const side = i % 4, r = 18 + R() * 50, o = 110 + R() * 380; const x = side === 0 ? -o : side === 1 ? W + o : R() * W, y = side === 2 ? -o : side === 3 ? H + o + 60 : R() * H;
       G.rocks.push({ x, y, r, s: R() * 10, rot: R() * 6, vr: (R() - 0.5) * 0.3, sh: Array.from({ length: 8 }, () => 0.75 + R() * 0.3), col: mixHex('#4a3a7a', '#1a0f3a', R()) }); } }
   G.res = typeof applyResonance === 'function' ? [applyResonance(0), applyResonance(1)] : [null, null];
+  for (const e of G.ents) if (e.type === 'b') kitSpawn(e);
   for (const e of G.ents) if (e.type === 'b') e.st.spawnProt = G.cd;
   CAM.x = G.me ? G.me.x : G.map.W * T / 2; CAM.y = G.me ? G.me.y : G.map.H * T / 2;
   MODE_HOOK.onKill = onKillMode; G.ball = mode === 'ball' ? { x: G.map.W * T / 2, y: G.map.H * T / 2, vx: 0, vy: 0, z: 0, zv: 0, h: null, cdE: null, cdT: 0, gone: 0 } : null; G.ballP = 0; G.ballEnd = null; G.ballTip = 0;
@@ -9614,6 +9829,49 @@ function buildPilot(d, pal) {
   // rare pilots carry an aura: a slow ground halo, and for the very rarest, orbiting motes
   if ((d.rar | 0) >= 4) { const h = part(root, G3.torT, mAdd(c2, { opacity: 0.55 }), 0.48, 0.48, 0.48, 0, 0.04, 0, false); h.rotation.x = Math.PI / 2; P.spin.push([h, 'z', 0.9]); P.skip.add(h);
     if (d.rar >= 5) for (let i = 0; i < 3; i++) { const o = part(rig, G3.oct, M.e, 0.035, 0.05, 0.035, 0, 0.3, 0, false); P.orbit.push([o, i / 3 * TAU, 0.52, 0.25 + i * 0.12]); P.skip.add(o); } }
+  // per-pilot design (kit.js): chest emblem, extra prop, eye style, head proportions and an element glow.
+  // Everything but the element glow is built from the skin palette, so skins re-tint it automatically.
+  if (typeof kitOf === 'function') { const K = kitOf(d), D = K.ds, EE = (typeof EL !== 'undefined' && EL[K.el]) || { c: '#ffffff' }, gm = vm(EE.c, 2.3);
+    hd.scale.multiplyScalar(D.hs);
+    // eyes: wide, slit, round, bar or tall
+    const es = { wide: [1, 0.8, 1.35], slit: [1, 0.45, 1.25], round: [1, 1.05, 1.05], bar: [1, 0.5, 1.9], tall: [1, 1.4, 0.85] }[D.eyes]; if (es) { eyes.scale.set(es[0], es[1], es[2]); P.es = es; }
+    // chest emblem on bodies with a flat-ish front; hover bodies wear it on a floating badge instead
+    const hov = !!B.hover, th2 = th || tw, fx0 = hov ? 0 : d.body === 'slim' ? tw / 2 + 0.01 : d.body === 'beast' ? tw / 2 - 0.01 : tw / 2 + 0.012;
+    const em = hov ? limbGroup(rig, -(tw + 0.12), B.ty + 0.1, 0) : limbGroup(tor, fx0, th2 * 0.12, 0); if (hov) P.wave.push([em, 'y', B.ty + 0.1, 0.025, 2.4]);
+    const eh = d.body === 'heavy' ? 1.25 : d.body === 'slim' ? 0.85 : 1; em.scale.setScalar(eh);
+    part(em, G3.box, M.k, 0.02, 0.15, 0.15, 0, 0, 0);
+    const bar = (y, z, h, w, r) => { const b = part(em, G3.box, M.n, 0.022, h, w, 0.012, y, z); b.rotation.x = r || 0; return b; };
+    switch (D.decal) {
+      case 'chev': bar(0.01, -0.03, 0.025, 0.08, 0.7); bar(0.01, 0.03, 0.025, 0.08, -0.7); bar(-0.035, -0.03, 0.02, 0.07, 0.7); bar(-0.035, 0.03, 0.02, 0.07, -0.7); break;
+      case 'stripe': for (const y of [-0.04, 0, 0.04]) bar(y, 0, 0.018, 0.11); break;
+      case 'ring': { const r = part(em, G3.tor, M.n, 0.05, 0.05, 0.05, 0.012, 0, 0); r.rotation.y = Math.PI / 2; part(em, G3.sph, gm, 0.018, 0.018, 0.018, 0.014, 0, 0); break; }
+      case 'bolt': bar(0.035, -0.012, 0.05, 0.022, 0.5); bar(0, 0.004, 0.02, 0.06); bar(-0.035, 0.016, 0.05, 0.022, 0.5); break;
+      case 'dots': for (const z of [-0.04, 0, 0.04]) part(em, G3.sph, M.n, 0.016, 0.016, 0.016, 0.014, 0, z); break;
+      case 'cross': bar(0, 0, 0.1, 0.024); bar(0, 0, 0.024, 0.1); break;
+      case 'star': bar(0, 0, 0.11, 0.02, 0.785); bar(0, 0, 0.11, 0.02, -0.785); bar(0, 0, 0.09, 0.02); bar(0, 0, 0.02, 0.09); break;
+      case 'wing': bar(0.01, -0.035, 0.022, 0.07, -0.4); bar(0.01, 0.035, 0.022, 0.07, 0.4); part(em, G3.sph, M.n, 0.018, 0.018, 0.018, 0.014, -0.01, 0); break;
+    }
+    // extra prop
+    switch (D.prop) {
+      case 'crest': part(hd, G3.box, M.n, 0.2, 0.06, 0.02, -0.02, 0.35, 0); part(hd, G3.box, M.a, 0.16, 0.035, 0.026, -0.03, 0.39, 0); break;
+      case 'ears': for (const s of [-1, 1]) { const c = part(hd, G3.cone, M.a, 0.045, 0.13, 0.045, -0.02, 0.33, s * 0.12); c.rotation.x = -s * 0.35; part(hd, G3.cone, M.n, 0.022, 0.07, 0.022, -0.01, 0.33, s * 0.12).rotation.x = -s * 0.35; } break;
+      case 'pods': for (const s of [-1, 1]) { part(rig, G3.cyl, M.b, 0.05, 0.12, 0.05, -0.04, B.sh + 0.14, s * (half + 0.08)); part(rig, G3.sph, M.n, 0.03, 0.03, 0.03, -0.04, B.sh + 0.21, s * (half + 0.08)); } break;
+      case 'spikes': for (let i = 0; i < 3; i++) { const c = part(hd, G3.cone, M.w, 0.03, 0.12, 0.03, -0.12 - i * 0.03, 0.3 - i * 0.05, 0); c.rotation.z = 0.9 + i * 0.15; } break;
+      case 'dish': { const dg = limbGroup(rig, -0.02, B.sh + 0.16, -(half + 0.04)); part(dg, G3.cyl, M.b, 0.012, 0.1, 0.012, 0, -0.03, 0); const h = part(dg, G3.hemi, M.a, 0.09, 0.03, 0.09, 0, 0.03, 0, false); h.rotation.z = 0.6; part(dg, G3.sph, M.n, 0.015, 0.015, 0.015, 0.02, 0.06, 0, false); P.spin.push([dg, 'y', 0.9]); break; }
+      case 'horn': { const c = part(hd, G3.cone, M.w, 0.04, 0.16, 0.04, 0.08, 0.34, 0); c.rotation.z = -0.7; break; }
+      case 'plume': { const pl = limbGroup(hd, -0.08, 0.34, 0); part(pl, G3.sph, M.n, 0.12, 0.035, 0.03, -0.06, 0.03, 0, false); P.wave.push([pl, 'rz', 0.4, 0.15, 3]); break; }
+      case 'gear': { const g2 = part(rig, G3.tor, M.n, 0.15, 0.15, 0.15, -(tw / 2 + 0.16), B.ty + 0.12, 0, false); g2.rotation.y = Math.PI / 2; P.spin.push([g2, 'z', 1.2]); P.skip.add(g2); break; }
+      case 'fin': { const f = part(rig, G3.box, M.a, 0.18, 0.2, 0.025, -(tw / 2 + 0.04), B.ty + 0.18, 0); f.rotation.z = 0.5; part(rig, G3.box, M.n, 0.16, 0.025, 0.03, -(tw / 2 + 0.05), B.ty + 0.25, 0).rotation.z = 0.5; break; }
+    }
+    // element glow, in the element's own colour (pulses with the pilot via the shared neon material)
+    switch (D.glow) {
+      case 'core': if (!hov) part(tor, G3.sph, gm, 0.035, 0.035, 0.035, fx0 + 0.02, -th2 * 0.18, 0); else part(tor, G3.sph, gm, tw * 0.3, tw * 0.3, tw * 0.3, 0, 0, 0, false); break;
+      case 'belt': if (!hov) part(rig, G3.box, gm, (td || tw) * 0.5 + tw * 0.5, 0.018, (td || tw) * 1.06, 0, B.ty - th2 * 0.42, 0, false); else { const r = part(rig, G3.tor, gm, tw * 1.25, tw * 1.25, tw * 1.25, 0, B.ty - 0.08, 0, false); r.rotation.x = Math.PI / 2; } break;
+      case 'knees': if (P.legs.length) for (const h of P.legs) part(h, G3.sph, gm, 0.03, 0.03, 0.03, 0.05, -B.leg * 0.45, 0, false); else { const r = part(rig, G3.tor, gm, 0.2, 0.2, 0.2, 0, 0.1, 0, false); r.rotation.x = Math.PI / 2; } break;
+      case 'back': part(rig, G3.sph, gm, 0.05, 0.05, 0.05, -(tw / 2 + 0.12), B.ty + 0.06, 0, false); break;
+      case 'crown': { const r = part(hd, G3.tor, gm, 0.13, 0.13, 0.13, 0, 0.42, 0, false); r.rotation.x = Math.PI / 2; P.spin.push([r, 'z', 2]); P.skip.add(r); break; }
+    }
+  }
   // arms: shoulder pivots aimed every frame; hover bodies get floating gloves
   const shz = half + 0.05, armL = B.hover ? 0.24 : 0.2;
   const mkArm = s => {
@@ -9622,7 +9880,7 @@ function buildPilot(d, pal) {
     part(g, G3.box, M.w, 0.11, 0.1, 0.1, 0, -armL, 0); part(g, G3.box, M.n, 0.112, 0.025, 0.104, 0, -armL + 0.04, 0);
     return g;
   };
-  P.armR = mkArm(1); P.armL = mkArm(-1); P.armLen = armL; P.two = !!TWO_HAND[d.wep]; P.bk = d.body; P.ak = d.atk.k; P.wep = d.wep;
+  P.armR = mkArm(1); P.armL = mkArm(-1); P.armLen = armL; P.two = !!TWO_HAND[d.wep]; P.gk = d.body; P.ak = d.atk.k; P.wep = d.wep;
   const wp = limbGroup(rig, 0.2, B.sh - 0.08, shz); P.wpn = wp; wp.scale.setScalar(1.15);
   let muz = 0.4;
   switch (d.wep) {
@@ -9649,7 +9907,7 @@ const ease3 = x => x < 0 ? 0 : x > 1 ? 1 : x * x * (3 - 2 * x);
 // st: { die 0..1, spawn 0..1 }; an: { a: seconds since the last attack, s: since the last super }
 // returns true on a footfall so the caller can kick up dust
 function animPilot(P, t, mv, fire, hit, vf, vs, st, an) {
-  const S = P.rigS || 1, bk = P.bk, Gt = GAIT[bk] || GAIT.mech, ph = t * Gt[0], m = Math.min(1, mv || 0);
+  const S = P.rigS || 1, bk = P.gk, Gt = GAIT[bk] || GAIT.mech, ph = t * Gt[0], m = Math.min(1, mv || 0);
   let step = false, lean = 0, sway = 0, crouch = 0, hop = 0, rx = 0;
   if (P.hover) {
     // floaty pilots drift in a lazy figure-eight and bank into turns
@@ -9682,7 +9940,7 @@ function animPilot(P, t, mv, fire, hit, vf, vs, st, an) {
   P.head.rotation.z = fire * 0.06 - hit * 0.12 + (m ? 0 : Math.sin(t * 1.7) * 0.03) + (bk === 'beast' ? (m ? 0.12 : 0.05 + Math.max(0, Math.sin(t * 0.9)) * Math.sin(t * 14) * 0.04) : 0);
   // eyes: blink every few seconds, squint while shooting, pop wide when hit
   const bt = (t * 0.27 + (P.seed || 0)) % 1, blink = bt < 0.035 ? 0.12 : 1;
-  P.eyes.scale.set(1, blink * (fire > 0.25 ? 0.5 : 1) * (hit > 0.15 ? 1.3 : 1), hit > 0.15 ? 1.2 : 1);
+  { const es = P.es; P.eyes.scale.set(1, blink * (fire > 0.25 ? 0.5 : 1) * (hit > 0.15 ? 1.3 : 1) * (es ? es[1] : 1), (hit > 0.15 ? 1.2 : 1) * (es ? es[2] : 1)); }
   // weapon arm aims forward; recoil kicks it back and up
   const rec = fire * fire, L = P.armLen, sR = P.armR.userData.s0, sL = P.armL.userData.s0;
   let dx = 0.85 - rec * 0.38, dy = -0.5 + rec * 0.5 + (P.hover ? -0.1 : 0), dz = 0.05, wx = -rec * 0.11, wry = 0, wrz = 0, twist = 0, spinY = 0, push = -rec * 0.07, both = null, pitch = rec * 0.06;
@@ -10686,12 +10944,12 @@ R3.syncEnts = function (dt) {
       if (e.alive && e.hp < e.maxHp * 0.3 && Math.random() < dt * 7) addP({ k: 'smoke', x: e.x + rnd(-10, 10), y: e.y - 50 - (e.z || 0), vx: rnd(-20, 20), vy: rnd(-70, -40), life: rnd(0.6, 1), c: '#3a3050', s: rnd(9, 14) }); // battle damage
       P.hurt = e.alive && e.maxHp ? clamp(1 - e.hp / (e.maxHp * 0.3), 0, 1) : 0;
       const stepped = animPilot(P, t + (e.idn || (e.idn = Math.random() * 10)), e.alive ? e.mv : 0, e.fire || 0, Math.max(0, e.flashT || 0) * 6, vf, vs, v.st, an);
-      R3.wpnFx(e, v, P, an, t); elemVis(e, v, t);
+      R3.wpnFx(e, v, P, an, t); elemVis(e, v, t); kitTrace(e, R3.fdt || 0.016);
       { const U = P.mat.userData; U.uPulse.value = an.a < 0.25 ? (1 - an.a / 0.25) * 1.6 : e.sup >= 1 ? 0.35 + 0.35 * Math.sin(t * 6) : 0; if (v.utc !== teamHex(e)) { v.utc = teamHex(e); U.uTeam.value.set(v.utc); } }
       // contact shadow: a soft dark blob that shrinks and fades as the pilot leaves the ground
-      if (e.alive) { const hz = Math.min(1, (e.z || 0) / (2 * T)); const bs = (P.bk === 'heavy' ? 1.25 : 1) * (1 - hz * 0.5) * (v.gs || 1); R3.gn.circle(e.x, e.y + 4, 13 * bs, '#0a0420', (R3.q > 0 ? 0.2 : 0.38) * (1 - hz * 0.7), { glow: 15 * bs }); }
+      if (e.alive) { const hz = Math.min(1, (e.z || 0) / (2 * T)); const bs = (P.gk === 'heavy' ? 1.25 : 1) * (1 - hz * 0.5) * (v.gs || 1); R3.gn.circle(e.x, e.y + 4, 13 * bs, '#0a0420', (R3.q > 0 ? 0.2 : 0.38) * (1 - hz * 0.7), { glow: 15 * bs }); }
       if (stepped && e.alive && !e.z && FOOT[G.mode] && (e.mv || 0) > 0.3) { const fp = G.fp || (G.fp = []), sp = Math.hypot(e.vx || 0, e.vy || 0) || 1, ux = (e.vx || 0) / sp, uy = (e.vy || 0) / sp, sd = (v.fs = -(v.fs || 1)) * (P.bk === 'heavy' ? 10 : 7); fp.push({ x: e.x - uy * sd, y: e.y + 4 + ux * sd, ux, uy, t: G.t, w: P.bk === 'heavy' ? 13 : 9 }); if (fp.length > 150) fp.shift(); }
-      if (stepped && e.alive && !e.z) { const hv = P.bk === 'heavy'; for (let i = 0; i < (hv ? 3 : 1); i++) addP({ k: 'puff', x: e.x + rnd(-14, 14), y: e.y + rnd(-2, 6), vx: rnd(-40, 40), vy: rnd(-30, -5), life: hv ? 0.5 : 0.35, c: v.pal.c1, s: hv ? rnd(7, 10) : rnd(4, 6) }); if (hv && e.local) G.shake = Math.max(G.shake, 0.6); }
+      if (stepped && e.alive && !e.z) { const hv = P.gk === 'heavy'; for (let i = 0; i < (hv ? 3 : 1); i++) addP({ k: 'puff', x: e.x + rnd(-14, 14), y: e.y + rnd(-2, 6), vx: rnd(-40, 40), vy: rnd(-30, -5), life: hv ? 0.5 : 0.35, c: v.pal.c1, s: hv ? rnd(7, 10) : rnd(4, 6) }); if (hv && e.local) G.shake = Math.max(G.shake, 0.6); }
       if (an.s < 0.6 && e.alive) { const k = 1 - an.s / 0.6; R3.sa.add(e.x / T, 1, e.y / T, 3.2 * (1.2 - k * 0.5), 3.2 * (1.2 - k * 0.5), 0, v.pal.c2, 1.4, k * 0.7, 0); R3.sa.add(e.x / T, 0.06, e.y / T, 3 * (1.4 - k), 3 * (1.4 - k), t * 3, v.pal.c1, 2, k, 7); }
       flashPilot(P, v.st.die > 0 ? 0.8 * (1 - v.st.die) : e.flashT > 0 ? Math.min(0.9, e.flashT * 9) : 0);
       v.ring.visible = e.alive; if (e.alive && R3.q > 0 && !e.dummy) R3.ga.circle(e.x, e.y, 46 + Math.sin(t * 3 + e.id) * 3, v.tc || teamHex(e), e.st.cloak > 0 ? 0.04 : 0.17, { grad: 0.9 });
@@ -10769,7 +11027,7 @@ R3.syncProjs = function () {
     // a pool of light on the ground under every shot, and the closest ones get a real light
     if (p.kind !== 'hook') { const gy = p.kind === 'lob' ? p.y : p.y + PZ, pr = Math.min(70, Math.max(26, (p.r || 8) * 3.2)) * (p.emp ? 1.3 : 1); GA.circle(p.x, gy, pr, p.col, p.kind === 'flame' ? 0.16 : 0.3, { grad: 0.85 }); if (LC.length < 24) LC.push(p, Math.abs(p.x - mx) + Math.abs(p.y - my) - (p.r || 8) * 4); }
     if (p.kind !== 'hook' && p.kind !== 'flame' && R3.q > 0) R3.gn.circle(p.x, p.kind === 'lob' ? p.y : p.y + PZ * 1.6, Math.max(6, (p.r || 8) * 0.9) * (p.kind === 'lob' ? 1 + Math.min(1.5, (p.z || 0) / 160) : 1), '#0a0420', p.kind === 'lob' ? 0.28 : 0.16, { glow: 8 });
-    const el = p.el || (p.el = elemOf(p.owner && p.owner.def)); if (p.kind !== 'hook') elemTrail(p, el, p.x, p.kind === 'lob' ? p.y - (p.z || 0) : p.y, p.r || 8);
+    const el = p.el || (p.el = elemOf(p.owner && p.owner.def)); if (p.kind !== 'hook') { elemTrail(p, el, p.x, p.kind === 'lob' ? p.y - (p.z || 0) : p.y, p.r || 8); kitTrail(p, p.x, p.kind === 'lob' ? p.y - (p.z || 0) : p.y); }
     if (p.kind === 'lob') { const h = (p.z || 0) * iT + 0.3, z = p.y * iT, V = p.vs; A.add(x, h, z, 0.9, 0.9, 0, p.col, 1.4, 1, 0); if (V && V.sh) { const s = 0.62 * (V.s || 1) * (p.sub ? 0.6 : 1), rr = p.t * (V.sp || 4); N.add(x, h, z, s * 1.28, s * 1.28, rr, '#1a0b33', 1, 0.95, V.sh); N.add(x, h + 0.01, z, s, s, rr, p.col, 1.15, 1, V.sh); A.add(x, h, z, s * 0.4, s * 0.4, 0, '#ffffff', 2, 1, 1); } else A.add(x, h, z, 0.22, 0.22, 0, '#ffffff', 2, 1, 1); if (Math.random() < 0.6) addP({ k: 'trail', x: p.x, y: p.y - (p.z || 0), life: 0.3, c: p.col, s: 14 }); continue; }
     const z = (p.y + PZ) * iT, a = vrot(p.vx, p.vy), sp = Math.hypot(p.vx, p.vy);
     // light trail: the last few positions, drawn as shrinking additive puffs (no extra meshes or draw calls)
@@ -12635,6 +12893,19 @@ function newsTicker() {
 const SEARCH_IC = '<svg class="ico" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="#30f0ff" stroke-width="3"/><path d="M15.5 15.5l5 5" stroke="#30f0ff" stroke-width="3.4" stroke-linecap="round"/></svg>';
 const ROLES = ['Striker', 'Tank', 'Sniper', 'Assassin', 'Support', 'Controller', 'Artillery'];
 const ROLE_IC = { Striker: '✦', Tank: '⛨', Sniper: '◎', Assassin: '⚔', Support: '✚', Controller: '❄', Artillery: '☄' };
+// pilot screen: this pilot's personal kit (quirk, signature reaction, rival, homeworld, tip, titles)
+function kitPanel(d) {
+  if (typeof kitOf !== 'function') return ''; const K = kitOf(d), E = EL[K.el], X = RX[rxKey(K.el, K.sx)], rv = BY_ID[K.rival];
+  return `<div class="kitpan pan pop" style="--i:6;--c:${d.c1};--c2:${d.c2}">
+    <div class="kq"><i>Quirk</i><b>${esc(K.qn)}</b><p>${esc(K.qd)}</p></div>
+    <div class="kgrid">
+      <div><i>Signature reaction</i><b style="color:${X ? X[2] : E.c}">${X ? X[0] : ''}</b><p>${E.n} + ${EL[K.sx].n} · 30% stronger</p></div>
+      <div><i>Rival</i><b>${rv ? rv.name : ''}</b><p>+6% damage against them</p></div>
+      <div><i>Homeworld</i><b>${esc(K.home)}</b><p>“${esc(K.kl)}”</p></div>
+      <div><i>Mastery titles</i><b>${K.titles.map(esc).join(' · ')}</b><p>Earned at Silver I, Gold I and Nova Master</p></div>
+    </div>
+    <p class="ktip"><b>Tip</b> ${esc(K.tip)}</p></div>`;
+}
 // pilot screen: what this pilot's element does, its team bonus and every reaction it can set off
 function elemPanel(d) {
   if (typeof EL === 'undefined') return ''; const k = elemOf(d), E = EL[k];
@@ -13071,7 +13342,7 @@ const UI = {
       tabC = `<div class="stats">${stats.map(([n, v, f], i) => `<div class="st pan pop" style="--i:${i}"><span>${n}</span><b>${v}</b><i style="--w:${Math.round(clamp(f, 0.05, 1) * 100)}%"></i></div>`).join('')}</div>
         <div class="abil"><div class="ab pan pop" style="--i:4"><div class="abi atk">${ico('atk')}</div><div><b>${atkName(d)} · Attack</b><p>${atkDesc(d)}${SIG[d.id] ? ` <span class="sigt">✦ ${SIG[d.id].ad}</span>` : ''}</p></div></div>
         <div class="ab pan pop" style="--i:5"><div class="abi sup">${ico('star')}</div><div><b>${supName(d)} · Super</b><p>${SIG[d.id] ? SIG[d.id].sd + ` <span class="sigt">(${SUP_NAME[d.sup.k]})</span>` : SUP[d.sup.k]}</p></div></div></div>
-        ${elemPanel(d)}
+        ${kitPanel(d)}${elemPanel(d)}
         <p class="bio">${esc(d.bio)}</p>`;
     } else if (this.tab === 'gear') {
       const itemRow = (kind, list, lvlReq, costV, owned, eq) => list.map(k => {
@@ -13100,7 +13371,7 @@ const UI = {
           <div class="pmeta"><span class="rar" style="--c:${RARITIES[d.rar].c}">${RARITIES[d.rar].n}</span><span class="diff" style="--c:${DIFF_C[d.diff]}">${DIFFS[d.diff]}</span><span>${d.role}</span>${typeof EL !== 'undefined' ? `<span class="elp" style="--c:${EL[elemOf(d)].c}">${EL[elemOf(d)].n}</span>` : ''}</div>
           ${own ? `<div class="lvlbox"><div class="lvl">Power <b>${lv}</b>/11<div class="pips">${Array.from({ length: 11 }, (_, i) => `<i class="${i < lv ? 'on' : ''}"></i>`).join('')}</div></div>
             ${cost ? `<button class="btn gold upg" data-a="upgrade" data-v="${id}">Upgrade <span>${ico('cores')}${cost[0]} ${ico('flux')}${cost[1]}</span></button>` : '<span class="mut">Max power</span>'}</div>
-            ${mastBox(p)}
+            ${mastBox(p, d)}
             <div class="row"><span class="mut">◆ ${p.g} · ${rankOf(p.g)[1]}</span>${s.sel === id ? '<span class="chip">Selected</span>' : `<button class="btn green" data-a="select" data-v="${id}">Select pilot</button>`}</div><button class="btn ghost sm" data-a="tryP" data-v="${id}">Test drive</button>`
           : `<button class="btn big" data-a="unlockP" data-v="${id}">Decode · ${ico('signal')}${RARITIES[d.rar].cost}</button><p class="mut small">Earn Signal from Nova Pods, the Starpath and Rank Road.</p>`}
         </div>
@@ -13212,7 +13483,7 @@ const UI = {
     const by = f => all.slice().sort((a, b) => f(b) - f(a))[0], hD = by(e => e.dmgDone), hK = by(e => e.kills), hS = by(e => e.supN || 0);
     const hl = mode === 'practice' ? '' : `<div class="hls">${[['💥', 'Most damage', hD, fmt(hD.dmgDone)], ['🎯', 'Most takedowns', hK, hK.kills + ' KO'], ['⚡', 'Most supers', hS, (hS.supN || 0) + '']].filter(x => x[2] && (x[3] !== '0' && x[3] !== '0 KO')).map((x, i) => `<span class="hl pop${x[2] === me ? ' me' : ''}" style="--i:${i}">${x[0]} <small>${x[1]}</small><b>${esc(x[2].name)}</b><em>${x[3]}</em></span>`).join('')}</div>`;
     this.set(`<div class="results ${r.res}" style="--c:${col}"><h1 class="rt">${title}</h1>
-      <div class="rgrid"><div class="rme"><canvas data-p="${me.def.id}" data-s="${me.skin}" width="220" height="220"></canvas><b>${esc(me.name)}</b><span class="mut">${me.kills} takedowns · ${fmt(me.dmgDone)} damage</span></div>
+      <div class="rgrid"><div class="rme"><canvas data-p="${me.def.id}" data-s="${me.skin}" width="220" height="220"></canvas><b>${esc(me.name)}</b><span class="mut">${me.kills} takedowns · ${fmt(me.dmgDone)} damage</span>${r.res === 'win' && typeof kitOf === 'function' ? `<em class="rwl">“${esc(kitOf(me.def).wl)}”</em>` : ''}</div>
       <div class="rteams">${teams}</div></div>
       ${hl}
       ${mode !== 'practice' ? `<div class="rew"><span class="pan ${dg >= 0 ? 'up' : 'down'}" style="--i:0">◆ ${dg >= 0 ? '+' : '−'}<b data-n="${dg}">0</b>&nbsp;Glory</span><span class="pan" style="--i:1">${ico('flux')} +<b data-n="${flux}">0</b></span><span class="pan" style="--i:2">${ico('xp')} +<b data-n="${xp}">0</b> XP</span>${pods ? `<span class="pan podr" style="--i:3">${ico('pod')} +${pods} Nova Pod</span>` : ''}${this.rx && this.rx.bonusPod >= 0 ? `<span class="pan podr" style="--i:4">${ico('pod')} First win of the day!</span>` : ''}</div>
@@ -14096,9 +14367,10 @@ function mastIco(t, size = 34) {
   const c = MASTERY[t][2], n = t === 0 ? '' : t === 10 ? '★' : ['I', 'II', 'III'][(t - 1) % 3];
   return `<svg class="mbadge" viewBox="0 0 40 40" width="${size}" height="${size}"><path d="M20 2l15 8v14c0 8-7 12-15 14C12 36 5 32 5 24V10z" fill="#0b0420"/><path d="M20 5l12 6.5v12.3c0 6.5-5.6 9.8-12 11.5-6.4-1.7-12-5-12-11.5V11.5z" fill="${c}"/><path d="M20 5l12 6.5v4L20 9 8 15.5v-4z" fill="#fff" opacity=".45"/><text x="20" y="27" text-anchor="middle" font-family="Russo One" font-size="${n.length > 1 ? 11 : 13}" fill="#0b0420">${n}</text></svg>`;
 }
-function mastBox(p) {
-  const m = p.m || 0, t = mastTier(m), nx = MASTERY[t + 1], f = nx ? (m - MASTERY[t][0]) / (nx[0] - MASTERY[t][0]) : 1;
-  return `<div class="mast pan" style="--c:${MASTERY[t][2]}">${mastIco(t, 40)}<div class="mi"><small>Mastery</small><b>${MASTERY[t][1]}</b><div class="mbar"><i style="width:${Math.round(f * 100)}%"></i></div><span class="mut">${nx ? `${fmt(m)}/${fmt(nx[0])} · next ${rewChip(MASTERY_R[t + 1])}` : 'Fully mastered!'}</span></div></div>`;
+function mastTitle(d, t) { if (!d || typeof kitOf !== 'function') return ''; const K = kitOf(d); return t >= 10 ? K.titles[2] : t >= 7 ? K.titles[1] : t >= 4 ? K.titles[0] : ''; }
+function mastBox(p, d) {
+  const m = p.m || 0, t = mastTier(m), ttl = mastTitle(d, t), nx = MASTERY[t + 1], f = nx ? (m - MASTERY[t][0]) / (nx[0] - MASTERY[t][0]) : 1;
+  return `<div class="mast pan" style="--c:${MASTERY[t][2]}">${mastIco(t, 40)}<div class="mi"><small>Mastery${ttl ? ` · <em class="mtit">${ttl}</em>` : ''}</small><b>${MASTERY[t][1]}</b><div class="mbar"><i style="width:${Math.round(f * 100)}%"></i></div><span class="mut">${nx ? `${fmt(m)}/${fmt(nx[0])} · next ${rewChip(MASTERY_R[t + 1])}` : 'Fully mastered!'}</span></div></div>`;
 }
 
 // ---------- trophies ----------

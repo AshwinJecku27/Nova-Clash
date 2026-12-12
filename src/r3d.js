@@ -188,6 +188,49 @@ function buildPilot(d, pal) {
   // rare pilots carry an aura: a slow ground halo, and for the very rarest, orbiting motes
   if ((d.rar | 0) >= 4) { const h = part(root, G3.torT, mAdd(c2, { opacity: 0.55 }), 0.48, 0.48, 0.48, 0, 0.04, 0, false); h.rotation.x = Math.PI / 2; P.spin.push([h, 'z', 0.9]); P.skip.add(h);
     if (d.rar >= 5) for (let i = 0; i < 3; i++) { const o = part(rig, G3.oct, M.e, 0.035, 0.05, 0.035, 0, 0.3, 0, false); P.orbit.push([o, i / 3 * TAU, 0.52, 0.25 + i * 0.12]); P.skip.add(o); } }
+  // per-pilot design (kit.js): chest emblem, extra prop, eye style, head proportions and an element glow.
+  // Everything but the element glow is built from the skin palette, so skins re-tint it automatically.
+  if (typeof kitOf === 'function') { const K = kitOf(d), D = K.ds, EE = (typeof EL !== 'undefined' && EL[K.el]) || { c: '#ffffff' }, gm = vm(EE.c, 2.3);
+    hd.scale.multiplyScalar(D.hs);
+    // eyes: wide, slit, round, bar or tall
+    const es = { wide: [1, 0.8, 1.35], slit: [1, 0.45, 1.25], round: [1, 1.05, 1.05], bar: [1, 0.5, 1.9], tall: [1, 1.4, 0.85] }[D.eyes]; if (es) { eyes.scale.set(es[0], es[1], es[2]); P.es = es; }
+    // chest emblem on bodies with a flat-ish front; hover bodies wear it on a floating badge instead
+    const hov = !!B.hover, th2 = th || tw, fx0 = hov ? 0 : d.body === 'slim' ? tw / 2 + 0.01 : d.body === 'beast' ? tw / 2 - 0.01 : tw / 2 + 0.012;
+    const em = hov ? limbGroup(rig, -(tw + 0.12), B.ty + 0.1, 0) : limbGroup(tor, fx0, th2 * 0.12, 0); if (hov) P.wave.push([em, 'y', B.ty + 0.1, 0.025, 2.4]);
+    const eh = d.body === 'heavy' ? 1.25 : d.body === 'slim' ? 0.85 : 1; em.scale.setScalar(eh);
+    part(em, G3.box, M.k, 0.02, 0.15, 0.15, 0, 0, 0);
+    const bar = (y, z, h, w, r) => { const b = part(em, G3.box, M.n, 0.022, h, w, 0.012, y, z); b.rotation.x = r || 0; return b; };
+    switch (D.decal) {
+      case 'chev': bar(0.01, -0.03, 0.025, 0.08, 0.7); bar(0.01, 0.03, 0.025, 0.08, -0.7); bar(-0.035, -0.03, 0.02, 0.07, 0.7); bar(-0.035, 0.03, 0.02, 0.07, -0.7); break;
+      case 'stripe': for (const y of [-0.04, 0, 0.04]) bar(y, 0, 0.018, 0.11); break;
+      case 'ring': { const r = part(em, G3.tor, M.n, 0.05, 0.05, 0.05, 0.012, 0, 0); r.rotation.y = Math.PI / 2; part(em, G3.sph, gm, 0.018, 0.018, 0.018, 0.014, 0, 0); break; }
+      case 'bolt': bar(0.035, -0.012, 0.05, 0.022, 0.5); bar(0, 0.004, 0.02, 0.06); bar(-0.035, 0.016, 0.05, 0.022, 0.5); break;
+      case 'dots': for (const z of [-0.04, 0, 0.04]) part(em, G3.sph, M.n, 0.016, 0.016, 0.016, 0.014, 0, z); break;
+      case 'cross': bar(0, 0, 0.1, 0.024); bar(0, 0, 0.024, 0.1); break;
+      case 'star': bar(0, 0, 0.11, 0.02, 0.785); bar(0, 0, 0.11, 0.02, -0.785); bar(0, 0, 0.09, 0.02); bar(0, 0, 0.02, 0.09); break;
+      case 'wing': bar(0.01, -0.035, 0.022, 0.07, -0.4); bar(0.01, 0.035, 0.022, 0.07, 0.4); part(em, G3.sph, M.n, 0.018, 0.018, 0.018, 0.014, -0.01, 0); break;
+    }
+    // extra prop
+    switch (D.prop) {
+      case 'crest': part(hd, G3.box, M.n, 0.2, 0.06, 0.02, -0.02, 0.35, 0); part(hd, G3.box, M.a, 0.16, 0.035, 0.026, -0.03, 0.39, 0); break;
+      case 'ears': for (const s of [-1, 1]) { const c = part(hd, G3.cone, M.a, 0.045, 0.13, 0.045, -0.02, 0.33, s * 0.12); c.rotation.x = -s * 0.35; part(hd, G3.cone, M.n, 0.022, 0.07, 0.022, -0.01, 0.33, s * 0.12).rotation.x = -s * 0.35; } break;
+      case 'pods': for (const s of [-1, 1]) { part(rig, G3.cyl, M.b, 0.05, 0.12, 0.05, -0.04, B.sh + 0.14, s * (half + 0.08)); part(rig, G3.sph, M.n, 0.03, 0.03, 0.03, -0.04, B.sh + 0.21, s * (half + 0.08)); } break;
+      case 'spikes': for (let i = 0; i < 3; i++) { const c = part(hd, G3.cone, M.w, 0.03, 0.12, 0.03, -0.12 - i * 0.03, 0.3 - i * 0.05, 0); c.rotation.z = 0.9 + i * 0.15; } break;
+      case 'dish': { const dg = limbGroup(rig, -0.02, B.sh + 0.16, -(half + 0.04)); part(dg, G3.cyl, M.b, 0.012, 0.1, 0.012, 0, -0.03, 0); const h = part(dg, G3.hemi, M.a, 0.09, 0.03, 0.09, 0, 0.03, 0, false); h.rotation.z = 0.6; part(dg, G3.sph, M.n, 0.015, 0.015, 0.015, 0.02, 0.06, 0, false); P.spin.push([dg, 'y', 0.9]); break; }
+      case 'horn': { const c = part(hd, G3.cone, M.w, 0.04, 0.16, 0.04, 0.08, 0.34, 0); c.rotation.z = -0.7; break; }
+      case 'plume': { const pl = limbGroup(hd, -0.08, 0.34, 0); part(pl, G3.sph, M.n, 0.12, 0.035, 0.03, -0.06, 0.03, 0, false); P.wave.push([pl, 'rz', 0.4, 0.15, 3]); break; }
+      case 'gear': { const g2 = part(rig, G3.tor, M.n, 0.15, 0.15, 0.15, -(tw / 2 + 0.16), B.ty + 0.12, 0, false); g2.rotation.y = Math.PI / 2; P.spin.push([g2, 'z', 1.2]); P.skip.add(g2); break; }
+      case 'fin': { const f = part(rig, G3.box, M.a, 0.18, 0.2, 0.025, -(tw / 2 + 0.04), B.ty + 0.18, 0); f.rotation.z = 0.5; part(rig, G3.box, M.n, 0.16, 0.025, 0.03, -(tw / 2 + 0.05), B.ty + 0.25, 0).rotation.z = 0.5; break; }
+    }
+    // element glow, in the element's own colour (pulses with the pilot via the shared neon material)
+    switch (D.glow) {
+      case 'core': if (!hov) part(tor, G3.sph, gm, 0.035, 0.035, 0.035, fx0 + 0.02, -th2 * 0.18, 0); else part(tor, G3.sph, gm, tw * 0.3, tw * 0.3, tw * 0.3, 0, 0, 0, false); break;
+      case 'belt': if (!hov) part(rig, G3.box, gm, (td || tw) * 0.5 + tw * 0.5, 0.018, (td || tw) * 1.06, 0, B.ty - th2 * 0.42, 0, false); else { const r = part(rig, G3.tor, gm, tw * 1.25, tw * 1.25, tw * 1.25, 0, B.ty - 0.08, 0, false); r.rotation.x = Math.PI / 2; } break;
+      case 'knees': if (P.legs.length) for (const h of P.legs) part(h, G3.sph, gm, 0.03, 0.03, 0.03, 0.05, -B.leg * 0.45, 0, false); else { const r = part(rig, G3.tor, gm, 0.2, 0.2, 0.2, 0, 0.1, 0, false); r.rotation.x = Math.PI / 2; } break;
+      case 'back': part(rig, G3.sph, gm, 0.05, 0.05, 0.05, -(tw / 2 + 0.12), B.ty + 0.06, 0, false); break;
+      case 'crown': { const r = part(hd, G3.tor, gm, 0.13, 0.13, 0.13, 0, 0.42, 0, false); r.rotation.x = Math.PI / 2; P.spin.push([r, 'z', 2]); P.skip.add(r); break; }
+    }
+  }
   // arms: shoulder pivots aimed every frame; hover bodies get floating gloves
   const shz = half + 0.05, armL = B.hover ? 0.24 : 0.2;
   const mkArm = s => {
@@ -196,7 +239,7 @@ function buildPilot(d, pal) {
     part(g, G3.box, M.w, 0.11, 0.1, 0.1, 0, -armL, 0); part(g, G3.box, M.n, 0.112, 0.025, 0.104, 0, -armL + 0.04, 0);
     return g;
   };
-  P.armR = mkArm(1); P.armL = mkArm(-1); P.armLen = armL; P.two = !!TWO_HAND[d.wep]; P.bk = d.body; P.ak = d.atk.k; P.wep = d.wep;
+  P.armR = mkArm(1); P.armL = mkArm(-1); P.armLen = armL; P.two = !!TWO_HAND[d.wep]; P.gk = d.body; P.ak = d.atk.k; P.wep = d.wep;
   const wp = limbGroup(rig, 0.2, B.sh - 0.08, shz); P.wpn = wp; wp.scale.setScalar(1.15);
   let muz = 0.4;
   switch (d.wep) {
@@ -223,7 +266,7 @@ const ease3 = x => x < 0 ? 0 : x > 1 ? 1 : x * x * (3 - 2 * x);
 // st: { die 0..1, spawn 0..1 }; an: { a: seconds since the last attack, s: since the last super }
 // returns true on a footfall so the caller can kick up dust
 function animPilot(P, t, mv, fire, hit, vf, vs, st, an) {
-  const S = P.rigS || 1, bk = P.bk, Gt = GAIT[bk] || GAIT.mech, ph = t * Gt[0], m = Math.min(1, mv || 0);
+  const S = P.rigS || 1, bk = P.gk, Gt = GAIT[bk] || GAIT.mech, ph = t * Gt[0], m = Math.min(1, mv || 0);
   let step = false, lean = 0, sway = 0, crouch = 0, hop = 0, rx = 0;
   if (P.hover) {
     // floaty pilots drift in a lazy figure-eight and bank into turns
@@ -256,7 +299,7 @@ function animPilot(P, t, mv, fire, hit, vf, vs, st, an) {
   P.head.rotation.z = fire * 0.06 - hit * 0.12 + (m ? 0 : Math.sin(t * 1.7) * 0.03) + (bk === 'beast' ? (m ? 0.12 : 0.05 + Math.max(0, Math.sin(t * 0.9)) * Math.sin(t * 14) * 0.04) : 0);
   // eyes: blink every few seconds, squint while shooting, pop wide when hit
   const bt = (t * 0.27 + (P.seed || 0)) % 1, blink = bt < 0.035 ? 0.12 : 1;
-  P.eyes.scale.set(1, blink * (fire > 0.25 ? 0.5 : 1) * (hit > 0.15 ? 1.3 : 1), hit > 0.15 ? 1.2 : 1);
+  { const es = P.es; P.eyes.scale.set(1, blink * (fire > 0.25 ? 0.5 : 1) * (hit > 0.15 ? 1.3 : 1) * (es ? es[1] : 1), (hit > 0.15 ? 1.2 : 1) * (es ? es[2] : 1)); }
   // weapon arm aims forward; recoil kicks it back and up
   const rec = fire * fire, L = P.armLen, sR = P.armR.userData.s0, sL = P.armL.userData.s0;
   let dx = 0.85 - rec * 0.38, dy = -0.5 + rec * 0.5 + (P.hover ? -0.1 : 0), dz = 0.05, wx = -rec * 0.11, wry = 0, wrz = 0, twist = 0, spinY = 0, push = -rec * 0.07, both = null, pitch = rec * 0.06;
@@ -1260,12 +1303,12 @@ R3.syncEnts = function (dt) {
       if (e.alive && e.hp < e.maxHp * 0.3 && Math.random() < dt * 7) addP({ k: 'smoke', x: e.x + rnd(-10, 10), y: e.y - 50 - (e.z || 0), vx: rnd(-20, 20), vy: rnd(-70, -40), life: rnd(0.6, 1), c: '#3a3050', s: rnd(9, 14) }); // battle damage
       P.hurt = e.alive && e.maxHp ? clamp(1 - e.hp / (e.maxHp * 0.3), 0, 1) : 0;
       const stepped = animPilot(P, t + (e.idn || (e.idn = Math.random() * 10)), e.alive ? e.mv : 0, e.fire || 0, Math.max(0, e.flashT || 0) * 6, vf, vs, v.st, an);
-      R3.wpnFx(e, v, P, an, t); elemVis(e, v, t);
+      R3.wpnFx(e, v, P, an, t); elemVis(e, v, t); kitTrace(e, R3.fdt || 0.016);
       { const U = P.mat.userData; U.uPulse.value = an.a < 0.25 ? (1 - an.a / 0.25) * 1.6 : e.sup >= 1 ? 0.35 + 0.35 * Math.sin(t * 6) : 0; if (v.utc !== teamHex(e)) { v.utc = teamHex(e); U.uTeam.value.set(v.utc); } }
       // contact shadow: a soft dark blob that shrinks and fades as the pilot leaves the ground
-      if (e.alive) { const hz = Math.min(1, (e.z || 0) / (2 * T)); const bs = (P.bk === 'heavy' ? 1.25 : 1) * (1 - hz * 0.5) * (v.gs || 1); R3.gn.circle(e.x, e.y + 4, 13 * bs, '#0a0420', (R3.q > 0 ? 0.2 : 0.38) * (1 - hz * 0.7), { glow: 15 * bs }); }
+      if (e.alive) { const hz = Math.min(1, (e.z || 0) / (2 * T)); const bs = (P.gk === 'heavy' ? 1.25 : 1) * (1 - hz * 0.5) * (v.gs || 1); R3.gn.circle(e.x, e.y + 4, 13 * bs, '#0a0420', (R3.q > 0 ? 0.2 : 0.38) * (1 - hz * 0.7), { glow: 15 * bs }); }
       if (stepped && e.alive && !e.z && FOOT[G.mode] && (e.mv || 0) > 0.3) { const fp = G.fp || (G.fp = []), sp = Math.hypot(e.vx || 0, e.vy || 0) || 1, ux = (e.vx || 0) / sp, uy = (e.vy || 0) / sp, sd = (v.fs = -(v.fs || 1)) * (P.bk === 'heavy' ? 10 : 7); fp.push({ x: e.x - uy * sd, y: e.y + 4 + ux * sd, ux, uy, t: G.t, w: P.bk === 'heavy' ? 13 : 9 }); if (fp.length > 150) fp.shift(); }
-      if (stepped && e.alive && !e.z) { const hv = P.bk === 'heavy'; for (let i = 0; i < (hv ? 3 : 1); i++) addP({ k: 'puff', x: e.x + rnd(-14, 14), y: e.y + rnd(-2, 6), vx: rnd(-40, 40), vy: rnd(-30, -5), life: hv ? 0.5 : 0.35, c: v.pal.c1, s: hv ? rnd(7, 10) : rnd(4, 6) }); if (hv && e.local) G.shake = Math.max(G.shake, 0.6); }
+      if (stepped && e.alive && !e.z) { const hv = P.gk === 'heavy'; for (let i = 0; i < (hv ? 3 : 1); i++) addP({ k: 'puff', x: e.x + rnd(-14, 14), y: e.y + rnd(-2, 6), vx: rnd(-40, 40), vy: rnd(-30, -5), life: hv ? 0.5 : 0.35, c: v.pal.c1, s: hv ? rnd(7, 10) : rnd(4, 6) }); if (hv && e.local) G.shake = Math.max(G.shake, 0.6); }
       if (an.s < 0.6 && e.alive) { const k = 1 - an.s / 0.6; R3.sa.add(e.x / T, 1, e.y / T, 3.2 * (1.2 - k * 0.5), 3.2 * (1.2 - k * 0.5), 0, v.pal.c2, 1.4, k * 0.7, 0); R3.sa.add(e.x / T, 0.06, e.y / T, 3 * (1.4 - k), 3 * (1.4 - k), t * 3, v.pal.c1, 2, k, 7); }
       flashPilot(P, v.st.die > 0 ? 0.8 * (1 - v.st.die) : e.flashT > 0 ? Math.min(0.9, e.flashT * 9) : 0);
       v.ring.visible = e.alive; if (e.alive && R3.q > 0 && !e.dummy) R3.ga.circle(e.x, e.y, 46 + Math.sin(t * 3 + e.id) * 3, v.tc || teamHex(e), e.st.cloak > 0 ? 0.04 : 0.17, { grad: 0.9 });
@@ -1343,7 +1386,7 @@ R3.syncProjs = function () {
     // a pool of light on the ground under every shot, and the closest ones get a real light
     if (p.kind !== 'hook') { const gy = p.kind === 'lob' ? p.y : p.y + PZ, pr = Math.min(70, Math.max(26, (p.r || 8) * 3.2)) * (p.emp ? 1.3 : 1); GA.circle(p.x, gy, pr, p.col, p.kind === 'flame' ? 0.16 : 0.3, { grad: 0.85 }); if (LC.length < 24) LC.push(p, Math.abs(p.x - mx) + Math.abs(p.y - my) - (p.r || 8) * 4); }
     if (p.kind !== 'hook' && p.kind !== 'flame' && R3.q > 0) R3.gn.circle(p.x, p.kind === 'lob' ? p.y : p.y + PZ * 1.6, Math.max(6, (p.r || 8) * 0.9) * (p.kind === 'lob' ? 1 + Math.min(1.5, (p.z || 0) / 160) : 1), '#0a0420', p.kind === 'lob' ? 0.28 : 0.16, { glow: 8 });
-    const el = p.el || (p.el = elemOf(p.owner && p.owner.def)); if (p.kind !== 'hook') elemTrail(p, el, p.x, p.kind === 'lob' ? p.y - (p.z || 0) : p.y, p.r || 8);
+    const el = p.el || (p.el = elemOf(p.owner && p.owner.def)); if (p.kind !== 'hook') { elemTrail(p, el, p.x, p.kind === 'lob' ? p.y - (p.z || 0) : p.y, p.r || 8); kitTrail(p, p.x, p.kind === 'lob' ? p.y - (p.z || 0) : p.y); }
     if (p.kind === 'lob') { const h = (p.z || 0) * iT + 0.3, z = p.y * iT, V = p.vs; A.add(x, h, z, 0.9, 0.9, 0, p.col, 1.4, 1, 0); if (V && V.sh) { const s = 0.62 * (V.s || 1) * (p.sub ? 0.6 : 1), rr = p.t * (V.sp || 4); N.add(x, h, z, s * 1.28, s * 1.28, rr, '#1a0b33', 1, 0.95, V.sh); N.add(x, h + 0.01, z, s, s, rr, p.col, 1.15, 1, V.sh); A.add(x, h, z, s * 0.4, s * 0.4, 0, '#ffffff', 2, 1, 1); } else A.add(x, h, z, 0.22, 0.22, 0, '#ffffff', 2, 1, 1); if (Math.random() < 0.6) addP({ k: 'trail', x: p.x, y: p.y - (p.z || 0), life: 0.3, c: p.col, s: 14 }); continue; }
     const z = (p.y + PZ) * iT, a = vrot(p.vx, p.vy), sp = Math.hypot(p.vx, p.vy);
     // light trail: the last few positions, drawn as shrinking additive puffs (no extra meshes or draw calls)

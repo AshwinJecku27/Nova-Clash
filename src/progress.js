@@ -62,9 +62,10 @@ function mastIco(t, size = 34) {
   const c = MASTERY[t][2], n = t === 0 ? '' : t === 10 ? '★' : ['I', 'II', 'III'][(t - 1) % 3];
   return `<svg class="mbadge" viewBox="0 0 40 40" width="${size}" height="${size}"><path d="M20 2l15 8v14c0 8-7 12-15 14C12 36 5 32 5 24V10z" fill="#0b0420"/><path d="M20 5l12 6.5v12.3c0 6.5-5.6 9.8-12 11.5-6.4-1.7-12-5-12-11.5V11.5z" fill="${c}"/><path d="M20 5l12 6.5v4L20 9 8 15.5v-4z" fill="#fff" opacity=".45"/><text x="20" y="27" text-anchor="middle" font-family="Russo One" font-size="${n.length > 1 ? 11 : 13}" fill="#0b0420">${n}</text></svg>`;
 }
-function mastBox(p) {
-  const m = p.m || 0, t = mastTier(m), nx = MASTERY[t + 1], f = nx ? (m - MASTERY[t][0]) / (nx[0] - MASTERY[t][0]) : 1;
-  return `<div class="mast pan" style="--c:${MASTERY[t][2]}">${mastIco(t, 40)}<div class="mi"><small>Mastery</small><b>${MASTERY[t][1]}</b><div class="mbar"><i style="width:${Math.round(f * 100)}%"></i></div><span class="mut">${nx ? `${fmt(m)}/${fmt(nx[0])} · next ${rewChip(MASTERY_R[t + 1])}` : 'Fully mastered!'}</span></div></div>`;
+function mastTitle(d, t) { if (!d || typeof kitOf !== 'function') return ''; const K = kitOf(d); return t >= 10 ? K.titles[2] : t >= 7 ? K.titles[1] : t >= 4 ? K.titles[0] : ''; }
+function mastBox(p, d) {
+  const m = p.m || 0, t = mastTier(m), ttl = mastTitle(d, t), nx = MASTERY[t + 1], f = nx ? (m - MASTERY[t][0]) / (nx[0] - MASTERY[t][0]) : 1;
+  return `<div class="mast pan" style="--c:${MASTERY[t][2]}">${mastIco(t, 40)}<div class="mi"><small>Mastery${ttl ? ` · <em class="mtit">${ttl}</em>` : ''}</small><b>${MASTERY[t][1]}</b><div class="mbar"><i style="width:${Math.round(f * 100)}%"></i></div><span class="mut">${nx ? `${fmt(m)}/${fmt(nx[0])} · next ${rewChip(MASTERY_R[t + 1])}` : 'Fully mastered!'}</span></div></div>`;
 }
 
 // ---------- trophies ----------

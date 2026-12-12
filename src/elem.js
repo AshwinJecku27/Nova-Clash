@@ -90,7 +90,8 @@ function elemStatus(t, d, src) {
 }
 function elemReact(t, src, a, b) {
   const key = rxKey(a, b), X = RX[key]; if (!X) return; t.rxT = G.t; t.elS = null;
-  const [nm, style, c1, c2] = X, x = t.x, y = t.y, auth = !G.net || t.auth, dm = 1 + ((src.dmgMul || 1) - 1) * 0.6;
+  const [nm, style, c1, c2] = X, x = t.x, y = t.y, auth = !G.net || t.auth, K = typeof kitOf === 'function' && kitOf(src.def);
+  let dm = 1 + ((src.dmgMul || 1) - 1) * 0.6; if (K) { if ((a === K.el && b === K.sx) || (b === K.el && a === K.sx)) dm *= 1.3; if (K.q === 'storm') dm *= 1 + K.qv; }
   // gameplay (only where the target is simulated)
   const foes = (r) => G.ents.filter(e => e.type === 'b' && e.alive && e.team !== src.team && Math.hypot(e.x - x, e.y - y) < r);
   const pull = (r, k) => { for (const e of foes(r)) if (e.auth) { const dx = x - e.x, dy = y - e.y, l = Math.hypot(dx, dy) || 1; e.kbx = (e.kbx || 0) + dx / l * k; e.kby = (e.kby || 0) + dy / l * k; } };

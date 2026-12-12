@@ -163,7 +163,7 @@ function spdOf(e) {
   if (G.mut === 'zoom') s *= 1.35;
   if (st.giant > 0) s *= 0.9;
   if (G.ball && G.ball.h === e) s *= 0.9;
-  if (st.haste > 0) s *= 1.4; if (st.buff > 0) s *= 1.25; if (st.cloak > 0) s *= 1.3; if (e.odT > 0) s *= 1.22;
+  if (st.haste > 0) s *= 1.4; if (st.buff > 0) s *= 1.25; if (st.cloak > 0) s *= 1.3; if (e.odT > 0) s *= 1.22; s *= kitSpd(e);
   if (st.slow > 0) s *= (1 - (st.slowV || 0.3));
   s *= e.spdK || 1;
   if (e.mods.includes('thruster') && tileAt(e.x, e.y) === 2) s *= 1.15;
@@ -197,6 +197,8 @@ function hurt(t, amt, src, o = {}) {
   let d = amt;
   if (src && src.type === 'b' && !o.net) {
     if (src.trait === 'crit' && !o.noCrit && Math.random() < 0.15) { d *= 2; o.crit = true; }
+    if (!o.noCrit && !o.crit && !o.dot && Math.random() < kitSharp(src)) { d *= 2; o.crit = true; }
+    if (!o.dot) d = kitOut(src, t, d);
     if (src.mods && src.mods.includes('amp') && src.hp < src.maxHp * 0.5) d *= 1.15;
     if (src.st && src.st.buff > 0) d *= 1.3;
     if (src.st && src.st.giant > 0) d *= 1.35;
@@ -205,6 +207,7 @@ function hurt(t, amt, src, o = {}) {
   }
   if (G.net && !o.net && !o.dot && tb && !t.auth && !t.decoy && netCtl(src) === 'me') { NET.hit(t, Math.round(d), src, o); if (G.mut === 'vamp' && src.type === 'b' && src.alive && src.hp < src.maxHp) heal(src, d * 0.3); }
   if (t.type === 'b') {
+    if (t.auth && !o.dot) { const kd = kitIn(t, d); if (kd < 0) { if (t.local || (src && src.local) || !G.net) addP({ k: 'text', x: t.x, y: t.y - 60, vx: 0, vy: -90, drag: 2, life: 0.7, txt: 'DODGE', c: '#ffffff', s: 18 }); return; } d = kd; }
     if (t.st.mark > 0) d *= 1.15;
     if (o.fx && o.fx.exec && t.hp < t.maxHp * 0.35) d *= 1 + o.fx.exec;
     if (t.st.shield > 0) d *= (1 - (t.st.shieldV || 0.6));
@@ -232,6 +235,7 @@ function hurt(t, amt, src, o = {}) {
     if (src.hasOD && src.odT <= 0) src.od = Math.min(1, src.od + d / 16000);
     src.dmgDone += d;
     if (src.trait === 'vamp' && d > 0) heal(src, d * 0.12);
+    if (!o.dot && !o.reflect) kitDealt(src, d);
   }
   if (src && src.type === 'b' && src !== t && (src.auth || o.net)) {
     if (o.burn || src.trait === 'burn') { if (t.type === 'b') { t.st.burn = 2; t.st.burnBy = src; } }
@@ -285,6 +289,7 @@ function kill(t, src) {
     else if (killer.bot && Math.random() < 0.3) quickChat(killer, [0, 3, 5][Math.random() * 3 | 0]);
     pushFeed(killer, t);
   } else pushFeed(null, t);
+  if (t.type === 'b') { kitKill(killer, t); if (killer && killer.type === 'b' && killer !== t) kitFlourish(killer, t.x, t.y); }
   MODE_HOOK.onKill && MODE_HOOK.onKill(t, killer);
 }
 function pushFeed(k, v) { G.feed.unshift({ k: k ? k.name : 'The Void', kc: k ? teamCol(k) : '#ff3d6e', v: v.name, vc: teamCol(v), t: 4, kd: k && k.def ? k.def : null, ks: k ? k.skin || 0 : 0, vd: v.def || null, vs: v.skin || 0, me: k === G.me || v === G.me }); G.feed.length = Math.min(G.feed.length, 5); }
@@ -324,7 +329,7 @@ function fireAtk(e, ang, dist, seed, echo) {
   if (!echo && vol > 0.15) { if (!e.local) soundFalloff(e); else AU._px = sx; AU.play('voice', e.def.idx, vol * (emp ? 1.4 : 1)); }
   if (emp && e.local) AU.play('emp');
   flash(mx, my, col, 34 * (emp ? 1.8 : 1), 0.1); addP({ k: 'mflash', x: mx, y: my, a: ang, life: 0.08, c: col, s: (18 + (A.r || 8)) * (emp ? 1.6 : 1) });
-  muzzleFx(A.k, mx, my, ang, col, emp, elemOf(e.def));
+  muzzleFx(A.k, mx, my, ang, col, emp, elemOf(e.def)); kitMuzzle(e, mx, my, ang);
   if (emp) { ring(e.x, e.y - 24, col, 70, 0.3, 5); if (e.local) G.shake = Math.max(G.shake, 4); }
   if (M.echo && !echo) e.q.push({ at: G.t + 0.24, fn: () => fireAtk(e, ang, dist, seed + 7, M.echo) });
   const v = A.v * (emp ? 1.25 : 1), r0 = A.r * (emp ? 1.5 : 1);
@@ -480,7 +485,7 @@ function updProjs(dt) {
           const g = p.sg; if (g && p.life0) { const f = Math.min(1, p.t / p.life0); if (g.far) dmg *= 1 + g.far * f; if (g.close) dmg *= 1 + g.close * Math.max(0, 1 - f * 2); }
           if (p.owner && p.owner.local) AU.hk = p.kind; hurt(t, dmg, p.owner, { ch: p.ch, fx: p.fx, kb: p.kb ? { x: p.vx / Math.hypot(p.vx, p.vy) * p.kb, y: p.vy / Math.hypot(p.vx, p.vy) * p.kb } : null, stun: p.stun, slow: p.slow }); AU.hk = null;
           if (g && (g.pop || (g.patch && (p.kind !== 'flame' || !(p.hit.size > 1))))) sigLand(p, p.x, p.y + 24);
-          impactFx(p, t);
+          impactFx(p, t); kitImpact(p, t);
           if (p.hook && t.type === 'b' && p.owner) hookPull(p, t);
           if (p.kind === 'chain' && p.jumps > 0) chainZap(p, t);
           if (p.split) splitProj(p, t);
@@ -784,7 +789,7 @@ function updEnt(e, dt) {
 }
 function respawn(e) {
   e.alive = true; e.hp = e.maxHp; e.ammo = e.maxAmmo; e.x = e.spawn.x; e.y = e.spawn.y; e.st = { spawnProt: 2 }; e.dash = e.leap = null; e.z = 0; e.q = []; e.hist = [];
-  flash(e.x, e.y - 30, '#7dffef', 120, 0.5); ring(e.x, e.y, '#7dffef', 100, 0.5, 6); spawnBeam(e);
+  flash(e.x, e.y - 30, '#7dffef', 120, 0.5); ring(e.x, e.y, '#7dffef', 100, 0.5, 6); spawnBeam(e); kitSpawn(e);
 }
 function updDeploy(e, dt) {
   if (!e.alive) return;

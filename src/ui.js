@@ -76,6 +76,19 @@ function newsTicker() {
 const SEARCH_IC = '<svg class="ico" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="#30f0ff" stroke-width="3"/><path d="M15.5 15.5l5 5" stroke="#30f0ff" stroke-width="3.4" stroke-linecap="round"/></svg>';
 const ROLES = ['Striker', 'Tank', 'Sniper', 'Assassin', 'Support', 'Controller', 'Artillery'];
 const ROLE_IC = { Striker: '✦', Tank: '⛨', Sniper: '◎', Assassin: '⚔', Support: '✚', Controller: '❄', Artillery: '☄' };
+// pilot screen: this pilot's personal kit (quirk, signature reaction, rival, homeworld, tip, titles)
+function kitPanel(d) {
+  if (typeof kitOf !== 'function') return ''; const K = kitOf(d), E = EL[K.el], X = RX[rxKey(K.el, K.sx)], rv = BY_ID[K.rival];
+  return `<div class="kitpan pan pop" style="--i:6;--c:${d.c1};--c2:${d.c2}">
+    <div class="kq"><i>Quirk</i><b>${esc(K.qn)}</b><p>${esc(K.qd)}</p></div>
+    <div class="kgrid">
+      <div><i>Signature reaction</i><b style="color:${X ? X[2] : E.c}">${X ? X[0] : ''}</b><p>${E.n} + ${EL[K.sx].n} · 30% stronger</p></div>
+      <div><i>Rival</i><b>${rv ? rv.name : ''}</b><p>+6% damage against them</p></div>
+      <div><i>Homeworld</i><b>${esc(K.home)}</b><p>“${esc(K.kl)}”</p></div>
+      <div><i>Mastery titles</i><b>${K.titles.map(esc).join(' · ')}</b><p>Earned at Silver I, Gold I and Nova Master</p></div>
+    </div>
+    <p class="ktip"><b>Tip</b> ${esc(K.tip)}</p></div>`;
+}
 // pilot screen: what this pilot's element does, its team bonus and every reaction it can set off
 function elemPanel(d) {
   if (typeof EL === 'undefined') return ''; const k = elemOf(d), E = EL[k];
@@ -512,7 +525,7 @@ const UI = {
       tabC = `<div class="stats">${stats.map(([n, v, f], i) => `<div class="st pan pop" style="--i:${i}"><span>${n}</span><b>${v}</b><i style="--w:${Math.round(clamp(f, 0.05, 1) * 100)}%"></i></div>`).join('')}</div>
         <div class="abil"><div class="ab pan pop" style="--i:4"><div class="abi atk">${ico('atk')}</div><div><b>${atkName(d)} · Attack</b><p>${atkDesc(d)}${SIG[d.id] ? ` <span class="sigt">✦ ${SIG[d.id].ad}</span>` : ''}</p></div></div>
         <div class="ab pan pop" style="--i:5"><div class="abi sup">${ico('star')}</div><div><b>${supName(d)} · Super</b><p>${SIG[d.id] ? SIG[d.id].sd + ` <span class="sigt">(${SUP_NAME[d.sup.k]})</span>` : SUP[d.sup.k]}</p></div></div></div>
-        ${elemPanel(d)}
+        ${kitPanel(d)}${elemPanel(d)}
         <p class="bio">${esc(d.bio)}</p>`;
     } else if (this.tab === 'gear') {
       const itemRow = (kind, list, lvlReq, costV, owned, eq) => list.map(k => {
@@ -541,7 +554,7 @@ const UI = {
           <div class="pmeta"><span class="rar" style="--c:${RARITIES[d.rar].c}">${RARITIES[d.rar].n}</span><span class="diff" style="--c:${DIFF_C[d.diff]}">${DIFFS[d.diff]}</span><span>${d.role}</span>${typeof EL !== 'undefined' ? `<span class="elp" style="--c:${EL[elemOf(d)].c}">${EL[elemOf(d)].n}</span>` : ''}</div>
           ${own ? `<div class="lvlbox"><div class="lvl">Power <b>${lv}</b>/11<div class="pips">${Array.from({ length: 11 }, (_, i) => `<i class="${i < lv ? 'on' : ''}"></i>`).join('')}</div></div>
             ${cost ? `<button class="btn gold upg" data-a="upgrade" data-v="${id}">Upgrade <span>${ico('cores')}${cost[0]} ${ico('flux')}${cost[1]}</span></button>` : '<span class="mut">Max power</span>'}</div>
-            ${mastBox(p)}
+            ${mastBox(p, d)}
             <div class="row"><span class="mut">◆ ${p.g} · ${rankOf(p.g)[1]}</span>${s.sel === id ? '<span class="chip">Selected</span>' : `<button class="btn green" data-a="select" data-v="${id}">Select pilot</button>`}</div><button class="btn ghost sm" data-a="tryP" data-v="${id}">Test drive</button>`
           : `<button class="btn big" data-a="unlockP" data-v="${id}">Decode · ${ico('signal')}${RARITIES[d.rar].cost}</button><p class="mut small">Earn Signal from Nova Pods, the Starpath and Rank Road.</p>`}
         </div>
@@ -653,7 +666,7 @@ const UI = {
     const by = f => all.slice().sort((a, b) => f(b) - f(a))[0], hD = by(e => e.dmgDone), hK = by(e => e.kills), hS = by(e => e.supN || 0);
     const hl = mode === 'practice' ? '' : `<div class="hls">${[['💥', 'Most damage', hD, fmt(hD.dmgDone)], ['🎯', 'Most takedowns', hK, hK.kills + ' KO'], ['⚡', 'Most supers', hS, (hS.supN || 0) + '']].filter(x => x[2] && (x[3] !== '0' && x[3] !== '0 KO')).map((x, i) => `<span class="hl pop${x[2] === me ? ' me' : ''}" style="--i:${i}">${x[0]} <small>${x[1]}</small><b>${esc(x[2].name)}</b><em>${x[3]}</em></span>`).join('')}</div>`;
     this.set(`<div class="results ${r.res}" style="--c:${col}"><h1 class="rt">${title}</h1>
-      <div class="rgrid"><div class="rme"><canvas data-p="${me.def.id}" data-s="${me.skin}" width="220" height="220"></canvas><b>${esc(me.name)}</b><span class="mut">${me.kills} takedowns · ${fmt(me.dmgDone)} damage</span></div>
+      <div class="rgrid"><div class="rme"><canvas data-p="${me.def.id}" data-s="${me.skin}" width="220" height="220"></canvas><b>${esc(me.name)}</b><span class="mut">${me.kills} takedowns · ${fmt(me.dmgDone)} damage</span>${r.res === 'win' && typeof kitOf === 'function' ? `<em class="rwl">“${esc(kitOf(me.def).wl)}”</em>` : ''}</div>
       <div class="rteams">${teams}</div></div>
       ${hl}
       ${mode !== 'practice' ? `<div class="rew"><span class="pan ${dg >= 0 ? 'up' : 'down'}" style="--i:0">◆ ${dg >= 0 ? '+' : '−'}<b data-n="${dg}">0</b>&nbsp;Glory</span><span class="pan" style="--i:1">${ico('flux')} +<b data-n="${flux}">0</b></span><span class="pan" style="--i:2">${ico('xp')} +<b data-n="${xp}">0</b> XP</span>${pods ? `<span class="pan podr" style="--i:3">${ico('pod')} +${pods} Nova Pod</span>` : ''}${this.rx && this.rx.bonusPod >= 0 ? `<span class="pan podr" style="--i:4">${ico('pod')} First win of the day!</span>` : ''}</div>

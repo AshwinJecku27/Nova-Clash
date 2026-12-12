@@ -170,6 +170,7 @@ A neon sci-fi arena brawler, 3v3 and battle royale, playable in the browser. It'
 - **Icons:** every icon is baked at launch into a glossy, top-lit, rim-lit image with a colour halo and sparkles on valuables. Filter chips wrap instead of running off the edge, and the phone Online screen stacks cleanly.
 - **Elements:** every pilot fights with one of 7 elements. Hits leave a visible status; a second element sets off one of 28 named reactions (same-element overloads included), and every team mix of 2-3 elements forms its own named Resonance with stat bonuses and aura sigils.
 - **Icons:** clean neon line icons with a white-hot core and soft glow.
+- **Pilot kits:** all 62 pilots have a quirk passive, rival, signature reaction, homeworld, tip, takedown/victory lines, mastery titles, element trace and spawn entrance, plus their own trail, impact, muzzle and takedown effects and body details (emblem, prop, eyes, proportions, element glow) that re-tint with every skin.
 - **Settings:** graphics quality (Auto, Low, Medium or High), screen shake, damage numbers, weather and an FPS counter.
 - **Presentation:** VS intros, KO-streak popups, hit-stop and slow-mo finishers, Super cast banners with camera punch, spawn beams, KO ghosts, level-up celebrations, a synthwave music sequencer and WebAudio SFX. Plays on desktop and touch.
 
