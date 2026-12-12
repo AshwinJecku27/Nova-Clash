@@ -1157,3 +1157,7 @@ img.ico{object-fit:contain;-webkit-user-drag:none;user-select:none}
 #alab .ali.on{background:color-mix(in srgb,var(--c) 40%,#140a30);box-shadow:0 0 0 2px #fff,0 0 14px var(--c);opacity:.75}
 #alab .ali.r3{box-shadow:0 0 12px color-mix(in srgb,var(--c) 60%,transparent)}#alab .ali.r4{border-color:#ff2a5a}
 @media (max-height:520px){#alabb{top:56px;padding:4px 8px;font-size:12px}#alab .alg{grid-template-columns:repeat(auto-fill,minmax(105px,1fr))}}
+.gomen{display:flex;align-items:center;gap:10px;margin:2px auto;padding:6px 14px 6px 8px;border-radius:14px;background:linear-gradient(90deg,color-mix(in srgb,var(--c) 26%,#1a0a3a),#140a30cc);border:2px solid color-mix(in srgb,var(--c) 70%,transparent);box-shadow:0 0 16px color-mix(in srgb,var(--c) 35%,transparent);animation:popIn .45s .3s backwards;max-width:640px}
+.gomen i{font-style:normal;font-size:22px;color:var(--c);text-shadow:0 0 10px var(--c);width:30px;text-align:center}
+.gomen small{display:block;font:400 10px "Russo One";letter-spacing:2px;color:var(--c)}.gomen span{font:700 13px "Baloo 2";color:#e8e4ff}.gomen b{color:#fff}.gomen em{font-style:normal;color:#ffd23a;margin-left:4px}
+@media (max-height:520px){.gomen{padding:3px 10px 3px 6px}.gomen small{display:none}.gomen span{font-size:11px}}

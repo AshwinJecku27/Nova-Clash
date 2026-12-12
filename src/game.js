@@ -200,6 +200,8 @@ function hurt(t, amt, src, o = {}) {
     if (src.trait === 'crit' && !o.noCrit && Math.random() < 0.15) { d *= 2; o.crit = true; }
     if (!o.noCrit && !o.crit && !o.dot && Math.random() < kitSharp(src)) { d *= 2; o.crit = true; }
     if (src.aug && src.aug.crit && !o.noCrit && !o.crit && !o.dot && Math.random() < (src.aug.crit > 1 ? 0.3 : 0.18)) { d *= 2; o.crit = true; }
+    if (G.omen === 'crit' && !o.noCrit && !o.crit && !o.dot && Math.random() < 0.25) { d *= 2; o.crit = true; }
+    if (G.omen === 'glass') d *= 1.4;
     if (!o.dot) d = kitOut(src, t, d);
     if (src.mods && src.mods.includes('amp') && src.hp < src.maxHp * 0.5) d *= 1.15;
     if (src.st && src.st.buff > 0) d *= 1.3;
@@ -314,7 +316,7 @@ function pushFeed(k, v) { G.feed.unshift({ k: k ? k.name : 'The Void', kc: k ? t
 function teamCol(e) { if (!G.me) return '#fff'; if (e === G.me) return '#7dffef'; return e.team === G.me.team ? '#3aa0ff' : '#ff3d6e'; }
 
 // ---------- projectiles ----------
-function addProj(o) { const ow = o.owner; if (ow && ow.aug) { if (ow.aug.big) o.r = (o.r || 8) * 1.45; if (ow.aug.bounce && (!o.kind || o.kind === 'bolt')) o.bounce = (o.bounce || 0) + (ow.fus && ow.fus.ricoshock ? 3 : 1); } o.hit = o.hit || new Set(); o.t = 0; G.projs.push(o); return o; }
+function addProj(o) { const ow = o.owner; if (ow && ow.aug) { if (ow.aug.big) o.r = (o.r || 8) * 1.45; if (ow.aug.bounce && (!o.kind || o.kind === 'bolt')) o.bounce = (o.bounce || 0) + (ow.fus && ow.fus.ricoshock ? 3 : 1); } if (G.omen === 'bounce' && ow && ow.type === 'b' && (!o.kind || o.kind === 'bolt' || o.kind === 'orb')) o.bounce = (o.bounce || 0) + 1; o.hit = o.hit || new Set(); o.t = 0; G.projs.push(o); return o; }
 function atkRange(e) { return e.def.atk.rng * T * e.rngMul; }
 function canAttack(e) { return e.alive && e.ammo >= 1 && e.cd <= 0 && !(e.st.stun > 0); }
 
