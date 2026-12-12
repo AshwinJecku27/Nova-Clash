@@ -233,6 +233,7 @@ Titan Rush: a five-Titan boss gauntlet with drafts between fights
 Void Wraith: neutral mid-match boss in 3v3 modes with a team-wide Void Blessing
 Back to a clean arena shooter: Rift augments, dash, Wraith and Gauntlet modes removed
 - **Realism overhaul**: low arena camera, armoured PBR pilots, and a grounded world (sky, rolling hills, trees, boulders, perimeter walls, natural sunlight) replacing the space void
+- **Breakable walls**: every wall and crystal has HP; every shot and blast chips it, cracks spread across it as it weakens, and it shatters into tumbling rock fragments and dust
 - **Settings:** graphics quality (Auto, Low, Medium or High), screen shake, damage numbers, weather and an FPS counter.
 - **Presentation:** VS intros, KO-streak popups, hit-stop and slow-mo finishers, Super cast banners with camera punch, spawn beams, KO ghosts, level-up celebrations, a synthwave music sequencer and WebAudio SFX. Plays on desktop and touch.
 

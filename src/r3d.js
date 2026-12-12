@@ -663,9 +663,11 @@ R3.flash = function (x, y, hex, r, k) {
 // ---------- toy chunks: real 3D bits that tumble, bounce and settle (knockouts, crystals, crates) ----------
 function mkChunks(W) {
   const mk = (g, N) => { const im = new TH3.InstancedMesh(g, mToon('#ffffff', { flatShading: true }), N); im.instanceMatrix.setUsage(TH3.DynamicDrawUsage); im.instanceColor = new TH3.InstancedBufferAttribute(new Float32Array(N * 3), 3); im.count = 0; im.castShadow = true; im.frustumCulled = false; W.add(im); return { im, L: [], N }; };
-  R3.ck = [mk(new TH3.BoxGeometry(1, 1, 1), 140), mk(new TH3.OctahedronGeometry(0.7, 0).scale(0.8, 1.5, 0.8), 90)]; R3.ckC = new TH3.Color();
+  R3.ck = [mk((() => { const g = new TH3.IcosahedronGeometry(0.62, 0), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const k = 0.7 + hash3(p.getX(i) * 4, p.getY(i) * 4, p.getZ(i) * 4) * 0.6; p.setXYZ(i, p.getX(i) * k * 1.2, p.getY(i) * k * 0.75, p.getZ(i) * k); } g.computeVertexNormals(); return g; })(), 140), mk(new TH3.OctahedronGeometry(0.7, 0).scale(0.8, 1.5, 0.8), 90)]; R3.ckC = new TH3.Color();
 }
 // x, y world px; h height in tiles; cols palette; kind 0 = blocks, 1 = gems
+R3.wallDmg = function (i, d) { const w = R3.wIdx && R3.wIdx.get(i); if (!w) return; w.aD.array[w.k] = d; w.aD.needsUpdate = true; w.aJ.array[w.k] = 1; w.aJ.needsUpdate = true; R3.wJ.add(w); };
+R3.wTick = function (dt) { if (!R3.wJ || !R3.wJ.size) return; for (const w of R3.wJ) { const v = w.aJ.array[w.k] = Math.max(0, w.aJ.array[w.k] - dt * 7); w.aJ.needsUpdate = true; if (v <= 0) R3.wJ.delete(w); } };
 R3.chunks = function (x, y, h, cols, n, pow, sz, kind) {
   const C = R3.ck && R3.ck[kind || 0]; if (!C || !R3.ok) return; if (R3.q < 1) n = Math.ceil(n / 2);
   for (let i = 0; i < n; i++) { if (C.L.length >= C.N) C.L.shift(); const a = Math.random() * TAU, sp = (0.35 + Math.random() * 0.9) * pow;
@@ -871,7 +873,7 @@ function rockGeo(th, seed) {
 }
 // three wall styles: rock runs, supply crates breaking them up, and lone giant mushrooms
 function wallGeos(th) {
-  const acc = th.neon, dark = '#3a2858';
+  const acc = '#9a7448', dark = '#4a3a2a';
   const RB = (w, h, d, r, y) => new TH3.RoundedBoxGeometry(w, h, d, 1, r).translate(0, y, 0), BX = (w, h, d, x, y, z) => new TH3.BoxGeometry(w, h, d).translate(x, y, z);
   const posts = []; for (const sx of [-1, 1]) for (const sz of [-1, 1]) posts.push(paintGeo(BX(0.14, 0.86, 0.14, sx * 0.42, 0.43, sz * 0.42), dark));
   const crate = mergeP([paintGeo(RB(0.88, 0.8, 0.88, 0.05, 0.4), mixHex(acc, '#ffffff', 0.12)), ...posts, paintGeo(BX(0.9, 0.12, 0.9, 0, 0.82, 0), dark), paintGeo(RB(0.7, 0.06, 0.7, 0.02, 0.89), mixHex(acc, '#ffffff', 0.45)), paintGeo(BX(0.9, 0.1, 0.9, 0, 0.36, 0), mixHex(acc, '#5a2a10', 0.35))]);
@@ -1023,7 +1025,7 @@ R3.buildWorld = function () {
     sh.vertexShader = 'uniform float uTime; attribute float iA; attribute float iW; varying float vIA;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vIA = iA;' + SWAY);
     sh.fragmentShader = 'varying float vIA;\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.a *= vIA;'); };
   R3.fernMat.customProgramCacheKey = () => 'fern2';
-  for (const [mt, k] of [[R3.wallMat, 'xw'], [R3.crysMat, 'xc'], [R3.inkW, 'xi'], [R3.fernMat, 'xf'], [R3.inkF, 'xif']]) xray(mt, k);
+  for (const [mt, k] of [[R3.wallMat, 'xw'], [R3.crysMat, 'xc'], [R3.inkW, 'xi'], [R3.fernMat, 'xf'], [R3.inkF, 'xif']]) xray(mt, k); wallCrackMat(R3.wallMat, 'cw'); wallCrackMat(R3.crysMat, 'cc');
   R3.tiles = new TH3.Group(); W.add(R3.tiles); R3.buildTiles();
   // god rays: soft slanted shafts of light drifting across the arena (faked with additive cards)
   R3.shafts = [];
@@ -1161,11 +1163,14 @@ R3.jumboDraw = function () {
   J.tx.needsUpdate = true;
 };
 R3.buildTiles = function () {
-  const grp = R3.tiles, m = G.map; while (grp.children.length) { const c = grp.children[0]; grp.remove(c); if (c.isInstancedMesh) c.dispose(); }
+  const grp = R3.tiles, m = G.map; while (grp.children.length) { const c = grp.children[0]; grp.remove(c); if (c.isInstancedMesh) c.dispose(); if (c.userData.ownG) c.geometry.dispose(); }
+  R3.wIdx = new Map(); R3.wJ = new Set(); const dmgOf = i => (G.whp && G.whpM === m ? G.whp[i] : 0);
   const L = { 1: [], 2: [], 4: [], 5: [] }; for (let i = 0; i < m.W * m.H; i++) { const v = m.t[i]; if (L[v]) L[v].push(i); }
   const mx = new TH3.Matrix4(), q = new TH3.Quaternion(), sv = new TH3.Vector3(), pv = new TH3.Vector3(), up = new TH3.Vector3(0, 1, 0);
   // every solid thing gets an ink twin drawn from the same instance matrices
-  const inst = (g, mat, list, fn, shadow, ink) => { if (!list.length) return null; const im = new TH3.InstancedMesh(g, mat, list.length); list.forEach((i, k) => { fn(i % m.W, (i / m.W) | 0, k); im.setMatrixAt(k, mx); }); im.castShadow = shadow; im.receiveShadow = true; grp.add(im);
+  const inst = (g, mat, list, fn, shadow, ink) => { if (!list.length) return null; const brk = mat === R3.wallMat || mat === R3.crysMat;
+    if (brk) { g = g.clone(); const aD = new TH3.InstancedBufferAttribute(new Float32Array(list.length), 1), aJ = new TH3.InstancedBufferAttribute(new Float32Array(list.length), 1); g.setAttribute('iD', aD); g.setAttribute('iJ', aJ); list.forEach((i, k) => { aD.array[k] = dmgOf(i); R3.wIdx.set(i, { aD, aJ, k }); }); }
+    const im = new TH3.InstancedMesh(g, mat, list.length); if (brk) im.userData.ownG = 1; list.forEach((i, k) => { fn(i % m.W, (i / m.W) | 0, k); im.setMatrixAt(k, mx); }); im.castShadow = shadow; im.receiveShadow = true; grp.add(im);
     if (ink) { const o = new TH3.InstancedMesh(g, ink, list.length); o.instanceMatrix = im.instanceMatrix; grp.add(o); } return im; };
   // pick a wall style per tile: lone blocks become giant mushrooms, some run tiles become crates
   const isW = (x, y) => x >= 0 && y >= 0 && x < m.W && y < m.H && m.t[y * m.W + x] === 1, V = [[], [], [], [], []];
@@ -1978,7 +1983,7 @@ R3.frame = function (g, dt) {
   if (R3.towers) for (const tw of R3.towers) { const a = G.t * tw.sp + tw.ph, tx2 = m.W / 2 + Math.cos(a) * m.W * 0.3, tz2 = m.H / 2 + Math.sin(a * 1.3) * m.H * 0.3; R3._p.set(tx2 - tw.hx, -tw.hy, tz2 - tw.hz); const L = R3._p.length(); R3._p.divideScalar(L);
     tw.bm.position.set(tw.hx, tw.hy, tw.hz); tw.bm.quaternion.setFromUnitVectors(_dn, R3._p); tw.bm.scale.set(L * 0.12, L, L * 0.12); tw.bm.visible = R3.q > 0; tw.bm.material.opacity = 0.032 + (R3.beatV || 0) * 0.02; }
   if (R3.shafts) for (const b of R3.shafts) { b.x += b.v * dt; if (b.x > m.W + 4) b.x = -4; b.m.position.set(b.x, 6, b.z); b.m.material.opacity = (0.035 + Math.sin(G.t * 0.5 + b.ph) * 0.018) * (1 + (R3.beatV || 0) * 0.4); b.m.visible = R3.q > 0; }
-  R3.updChunks(dt); R3.weather(tx, tz); R3.todFx(tx, tz);
+  R3.updChunks(dt); R3.wTick(dt); R3.weather(tx, tz); R3.todFx(tx, tz);
   // the arena's neon breathes with the kick drum
   const bt = AU.beat ? AU.beat() : 0; R3.beatV = bt;
   if (R3.floorMat) { R3.floorMat.emissiveIntensity = 1.2 + bt * 0.7; const fs = G.surgeV || 0; if (fs > 0.001 || R3.fmOn) { R3.fmOn = fs > 0.001; R3.floorMat.emissive.setRGB(1, 1 - fs * 0.14, 1 - fs * 0.3); } }

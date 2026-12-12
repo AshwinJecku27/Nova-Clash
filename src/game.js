@@ -91,13 +91,13 @@ function hap(p) { if (typeof navigator === 'undefined' || !navigator.vibrate || 
 function padAt(e) { const ps = G.map && G.map.pads; if (!ps) return null; for (const p of ps) if (Math.abs(e.x - p.x) < 24 && Math.abs(e.y - p.y) < 24) return p; return null; }
 const M = () => G.map;
 function tileAt(px, py) { const m = G.map, x = Math.floor(px / T), y = Math.floor(py / T); if (x < 0 || y < 0 || x >= m.W || y >= m.H) return 1; return m.t[y * m.W + x]; }
-function setTile(x, y, v) { const m = G.map; if (x < 0 || y < 0 || x >= m.W || y >= m.H) return; const was = m.t[y * m.W + x]; m.t[y * m.W + x] = v; G.mapDirty = true;
+function setTile(x, y, v) { const m = G.map; if (x < 0 || y < 0 || x >= m.W || y >= m.H) return; const was = m.t[y * m.W + x]; m.t[y * m.W + x] = v; G.mapDirty = true; if (G.whp && G.whpM === m) G.whp[y * m.W + x] = 0;
   if (v === 0 && (was === 1 || was === 4) && G.broken) G.broken.push(y * m.W + x);
   if (v === 0 && (was === 1 || was === 4) && typeof warBroke === 'function') warBroke(y * m.W + x, was);
   if (was === 1 && v === 0) { const px = x * T + T / 2, py = y * T + T / 2, th = MG.th || {}; // a wall gives way: rubble, dust and a thump
     if (R3.scar) R3.scar(px, py, 44, 'rubble', [th.top || '#a6e872', th.front || '#a48ad8', th.side || '#6a55a8', '#ffffff']);
-    if (R3.chunks) { R3.chunks(px, py, 0.7, [th.top || '#a6e872', th.front || '#a48ad8', th.side || '#6a55a8', (th.dirt && th.dirt[0]) || '#9a6e5c'], 16, 4.2, 0.34, 0); R3.chunks(px, py, 1.1, [th.top || '#a6e872', '#ffffff'], 5, 3, 0.18, 1); }
-    for (let i = 0; i < 7; i++) addP({ k: 'puff', x: px + rnd(-30, 30), y: py + rnd(-20, 30), vx: rnd(-90, 90), vy: rnd(-90, 10), life: rnd(0.6, 1.1), c: i & 1 ? (th.side || '#6a55a8') : '#e8dcff', s: rnd(14, 26), drag: 2.5 });
+    if (R3.chunks) { R3.chunks(px, py, 0.7, [th.top || '#a6e872', th.front || '#a48ad8', th.side || '#6a55a8', (th.dirt && th.dirt[0]) || '#9a6e5c'], 26, 4.6, 0.3, 0); R3.chunks(px, py, 1.1, [th.top || '#a6e872', '#ffffff'], 5, 3, 0.18, 1); }
+    for (let i = 0; i < 14; i++) addP({ k: 'puff', x: px + rnd(-34, 34), y: py + rnd(-24, 34), vx: rnd(-110, 110), vy: rnd(-110, 10), life: rnd(1.0, 1.9), c: mixHex(th.side || '#6a665e', '#d8d0c0', 0.35 + (i % 3) * 0.2), s: rnd(20, 38), drag: 2.2 });
     ring(px, py, th.top || '#ffffff', 70, 0.35, 5); if (G.me && Math.hypot(G.me.x - px, G.me.y - py) < 7 * T) G.shake = Math.max(G.shake, 7); if (R3.wave) R3.wave(px, py, 0.45, 0.22, 0.5);
     AU.play('crack', 0.55, G.me ? soundFalloff({ x: px, y: py }) : 0.6); AU.play('explode', 0.35, 0.35 * (G.me ? soundFalloff({ x: px, y: py }) : 0.6)); return; }
   if (R3.chunks && was !== v) { const px = x * T + T / 2, py = y * T + T / 2, th = MG.th || {}; // shatter into real 3D bits
@@ -450,6 +450,7 @@ function aoe(x, y, r, dmg, src, team, col, o = {}) {
     hurt(t, dmg, src, Object.assign({}, o, { kb: o.kb ? { x: (t.x - x) / (d || 1) * o.kb, y: (t.y - y) / (d || 1) * o.kb } : null }));
   }
   if (o.crystal) breakCrystal(x, y, r);
+  if (!o.noWall) wallBlast(x, y, r, dmg * 0.9);
 }
 function breakCrystal(x, y, r, bud) {
   const m = G.map; if (!m) return; const B = bud || { w: 2 }, walls = !(G.net && !G.host) && G.mode !== 'practice';
@@ -499,11 +500,11 @@ function updProjs(dt) {
         if (p.bounce > 0) {
           p.bounce--; const bx = blockAt(nx, p.y + 24), by = blockAt(p.x, ny + 24);
           if (bx) p.vx *= -1; if (by) p.vy *= -1; if (!bx && !by) { p.vx *= -1; p.vy *= -1; }
-          p.hit.clear(); burst(p.x, p.y, p.col, 6, 200, 0.25); AU.play('hit', 1.5, 0.2);
+          p.hit.clear(); burst(p.x, p.y, p.col, 6, 200, 0.25); AU.play('hit', 1.5, 0.2); wallHit(Math.floor(nx / T), Math.floor((ny + 24) / T), p.dmg * 0.6, nx, ny + 24);
           if (p.sg && p.sg.bup) { p.vx *= 1.18; p.vy *= 1.18; p.dmg *= 1.2; p.r *= 1.15; p.life += 0.1; ring(p.x, p.y, p.col, 40, 0.25, 4); }
           if (p.sg && p.sg.bsplit) { const a0 = Math.atan2(p.vy, p.vx); for (const s2 of [-0.55, 0.55]) addProj({ owner: p.owner, team: p.team, col: p.col, c1: p.c1, ch: p.ch * 0.3, x: p.x, y: p.y, vx: Math.cos(a0 + s2) * 1000, vy: Math.sin(a0 + s2) * 1000, r: 8, dmg: p.dmg * 0.35, life: 0.32, kind: 'shot', vs: p.vs, sub: 1, fx: p.fx }); }
         } else {
-          dead = true; burst(p.x, p.y, p.col, 6, 200, 0.25); puff(p.x, p.y, p.col, 0.8); if (p.sg) sigLand(p, p.x, p.y + 24);
+          dead = true; burst(p.x, p.y, p.col, 6, 200, 0.25); puff(p.x, p.y, p.col, 0.8); if (p.sg) sigLand(p, p.x, p.y + 24); wallHit(Math.floor(nx / T), Math.floor((ny + 24) / T), p.dmg, nx, ny + 24);
           if (R3.chunks) { const th = MG.th || {}, tv = tileAt(nx, ny + 24); R3.chunks(p.x, p.y + PZ, 0.55, tv === 4 ? [th.crys || '#9ff', '#ffffff'] : [th.top || '#ddd', th.side || '#888', th.front || '#aaa'], 4, 1.8, 0.09, tv === 4 ? 1 : 0); } // chips off the wall
           if (p.crystal) breakCrystal(nx, ny + 24, 60);
           if (p.split) splitProj(p);

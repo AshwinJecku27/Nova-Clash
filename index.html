@@ -6886,13 +6886,13 @@ function hap(p) { if (typeof navigator === 'undefined' || !navigator.vibrate || 
 function padAt(e) { const ps = G.map && G.map.pads; if (!ps) return null; for (const p of ps) if (Math.abs(e.x - p.x) < 24 && Math.abs(e.y - p.y) < 24) return p; return null; }
 const M = () => G.map;
 function tileAt(px, py) { const m = G.map, x = Math.floor(px / T), y = Math.floor(py / T); if (x < 0 || y < 0 || x >= m.W || y >= m.H) return 1; return m.t[y * m.W + x]; }
-function setTile(x, y, v) { const m = G.map; if (x < 0 || y < 0 || x >= m.W || y >= m.H) return; const was = m.t[y * m.W + x]; m.t[y * m.W + x] = v; G.mapDirty = true;
+function setTile(x, y, v) { const m = G.map; if (x < 0 || y < 0 || x >= m.W || y >= m.H) return; const was = m.t[y * m.W + x]; m.t[y * m.W + x] = v; G.mapDirty = true; if (G.whp && G.whpM === m) G.whp[y * m.W + x] = 0;
   if (v === 0 && (was === 1 || was === 4) && G.broken) G.broken.push(y * m.W + x);
   if (v === 0 && (was === 1 || was === 4) && typeof warBroke === 'function') warBroke(y * m.W + x, was);
   if (was === 1 && v === 0) { const px = x * T + T / 2, py = y * T + T / 2, th = MG.th || {}; // a wall gives way: rubble, dust and a thump
     if (R3.scar) R3.scar(px, py, 44, 'rubble', [th.top || '#a6e872', th.front || '#a48ad8', th.side || '#6a55a8', '#ffffff']);
-    if (R3.chunks) { R3.chunks(px, py, 0.7, [th.top || '#a6e872', th.front || '#a48ad8', th.side || '#6a55a8', (th.dirt && th.dirt[0]) || '#9a6e5c'], 16, 4.2, 0.34, 0); R3.chunks(px, py, 1.1, [th.top || '#a6e872', '#ffffff'], 5, 3, 0.18, 1); }
-    for (let i = 0; i < 7; i++) addP({ k: 'puff', x: px + rnd(-30, 30), y: py + rnd(-20, 30), vx: rnd(-90, 90), vy: rnd(-90, 10), life: rnd(0.6, 1.1), c: i & 1 ? (th.side || '#6a55a8') : '#e8dcff', s: rnd(14, 26), drag: 2.5 });
+    if (R3.chunks) { R3.chunks(px, py, 0.7, [th.top || '#a6e872', th.front || '#a48ad8', th.side || '#6a55a8', (th.dirt && th.dirt[0]) || '#9a6e5c'], 26, 4.6, 0.3, 0); R3.chunks(px, py, 1.1, [th.top || '#a6e872', '#ffffff'], 5, 3, 0.18, 1); }
+    for (let i = 0; i < 14; i++) addP({ k: 'puff', x: px + rnd(-34, 34), y: py + rnd(-24, 34), vx: rnd(-110, 110), vy: rnd(-110, 10), life: rnd(1.0, 1.9), c: mixHex(th.side || '#6a665e', '#d8d0c0', 0.35 + (i % 3) * 0.2), s: rnd(20, 38), drag: 2.2 });
     ring(px, py, th.top || '#ffffff', 70, 0.35, 5); if (G.me && Math.hypot(G.me.x - px, G.me.y - py) < 7 * T) G.shake = Math.max(G.shake, 7); if (R3.wave) R3.wave(px, py, 0.45, 0.22, 0.5);
     AU.play('crack', 0.55, G.me ? soundFalloff({ x: px, y: py }) : 0.6); AU.play('explode', 0.35, 0.35 * (G.me ? soundFalloff({ x: px, y: py }) : 0.6)); return; }
   if (R3.chunks && was !== v) { const px = x * T + T / 2, py = y * T + T / 2, th = MG.th || {}; // shatter into real 3D bits
@@ -7245,6 +7245,7 @@ function aoe(x, y, r, dmg, src, team, col, o = {}) {
     hurt(t, dmg, src, Object.assign({}, o, { kb: o.kb ? { x: (t.x - x) / (d || 1) * o.kb, y: (t.y - y) / (d || 1) * o.kb } : null }));
   }
   if (o.crystal) breakCrystal(x, y, r);
+  if (!o.noWall) wallBlast(x, y, r, dmg * 0.9);
 }
 function breakCrystal(x, y, r, bud) {
   const m = G.map; if (!m) return; const B = bud || { w: 2 }, walls = !(G.net && !G.host) && G.mode !== 'practice';
@@ -7294,11 +7295,11 @@ function updProjs(dt) {
         if (p.bounce > 0) {
           p.bounce--; const bx = blockAt(nx, p.y + 24), by = blockAt(p.x, ny + 24);
           if (bx) p.vx *= -1; if (by) p.vy *= -1; if (!bx && !by) { p.vx *= -1; p.vy *= -1; }
-          p.hit.clear(); burst(p.x, p.y, p.col, 6, 200, 0.25); AU.play('hit', 1.5, 0.2);
+          p.hit.clear(); burst(p.x, p.y, p.col, 6, 200, 0.25); AU.play('hit', 1.5, 0.2); wallHit(Math.floor(nx / T), Math.floor((ny + 24) / T), p.dmg * 0.6, nx, ny + 24);
           if (p.sg && p.sg.bup) { p.vx *= 1.18; p.vy *= 1.18; p.dmg *= 1.2; p.r *= 1.15; p.life += 0.1; ring(p.x, p.y, p.col, 40, 0.25, 4); }
           if (p.sg && p.sg.bsplit) { const a0 = Math.atan2(p.vy, p.vx); for (const s2 of [-0.55, 0.55]) addProj({ owner: p.owner, team: p.team, col: p.col, c1: p.c1, ch: p.ch * 0.3, x: p.x, y: p.y, vx: Math.cos(a0 + s2) * 1000, vy: Math.sin(a0 + s2) * 1000, r: 8, dmg: p.dmg * 0.35, life: 0.32, kind: 'shot', vs: p.vs, sub: 1, fx: p.fx }); }
         } else {
-          dead = true; burst(p.x, p.y, p.col, 6, 200, 0.25); puff(p.x, p.y, p.col, 0.8); if (p.sg) sigLand(p, p.x, p.y + 24);
+          dead = true; burst(p.x, p.y, p.col, 6, 200, 0.25); puff(p.x, p.y, p.col, 0.8); if (p.sg) sigLand(p, p.x, p.y + 24); wallHit(Math.floor(nx / T), Math.floor((ny + 24) / T), p.dmg, nx, ny + 24);
           if (R3.chunks) { const th = MG.th || {}, tv = tileAt(nx, ny + 24); R3.chunks(p.x, p.y + PZ, 0.55, tv === 4 ? [th.crys || '#9ff', '#ffffff'] : [th.top || '#ddd', th.side || '#888', th.front || '#aaa'], 4, 1.8, 0.09, tv === 4 ? 1 : 0); } // chips off the wall
           if (p.crystal) breakCrystal(nx, ny + 24, 60);
           if (p.split) splitProj(p);
@@ -10921,7 +10922,7 @@ const DIR = {
   },
   land(e, v) {
     const c = v.pal ? v.pal.c2 : '#7dffef', near = G.me && Math.hypot(G.me.x - e.x, G.me.y - e.y) < 9 * T;
-    R3.chunks(e.x, e.y, 0.1, [c, '#ffffff', v.pal ? v.pal.c1 : c], 14, 3.6, 0.14, 0); R3.flash(e.x, e.y, c, 200, 1.6); ring(e.x, e.y, c, 150, 0.45, 9); ring(e.x, e.y, '#ffffff', 90, 0.3, 4); burst(e.x, e.y, c, 14, 380, 0.5, 3);
+    { const th = MG.th || {}; R3.chunks(e.x, e.y, 0.1, [th.top || '#9a968c', th.side || '#6a665e', (th.dirt && th.dirt[0]) || '#6a5a48'], 12, 3.2, 0.12, 0); } R3.flash(e.x, e.y, c, 200, 1.6); ring(e.x, e.y, c, 150, 0.45, 9); ring(e.x, e.y, '#ffffff', 90, 0.3, 4); burst(e.x, e.y, c, 14, 380, 0.5, 3);
     for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; addP({ k: 'puff', x: e.x + Math.cos(a) * 18, y: e.y + Math.sin(a) * 12, vx: Math.cos(a) * 160, vy: Math.sin(a) * 110, life: 0.4, c: '#ffffff', s: 11, drag: 5 }); }
     if (near || e.local) { AU.play('land', 1, e.local ? 1 : 0.6); if (R3.wave) R3.wave(e.x, e.y, 0.35, 0.2, 0.45); }
     if (e.local) { G.shake = Math.max(G.shake || 0, 9); hap(30); }
@@ -11593,9 +11594,11 @@ R3.flash = function (x, y, hex, r, k) {
 // ---------- toy chunks: real 3D bits that tumble, bounce and settle (knockouts, crystals, crates) ----------
 function mkChunks(W) {
   const mk = (g, N) => { const im = new TH3.InstancedMesh(g, mToon('#ffffff', { flatShading: true }), N); im.instanceMatrix.setUsage(TH3.DynamicDrawUsage); im.instanceColor = new TH3.InstancedBufferAttribute(new Float32Array(N * 3), 3); im.count = 0; im.castShadow = true; im.frustumCulled = false; W.add(im); return { im, L: [], N }; };
-  R3.ck = [mk(new TH3.BoxGeometry(1, 1, 1), 140), mk(new TH3.OctahedronGeometry(0.7, 0).scale(0.8, 1.5, 0.8), 90)]; R3.ckC = new TH3.Color();
+  R3.ck = [mk((() => { const g = new TH3.IcosahedronGeometry(0.62, 0), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const k = 0.7 + hash3(p.getX(i) * 4, p.getY(i) * 4, p.getZ(i) * 4) * 0.6; p.setXYZ(i, p.getX(i) * k * 1.2, p.getY(i) * k * 0.75, p.getZ(i) * k); } g.computeVertexNormals(); return g; })(), 140), mk(new TH3.OctahedronGeometry(0.7, 0).scale(0.8, 1.5, 0.8), 90)]; R3.ckC = new TH3.Color();
 }
 // x, y world px; h height in tiles; cols palette; kind 0 = blocks, 1 = gems
+R3.wallDmg = function (i, d) { const w = R3.wIdx && R3.wIdx.get(i); if (!w) return; w.aD.array[w.k] = d; w.aD.needsUpdate = true; w.aJ.array[w.k] = 1; w.aJ.needsUpdate = true; R3.wJ.add(w); };
+R3.wTick = function (dt) { if (!R3.wJ || !R3.wJ.size) return; for (const w of R3.wJ) { const v = w.aJ.array[w.k] = Math.max(0, w.aJ.array[w.k] - dt * 7); w.aJ.needsUpdate = true; if (v <= 0) R3.wJ.delete(w); } };
 R3.chunks = function (x, y, h, cols, n, pow, sz, kind) {
   const C = R3.ck && R3.ck[kind || 0]; if (!C || !R3.ok) return; if (R3.q < 1) n = Math.ceil(n / 2);
   for (let i = 0; i < n; i++) { if (C.L.length >= C.N) C.L.shift(); const a = Math.random() * TAU, sp = (0.35 + Math.random() * 0.9) * pow;
@@ -11801,7 +11804,7 @@ function rockGeo(th, seed) {
 }
 // three wall styles: rock runs, supply crates breaking them up, and lone giant mushrooms
 function wallGeos(th) {
-  const acc = th.neon, dark = '#3a2858';
+  const acc = '#9a7448', dark = '#4a3a2a';
   const RB = (w, h, d, r, y) => new TH3.RoundedBoxGeometry(w, h, d, 1, r).translate(0, y, 0), BX = (w, h, d, x, y, z) => new TH3.BoxGeometry(w, h, d).translate(x, y, z);
   const posts = []; for (const sx of [-1, 1]) for (const sz of [-1, 1]) posts.push(paintGeo(BX(0.14, 0.86, 0.14, sx * 0.42, 0.43, sz * 0.42), dark));
   const crate = mergeP([paintGeo(RB(0.88, 0.8, 0.88, 0.05, 0.4), mixHex(acc, '#ffffff', 0.12)), ...posts, paintGeo(BX(0.9, 0.12, 0.9, 0, 0.82, 0), dark), paintGeo(RB(0.7, 0.06, 0.7, 0.02, 0.89), mixHex(acc, '#ffffff', 0.45)), paintGeo(BX(0.9, 0.1, 0.9, 0, 0.36, 0), mixHex(acc, '#5a2a10', 0.35))]);
@@ -11953,7 +11956,7 @@ R3.buildWorld = function () {
     sh.vertexShader = 'uniform float uTime; attribute float iA; attribute float iW; varying float vIA;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vIA = iA;' + SWAY);
     sh.fragmentShader = 'varying float vIA;\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.a *= vIA;'); };
   R3.fernMat.customProgramCacheKey = () => 'fern2';
-  for (const [mt, k] of [[R3.wallMat, 'xw'], [R3.crysMat, 'xc'], [R3.inkW, 'xi'], [R3.fernMat, 'xf'], [R3.inkF, 'xif']]) xray(mt, k);
+  for (const [mt, k] of [[R3.wallMat, 'xw'], [R3.crysMat, 'xc'], [R3.inkW, 'xi'], [R3.fernMat, 'xf'], [R3.inkF, 'xif']]) xray(mt, k); wallCrackMat(R3.wallMat, 'cw'); wallCrackMat(R3.crysMat, 'cc');
   R3.tiles = new TH3.Group(); W.add(R3.tiles); R3.buildTiles();
   // god rays: soft slanted shafts of light drifting across the arena (faked with additive cards)
   R3.shafts = [];
@@ -12091,11 +12094,14 @@ R3.jumboDraw = function () {
   J.tx.needsUpdate = true;
 };
 R3.buildTiles = function () {
-  const grp = R3.tiles, m = G.map; while (grp.children.length) { const c = grp.children[0]; grp.remove(c); if (c.isInstancedMesh) c.dispose(); }
+  const grp = R3.tiles, m = G.map; while (grp.children.length) { const c = grp.children[0]; grp.remove(c); if (c.isInstancedMesh) c.dispose(); if (c.userData.ownG) c.geometry.dispose(); }
+  R3.wIdx = new Map(); R3.wJ = new Set(); const dmgOf = i => (G.whp && G.whpM === m ? G.whp[i] : 0);
   const L = { 1: [], 2: [], 4: [], 5: [] }; for (let i = 0; i < m.W * m.H; i++) { const v = m.t[i]; if (L[v]) L[v].push(i); }
   const mx = new TH3.Matrix4(), q = new TH3.Quaternion(), sv = new TH3.Vector3(), pv = new TH3.Vector3(), up = new TH3.Vector3(0, 1, 0);
   // every solid thing gets an ink twin drawn from the same instance matrices
-  const inst = (g, mat, list, fn, shadow, ink) => { if (!list.length) return null; const im = new TH3.InstancedMesh(g, mat, list.length); list.forEach((i, k) => { fn(i % m.W, (i / m.W) | 0, k); im.setMatrixAt(k, mx); }); im.castShadow = shadow; im.receiveShadow = true; grp.add(im);
+  const inst = (g, mat, list, fn, shadow, ink) => { if (!list.length) return null; const brk = mat === R3.wallMat || mat === R3.crysMat;
+    if (brk) { g = g.clone(); const aD = new TH3.InstancedBufferAttribute(new Float32Array(list.length), 1), aJ = new TH3.InstancedBufferAttribute(new Float32Array(list.length), 1); g.setAttribute('iD', aD); g.setAttribute('iJ', aJ); list.forEach((i, k) => { aD.array[k] = dmgOf(i); R3.wIdx.set(i, { aD, aJ, k }); }); }
+    const im = new TH3.InstancedMesh(g, mat, list.length); if (brk) im.userData.ownG = 1; list.forEach((i, k) => { fn(i % m.W, (i / m.W) | 0, k); im.setMatrixAt(k, mx); }); im.castShadow = shadow; im.receiveShadow = true; grp.add(im);
     if (ink) { const o = new TH3.InstancedMesh(g, ink, list.length); o.instanceMatrix = im.instanceMatrix; grp.add(o); } return im; };
   // pick a wall style per tile: lone blocks become giant mushrooms, some run tiles become crates
   const isW = (x, y) => x >= 0 && y >= 0 && x < m.W && y < m.H && m.t[y * m.W + x] === 1, V = [[], [], [], [], []];
@@ -12908,7 +12914,7 @@ R3.frame = function (g, dt) {
   if (R3.towers) for (const tw of R3.towers) { const a = G.t * tw.sp + tw.ph, tx2 = m.W / 2 + Math.cos(a) * m.W * 0.3, tz2 = m.H / 2 + Math.sin(a * 1.3) * m.H * 0.3; R3._p.set(tx2 - tw.hx, -tw.hy, tz2 - tw.hz); const L = R3._p.length(); R3._p.divideScalar(L);
     tw.bm.position.set(tw.hx, tw.hy, tw.hz); tw.bm.quaternion.setFromUnitVectors(_dn, R3._p); tw.bm.scale.set(L * 0.12, L, L * 0.12); tw.bm.visible = R3.q > 0; tw.bm.material.opacity = 0.032 + (R3.beatV || 0) * 0.02; }
   if (R3.shafts) for (const b of R3.shafts) { b.x += b.v * dt; if (b.x > m.W + 4) b.x = -4; b.m.position.set(b.x, 6, b.z); b.m.material.opacity = (0.035 + Math.sin(G.t * 0.5 + b.ph) * 0.018) * (1 + (R3.beatV || 0) * 0.4); b.m.visible = R3.q > 0; }
-  R3.updChunks(dt); R3.weather(tx, tz); R3.todFx(tx, tz);
+  R3.updChunks(dt); R3.wTick(dt); R3.weather(tx, tz); R3.todFx(tx, tz);
   // the arena's neon breathes with the kick drum
   const bt = AU.beat ? AU.beat() : 0; R3.beatV = bt;
   if (R3.floorMat) { R3.floorMat.emissiveIntensity = 1.2 + bt * 0.7; const fs = G.surgeV || 0; if (fs > 0.001 || R3.fmOn) { R3.fmOn = fs > 0.001; R3.floorMat.emissive.setRGB(1, 1 - fs * 0.14, 1 - fs * 0.3); } }
@@ -13667,6 +13673,60 @@ function worldR(W, m, th, R) {
       const ch = ring(5, R0 + 16, R0 + 50);
       inst(new TH3.CylinderGeometry(0.5, 0.7, 1, 12).translate(0, 0.5, 0), mToon('#55504c', { map: nt }), ch, ([x, z, s]) => mx.compose(V.set(x, -0.1, z), q.identity(), Sv.set(s * 1.4, 14 + s * 8, s * 1.4))); }
   }
+}
+
+// ---------- breakable walls: every wall and crystal has HP, every hit chips it, damage shows as cracks and sag, then it shatters ----------
+const WALL_HP = { 1: 4500, 4: 1600 };
+function wallHit(tx, ty, dmg, x, y) {
+  const m = G.map; if (!m || !G.on || !(dmg > 0)) return; if (tx < 0 || ty < 0 || tx >= m.W || ty >= m.H) return;
+  const i = ty * m.W + tx, v = m.t[i]; if (v !== 1 && v !== 4) return;
+  if (!G.whp || G.whpM !== m) { G.whp = new Float32Array(m.W * m.H); G.whpM = m; }
+  const guest = G.net && !G.host, was = G.whp[i], nd = Math.min(1, was + dmg / WALL_HP[v]);
+  G.whp[i] = guest ? Math.min(nd, 0.97) : nd;
+  const px = tx * T + T / 2, py = ty * T + T / 2, th = MG.th || {}, hx = x == null ? px : x, hy = y == null ? py : y;
+  if (typeof R3 !== 'undefined' && R3.wallDmg) R3.wallDmg(i, G.whp[i]);
+  // a puff of dust where it was struck
+  addP({ k: 'puff', x: hx + rnd(-8, 8), y: hy + rnd(-8, 8), vx: rnd(-40, 40), vy: rnd(-50, -10), life: rnd(0.5, 0.8), c: v === 4 ? '#e8f6ff' : mixHex(th.front || '#9a968c', '#d8d0c0', 0.5), s: rnd(10, 16), drag: 3 });
+  const s0 = (was * 3) | 0, s1 = (G.whp[i] * 3) | 0;
+  if (s1 > s0 && nd < 1) { // a crack runs through it: a bigger spray of fragments and a sharp crack
+    if (typeof R3 !== 'undefined' && R3.chunks) R3.chunks(hx, hy, 0.6, v === 4 ? [th.crys || '#9ff6ff', '#ffffff'] : [th.top || '#aaa', th.front || '#999', th.side || '#777'], 6, 2.4, 0.13, v === 4 ? 1 : 0);
+    for (let k = 0; k < 3; k++) addP({ k: 'puff', x: px + rnd(-24, 24), y: py + rnd(-16, 16), vx: rnd(-70, 70), vy: rnd(-70, 0), life: rnd(0.6, 1), c: mixHex(th.side || '#888', '#e0d8c8', 0.55), s: rnd(14, 22), drag: 2.5 });
+    AU.play('crack', 1.5 + s1 * 0.2, 0.45 * (G.me ? soundFalloff({ x: px, y: py }) : 0.6));
+  }
+  if (nd >= 1 && !guest) { G.whp[i] = 0; setTile(tx, ty, 0); }
+}
+// explosions hurt every wall in their radius, falling off with distance
+function wallBlast(x, y, r, dmg) {
+  const m = G.map; if (!m || !(dmg > 0)) return;
+  for (let ty = Math.floor((y - r) / T); ty <= Math.floor((y + r) / T); ty++) for (let tx = Math.floor((x - r) / T); tx <= Math.floor((x + r) / T); tx++) {
+    if (tx < 0 || ty < 0 || tx >= m.W || ty >= m.H) continue; const v = m.t[ty * m.W + tx]; if (v !== 1 && v !== 4) continue;
+    const d = Math.hypot(tx * T + T / 2 - x, ty * T + T / 2 - y); if (d > r + T * 0.6) continue;
+    wallHit(tx, ty, dmg * clamp(1.1 - d / (r + T * 0.6), 0.25, 1), tx * T + T / 2 + (x - tx * T - T / 2) * 0.4, ty * T + T / 2 + (y - ty * T - T / 2) * 0.4);
+  }
+}
+// shader: per-instance damage (iD) draws procedural cracks over any wall shape, chips the surface and sags it; iJ jolts it on impact
+function wallCrackMat(mt, key) {
+  const prev = mt.onBeforeCompile, pk = mt.customProgramCacheKey && mt.customProgramCacheKey !== TH3.Material.prototype.customProgramCacheKey ? mt.customProgramCacheKey() : '';
+  mt.customProgramCacheKey = () => pk + key;
+  mt.onBeforeCompile = (sh, r) => { if (prev) prev(sh, r);
+    sh.vertexShader = 'attribute float iD; attribute float iJ; varying float vD; varying vec3 vCrW; varying vec3 vCrN;\nfloat crH(vec3 p) { return fract(sin(dot(p, vec3(12.99, 78.23, 37.71))) * 43758.55); }\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+  vD = iD; vCrN = objectNormal;
+  { float sag = iD * 0.07 + iJ * 0.05; transformed.y *= 1.0 - sag; transformed.xz *= 1.0 + iJ * 0.05;
+    transformed += objectNormal * (crH(floor(position * 9.0)) - 0.6) * iD * 0.07; }
+  { vec4 cw = vec4(transformed, 1.0);
+#ifdef USE_INSTANCING
+  cw = instanceMatrix * cw;
+#endif
+  vCrW = (modelMatrix * cw).xyz; }`);
+    sh.fragmentShader = 'varying float vD; varying vec3 vCrW; varying vec3 vCrN;\nvec3 crH3(vec3 p) { p = vec3(dot(p, vec3(127.1, 311.7, 74.7)), dot(p, vec3(269.5, 183.3, 246.1)), dot(p, vec3(113.5, 271.9, 124.6))); return fract(sin(p) * 43758.5453); }\nfloat crV(vec3 x) { vec3 n = floor(x), f = fract(x); float d1 = 8.0, d2 = 8.0; for (int k = -1; k <= 1; k++) for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec3 g = vec3(float(i), float(j), float(k)); vec3 rr = g + crH3(n + g) - f; float d = dot(rr, rr); if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d; } return sqrt(d2) - sqrt(d1); }\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+  if (vD > 0.02) { float e = crV(vCrW * 3.4); float e2 = crV(vCrW * 8.0 + 3.1);
+    float mask = smoothstep(vD * 1.25 + 0.05, vD * 1.25 - 0.25, crH3(floor(vCrW * 3.4)).x);
+    float w = 0.03 + vD * 0.1, c = (1.0 - smoothstep(w * 0.35, w, e)) * mask;
+    float c2 = (1.0 - smoothstep(0.015, 0.04, e2)) * smoothstep(0.45, 0.9, vD) * 0.8;
+    diffuseColor.rgb *= (1.0 - vD * 0.28) * (1.0 - max(c, c2) * 0.85);
+    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.15, 1.08, 1.0) + 0.05, (1.0 - smoothstep(w, w * 2.2, e)) * mask * 0.35); }`);
+  };
+  return mt;
 }
 
 // ===================== PUBLIC RELAY (multiplayer anywhere) =====================

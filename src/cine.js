@@ -112,7 +112,7 @@ const DIR = {
   },
   land(e, v) {
     const c = v.pal ? v.pal.c2 : '#7dffef', near = G.me && Math.hypot(G.me.x - e.x, G.me.y - e.y) < 9 * T;
-    R3.chunks(e.x, e.y, 0.1, [c, '#ffffff', v.pal ? v.pal.c1 : c], 14, 3.6, 0.14, 0); R3.flash(e.x, e.y, c, 200, 1.6); ring(e.x, e.y, c, 150, 0.45, 9); ring(e.x, e.y, '#ffffff', 90, 0.3, 4); burst(e.x, e.y, c, 14, 380, 0.5, 3);
+    { const th = MG.th || {}; R3.chunks(e.x, e.y, 0.1, [th.top || '#9a968c', th.side || '#6a665e', (th.dirt && th.dirt[0]) || '#6a5a48'], 12, 3.2, 0.12, 0); } R3.flash(e.x, e.y, c, 200, 1.6); ring(e.x, e.y, c, 150, 0.45, 9); ring(e.x, e.y, '#ffffff', 90, 0.3, 4); burst(e.x, e.y, c, 14, 380, 0.5, 3);
     for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; addP({ k: 'puff', x: e.x + Math.cos(a) * 18, y: e.y + Math.sin(a) * 12, vx: Math.cos(a) * 160, vy: Math.sin(a) * 110, life: 0.4, c: '#ffffff', s: 11, drag: 5 }); }
     if (near || e.local) { AU.play('land', 1, e.local ? 1 : 0.6); if (R3.wave) R3.wave(e.x, e.y, 0.35, 0.2, 0.45); }
     if (e.local) { G.shake = Math.max(G.shake || 0, 9); hap(30); }

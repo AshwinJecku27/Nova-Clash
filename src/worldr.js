@@ -141,3 +141,57 @@ function worldR(W, m, th, R) {
       inst(new TH3.CylinderGeometry(0.5, 0.7, 1, 12).translate(0, 0.5, 0), mToon('#55504c', { map: nt }), ch, ([x, z, s]) => mx.compose(V.set(x, -0.1, z), q.identity(), Sv.set(s * 1.4, 14 + s * 8, s * 1.4))); }
   }
 }
+
+// ---------- breakable walls: every wall and crystal has HP, every hit chips it, damage shows as cracks and sag, then it shatters ----------
+const WALL_HP = { 1: 4500, 4: 1600 };
+function wallHit(tx, ty, dmg, x, y) {
+  const m = G.map; if (!m || !G.on || !(dmg > 0)) return; if (tx < 0 || ty < 0 || tx >= m.W || ty >= m.H) return;
+  const i = ty * m.W + tx, v = m.t[i]; if (v !== 1 && v !== 4) return;
+  if (!G.whp || G.whpM !== m) { G.whp = new Float32Array(m.W * m.H); G.whpM = m; }
+  const guest = G.net && !G.host, was = G.whp[i], nd = Math.min(1, was + dmg / WALL_HP[v]);
+  G.whp[i] = guest ? Math.min(nd, 0.97) : nd;
+  const px = tx * T + T / 2, py = ty * T + T / 2, th = MG.th || {}, hx = x == null ? px : x, hy = y == null ? py : y;
+  if (typeof R3 !== 'undefined' && R3.wallDmg) R3.wallDmg(i, G.whp[i]);
+  // a puff of dust where it was struck
+  addP({ k: 'puff', x: hx + rnd(-8, 8), y: hy + rnd(-8, 8), vx: rnd(-40, 40), vy: rnd(-50, -10), life: rnd(0.5, 0.8), c: v === 4 ? '#e8f6ff' : mixHex(th.front || '#9a968c', '#d8d0c0', 0.5), s: rnd(10, 16), drag: 3 });
+  const s0 = (was * 3) | 0, s1 = (G.whp[i] * 3) | 0;
+  if (s1 > s0 && nd < 1) { // a crack runs through it: a bigger spray of fragments and a sharp crack
+    if (typeof R3 !== 'undefined' && R3.chunks) R3.chunks(hx, hy, 0.6, v === 4 ? [th.crys || '#9ff6ff', '#ffffff'] : [th.top || '#aaa', th.front || '#999', th.side || '#777'], 6, 2.4, 0.13, v === 4 ? 1 : 0);
+    for (let k = 0; k < 3; k++) addP({ k: 'puff', x: px + rnd(-24, 24), y: py + rnd(-16, 16), vx: rnd(-70, 70), vy: rnd(-70, 0), life: rnd(0.6, 1), c: mixHex(th.side || '#888', '#e0d8c8', 0.55), s: rnd(14, 22), drag: 2.5 });
+    AU.play('crack', 1.5 + s1 * 0.2, 0.45 * (G.me ? soundFalloff({ x: px, y: py }) : 0.6));
+  }
+  if (nd >= 1 && !guest) { G.whp[i] = 0; setTile(tx, ty, 0); }
+}
+// explosions hurt every wall in their radius, falling off with distance
+function wallBlast(x, y, r, dmg) {
+  const m = G.map; if (!m || !(dmg > 0)) return;
+  for (let ty = Math.floor((y - r) / T); ty <= Math.floor((y + r) / T); ty++) for (let tx = Math.floor((x - r) / T); tx <= Math.floor((x + r) / T); tx++) {
+    if (tx < 0 || ty < 0 || tx >= m.W || ty >= m.H) continue; const v = m.t[ty * m.W + tx]; if (v !== 1 && v !== 4) continue;
+    const d = Math.hypot(tx * T + T / 2 - x, ty * T + T / 2 - y); if (d > r + T * 0.6) continue;
+    wallHit(tx, ty, dmg * clamp(1.1 - d / (r + T * 0.6), 0.25, 1), tx * T + T / 2 + (x - tx * T - T / 2) * 0.4, ty * T + T / 2 + (y - ty * T - T / 2) * 0.4);
+  }
+}
+// shader: per-instance damage (iD) draws procedural cracks over any wall shape, chips the surface and sags it; iJ jolts it on impact
+function wallCrackMat(mt, key) {
+  const prev = mt.onBeforeCompile, pk = mt.customProgramCacheKey && mt.customProgramCacheKey !== TH3.Material.prototype.customProgramCacheKey ? mt.customProgramCacheKey() : '';
+  mt.customProgramCacheKey = () => pk + key;
+  mt.onBeforeCompile = (sh, r) => { if (prev) prev(sh, r);
+    sh.vertexShader = 'attribute float iD; attribute float iJ; varying float vD; varying vec3 vCrW; varying vec3 vCrN;\nfloat crH(vec3 p) { return fract(sin(dot(p, vec3(12.99, 78.23, 37.71))) * 43758.55); }\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+  vD = iD; vCrN = objectNormal;
+  { float sag = iD * 0.07 + iJ * 0.05; transformed.y *= 1.0 - sag; transformed.xz *= 1.0 + iJ * 0.05;
+    transformed += objectNormal * (crH(floor(position * 9.0)) - 0.6) * iD * 0.07; }
+  { vec4 cw = vec4(transformed, 1.0);
+#ifdef USE_INSTANCING
+  cw = instanceMatrix * cw;
+#endif
+  vCrW = (modelMatrix * cw).xyz; }`);
+    sh.fragmentShader = 'varying float vD; varying vec3 vCrW; varying vec3 vCrN;\nvec3 crH3(vec3 p) { p = vec3(dot(p, vec3(127.1, 311.7, 74.7)), dot(p, vec3(269.5, 183.3, 246.1)), dot(p, vec3(113.5, 271.9, 124.6))); return fract(sin(p) * 43758.5453); }\nfloat crV(vec3 x) { vec3 n = floor(x), f = fract(x); float d1 = 8.0, d2 = 8.0; for (int k = -1; k <= 1; k++) for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec3 g = vec3(float(i), float(j), float(k)); vec3 rr = g + crH3(n + g) - f; float d = dot(rr, rr); if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d; } return sqrt(d2) - sqrt(d1); }\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+  if (vD > 0.02) { float e = crV(vCrW * 3.4); float e2 = crV(vCrW * 8.0 + 3.1);
+    float mask = smoothstep(vD * 1.25 + 0.05, vD * 1.25 - 0.25, crH3(floor(vCrW * 3.4)).x);
+    float w = 0.03 + vD * 0.1, c = (1.0 - smoothstep(w * 0.35, w, e)) * mask;
+    float c2 = (1.0 - smoothstep(0.015, 0.04, e2)) * smoothstep(0.45, 0.9, vD) * 0.8;
+    diffuseColor.rgb *= (1.0 - vD * 0.28) * (1.0 - max(c, c2) * 0.85);
+    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.15, 1.08, 1.0) + 0.05, (1.0 - smoothstep(w, w * 2.2, e)) * mask * 0.35); }`);
+  };
+  return mt;
+}
