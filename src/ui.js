@@ -851,7 +851,8 @@ const UI = {
         <label class="rng">Music <input type="range" id="vm" min="0" max="1" step="0.05" value="${s.vol.mus}"></label></section>
       <section class="scard pan pop" style="--i:2;--c:#ffd23a"><h3>⚔ Bot matches</h3>
         <div class="fl">Bot difficulty<div class="seg" id="bd">${BOT_DIFF.map((d, i) => `<button class="btn sm ${(s.botD || 0) === i ? 'on' : ''}" data-d="${i}" title="${d.t}">${d.n}</button>`).join('')}</div><small class="mut" id="bdt">${BOT_DIFF[s.botD || 0].t}</small></div>
-        <label class="chk"><input type="checkbox" id="gbrief" ${s.briefOff ? '' : 'checked'}> Pre-match briefing (line-ups, Resonance, reactions)</label></section>
+        <label class="chk"><input type="checkbox" id="gbrief" ${s.briefOff ? '' : 'checked'}> Pre-match briefing (line-ups, Resonance, reactions)</label>
+        <label class="chk"><input type="checkbox" id="gaug" ${s.augOff ? '' : 'checked'}> Rift Augments (draft run-changing upgrades mid-match)</label></section>
       <section class="scard pan pop" style="--i:3;--c:#30f0ff"><h3>✦ Graphics</h3>
         <div class="fl">Quality<div class="seg" id="gq">${[['auto', 'Auto'], [0, 'Low'], [1, 'Medium'], [2, 'High']].map(([v, n]) => `<button class="btn sm ${String(gfx().q) === String(v) ? 'on' : ''}" data-q="${v}">${n}</button>`).join('')}</div></div>
         <label class="rng">Screen shake <input type="range" id="gsh" min="0" max="1" step="0.1" value="${gfx().shake}"></label>
@@ -884,6 +885,7 @@ const UI = {
     document.getElementById('gsens').addEventListener('input', e => { s.camSens = +e.target.value; document.getElementById('gsensv').textContent = s.camSens.toFixed(1) + '×'; SAVE.save(); });
     const gs = document.getElementById('gsh'); gs.addEventListener('input', () => { gfx().shake = +gs.value; SAVE.save(); });
     document.getElementById('gbrief').addEventListener('change', e => { s.briefOff = e.target.checked ? 0 : 1; SAVE.save(); AU.play('click'); });
+    document.getElementById('gaug').addEventListener('change', e => { s.augOff = e.target.checked ? 0 : 1; SAVE.save(); AU.play('click'); });
     const cg = document.getElementById('chatg'); cg.addEventListener('change', () => { s.chatG = cg.checked ? 1 : 0; if (!s.chatG) SOC.unread.g = 0; SAVE.save(); SOC.badge(); });
   },
   // ---------- NOVA PODS ----------

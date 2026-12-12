@@ -305,7 +305,7 @@ const NET = {
     this.hits = this.hits.filter(h => now - h.at < 1500).slice(-40); for (const h of this.hits) h.sent = true;
     const st = (me.st.shield > 0 ? 1 : 0) | (me.st.cloak > 0 ? 2 : 0) | (me.st.stun > 0 ? 4 : 0) | (me.st.slow > 0 ? 8 : 0) | (me.st.bubble > 0 ? 16 : 0) | (me.st.buff > 0 ? 32 : 0) | (me.odT > 0 ? 64 : 0) | (me.st.spawnProt > 0 ? 128 : 0);
     const P = {
-      v: 1, t: Math.round(performance.now()), nm: s.name.slice(0, 16), u: SOC.uid(), pt: SOC.code || 0, ps: SOC.size(), b: me.def.idx, lv: me.lvl, sk: me.skin, tc: me.tech || '', od: me.hasOD ? 1 : 0,
+      v: 1, t: Math.round(performance.now()), nm: s.name.slice(0, 16), u: SOC.uid(), pt: SOC.code || 0, ps: SOC.size(), b: me.def.idx, lv: me.lvl, sk: me.skin, tc: me.tech || '', od: me.hasOD ? 1 : 0, au: augStr(me),
       p: [Math.round(me.x), Math.round(me.y), Math.round(me.aim * 100), Math.ceil(me.hp), me.maxHp, me.alive && !me.pending ? 1 : 0, Math.round(me.vx), Math.round(me.vy), Math.round(me.z || 0)],
       f: st, sh: this.shots.map(x => x.r), dn: G.netDeath || 0, kb: G.killedBy || '', bo: me.bounty, k: me.kills, dd: Math.round((me.dmgDone || 0) / 100), ch: me.chat ? [me.chat.i, me.chat.n] : 0, oq: G.ocReq || 0, pg: G.pingN || 0,
       hc: this.hits.filter(h => now - h.at < 900).slice(-20).map(h => h.r), hk: Object.keys(this.hk).filter(k => this.remotes.has(k)).map(k => [k, this.hk[k]]),
@@ -320,7 +320,7 @@ const NET = {
         wb: G.broken && G.broken.length ? G.broken.slice(-160) : null,
         oc: G.oc ? [G.oc.id, Math.round(G.oc.x), Math.round(G.oc.y), G.oc.ph, Math.round(G.oc.t * 10) / 10, G.oc.tm, String(G.oc.n || '').slice(0, 16), String(G.oc.pr || '').slice(0, 64)] : null,
         // bots: the roster (who they are) only changes when bots come and go, so the delta relay sends it once; bt is the moving part
-        bi: this.hostedBots().map(b => [b.id, b.def.idx, b.team, b.lvl, b.skin, b.name, b.minion ? 1 : 0]),
+        bi: this.hostedBots().map(b => [b.id, b.def.idx, b.team, b.lvl, b.skin, b.name, b.minion ? 1 : 0, augStr(b)]),
         bt: this.hostedBots().map(b => [b.id, Math.round(b.x), Math.round(b.y), Math.round(b.aim * 100), Math.ceil(b.hp), b.maxHp, b.alive ? 1 : 0, b.cores, b.bounty, b.lastKiller || '', Math.round(b.vx), Math.round(b.vy), Math.round(b.z || 0)]),
         bs: this.botShots.map(x => [x.id].concat(x.r)),
         co: G.mode === 'rush' ? G.picks.filter(p => p.k === 'core').slice(0, 30).map(p => [p.id, Math.round(p.x), Math.round(p.y)]) : null,
@@ -389,6 +389,7 @@ const NET = {
     const H = G.host ? { tm: this.tm } : this.hostCache; if (H && H.tm && (H.tm[p.peer] === 0 || H.tm[p.peer] === 1)) e.team = H.tm[p.peer];
     this.syncEnt(e, a, p.peer, P.t); if (e.alive) e.hp = this.predHp(e.id, e.hp, P);
     const f = P.f | 0; e.st.shield = f & 1 ? 0.2 : 0; e.st.cloak = f & 2 ? 0.2 : 0; e.st.stun = f & 4 ? 0.2 : 0; e.st.slow = f & 8 ? 0.2 : 0; e.st.bubble = f & 16 ? 1 : 0; e.st.bubbleT = f & 16 ? 0.2 : 0; e.st.buff = f & 32 ? 0.2 : 0; e.odT = f & 64 ? 0.2 : 0; e.st.spawnProt = f & 128 ? 0.2 : 0;
+    if (typeof P.au === 'string') augSet(e, P.au);
     e.bounty = clamp(P.bo | 0, 0, 9); e.kills = Math.max(0, P.k | 0); if (P.dd != null) e.dmgDone = Math.max(0, (P.dd | 0) * 100);
     if (Array.isArray(P.pg) && P.pg.length >= 3) { const sq = P.pg[0] | 0; if (e.pgSeq != null && sq !== e.pgSeq && e.alive) doPing(fin(P.pg[1]), fin(P.pg[2]), e); e.pgSeq = sq; } else if (e.pgSeq == null) e.pgSeq = 0;
     if (G.host && G.oc && G.oc.ph === 1 && P.oq && P.oq === G.oc.id && e.alive && dist2(e.x, e.y, G.oc.x, G.oc.y) < (OC_R * 2.5) ** 2) ocClaim(G.oc, e, p.peer);
@@ -472,7 +473,7 @@ const NET = {
         e = mkBrawler(def, { id, team: r[2] ? 1 : 0, lvl: clamp(r[3] | 0, 1, 11), skin: clamp(r[4] | 0, 0, SKINS.length - 1), name: String(r[5] || 'Bot').slice(0, 22), x: fin(b[1]), y: fin(b[2]), auth: false }); e.netBot = true; e.minion = !!r[6]; e.alive = !!b[6]; if (e.minion) { spawnBeam(e); } G.ents.push(e); }
       const wasAlive = e.alive;
       this.syncEnt(e, [b[1], b[2], b[3], b[4], b[5], b[6], b[10], b[11], b[12]].map(v => fin(v)), hp.peer, fin(hp.presence.t, undefined)); if (e.alive) e.hp = this.predHp(id, e.hp, hp.presence);
-      e.cores = b[7] | 0; e.bounty = clamp(b[8] | 0, 0, 9);
+      e.cores = b[7] | 0; e.bounty = clamp(b[8] | 0, 0, 9); { const r = roster.get(id); if (r && typeof r[7] === 'string') augSet(e, r[7]); }
       if (wasAlive && !e.alive) this.botDied(e, String(b[9]));
     }
     for (const e of G.ents.filter(x => x.netBot && !ids.has(x.id))) { if (e.minion && e.alive) this.botDied(e, ''); G.ents.splice(G.ents.indexOf(e), 1); }

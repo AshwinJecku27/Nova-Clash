@@ -691,7 +691,7 @@ function drawHUD(g, dt) {
   // ---- exit ----
   BTN.exit = { x: 14, y: 14, w: 42, h: 42 };
   glass(g, 14, 14, 42, 42, 13); g.strokeStyle = '#fff'; g.lineWidth = 3; g.lineCap = 'round'; g.beginPath(); g.moveTo(28, 28); g.lineTo(42, 42); g.moveTo(42, 28); g.lineTo(28, 42); g.stroke(); g.lineCap = 'butt';
-  drawPlayerCard(g, sc);
+  drawPlayerCard(g, sc); augHud(g);
   drawButtons(g, sc);
   // ---- countdown ----
   if (G.cd > 3.2 && G.vs) { briefTick(); cineBars(g); }
@@ -984,7 +984,7 @@ function setupInput() {
       if (k === 'f') doOD(G.me);
       if (k === 'e') INP.aimMode = 'super';
       if (k === 'escape') UI.confirmExit();
-      if (k >= '1' && k <= '6' && G.cd <= 0) quickChat(G.me, +k - 1);
+      if (G.draft && k >= '1' && k <= '3') augPick(+k - 1); else if (k >= '1' && k <= '6' && G.cd <= 0) quickChat(G.me, +k - 1);
       if (k === 'g' && G.cd <= 0 && G.me && G.me.alive) doPing(INP.mouse.wx, INP.mouse.wy, G.me);
       if (k === 'v') { INP.camU = 0; INP.camP = 0; G.pops.push({ txt: 'CAMERA RESET', c: '#9dfcff', t: 0, life: 0.9, size: 20, y: 0.3 }); }
     }
@@ -1137,7 +1137,7 @@ function frame(now, bg) {
         for (let i = G.ents.length - 1; i >= 0; i--) { const e = G.ents[i]; updEnt(e, dt); if (!e.alive && (e.type === 'd' || e.decoy || e.minion)) G.ents.splice(i, 1); }
         updTele(dt);
         for (let i = G.ents.length - 1; i >= 0; i--) if (G.ents[i].type === 'crate' && !G.ents[i].alive) G.ents.splice(i, 1);
-        updProjs(dt); updAreas(dt); updPicks(dt); updMode(dt); matchAudio(dt); surgeTick(dt); cacheTick(dt);
+        updProjs(dt); updAreas(dt); updPicks(dt); updMode(dt); augTick(dt); matchAudio(dt); surgeTick(dt); cacheTick(dt);
       } else { for (const e of G.ents) if (e.type === 'b') { e.st.spawnProt = Math.max(e.st.spawnProt || 0, 0.5); } }
       if (G.net) NET.tick(dt);
     }

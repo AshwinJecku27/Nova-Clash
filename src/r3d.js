@@ -1065,7 +1065,7 @@ R3.buildWorld = function () {
   }
   // the rim: light posts ring the arena edge every few tiles
   { const pts = []; for (let x = 1; x < m.W; x += 3) { if (m.t[(m.H - 1) * m.W + x] !== 3) pts.push([x, m.H + 0.25]); if (m.t[x] !== 3) pts.push([x, -0.25]); } for (let y = 2; y < m.H; y += 3) { if (m.t[y * m.W] !== 3) pts.push([-0.25, y]); if (m.t[y * m.W + m.W - 1] !== 3) pts.push([m.W + 0.25, y]); }
-    if (pts.length) { const pm = new TH3.InstancedMesh(G3.box, mToon('#2a2050'), pts.length), cm = new TH3.InstancedMesh(G3.sph, mNeon(th.neon, 2), pts.length); pts.forEach(([x, z], k) => { mx.makeScale(0.16, 0.5, 0.16).setPosition(x, 0.2, z); pm.setMatrixAt(k, mx); mx.makeScale(0.11, 0.11, 0.11).setPosition(x, 0.5, z); cm.setMatrixAt(k, mx); }); pm.castShadow = true; W.add(pm); W.add(cm); } }
+    if (pts.length) { const pm = new TH3.InstancedMesh(GEO.post || (GEO.post = new TH3.CylinderGeometry(0.62, 0.7, 1, 8)), mToon('#2a2050'), pts.length), cm = new TH3.InstancedMesh(GEO.bulb || (GEO.bulb = new TH3.IcosahedronGeometry(1, 2)), mNeon(th.neon, 2), pts.length); pts.forEach(([x, z], k) => { mx.makeScale(0.16, 0.5, 0.16).setPosition(x, 0.2, z); pm.setMatrixAt(k, mx); mx.makeScale(0.11, 0.11, 0.11).setPosition(x, 0.5, z); cm.setMatrixAt(k, mx); }); pm.castShadow = true; W.add(pm); W.add(cm); } }
   // landmarks: giant crystal spires drifting out in the void, glowing in the biome's crystal colour
   R3.marks = [];
   { const cm = mToon('#ffffff', { vertexColors: true, flatShading: true, emissive: new TH3.Color(th.crys), emissiveIntensity: 0.45 }), ink = inkW(0.02);

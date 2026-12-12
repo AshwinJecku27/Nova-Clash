@@ -199,6 +199,7 @@ function hurt(t, amt, src, o = {}) {
   if (src && src.type === 'b' && !o.net) {
     if (src.trait === 'crit' && !o.noCrit && Math.random() < 0.15) { d *= 2; o.crit = true; }
     if (!o.noCrit && !o.crit && !o.dot && Math.random() < kitSharp(src)) { d *= 2; o.crit = true; }
+    if (src.aug && src.aug.crit && !o.noCrit && !o.crit && !o.dot && Math.random() < 0.18) { d *= 2; o.crit = true; }
     if (!o.dot) d = kitOut(src, t, d);
     if (src.mods && src.mods.includes('amp') && src.hp < src.maxHp * 0.5) d *= 1.15;
     if (src.st && src.st.buff > 0) d *= 1.3;
@@ -233,10 +234,11 @@ function hurt(t, amt, src, o = {}) {
   // super / overdrive charge for attacker that this machine controls
   if (src && src.type === 'b' && src.auth && src !== t) {
     if (o.ch) supGain(src, o.ch);
-    if (src.hasOD && src.odT <= 0) src.od = Math.min(1, src.od + d / 16000);
+    if (src.hasOD && src.odT <= 0) src.od = Math.min(1, src.od + d / 16000 * (src.aug && src.aug.od ? 1.7 : 1));
     src.dmgDone += d;
     if (src.trait === 'vamp' && d > 0) heal(src, d * 0.12);
     if (!o.dot && !o.reflect) kitDealt(src, d);
+    if (src.aug) augHurt(t, d, src, o);
   }
   if (src && src.type === 'b' && src !== t && (src.auth || o.net)) {
     if (o.burn || src.trait === 'burn') { if (t.type === 'b') { t.st.burn = 2; t.st.burnBy = src; } }
@@ -247,7 +249,7 @@ function hurt(t, amt, src, o = {}) {
   if (o.stun && t.type === 'b') t.st.stun = Math.max(t.st.stun || 0, o.stun);
   if (o.kb && t.type === 'b' && t.auth) { t.kbx = (t.kbx || 0) + o.kb.x; t.kby = (t.kby || 0) + o.kb.y; }
   if (!t.auth) return; // remote-controlled: its owner applies damage
-  t.hp -= d; t.regenT = 0; t.hurtT = 0;
+  t.hp -= d; t.regenT = 0; t.hurtT = 0; if (t.aug) augGuard(t);
   if (G.mut === 'vamp' && src && src.type === 'b' && src.alive && src !== t && src.hp < src.maxHp) heal(src, d * 0.3);
   if (t.type === 'b' && t.trait === 'thorns' && src && src.alive && src !== t && !o.reflect) hurt(src, d * 0.15, t, { reflect: true, noCrit: true });
   if (t.hp <= 0) kill(t, src);
@@ -274,7 +276,7 @@ function heal(e, v) { if (!e.alive || e.type !== 'b') return; const was = e.hp; 
 
 function kill(t, src) {
   if (t.type === 'boss') return bossDown(t, src);
-  t.alive = false; t.hp = 0;
+  t.alive = false; t.hp = 0; if (typeof augKill === 'function') augKill(t, src);
   if (t.type === 'b') { if (t.local) hap([60, 40, 90]); else if (src && (src.local || (src.owner && src.owner.local))) hap([18, 30, 28]); }
   const col = t.type === 'b' ? palOf(t.def, t.skin).c1 : '#ffb020';
   if (t.type === 'b' && R3.scar) R3.scar(t.x, t.y, 30, 'ko', col);
@@ -306,7 +308,7 @@ function pushFeed(k, v) { G.feed.unshift({ k: k ? k.name : 'The Void', kc: k ? t
 function teamCol(e) { if (!G.me) return '#fff'; if (e === G.me) return '#7dffef'; return e.team === G.me.team ? '#3aa0ff' : '#ff3d6e'; }
 
 // ---------- projectiles ----------
-function addProj(o) { o.hit = o.hit || new Set(); o.t = 0; G.projs.push(o); return o; }
+function addProj(o) { const ow = o.owner; if (ow && ow.aug) { if (ow.aug.big) o.r = (o.r || 8) * 1.45; if (ow.aug.bounce && (!o.kind || o.kind === 'bolt')) o.bounce = (o.bounce || 0) + 1; } o.hit = o.hit || new Set(); o.t = 0; G.projs.push(o); return o; }
 function atkRange(e) { return e.def.atk.rng * T * e.rngMul; }
 function canAttack(e) { return e.alive && e.ammo >= 1 && e.cd <= 0 && !(e.st.stun > 0); }
 
@@ -356,6 +358,7 @@ function fireAtk(e, ang, dist, seed, echo) {
   if (odA) { ring(mx, my, OD_COL, 34, 0.18, 3); addP({ k: 'mflash', x: mx, y: my, a: ang, life: 0.1, c: OD_COL, s: 26 + (A.r || 8) }); }
   if (emp) { ring(e.x, e.y - 24, col, 70, 0.3, 5); if (e.local) G.shake = Math.max(G.shake, 4); }
   if (M.echo && !echo) e.q.push({ at: G.t + 0.24, fn: () => fireAtk(e, ang, dist, seed + 7, M.echo) });
+  if (e.aug && e.aug.twin && !echo && seed % 3 === 1) e.q.push({ at: G.t + 0.14, fn: () => { if (e.alive) fireAtk(e, ang + 0.05, dist, seed + 11, 0.5); } });
   const v = A.v * (emp ? 1.25 : 1), r0 = A.r * (emp ? 1.5 : 1);
   const straight = (a, extra) => {
     let life = rng / v; if (M.accel) life = (Math.sqrt(1 + 2 * M.accel * rng / v) - 1) / M.accel;
@@ -559,17 +562,18 @@ function doSuper(e, ang, dist, seed) {
   if (G.net) NET.shot(e, ang, dist, seed, 1);
   return true;
 }
-function castSuper(e, ang, dist, seed, od) {
+function castSuper(e, ang, dist, seed, od, echo) {
   if (e.local) hap(od ? [30, 30, 40] : 30);
   const S = e.def.sup, pal = palOf(e.def, e.skin), col = pal.c2, c1 = pal.c1, R = shotRng(seed);
-  const m = (od ? 1.6 : 1) * e.dmgMul, k = S.k, rngS = supRange(e);
+  const m = (od ? 1.6 : 1) * e.dmgMul * (echo ? 0.5 : 1), k = S.k, rngS = supRange(e);
   if (od) odShock(e, ang, dist);
   const d = clamp(dist == null ? rngS : dist, T, rngS), tx = e.x + Math.cos(ang) * d, ty = e.y + Math.sin(ang) * d;
   const base = { owner: e, team: e.team, col, c1, ch: 0 };
   AU.play('super'); AU.sk = k; AU.play('supk', 1, e.local ? 1 : 0.4 * soundFalloff(e)); ring(e.x, e.y - 20, col, 90, 0.4, 5);
   { const sg = G.sigils || (G.sigils = []); if (sg.length > 8) sg.shift(); sg.push({ k, x: e.x, y: e.y, tx, ty, a: ang, c: col, c1, t: 0, life: 1.25 }); }
   if (R3.wave) R3.wave(e.x, e.y, e.local ? 1 : 0.55, e.local ? 0.55 : 0.4, e.local ? 0.8 : 0.6);
-  if (e.local) { if (typeof DIR !== 'undefined') DIR.onSuper(e); G.shake = Math.max(G.shake, 6); e.supN = (e.supN || 0) + 1; G.supCine = { t: 0, n: supName(e.def), p: e.def.name, c: col, c1, d: e.def, sk: e.skin }; G.zoomP = 0.14; G.hitstop = Math.max(G.hitstop || 0, 0.06); for (let i = 0; i < 2; i++) ring(e.x, e.y - 20, i ? c1 : '#ffffff', 160 + i * 60, 0.45, 8); }
+  if (e.aug && e.aug.echo && !echo && !AUG_NOECHO[k]) e.q.push({ at: G.t + 0.8, fn: () => { if (e.alive) { castSuper(e, ang, dist, seed + 101, false, true); if (e.local || !G.net) addP({ k: 'text', x: e.x, y: e.y - 90, vx: 0, vy: -70, drag: 1.5, life: 1, txt: 'ECHO!', c: '#ff3df2', s: 22 }); } } });
+  if (e.local && !echo) { if (typeof DIR !== 'undefined') DIR.onSuper(e); G.shake = Math.max(G.shake, 6); e.supN = (e.supN || 0) + 1; G.supCine = { t: 0, n: supName(e.def), p: e.def.name, c: col, c1, d: e.def, sk: e.skin }; G.zoomP = 0.14; G.hitstop = Math.max(G.hitstop || 0, 0.06); for (let i = 0; i < 2; i++) ring(e.x, e.y - 20, i ? c1 : '#ffffff', 160 + i * 60, 0.45, 8); }
   e.supT = G.t; if (R3.super3) R3.super3(e, col, c1, od, k, tx, ty, ang); R3.flash(e.x, e.y, col, 130, 0.9); elemSuper(e.x, e.y, elemOf(e.def), col);
   const X = sigOf(e.def).x || {}, Q = (dt2, fn) => e.q.push({ at: G.t + dt2, fn });
   Q(0.35, () => warSuper(e, tx, ty));
@@ -777,8 +781,8 @@ function updEnt(e, dt) {
   // reload
   if (e.ammo < e.maxAmmo) { e.rl += dt / reloadTime(e); if (e.rl >= 1) { e.rl = 0; e.ammo++; } } else e.rl = 0;
   // regen
-  e.regenT += dt; const rgDelay = e.trait === 'regen' ? 1.5 : 3;
-  if (e.regenT > rgDelay && G.t - (e.lastAtk || -9) > rgDelay && e.hp < e.maxHp && e.auth) heal(e, e.maxHp * 0.13 * dt * (e.regK || 1) * (e.trait === 'regen' ? 1.4 : 1) * (e.mods.includes('nano') ? 1.5 : 1));
+  e.regenT += dt; const rgDelay = (e.trait === 'regen' ? 1.5 : 3) - (e.aug && e.aug.regen ? 1 : 0);
+  if (e.regenT > rgDelay && G.t - (e.lastAtk || -9) > rgDelay && e.hp < e.maxHp && e.auth) heal(e, e.maxHp * 0.13 * dt * (e.regK || 1) * (e.aug && e.aug.regen ? 2 : 1) * (e.trait === 'regen' ? 1.4 : 1) * (e.mods.includes('nano') ? 1.5 : 1));
   // history for rewind
   e.histT = (e.histT || 0) - dt; if (e.histT <= 0) { e.histT = 0.2; e.hist.push({ x: e.x, y: e.y, hp: e.hp }); if (e.hist.length > 15) e.hist.shift(); }
   if (!e.auth) return; // remote entities are moved by net interpolation
