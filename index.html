@@ -5435,7 +5435,7 @@ function elemReact(t, src, a, b) {
   const foes = (r) => G.ents.filter(e => e.type === 'b' && e.alive && e.team !== src.team && Math.hypot(e.x - x, e.y - y) < r);
   const pull = (r, k) => { for (const e of foes(r)) if (e.auth) { const dx = x - e.x, dy = y - e.y, l = Math.hypot(dx, dy) || 1; e.kbx = (e.kbx || 0) + dx / l * k; e.kby = (e.kby || 0) + dy / l * k; } };
   const push = (r, k) => { for (const e of foes(r)) if (e.auth) { const dx = e.x - x, dy = e.y - y, l = Math.hypot(dx, dy) || 1; e.kbx = (e.kbx || 0) + dx / l * k; e.kby = (e.kby || 0) + dy / l * k; } };
-  const healA = v => { for (const e of G.ents) if (e.type === 'b' && e.alive && e.team === src.team && Math.hypot(e.x - x, e.y - y) < 260) heal(e, v); };
+  const healA = v => { for (const e of G.ents) if (e.type === 'b' && e.alive && e.team === src.team && Math.hypot(e.x - x, e.y - y) < 260) { if (e === src) heal(e, v); else healBy(src, e, v); } };
   G.inRx = true; try { if (!G.net || netCtl(src) === 'me') switch (key) {
     case 'fire+fire': aoe(x, y, 110, 520 * dm, src, src.team, c1, { burn: 1 }); break;
     case 'ice+ice': t.st.stun = Math.max(t.st.stun || 0, 0.9); hurt(t, 260 * dm, src, { noCrit: true }); break;
@@ -6734,7 +6734,7 @@ function hurt(t, amt, src, o = {}) {
   if (d > 0 && t.type === 'b' && src && src !== t && src.x != null) { const hx = t.x - src.x, hy = t.y - src.y, hl = Math.hypot(hx, hy) || 1, k = Math.min(1, 0.35 + d / 1400) * (o.crit ? 1.4 : 1); t.hkx = (t.hkx || 0) * 0.5 + hx / hl * k; t.hky = (t.hky || 0) * 0.5 + hy / hl * k; }
   // super / overdrive charge for attacker that this machine controls
   if (src && src.type === 'b' && src.auth && src !== t) {
-    if (o.ch) { let c = o.ch * (src.supK || 1) * (src.trait === 'quick' ? 1.25 : 1) * (src.mods.includes('capacitor') ? 1.12 : 1) * (G.mut === 'super' ? 2.5 : G.mut === 'tank' ? 1.5 : 1) * (G.surge ? 1.5 : 1) * warSupK(); const was = src.sup; src.sup = Math.min(1, src.sup + c); if (was < 1 && src.sup >= 1 && src.local) { AU.play('superReady'); (G.pops = G.pops || []).push({ txt: 'SUPER READY!', c: '#ffd23a', t: 0, life: 1.2, size: 30, small: 1 }); } }
+    if (o.ch) supGain(src, o.ch);
     if (src.hasOD && src.odT <= 0) src.od = Math.min(1, src.od + d / 16000);
     src.dmgDone += d;
     if (src.trait === 'vamp' && d > 0) heal(src, d * 0.12);
@@ -6762,6 +6762,15 @@ function koFx(k, x, y) {
     for (let i = 0; i < 3; i++) ring(x, y, i ? '#8a3aff' : '#000000', 60 + i * 50, 0.5 + i * 0.1, 10 - i * 3); R3.flash && R3.flash(x, y, '#8a3aff', 180, 1.4); AU.play('explode', 0.6, 0.6); }
   else if (k === 'nova') { for (const [c, r, l] of [['#ffffff', 90, 0.3], ['#ffd23a', 170, 0.45], ['#ff7a2a', 250, 0.6], ['#ff3d6e', 320, 0.75]]) ring(x, y, c, r, l, 12); flash(x, y - 30, '#ffffff', 220, 0.25); burst(x, y - 20, '#ffd23a', 36, 640, 0.7, 5);
     R3.chunks && R3.chunks(x, y, 0.6, ['#ffd23a', '#ff7a2a', '#ffffff'], 18, 3, 0.18, 0); R3.flash && R3.flash(x, y, '#ffb43a', 260, 2.2); G.shake = Math.max(G.shake || 0, 14); G.impact = 1; AU.play('explode', 1.3, 0.9); }
+}
+// Super charge with every modifier (trait, mods, mutators, surge, war events); announces SUPER READY for your own pilot
+function supGain(src, ch) { const c = ch * (src.supK || 1) * (src.trait === 'quick' ? 1.25 : 1) * (src.mods.includes('capacitor') ? 1.12 : 1) * (G.mut === 'super' ? 2.5 : G.mut === 'tank' ? 1.5 : 1) * (G.surge ? 1.5 : 1) * warSupK(); const was = src.sup; src.sup = Math.min(1, src.sup + c); if (was < 1 && src.sup >= 1 && src.local) { AU.play('superReady'); (G.pops = G.pops || []).push({ txt: 'SUPER READY!', c: '#ffd23a', t: 0, life: 1.2, size: 30, small: 1 }); } }
+// healing a teammate charges the healer's Super (counted on the machine that controls the healer, from what was actually missing).
+// k scales it: Super-driven heals (zones, bursts) count at 35% so one Super can't refill the next on its own
+function healBy(src, a, v, k = 1) {
+  if (!a || !a.alive || a.type !== 'b') return; const miss = Math.max(0, a.maxHp - a.hp); if (a.auth) heal(a, v);
+  if (src && src.type === 'b' && src.auth && src.alive && src !== a && a.team === src.team && miss > 0 && !G.over && G.cd <= 0) { const g = Math.min(v, miss); supGain(src, g / 4500 * k);
+    if (src.local && G.t - (src.hcT || -9) > 0.9) { src.hcT = G.t; addP({ k: 'text', x: src.x + 22, y: src.y - 58, vx: 0, vy: -55, drag: 1.5, life: 0.9, txt: '+SUPER', c: '#4dff9a', s: 13, rx: '#ffd23a' }); } }
 }
 function heal(e, v) { if (!e.alive || e.type !== 'b') return; const was = e.hp; e.hp = Math.min(e.maxHp, e.hp + v); if (e.hp - was > 30 && (e.local || !G.net) && Math.random() < 0.5) dmgText(e.x, e.y - 74, '+' + Math.round(e.hp - was), '#4dff9a'); }
 
@@ -7064,7 +7073,7 @@ function castSuper(e, ang, dist, seed, od) {
     }
     case 'leap': e.leap = { sx: e.x, sy: e.y, tx, ty, t: 0, dur: 0.65, dmg: (S.dmg || 1400) * m, r: (od ? 150 : 120) * (X.big || 1), kb: X.kb || 300, x: X }; e.st.spawnProt = 0.65; break;
     case 'heal': lobArea(e, tx, ty, () => { const r = od ? 190 : 150; G.areas.push({ k: 'heal', x: tx, y: ty, r, life: 4, t: 0, team: e.team, owner: e, v: 520 * (1 + 0.1 * (e.lvl - 1)) * (od ? 1.3 : 1), col, slowE: X.slowE, hurtE: X.hurtE ? 260 * m : 0, haste: X.haste });
-      if (X.burst) for (const a of G.ents) if (a.alive && a.type === 'b' && a.team === e.team && a.auth && dist2(a.x, a.y, tx, ty) < r * r) { heal(a, 1100); ring(a.x, a.y - 20, '#4dff9a', 60, 0.4, 5); } }); break;
+      if (X.burst) for (const a of G.ents) if (a.alive && a.type === 'b' && a.team === e.team && dist2(a.x, a.y, tx, ty) < r * r) { healBy(e, a, 1100, 0.35); ring(a.x, a.y - 20, '#4dff9a', 60, 0.4, 5); } }); break;
     case 'turret': {
       const mk = (a2, f) => { const dp = mkDeploy('turret', e, e.x + Math.cos(a2) * 70, e.y + Math.sin(a2) * 70, (od ? 3500 : 2600) * e.dmgMul * f, 320 * m * f); dp.mode = X.lob ? 'lob' : X.bounce ? 'bounce' : ''; if (X.lob) dp.dmg *= 1.6; G.ents.push(dp); };
       if (X.twin) { mk(ang - 0.7, 0.62); mk(ang + 0.7, 0.62); } else mk(ang, 1);
@@ -7085,7 +7094,7 @@ function castSuper(e, ang, dist, seed, od) {
     }
     case 'decoy': { const dc = mkBrawler(e.def, { team: e.team, lvl: e.lvl, skin: e.skin, name: e.name, x: e.x + Math.cos(ang) * 50, y: e.y + Math.sin(ang) * 50 }); dc.decoy = 1; dc.maxHp = dc.hp = Math.round(e.maxHp * 0.45); dc.life = od ? 11 : 8; dc.owner = e; dc.bot = mkAI(dc, 0.8); dc.auth = e.auth; dc.ammo = 3; G.ents.push(dc); flash(dc.x, dc.y, col, 80);
       if (X.pulse) { for (let i = 0; i < 3; i++) ring(e.x, e.y - 20, col, 120 + i * 50, 0.4 + i * 0.1, 6); aoe(e.x, e.y, 190, 450 * m, e, e.team, col, { fx: { slow: 0.45, slowT: 2 } }); } break; }
-    case 'buff': for (const a of G.ents) if (a.alive && a.type === 'b' && a.team === e.team && dist2(a.x, a.y, e.x, e.y) < (220 * (od ? 1.3 : 1)) ** 2) { a.st.buff = od ? 6.5 : 5; ring(a.x, a.y, col, 60, 0.5, 4); if (X.heal && a.auth) heal(a, 1200); if (X.haste) a.st.haste = Math.max(a.st.haste || 0, 4); } ring(e.x, e.y, col, 220, 0.6, 8); break;
+    case 'buff': for (const a of G.ents) if (a.alive && a.type === 'b' && a.team === e.team && dist2(a.x, a.y, e.x, e.y) < (220 * (od ? 1.3 : 1)) ** 2) { a.st.buff = od ? 6.5 : 5; ring(a.x, a.y, col, 60, 0.5, 4); if (X.heal) healBy(e, a, 1200, 0.35); if (X.haste) a.st.haste = Math.max(a.st.haste || 0, 4); } ring(e.x, e.y, col, 220, 0.6, 8); break;
     case 'stun':
       if (X.ring) { cone(e, ang, 4 * T, TAU, 700 * m, col, { stun: od ? 1.4 : 1, kb: 260 }); for (let i = 0; i < 3; i++) ring(e.x, e.y - 20, i ? col : '#ffffff', 4 * T * (0.6 + i * 0.2), 0.35 + i * 0.08, 8); }
       else if (X.line) { beam(e, ang, 10 * T, 700 * m, od ? 30 : 22, col, { life: 0.5, fx: { shock: od ? 1.9 : 1.5 } }); AU.play('beam', 1.4, e.local ? 0.8 : 0.3); }
@@ -7195,7 +7204,7 @@ function doOD(e) {
 function updAreas(dt) {
   for (let i = G.areas.length - 1; i >= 0; i--) {
     const a = G.areas[i]; a.t += dt; a.tick = (a.tick || 0) - dt; const tk = a.tick <= 0; if (tk) a.tick = 0.25;
-    if (a.k === 'heal' && tk) { for (const e of G.ents) if (e.alive && e.type === 'b' && e.team === a.team && dist2(e.x, e.y, a.x, a.y) < a.r * a.r) { if (e.auth) heal(e, a.v * 0.25); if (a.haste) e.st.haste = Math.max(e.st.haste || 0, 0.6); }
+    if (a.k === 'heal' && tk) { for (const e of G.ents) if (e.alive && e.type === 'b' && e.team === a.team && dist2(e.x, e.y, a.x, a.y) < a.r * a.r) { healBy(a.owner, e, a.v * 0.25, 0.35); if (a.haste) e.st.haste = Math.max(e.st.haste || 0, 0.6); }
       if (a.slowE || a.hurtE) aoe(a.x, a.y, a.r, a.hurtE * 0.25, a.owner, a.team, a.col, { fx: a.slowE ? { slow: 0.35, slowT: 0.5 } : null }); }
     if (a.k === 'patch') { if (tk) aoe(a.x, a.y, a.r, a.v * 0.25, a.owner, a.team, a.col, { noCrit: 1 }); if (Math.random() < 0.35) addP({ k: 'dot', x: a.x + rnd(-a.r, a.r) * 0.7, y: a.y + rnd(-a.r, a.r) * 0.7, vx: 0, vy: -90, life: 0.45, c: Math.random() < 0.5 ? '#ffd23a' : '#ff5a2a', s: 12 }); }
     if (a.k === 'cloud') { for (const e of targetsOf(a.team)) if (e.type === 'b' && dist2(e.x, e.y, a.x, a.y) < a.r * a.r) { e.st.slow = Math.max(e.st.slow || 0, 0.3); e.st.slowV = 0.4; } if (Math.random() < 0.3) addP({ k: 'cloud', x: a.x + rnd(-a.r, a.r) * 0.6, y: a.y + rnd(-a.r, a.r) * 0.6, life: 0.9, c: a.col, s: 26 }); }
@@ -9710,7 +9719,7 @@ const DIR = {
     if (G.cd <= 0 && !G.over && G.me) { this.momentum(); if (!this.t10 && G.time <= 10 && G.time > 9 && G.mode !== 'practice' && G.mode !== 'orbit' && G.mode !== 'raid' && G.mode !== 'swarm') { this.t10 = 1; this.call('FINAL 10 SECONDS', '#ff3d6e', 'Make it count!', true); AU.play('alarm'); } }
   },
   // camera hooks, called from R3.frame
-  focus(fx, fy) { if (this.fk < 0.002 || this.evX == null) return [fx, fy]; const k = smooth01(clamp(this.fk, 0, 1)) * 0.5; return [lerp(fx, this.fx, k), lerp(fy, this.fy, k)]; },
+  focus(fx, fy) { if (this.fk < 0.002 || this.evX == null) return [fx, fy]; const k = smooth01(clamp(this.fk, 0, 1)) * 0.3; return [lerp(fx, this.fx, k), lerp(fy, this.fy, k)]; },
   rollNow() { return this.roll * shakeK(); },
   ev(x, y) { this.evX = x; this.evY = y; this.evT = G.t; },
   call(txt, c, sub, big) { this.calls = (this.calls || []).filter(q => q.txt !== txt).slice(-2); this.calls.push({ txt, sub, c, t: 0, big }); },
@@ -11657,14 +11666,14 @@ R3.frame = function (g, dt) {
   { const kb = R3.dcT > 0.7 && me.rsp > 1.1 && G.killedBy ? G.ents.find(e => e.id === G.killedBy && e.type === 'b' && e.alive) : null;
     R3.dcK += ((kb ? 1 : 0) - R3.dcK) * (1 - Math.exp(-dt * 3.2)); if (kb) { R3.dcX = kb.x; R3.dcY = kb.y; R3.dcE = kb; } else if (R3.dcK < 0.02) R3.dcE = null;
     if (R3.dcK > 0.001 && R3.dcX != null) { const k = smooth01(clamp(R3.dcK, 0, 1)); fx = lerp(fx, R3.dcX, k); fy = lerp(fy, R3.dcY, k); } }
-  // look-ahead toward the cursor, measured on screen so the camera never chases its own aim point
+  // look-ahead toward the cursor, measured on screen so the camera never chases its own aim point; a dead zone means fine aim near your pilot never moves the view
   { const fl = me && me.team === 1 && G.mode !== 'orbit' ? -1 : 1; let lx = 0, ly = 0;
-    if (me && me.alive && INP.hasMouse && !INP.touchOn) { const la = me.def ? clamp(me.def.atk.rng * 0.26, 1.2, 2.8) : 1.4, sx = clamp(INP.mouse.x / VW * 2 - 1, -1, 1) * la * T, sy = clamp(INP.mouse.y / VH * 2 - 1, -1, 1) * la * 0.75 * T, r = R3.inRot || 0; lx = sx * Math.cos(r) - sy * Math.sin(r); ly = sx * Math.sin(r) + sy * Math.cos(r); }
+    if (me && me.alive && INP.hasMouse && !INP.touchOn) { const la = me.def ? clamp(me.def.atk.rng * 0.26, 1.2, 2.8) : 1.4, ux = clamp(INP.mouse.x / VW * 2 - 1, -1, 1), uy = clamp(INP.mouse.y / VH * 2 - 1, -1, 1), um = Math.hypot(ux, uy), dz = um > 0.28 ? smooth01(clamp((um - 0.28) / 0.62, 0, 1)) / um : 0, sx = ux * dz * la * T, sy = uy * dz * la * 0.75 * T, r = R3.inRot || 0; lx = sx * Math.cos(r) - sy * Math.sin(r); ly = sx * Math.sin(r) + sy * Math.cos(r); }
     else if (me && me.alive) { lx = clamp(me.vx || 0, -400, 400) * 0.0028 * T; ly = clamp(me.vy || 0, -400, 400) * 0.0022 * T; }
-    const kl = 1 - Math.exp(-dt * 4); R3.lx = (R3.lx || 0) + (lx - (R3.lx || 0)) * kl; R3.ly = (R3.ly || 0) + (ly - (R3.ly || 0)) * kl; fx += R3.lx; fy += R3.ly; }
+    const kl = 1 - Math.exp(-dt * 2.6); R3.lx = (R3.lx || 0) + (lx - (R3.lx || 0)) * kl; R3.ly = (R3.ly || 0) + (ly - (R3.ly || 0)) * kl; fx += R3.lx; fy += R3.ly; }
   // combat framing: lean toward your nearest visible foe so the two of you share the screen
   { let tg = null, nd = 10 * T; if (me && me.alive && G.on && !G.over) for (const e of G.ents) if (e.type === 'b' && e.alive && e.team !== me.team && visibleTo(e, me.team)) { const d = Math.hypot(e.x - me.x, e.y - me.y); if (d < nd) { nd = d; tg = e; } }
-    const w = tg ? clamp((nd - 2.5 * T) / (5 * T), 0, 1) : 0, kx = tg ? (tg.x - me.x) * 0.3 * w : 0, ky = tg ? (tg.y - me.y) * 0.3 * w : 0, kf = 1 - Math.exp(-dt * 2.2);
+    const w = 0, kx = 0, ky = 0, kf = 1 - Math.exp(-dt * 2.2);
     R3.fx2 = (R3.fx2 || 0) + (kx - (R3.fx2 || 0)) * kf; R3.fy2 = (R3.fy2 || 0) + (ky - (R3.fy2 || 0)) * kf; fx += R3.fx2; fy += R3.fy2; R3.frameD = tg ? nd : 0; }
   if (G.boss && G.boss.alive && me) { const d = Math.hypot(G.boss.x - fx, G.boss.y - fy); if (d < 17 * T) { const k = G.mode === 'raid' ? 0.5 : 0.4 * clamp(1.3 - d / (14 * T), 0, 1); fx = lerp(fx, G.boss.x, k); fy = lerp(fy, G.boss.y, k); } }
   if (typeof DIR !== 'undefined') [fx, fy] = DIR.focus(fx, fy);
@@ -11676,7 +11685,7 @@ R3.frame = function (g, dt) {
     } else { fx = clamp(fx, Math.min(m.W / 2, hw - 1.5) * T, Math.max(m.W / 2, m.W - hw + 1.5) * T); fy = clamp(fy, Math.min(m.H / 2, hh - 3.2) * T, Math.max(m.H / 2, m.H - hh + 3.2) * T); } }
   G.flip = !!(me && me.team === 1 && G.mode !== 'orbit');
   // critically damped follow: eases in and out with no overshoot, same feel at any frame rate
-  { const st = 0.16, om = 2 / st, xx = om * dt, ex = 1 / (1 + xx + 0.48 * xx * xx + 0.235 * xx * xx * xx);
+  { const st = 0.13, om = 2 / st, xx = om * dt, ex = 1 / (1 + xx + 0.48 * xx * xx + 0.235 * xx * xx * xx);
     for (let ci = 0; ci < 2; ci++) { const k = ci ? 'y' : 'x', v = ci ? 'cvy' : 'cvx', tgt = ci ? fy : fx, ch = CAM[k] - tgt, tmp = ((R3[v] || 0) + om * ch) * dt; R3[v] = ((R3[v] || 0) - om * tmp) * ex; CAM[k] = tgt + (ch + tmp) * ex; }
     if (Math.abs(CAM.x - fx) > 30 * T || Math.abs(CAM.y - fy) > 30 * T) { CAM.x = fx; CAM.y = fy; R3.cvx = R3.cvy = 0; } }
   G.shake = Math.max(0, G.shake - dt * 30);
@@ -11709,15 +11718,15 @@ R3.frame = function (g, dt) {
   { let near = 99; if (me && me.alive && G.on) for (const e of G.ents) if (e.type === 'b' && e.alive && e.team !== me.team && visibleTo(e, me.team)) near = Math.min(near, Math.hypot(e.x - me.x, e.y - me.y) / T);
     const fight = me && me.alive ? clamp((10 - near) / 5, 0, 1) : 0, spd = me ? clamp(Math.hypot(me.vx || 0, me.vy || 0) / 420, 0, 1) : 0, k = 1 - Math.exp(-dt * 1.6);
     const air = me ? Math.min(0.16, (me.z || 0) / T * 0.06) : 0, low = me && me.alive && me.hp < me.maxHp * 0.35 ? fight * 0.05 : 0;
-    const fit = R3.frameD > 6 * T ? Math.min(0.12, (R3.frameD / T - 6) * 0.03) : 0; R3.cz = (R3.cz || 1) + ((1 + fight * 0.03 + fit + spd * 0.03 + air + low) - (R3.cz || 1)) * k;
+    const fit = R3.frameD > 6 * T ? Math.min(0.12, (R3.frameD / T - 6) * 0.03) : 0; R3.cz = (R3.cz || 1) + ((1 + fit + air) - (R3.cz || 1)) * k * 0.6;
     // speed FOV: a slight widen at speed (dashes, pads) for a sense of rush
-    { const want = (R3.fov0 || 42) * (1 + spd * 0.035 + air * 0.4); if (Math.abs(R3.cam.fov - want) > 0.02) { R3.cam.fov += (want - R3.cam.fov) * k * 2; R3.cam.updateProjectionMatrix(); } } R3.cp = (R3.cp || 0) * (1 - k); } // steady tilt: no bobbing between calm and combat
+    { const want = (R3.fov0 || 42) * (1 + air * 0.25); if (Math.abs(R3.cam.fov - want) > 0.02) { R3.cam.fov += (want - R3.cam.fov) * k * 2; R3.cam.updateProjectionMatrix(); } } R3.cp = (R3.cp || 0) * (1 - k); } // steady tilt: no bobbing between calm and combat
   // super swing: your own Super gets a quick cinematic arc around the pilot and a lower tilt, then eases home
   const sst = me && me.local && me.supT != null && G.on ? G.t - me.supT : 9, ssw = sst >= 0 && sst < 1.1 ? Math.sin(sst / 1.1 * Math.PI) : 0;
   const cam = R3.cam, D = R3.camDist(), pitch = clamp(R3.PITCH + (R3.upit || 0) + (R3.cp || 0) - ssw * 0.07, 0.5, 1.4) - outro * 0.2, sgn = G.flip ? -1 : 1;
-  const tx = CAM.x / T, tz = CAM.y / T, sh = G.shake * 0.01 * shakeK();
-  const intro = G.cd > 0 && !G.over ? smooth01(clamp(G.cd / 3.6, 0, 1)) : 0, ia = intro * 0.75 * sgn + outro * (0.25 + Math.min(oT, 6) * 0.12) * sgn - sgn * (R3.yaw + (R3.uyaw || 0)) + ssw * 0.2 * sgn;
-  R3.cd = lerp(R3.cd || D, D * (1 + intro * 1.1 - outro * 0.36), 1 - Math.exp(-dt * 4));
+  const tx = CAM.x / T, tz = CAM.y / T, sh = Math.min(G.shake, 14) * 0.01 * shakeK();
+  const intro = G.cd > 0 && !G.over ? smooth01(clamp(G.cd / 3.6, 0, 1)) : 0, ia = intro * 0.75 * sgn + outro * (0.25 + Math.min(oT, 6) * 0.12) * sgn - sgn * (R3.yaw + (R3.uyaw || 0));
+  R3.cd = lerp(R3.cd || D, D * (1 + intro * 1.1 - outro * 0.36 - ssw * 0.06), 1 - Math.exp(-dt * 4));
   const nt = performance.now() / 1000, n1 = Math.sin(nt * 53) * 0.6 + Math.sin(nt * 97 + 1.7) * 0.4, n2 = Math.sin(nt * 61 + 0.6) * 0.6 + Math.sin(nt * 89 + 2.9) * 0.4; // smooth shake, no white-noise jitter
   cam.position.set(tx + n1 * sh * 0.5 + Math.sin(ia) * Math.cos(pitch) * R3.cd, 0.4 + Math.sin(pitch) * R3.cd + n2 * sh * 0.5, tz + sgn * Math.cos(ia) * Math.cos(pitch) * R3.cd);
   cam.lookAt(tx, 0.4, tz);
@@ -11736,7 +11745,7 @@ R3.frame = function (g, dt) {
       for (const e of G.ents) { if (e === me || !e.alive || (e.type !== 'b' && e.type !== 'boss' && !e.boss) || (e.team !== me.team && !visibleTo(e, me.team))) continue; const d = Math.hypot(e.x - me.x, e.y - me.y); if (d < 16 * T) L.push([d, e]); }
       L.sort((a, b) => a[0] - b[0]); for (let i = 0; i < L.length && n < 5; i++) { const e = L[i][1]; xp[n++].set(e.x / T, 0.55 + (e.z || 0) / T, e.y / T, e.team === me.team ? 0.75 : 0.95); } }
     for (; n < 5; n++) xp[n].w = 0; }
-  if (G.tod === 1) R3.key.position.set(tx - 13, 8.5, tz + 7 * sgn); else R3.key.position.set(tx - 7, 16, tz + 6 * sgn); // golden hour: a low sun throws long shadows R3.key.target.position.set(tx, 0, tz); R3.rim.position.set(tx + 6, 7, tz - 12 * sgn); R3.rim.target.position.set(tx, 0.5, tz); R3.fill.position.set(tx - 8, 4, tz + 8 * sgn); R3.fill.target.position.set(tx, 0.5, tz);
+  if (G.tod === 1) R3.key.position.set(tx - 13, 8.5, tz + 7 * sgn); else R3.key.position.set(tx - 7, 16, tz + 6 * sgn); R3.key.target.position.set(tx, 0, tz); R3.rim.position.set(tx + 6, 7, tz - 12 * sgn); R3.rim.target.position.set(tx, 0.5, tz); R3.fill.position.set(tx - 8, 4, tz + 8 * sgn); R3.fill.target.position.set(tx, 0.5, tz); // golden hour: a low sun throws long shadows
   R3.space.position.copy(cam.position); if (R3.space.userData.tick) R3.space.userData.tick(G.t);
   R3.uTime.value = G.t; R3.uCloud.value = R3.q > 0 ? 0.3 : 0;
   // asteroids drift

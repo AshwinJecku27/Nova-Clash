@@ -174,6 +174,7 @@ A neon sci-fi arena brawler, 3v3 and battle royale, playable in the browser. It'
 - **War zone:** broken cover regrows, Supers smash cover where they land, heavy pilots crack the floor, and every match rolls its own battlefield events (Ion Storm, Tectonic Shift, Orbital Barrage, Crystal Bloom, Gravity Well, Supercharge). The arena cam frames you and your nearest foe, leads toward your aim, widens for long-range pilots and never turns on its own.
 - **Loading screens**: match deploy card (pilot portrait, element, quirk, mode objective, map preview, tips, staged progress) and an animated boot screen
 - **Home screen**: flip pilots with arrows or ←/→, element/quirk/mastery at a glance, element aura on the stage, map shown on the mode button, Enter to play
+- **Camera v3**: 6x steadier aim in close fights, no zoom pumping, supers no longer skew your controls · **Heals charge Super**: healing teammates fills your Super
 - **Settings:** graphics quality (Auto, Low, Medium or High), screen shake, damage numbers, weather and an FPS counter.
 - **Presentation:** VS intros, KO-streak popups, hit-stop and slow-mo finishers, Super cast banners with camera punch, spawn beams, KO ghosts, level-up celebrations, a synthwave music sequencer and WebAudio SFX. Plays on desktop and touch.
 

@@ -232,7 +232,7 @@ function hurt(t, amt, src, o = {}) {
   if (d > 0 && t.type === 'b' && src && src !== t && src.x != null) { const hx = t.x - src.x, hy = t.y - src.y, hl = Math.hypot(hx, hy) || 1, k = Math.min(1, 0.35 + d / 1400) * (o.crit ? 1.4 : 1); t.hkx = (t.hkx || 0) * 0.5 + hx / hl * k; t.hky = (t.hky || 0) * 0.5 + hy / hl * k; }
   // super / overdrive charge for attacker that this machine controls
   if (src && src.type === 'b' && src.auth && src !== t) {
-    if (o.ch) { let c = o.ch * (src.supK || 1) * (src.trait === 'quick' ? 1.25 : 1) * (src.mods.includes('capacitor') ? 1.12 : 1) * (G.mut === 'super' ? 2.5 : G.mut === 'tank' ? 1.5 : 1) * (G.surge ? 1.5 : 1) * warSupK(); const was = src.sup; src.sup = Math.min(1, src.sup + c); if (was < 1 && src.sup >= 1 && src.local) { AU.play('superReady'); (G.pops = G.pops || []).push({ txt: 'SUPER READY!', c: '#ffd23a', t: 0, life: 1.2, size: 30, small: 1 }); } }
+    if (o.ch) supGain(src, o.ch);
     if (src.hasOD && src.odT <= 0) src.od = Math.min(1, src.od + d / 16000);
     src.dmgDone += d;
     if (src.trait === 'vamp' && d > 0) heal(src, d * 0.12);
@@ -260,6 +260,15 @@ function koFx(k, x, y) {
     for (let i = 0; i < 3; i++) ring(x, y, i ? '#8a3aff' : '#000000', 60 + i * 50, 0.5 + i * 0.1, 10 - i * 3); R3.flash && R3.flash(x, y, '#8a3aff', 180, 1.4); AU.play('explode', 0.6, 0.6); }
   else if (k === 'nova') { for (const [c, r, l] of [['#ffffff', 90, 0.3], ['#ffd23a', 170, 0.45], ['#ff7a2a', 250, 0.6], ['#ff3d6e', 320, 0.75]]) ring(x, y, c, r, l, 12); flash(x, y - 30, '#ffffff', 220, 0.25); burst(x, y - 20, '#ffd23a', 36, 640, 0.7, 5);
     R3.chunks && R3.chunks(x, y, 0.6, ['#ffd23a', '#ff7a2a', '#ffffff'], 18, 3, 0.18, 0); R3.flash && R3.flash(x, y, '#ffb43a', 260, 2.2); G.shake = Math.max(G.shake || 0, 14); G.impact = 1; AU.play('explode', 1.3, 0.9); }
+}
+// Super charge with every modifier (trait, mods, mutators, surge, war events); announces SUPER READY for your own pilot
+function supGain(src, ch) { const c = ch * (src.supK || 1) * (src.trait === 'quick' ? 1.25 : 1) * (src.mods.includes('capacitor') ? 1.12 : 1) * (G.mut === 'super' ? 2.5 : G.mut === 'tank' ? 1.5 : 1) * (G.surge ? 1.5 : 1) * warSupK(); const was = src.sup; src.sup = Math.min(1, src.sup + c); if (was < 1 && src.sup >= 1 && src.local) { AU.play('superReady'); (G.pops = G.pops || []).push({ txt: 'SUPER READY!', c: '#ffd23a', t: 0, life: 1.2, size: 30, small: 1 }); } }
+// healing a teammate charges the healer's Super (counted on the machine that controls the healer, from what was actually missing).
+// k scales it: Super-driven heals (zones, bursts) count at 35% so one Super can't refill the next on its own
+function healBy(src, a, v, k = 1) {
+  if (!a || !a.alive || a.type !== 'b') return; const miss = Math.max(0, a.maxHp - a.hp); if (a.auth) heal(a, v);
+  if (src && src.type === 'b' && src.auth && src.alive && src !== a && a.team === src.team && miss > 0 && !G.over && G.cd <= 0) { const g = Math.min(v, miss); supGain(src, g / 4500 * k);
+    if (src.local && G.t - (src.hcT || -9) > 0.9) { src.hcT = G.t; addP({ k: 'text', x: src.x + 22, y: src.y - 58, vx: 0, vy: -55, drag: 1.5, life: 0.9, txt: '+SUPER', c: '#4dff9a', s: 13, rx: '#ffd23a' }); } }
 }
 function heal(e, v) { if (!e.alive || e.type !== 'b') return; const was = e.hp; e.hp = Math.min(e.maxHp, e.hp + v); if (e.hp - was > 30 && (e.local || !G.net) && Math.random() < 0.5) dmgText(e.x, e.y - 74, '+' + Math.round(e.hp - was), '#4dff9a'); }
 
@@ -562,7 +571,7 @@ function castSuper(e, ang, dist, seed, od) {
     }
     case 'leap': e.leap = { sx: e.x, sy: e.y, tx, ty, t: 0, dur: 0.65, dmg: (S.dmg || 1400) * m, r: (od ? 150 : 120) * (X.big || 1), kb: X.kb || 300, x: X }; e.st.spawnProt = 0.65; break;
     case 'heal': lobArea(e, tx, ty, () => { const r = od ? 190 : 150; G.areas.push({ k: 'heal', x: tx, y: ty, r, life: 4, t: 0, team: e.team, owner: e, v: 520 * (1 + 0.1 * (e.lvl - 1)) * (od ? 1.3 : 1), col, slowE: X.slowE, hurtE: X.hurtE ? 260 * m : 0, haste: X.haste });
-      if (X.burst) for (const a of G.ents) if (a.alive && a.type === 'b' && a.team === e.team && a.auth && dist2(a.x, a.y, tx, ty) < r * r) { heal(a, 1100); ring(a.x, a.y - 20, '#4dff9a', 60, 0.4, 5); } }); break;
+      if (X.burst) for (const a of G.ents) if (a.alive && a.type === 'b' && a.team === e.team && dist2(a.x, a.y, tx, ty) < r * r) { healBy(e, a, 1100, 0.35); ring(a.x, a.y - 20, '#4dff9a', 60, 0.4, 5); } }); break;
     case 'turret': {
       const mk = (a2, f) => { const dp = mkDeploy('turret', e, e.x + Math.cos(a2) * 70, e.y + Math.sin(a2) * 70, (od ? 3500 : 2600) * e.dmgMul * f, 320 * m * f); dp.mode = X.lob ? 'lob' : X.bounce ? 'bounce' : ''; if (X.lob) dp.dmg *= 1.6; G.ents.push(dp); };
       if (X.twin) { mk(ang - 0.7, 0.62); mk(ang + 0.7, 0.62); } else mk(ang, 1);
@@ -583,7 +592,7 @@ function castSuper(e, ang, dist, seed, od) {
     }
     case 'decoy': { const dc = mkBrawler(e.def, { team: e.team, lvl: e.lvl, skin: e.skin, name: e.name, x: e.x + Math.cos(ang) * 50, y: e.y + Math.sin(ang) * 50 }); dc.decoy = 1; dc.maxHp = dc.hp = Math.round(e.maxHp * 0.45); dc.life = od ? 11 : 8; dc.owner = e; dc.bot = mkAI(dc, 0.8); dc.auth = e.auth; dc.ammo = 3; G.ents.push(dc); flash(dc.x, dc.y, col, 80);
       if (X.pulse) { for (let i = 0; i < 3; i++) ring(e.x, e.y - 20, col, 120 + i * 50, 0.4 + i * 0.1, 6); aoe(e.x, e.y, 190, 450 * m, e, e.team, col, { fx: { slow: 0.45, slowT: 2 } }); } break; }
-    case 'buff': for (const a of G.ents) if (a.alive && a.type === 'b' && a.team === e.team && dist2(a.x, a.y, e.x, e.y) < (220 * (od ? 1.3 : 1)) ** 2) { a.st.buff = od ? 6.5 : 5; ring(a.x, a.y, col, 60, 0.5, 4); if (X.heal && a.auth) heal(a, 1200); if (X.haste) a.st.haste = Math.max(a.st.haste || 0, 4); } ring(e.x, e.y, col, 220, 0.6, 8); break;
+    case 'buff': for (const a of G.ents) if (a.alive && a.type === 'b' && a.team === e.team && dist2(a.x, a.y, e.x, e.y) < (220 * (od ? 1.3 : 1)) ** 2) { a.st.buff = od ? 6.5 : 5; ring(a.x, a.y, col, 60, 0.5, 4); if (X.heal) healBy(e, a, 1200, 0.35); if (X.haste) a.st.haste = Math.max(a.st.haste || 0, 4); } ring(e.x, e.y, col, 220, 0.6, 8); break;
     case 'stun':
       if (X.ring) { cone(e, ang, 4 * T, TAU, 700 * m, col, { stun: od ? 1.4 : 1, kb: 260 }); for (let i = 0; i < 3; i++) ring(e.x, e.y - 20, i ? col : '#ffffff', 4 * T * (0.6 + i * 0.2), 0.35 + i * 0.08, 8); }
       else if (X.line) { beam(e, ang, 10 * T, 700 * m, od ? 30 : 22, col, { life: 0.5, fx: { shock: od ? 1.9 : 1.5 } }); AU.play('beam', 1.4, e.local ? 0.8 : 0.3); }
@@ -693,7 +702,7 @@ function doOD(e) {
 function updAreas(dt) {
   for (let i = G.areas.length - 1; i >= 0; i--) {
     const a = G.areas[i]; a.t += dt; a.tick = (a.tick || 0) - dt; const tk = a.tick <= 0; if (tk) a.tick = 0.25;
-    if (a.k === 'heal' && tk) { for (const e of G.ents) if (e.alive && e.type === 'b' && e.team === a.team && dist2(e.x, e.y, a.x, a.y) < a.r * a.r) { if (e.auth) heal(e, a.v * 0.25); if (a.haste) e.st.haste = Math.max(e.st.haste || 0, 0.6); }
+    if (a.k === 'heal' && tk) { for (const e of G.ents) if (e.alive && e.type === 'b' && e.team === a.team && dist2(e.x, e.y, a.x, a.y) < a.r * a.r) { healBy(a.owner, e, a.v * 0.25, 0.35); if (a.haste) e.st.haste = Math.max(e.st.haste || 0, 0.6); }
       if (a.slowE || a.hurtE) aoe(a.x, a.y, a.r, a.hurtE * 0.25, a.owner, a.team, a.col, { fx: a.slowE ? { slow: 0.35, slowT: 0.5 } : null }); }
     if (a.k === 'patch') { if (tk) aoe(a.x, a.y, a.r, a.v * 0.25, a.owner, a.team, a.col, { noCrit: 1 }); if (Math.random() < 0.35) addP({ k: 'dot', x: a.x + rnd(-a.r, a.r) * 0.7, y: a.y + rnd(-a.r, a.r) * 0.7, vx: 0, vy: -90, life: 0.45, c: Math.random() < 0.5 ? '#ffd23a' : '#ff5a2a', s: 12 }); }
     if (a.k === 'cloud') { for (const e of targetsOf(a.team)) if (e.type === 'b' && dist2(e.x, e.y, a.x, a.y) < a.r * a.r) { e.st.slow = Math.max(e.st.slow || 0, 0.3); e.st.slowV = 0.4; } if (Math.random() < 0.3) addP({ k: 'cloud', x: a.x + rnd(-a.r, a.r) * 0.6, y: a.y + rnd(-a.r, a.r) * 0.6, life: 0.9, c: a.col, s: 26 }); }

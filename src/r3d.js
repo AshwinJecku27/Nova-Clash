@@ -1844,14 +1844,14 @@ R3.frame = function (g, dt) {
   { const kb = R3.dcT > 0.7 && me.rsp > 1.1 && G.killedBy ? G.ents.find(e => e.id === G.killedBy && e.type === 'b' && e.alive) : null;
     R3.dcK += ((kb ? 1 : 0) - R3.dcK) * (1 - Math.exp(-dt * 3.2)); if (kb) { R3.dcX = kb.x; R3.dcY = kb.y; R3.dcE = kb; } else if (R3.dcK < 0.02) R3.dcE = null;
     if (R3.dcK > 0.001 && R3.dcX != null) { const k = smooth01(clamp(R3.dcK, 0, 1)); fx = lerp(fx, R3.dcX, k); fy = lerp(fy, R3.dcY, k); } }
-  // look-ahead toward the cursor, measured on screen so the camera never chases its own aim point
+  // look-ahead toward the cursor, measured on screen so the camera never chases its own aim point; a dead zone means fine aim near your pilot never moves the view
   { const fl = me && me.team === 1 && G.mode !== 'orbit' ? -1 : 1; let lx = 0, ly = 0;
-    if (me && me.alive && INP.hasMouse && !INP.touchOn) { const la = me.def ? clamp(me.def.atk.rng * 0.26, 1.2, 2.8) : 1.4, sx = clamp(INP.mouse.x / VW * 2 - 1, -1, 1) * la * T, sy = clamp(INP.mouse.y / VH * 2 - 1, -1, 1) * la * 0.75 * T, r = R3.inRot || 0; lx = sx * Math.cos(r) - sy * Math.sin(r); ly = sx * Math.sin(r) + sy * Math.cos(r); }
+    if (me && me.alive && INP.hasMouse && !INP.touchOn) { const la = me.def ? clamp(me.def.atk.rng * 0.26, 1.2, 2.8) : 1.4, ux = clamp(INP.mouse.x / VW * 2 - 1, -1, 1), uy = clamp(INP.mouse.y / VH * 2 - 1, -1, 1), um = Math.hypot(ux, uy), dz = um > 0.28 ? smooth01(clamp((um - 0.28) / 0.62, 0, 1)) / um : 0, sx = ux * dz * la * T, sy = uy * dz * la * 0.75 * T, r = R3.inRot || 0; lx = sx * Math.cos(r) - sy * Math.sin(r); ly = sx * Math.sin(r) + sy * Math.cos(r); }
     else if (me && me.alive) { lx = clamp(me.vx || 0, -400, 400) * 0.0028 * T; ly = clamp(me.vy || 0, -400, 400) * 0.0022 * T; }
-    const kl = 1 - Math.exp(-dt * 4); R3.lx = (R3.lx || 0) + (lx - (R3.lx || 0)) * kl; R3.ly = (R3.ly || 0) + (ly - (R3.ly || 0)) * kl; fx += R3.lx; fy += R3.ly; }
+    const kl = 1 - Math.exp(-dt * 2.6); R3.lx = (R3.lx || 0) + (lx - (R3.lx || 0)) * kl; R3.ly = (R3.ly || 0) + (ly - (R3.ly || 0)) * kl; fx += R3.lx; fy += R3.ly; }
   // combat framing: lean toward your nearest visible foe so the two of you share the screen
   { let tg = null, nd = 10 * T; if (me && me.alive && G.on && !G.over) for (const e of G.ents) if (e.type === 'b' && e.alive && e.team !== me.team && visibleTo(e, me.team)) { const d = Math.hypot(e.x - me.x, e.y - me.y); if (d < nd) { nd = d; tg = e; } }
-    const w = tg ? clamp((nd - 2.5 * T) / (5 * T), 0, 1) : 0, kx = tg ? (tg.x - me.x) * 0.3 * w : 0, ky = tg ? (tg.y - me.y) * 0.3 * w : 0, kf = 1 - Math.exp(-dt * 2.2);
+    const w = 0, kx = 0, ky = 0, kf = 1 - Math.exp(-dt * 2.2);
     R3.fx2 = (R3.fx2 || 0) + (kx - (R3.fx2 || 0)) * kf; R3.fy2 = (R3.fy2 || 0) + (ky - (R3.fy2 || 0)) * kf; fx += R3.fx2; fy += R3.fy2; R3.frameD = tg ? nd : 0; }
   if (G.boss && G.boss.alive && me) { const d = Math.hypot(G.boss.x - fx, G.boss.y - fy); if (d < 17 * T) { const k = G.mode === 'raid' ? 0.5 : 0.4 * clamp(1.3 - d / (14 * T), 0, 1); fx = lerp(fx, G.boss.x, k); fy = lerp(fy, G.boss.y, k); } }
   if (typeof DIR !== 'undefined') [fx, fy] = DIR.focus(fx, fy);
@@ -1863,7 +1863,7 @@ R3.frame = function (g, dt) {
     } else { fx = clamp(fx, Math.min(m.W / 2, hw - 1.5) * T, Math.max(m.W / 2, m.W - hw + 1.5) * T); fy = clamp(fy, Math.min(m.H / 2, hh - 3.2) * T, Math.max(m.H / 2, m.H - hh + 3.2) * T); } }
   G.flip = !!(me && me.team === 1 && G.mode !== 'orbit');
   // critically damped follow: eases in and out with no overshoot, same feel at any frame rate
-  { const st = 0.16, om = 2 / st, xx = om * dt, ex = 1 / (1 + xx + 0.48 * xx * xx + 0.235 * xx * xx * xx);
+  { const st = 0.13, om = 2 / st, xx = om * dt, ex = 1 / (1 + xx + 0.48 * xx * xx + 0.235 * xx * xx * xx);
     for (let ci = 0; ci < 2; ci++) { const k = ci ? 'y' : 'x', v = ci ? 'cvy' : 'cvx', tgt = ci ? fy : fx, ch = CAM[k] - tgt, tmp = ((R3[v] || 0) + om * ch) * dt; R3[v] = ((R3[v] || 0) - om * tmp) * ex; CAM[k] = tgt + (ch + tmp) * ex; }
     if (Math.abs(CAM.x - fx) > 30 * T || Math.abs(CAM.y - fy) > 30 * T) { CAM.x = fx; CAM.y = fy; R3.cvx = R3.cvy = 0; } }
   G.shake = Math.max(0, G.shake - dt * 30);
@@ -1896,15 +1896,15 @@ R3.frame = function (g, dt) {
   { let near = 99; if (me && me.alive && G.on) for (const e of G.ents) if (e.type === 'b' && e.alive && e.team !== me.team && visibleTo(e, me.team)) near = Math.min(near, Math.hypot(e.x - me.x, e.y - me.y) / T);
     const fight = me && me.alive ? clamp((10 - near) / 5, 0, 1) : 0, spd = me ? clamp(Math.hypot(me.vx || 0, me.vy || 0) / 420, 0, 1) : 0, k = 1 - Math.exp(-dt * 1.6);
     const air = me ? Math.min(0.16, (me.z || 0) / T * 0.06) : 0, low = me && me.alive && me.hp < me.maxHp * 0.35 ? fight * 0.05 : 0;
-    const fit = R3.frameD > 6 * T ? Math.min(0.12, (R3.frameD / T - 6) * 0.03) : 0; R3.cz = (R3.cz || 1) + ((1 + fight * 0.03 + fit + spd * 0.03 + air + low) - (R3.cz || 1)) * k;
+    const fit = R3.frameD > 6 * T ? Math.min(0.12, (R3.frameD / T - 6) * 0.03) : 0; R3.cz = (R3.cz || 1) + ((1 + fit + air) - (R3.cz || 1)) * k * 0.6;
     // speed FOV: a slight widen at speed (dashes, pads) for a sense of rush
-    { const want = (R3.fov0 || 42) * (1 + spd * 0.035 + air * 0.4); if (Math.abs(R3.cam.fov - want) > 0.02) { R3.cam.fov += (want - R3.cam.fov) * k * 2; R3.cam.updateProjectionMatrix(); } } R3.cp = (R3.cp || 0) * (1 - k); } // steady tilt: no bobbing between calm and combat
+    { const want = (R3.fov0 || 42) * (1 + air * 0.25); if (Math.abs(R3.cam.fov - want) > 0.02) { R3.cam.fov += (want - R3.cam.fov) * k * 2; R3.cam.updateProjectionMatrix(); } } R3.cp = (R3.cp || 0) * (1 - k); } // steady tilt: no bobbing between calm and combat
   // super swing: your own Super gets a quick cinematic arc around the pilot and a lower tilt, then eases home
   const sst = me && me.local && me.supT != null && G.on ? G.t - me.supT : 9, ssw = sst >= 0 && sst < 1.1 ? Math.sin(sst / 1.1 * Math.PI) : 0;
   const cam = R3.cam, D = R3.camDist(), pitch = clamp(R3.PITCH + (R3.upit || 0) + (R3.cp || 0) - ssw * 0.07, 0.5, 1.4) - outro * 0.2, sgn = G.flip ? -1 : 1;
-  const tx = CAM.x / T, tz = CAM.y / T, sh = G.shake * 0.01 * shakeK();
-  const intro = G.cd > 0 && !G.over ? smooth01(clamp(G.cd / 3.6, 0, 1)) : 0, ia = intro * 0.75 * sgn + outro * (0.25 + Math.min(oT, 6) * 0.12) * sgn - sgn * (R3.yaw + (R3.uyaw || 0)) + ssw * 0.2 * sgn;
-  R3.cd = lerp(R3.cd || D, D * (1 + intro * 1.1 - outro * 0.36), 1 - Math.exp(-dt * 4));
+  const tx = CAM.x / T, tz = CAM.y / T, sh = Math.min(G.shake, 14) * 0.01 * shakeK();
+  const intro = G.cd > 0 && !G.over ? smooth01(clamp(G.cd / 3.6, 0, 1)) : 0, ia = intro * 0.75 * sgn + outro * (0.25 + Math.min(oT, 6) * 0.12) * sgn - sgn * (R3.yaw + (R3.uyaw || 0));
+  R3.cd = lerp(R3.cd || D, D * (1 + intro * 1.1 - outro * 0.36 - ssw * 0.06), 1 - Math.exp(-dt * 4));
   const nt = performance.now() / 1000, n1 = Math.sin(nt * 53) * 0.6 + Math.sin(nt * 97 + 1.7) * 0.4, n2 = Math.sin(nt * 61 + 0.6) * 0.6 + Math.sin(nt * 89 + 2.9) * 0.4; // smooth shake, no white-noise jitter
   cam.position.set(tx + n1 * sh * 0.5 + Math.sin(ia) * Math.cos(pitch) * R3.cd, 0.4 + Math.sin(pitch) * R3.cd + n2 * sh * 0.5, tz + sgn * Math.cos(ia) * Math.cos(pitch) * R3.cd);
   cam.lookAt(tx, 0.4, tz);
@@ -1923,7 +1923,7 @@ R3.frame = function (g, dt) {
       for (const e of G.ents) { if (e === me || !e.alive || (e.type !== 'b' && e.type !== 'boss' && !e.boss) || (e.team !== me.team && !visibleTo(e, me.team))) continue; const d = Math.hypot(e.x - me.x, e.y - me.y); if (d < 16 * T) L.push([d, e]); }
       L.sort((a, b) => a[0] - b[0]); for (let i = 0; i < L.length && n < 5; i++) { const e = L[i][1]; xp[n++].set(e.x / T, 0.55 + (e.z || 0) / T, e.y / T, e.team === me.team ? 0.75 : 0.95); } }
     for (; n < 5; n++) xp[n].w = 0; }
-  if (G.tod === 1) R3.key.position.set(tx - 13, 8.5, tz + 7 * sgn); else R3.key.position.set(tx - 7, 16, tz + 6 * sgn); // golden hour: a low sun throws long shadows R3.key.target.position.set(tx, 0, tz); R3.rim.position.set(tx + 6, 7, tz - 12 * sgn); R3.rim.target.position.set(tx, 0.5, tz); R3.fill.position.set(tx - 8, 4, tz + 8 * sgn); R3.fill.target.position.set(tx, 0.5, tz);
+  if (G.tod === 1) R3.key.position.set(tx - 13, 8.5, tz + 7 * sgn); else R3.key.position.set(tx - 7, 16, tz + 6 * sgn); R3.key.target.position.set(tx, 0, tz); R3.rim.position.set(tx + 6, 7, tz - 12 * sgn); R3.rim.target.position.set(tx, 0.5, tz); R3.fill.position.set(tx - 8, 4, tz + 8 * sgn); R3.fill.target.position.set(tx, 0.5, tz); // golden hour: a low sun throws long shadows
   R3.space.position.copy(cam.position); if (R3.space.userData.tick) R3.space.userData.tick(G.t);
   R3.uTime.value = G.t; R3.uCloud.value = R3.q > 0 ? 0.3 : 0;
   // asteroids drift

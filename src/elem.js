@@ -96,7 +96,7 @@ function elemReact(t, src, a, b) {
   const foes = (r) => G.ents.filter(e => e.type === 'b' && e.alive && e.team !== src.team && Math.hypot(e.x - x, e.y - y) < r);
   const pull = (r, k) => { for (const e of foes(r)) if (e.auth) { const dx = x - e.x, dy = y - e.y, l = Math.hypot(dx, dy) || 1; e.kbx = (e.kbx || 0) + dx / l * k; e.kby = (e.kby || 0) + dy / l * k; } };
   const push = (r, k) => { for (const e of foes(r)) if (e.auth) { const dx = e.x - x, dy = e.y - y, l = Math.hypot(dx, dy) || 1; e.kbx = (e.kbx || 0) + dx / l * k; e.kby = (e.kby || 0) + dy / l * k; } };
-  const healA = v => { for (const e of G.ents) if (e.type === 'b' && e.alive && e.team === src.team && Math.hypot(e.x - x, e.y - y) < 260) heal(e, v); };
+  const healA = v => { for (const e of G.ents) if (e.type === 'b' && e.alive && e.team === src.team && Math.hypot(e.x - x, e.y - y) < 260) { if (e === src) heal(e, v); else healBy(src, e, v); } };
   G.inRx = true; try { if (!G.net || netCtl(src) === 'me') switch (key) {
     case 'fire+fire': aoe(x, y, 110, 520 * dm, src, src.team, c1, { burn: 1 }); break;
     case 'ice+ice': t.st.stun = Math.max(t.st.stun || 0, 0.9); hurt(t, 260 * dm, src, { noCrit: true }); break;

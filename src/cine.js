@@ -18,7 +18,7 @@ const DIR = {
     if (G.cd <= 0 && !G.over && G.me) { this.momentum(); if (!this.t10 && G.time <= 10 && G.time > 9 && G.mode !== 'practice' && G.mode !== 'orbit' && G.mode !== 'raid' && G.mode !== 'swarm') { this.t10 = 1; this.call('FINAL 10 SECONDS', '#ff3d6e', 'Make it count!', true); AU.play('alarm'); } }
   },
   // camera hooks, called from R3.frame
-  focus(fx, fy) { if (this.fk < 0.002 || this.evX == null) return [fx, fy]; const k = smooth01(clamp(this.fk, 0, 1)) * 0.5; return [lerp(fx, this.fx, k), lerp(fy, this.fy, k)]; },
+  focus(fx, fy) { if (this.fk < 0.002 || this.evX == null) return [fx, fy]; const k = smooth01(clamp(this.fk, 0, 1)) * 0.3; return [lerp(fx, this.fx, k), lerp(fy, this.fy, k)]; },
   rollNow() { return this.roll * shakeK(); },
   ev(x, y) { this.evX = x; this.evY = y; this.evT = G.t; },
   call(txt, c, sub, big) { this.calls = (this.calls || []).filter(q => q.txt !== txt).slice(-2); this.calls.push({ txt, sub, c, t: 0, big }); },
