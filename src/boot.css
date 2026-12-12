@@ -23,3 +23,9 @@ html,body{margin:0;height:100%;background:#07021a;overflow:hidden}
 @keyframes bslide{0%{transform:translateX(-110%)}100%{transform:translateX(260%)}}
 @keyframes btw{to{opacity:.45}}
 @media (prefers-reduced-motion:reduce){#boot *{animation:none!important}}
+.bplan s{position:absolute;inset:-26px;animation:borb 6s linear infinite}
+.bplan s u{position:absolute;left:50%;top:50%;width:10px;height:10px;margin:-5px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,var(--c) 60%);box-shadow:0 0 10px var(--c);transform:rotate(var(--a)) translateY(-74px)}
+@keyframes borb{to{transform:rotate(360deg)}}
+.btip{transition:opacity .18s ease}
+.blogo{animation:bshine 2.6s ease-in-out infinite}
+@keyframes bshine{50%{filter:drop-shadow(0 4px 0 #3a0d6e) drop-shadow(0 0 30px #ff3df2aa)}}

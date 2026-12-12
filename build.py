@@ -17,7 +17,7 @@ html = f'''<!DOCTYPE html>
 <style>{boot}</style>
 <style>
 {css}</style></head><body>
-<div id="boot"><div class="bplan"><i></i><b></b></div><div class="blogo">NOVA<span>CLASH</span></div><div class="bbar"><i></i></div><div class="btip">Warming up the arena…</div></div>
+<div id="boot"><div class="bplan"><i></i><b></b><s><u style="--a:0deg;--c:#ff8a2a"></u><u style="--a:51deg;--c:#8ae6ff"></u><u style="--a:103deg;--c:#fff06a"></u><u style="--a:154deg;--c:#b46aff"></u><u style="--a:206deg;--c:#ffe88a"></u><u style="--a:257deg;--c:#9dff4a"></u><u style="--a:309deg;--c:#e8ecff"></u></s></div><div class="blogo">NOVA<span>CLASH</span></div><div class="bbar"><i></i></div><div class="btip" id="btip">Warming up the arena…</div></div><script>(function(){{var t=["Warming up the arena…","Charging 7 elements…","Teaching bots new tricks…","Polishing 62 pilots…","Raising the walls…","Calibrating the arena cam…"],i=0,e=document.getElementById("btip");var h=setInterval(function(){{if(!document.getElementById("boot")){{clearInterval(h);return}}i=(i+1)%t.length;e.style.opacity=0;setTimeout(function(){{e.textContent=t[i];e.style.opacity=.7}},180)}},900)}})();</script>
 <canvas id="cv"></canvas><div id="ui"></div>
 <script type="text/x-nc">{three}</script>
 <script type="text/x-nc">

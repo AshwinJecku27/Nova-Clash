@@ -76,6 +76,20 @@ function newsTicker() {
 const SEARCH_IC = '<svg class="ico" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="#30f0ff" stroke-width="3"/><path d="M15.5 15.5l5 5" stroke="#30f0ff" stroke-width="3.4" stroke-linecap="round"/></svg>';
 const ROLES = ['Striker', 'Tank', 'Sniper', 'Assassin', 'Support', 'Controller', 'Artillery'];
 const ROLE_IC = { Striker: '✦', Tank: '⛨', Sniper: '◎', Assassin: '⚔', Support: '✚', Controller: '❄', Artillery: '☄' };
+// match loading: a deploy card with the arena, your pilot, its element and quirk, the objective and a tip
+const LOAD_TIPS = ['Land a second element on a foe to set off a reaction: 28 of them, each with its own effect.', 'Your team\'s elements form a Resonance with its own name and bonuses. Mix them up!', 'Broken cover grows back after about 25 seconds. Plan your routes around it.', 'Supers smash the cover where they land. Use them to open a path.', 'Battlefield events hit every match: watch for strike circles and rising walls.', 'Four hits of the same element trigger an Overload reaction.', 'Every pilot has a rival: you deal 6% more damage to them.', 'Your signature reaction hits 30% harder. Check it on your pilot page.', 'Bushes hide you until you shoot or an enemy steps close.', 'Hold a Supercharge event to fill your Super twice as fast.', 'Two-finger swipe or middle-drag to orbit the camera. Double-click the middle button to reset it.', 'Gravity Wells pull everyone to the center. Brace and fight it out.'];
+function loadCard(cfg, pv) {
+  const md = MODES[cfg.mode], d = cfg.def, K = d && typeof kitOf === 'function' ? kitOf(d) : null, E = K && EL[K.el], tip = (K && Math.random() < 0.4) ? K.tip : LOAD_TIPS[(Math.random() * LOAD_TIPS.length) | 0];
+  const mapN = pv ? MAP_NAMES[cfg.mode][(cfg.mapIdx || 0) % MAP_NAMES[cfg.mode].length] : (cfg.net ? 'Online arena' : 'Random arena');
+  return `<div class="loading ld2" style="--c:${md.c}">${pv ? `<div class="ldbg" style="background-image:url(${pv})"></div>` : ''}
+    <div class="ldcard pop">
+      ${d ? `<div class="ldl" style="--p:${d.c1};--p2:${d.c2}"><canvas data-p="${d.id}" data-s="${cfg.skin || 0}" width="220" height="220"></canvas><b>${d.name}</b>${E ? `<span class="elp" style="--c:${E.c}">${E.n}</span>` : ''}${K ? `<em><i>${esc(K.qn)}</i>${esc(K.qd)}</em>` : ''}</div>` : ''}
+      <div class="ldr"><small>${cfg.net ? 'Online match' : 'Deploying to'}</small><b>${md.n}</b><span class="lmap">${esc(mapN)}</span>
+        ${pv ? `<span class="lprev"><img src="${pv}" alt=""></span>` : '<div class="ring"></div>'}
+        <p class="ldobj">${md.d}</p><p class="ldtip"><b>Tip</b> ${esc(tip)}</p>
+        <div class="ldbar"><i></i></div><span class="ldst">${cfg.net ? 'Linking to arena…' : 'Warping to arena…'}</span></div>
+    </div></div>`;
+}
 // pilot screen: this pilot's personal kit (quirk, signature reaction, rival, homeworld, tip, titles)
 function kitPanel(d) {
   if (typeof kitOf !== 'function') return ''; const K = kitOf(d), E = EL[K.el], X = RX[rxKey(K.el, K.sx)], rv = BY_ID[K.rival];
@@ -326,8 +340,10 @@ const UI = {
   dailyCheck() {
     const s = SAVE.d, t = SAVE.today();
     if (s.day !== t) { s.day = t; s.daily = 0; s.shopBought = []; SAVE.save(); }
-    if (s.comp && s.comp.length) setTimeout(() => this.compModal(), 450);
-    else if (s.streakDay !== t) setTimeout(() => this.streakModal(), 500);
+    // only pop over the home screen: never over a deploy card or a match if Play was pressed fast
+    const atHome = f => () => { if (this.scr === 'home') f(); else this.dailyLater = 1; };
+    if (s.comp && s.comp.length) setTimeout(atHome(() => this.compModal()), 450);
+    else if (s.streakDay !== t) setTimeout(atHome(() => this.streakModal()), 500);
   },
   // compensation for changed or removed features: shown up front on load, claimed with one tap
   compModal() {
@@ -338,7 +354,7 @@ const UI = {
       <button class="btn big green" data-a="claimComp">Claim all</button></div>`);
   },
   claimComp() { const s = SAVE.d, L = s.comp || []; for (const c of L) { for (const k of ['flux', 'cores', 'signal', 'prisms']) if (c[k]) s[k] = (s[k] || 0) + c[k]; if (c.fn && COMP_FN[c.fn]) COMP_FN[c.fn](c); }
-    s.comp = []; SAVE.save(); AU.play('coin'); AU.play('reveal', 3); this.closeModal(); this.toast('Compensation claimed'); if (this.scr === 'home') this.home(); const ds = s.streakDay !== SAVE.today(); if (ds) setTimeout(() => this.streakModal(), 700); },
+    s.comp = []; SAVE.save(); AU.play('coin'); AU.play('reveal', 3); this.closeModal(); this.toast('Compensation claimed'); if (this.scr === 'home') this.home(); const ds = s.streakDay !== SAVE.today(); if (ds) setTimeout(() => { if (this.scr === 'home') this.streakModal(); }, 700); },
   streakModal() {
     const s = SAVE.d, y = new Date(Date.now() - 864e5), yd = `${y.getFullYear()}-${y.getMonth() + 1}-${y.getDate()}`;
     const day = (s.streakDay === yd ? (s.streak || 0) : 0) % 7;
@@ -399,6 +415,7 @@ const UI = {
   },
   // ---------- HOME ----------
   home() {
+    if (this.dailyLater) { this.dailyLater = 0; setTimeout(() => { if (this.scr === 'home') this.dailyCheck(); }, 600); }
     const s = SAVE.d, d = BY_ID[s.sel], p = SAVE.pilot(s.sel), md = MODES[s.mode], nPods = podCount();
     const pathPend = pathClaimable(), roadPend = roadClaimable();
     this.set(`${this.bar()}
@@ -595,14 +612,15 @@ const UI = {
   launch(cfg) {
     this.wipe();
     const pv = cfg.seed == null ? mapPreview(cfg.mode, cfg.mapIdx || 0) : '';
-    this.set(`<div class="loading" style="--c:${MODES[cfg.mode].c}">${pv ? `<span class="lprev"><img src="${pv}" alt=""></span>` : '<div class="ring"></div>'}<b>${MODES[cfg.mode].n}</b>${pv ? `<span class="lmap">${MAP_NAMES[cfg.mode][(cfg.mapIdx || 0) % MAP_NAMES[cfg.mode].length]}</span>` : ''}<span class="mut">${cfg.net ? 'Linking to arena…' : 'Warping to arena…'}</span></div>`, 'loading');
+    this.set(loadCard(cfg, pv), 'loading'); const stg = (w, t) => { const b = this.el.querySelector('.ldbar i'), s = this.el.querySelector('.ldst'); if (b) b.style.width = w + '%'; if (s) s.textContent = t; };
+    requestAnimationFrame(() => stg(34, 'Building the arena…'));
     // build the arena behind the loading card and let the GPU compile its shaders in the background;
     // the card lifts once both the minimum show time has passed and the shaders are ready (capped, so it never hangs)
     const t0 = performance.now(), minShow = pv ? 650 : 380;
     setTimeout(() => {
-      this.scr = 'game'; R3.warming = null; startMatch(cfg); try { warmFigs(); } catch (e) { } NET.lobbyPresence();
+      this.scr = 'game'; R3.warming = null; startMatch(cfg); try { warmFigs(); } catch (e) { } NET.lobbyPresence(); stg(72, 'Charging weapons…');
       const w = R3.warming || Promise.resolve(); R3.warming = null;
-      let done = 0; const reveal = () => { if (done++) return; this.el.innerHTML = ''; this.el.className = 'scr-game'; SOC.ui(); };
+      let done = 0; const reveal = () => { if (done++) return; stg(100, 'Deploy!'); setTimeout(() => { this.el.innerHTML = ''; this.el.className = 'scr-game'; SOC.ui(); }, 160); };
       // the first arena frames (where any remaining shader work lands) are drawn underneath the card; dt is clamped so the countdown barely moves
       const later = () => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(reveal, Math.max(0, minShow - (performance.now() - t0)))));
       w.then(later); setTimeout(reveal, 4000);
