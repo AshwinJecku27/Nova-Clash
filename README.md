@@ -198,6 +198,7 @@ Rift Shards: a contested bonus draft lands mid-arena
 - Rift Gauntlet routes after each win: Elite Rival (bonus draft), Safe Harbor (+1 life), Rift Cache (twist round, +Flux)
 - Clear visual feedback for every new augment (Gambler jackpot rolls, Thorns spikes, Frost shards, Berserker aura)
 - Leaderboard ★ Gauntlet tab: best Rift Gauntlet run per pilot
+- Draft cards show a NEW badge for augments missing from your Codex
 - **Settings:** graphics quality (Auto, Low, Medium or High), screen shake, damage numbers, weather and an FPS counter.
 - **Presentation:** VS intros, KO-streak popups, hit-stop and slow-mo finishers, Super cast banners with camera punch, spawn beams, KO ghosts, level-up celebrations, a synthwave music sequencer and WebAudio SFX. Plays on desktop and touch.
 

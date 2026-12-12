@@ -1076,3 +1076,4 @@ img.ico{object-fit:contain;-webkit-user-drag:none;user-select:none}
 .gpick{margin-top:4px!important}
 @media (max-width:700px){.gpath{width:30vw;padding:8px}.gpath p{font-size:11px}.gpath b{font-size:14px}}
 .gtrack i::before,.gtrack i::after{content:none!important;display:none!important}.gtrack i{padding:0!important;text-indent:0!important;line-height:1}
+#augd .augnew{position:absolute;top:-8px;left:10px;font:400 10px "Russo One";letter-spacing:1px;color:#140628;background:linear-gradient(90deg,#7dffef,#ffd23a);border-radius:6px;padding:2px 7px;box-shadow:0 0 12px #7dffef99;animation:augPulse 1s ease-in-out infinite alternate;--fc:#7dffef}
