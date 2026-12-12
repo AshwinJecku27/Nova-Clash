@@ -75,6 +75,10 @@ function botUpdate(e, dt) {
     if (ai.want) { const err = (d - ai.want) / T; if (Math.abs(err) > 0.4) { const k = clamp(err, -1.2, 1.2) * 0.6; mx += dx / d * k; my += dy / d * k; } }
   }
   if (ai.unst > 0) { ai.unst -= dt; mx += Math.cos(ai.ua) * 1.5; my += Math.sin(ai.ua) * 1.5; }
+  // battlefield events: lean against a gravity well's pull instead of being dragged into the brawl
+  if (G.well && G.t < G.well.until) { const dx = e.x - G.well.x, dy = e.y - G.well.y, d = Math.hypot(dx, dy) || 1; if (d < 9 * T && ai.state !== 'fight') { mx += dx / d * 0.7 * ai.sk; my += dy / d * 0.7 * ai.sk; } }
+  // bulwark pilots plant their feet mid-fight (the quirk rewards standing still)
+  if (ai.state === 'fight' && typeof kitOf === 'function' && kitOf(e.def).q === 'bulwark' && e.hp > e.maxHp * 0.4 && ai.sk > 0.5 && t && Math.hypot(t.x - e.x, t.y - e.y) < atkRange(e)) { mx *= 0.25; my *= 0.25; }
   // dodge projectiles
   if (Math.random() < 0.2 + ai.sk * 0.8) {
     let ddx = 0, ddy = 0;
@@ -178,11 +182,17 @@ function botDecide(e, ai) {
       for (const al of G.ents) if (al !== e && al.alive && al.team === e.team && al.bot && al.bot.tgt === o) s += 1.4 * sk;
       // protect hurt teammates being pressured
       for (const al of G.ents) if (al !== e && al.alive && al.type === 'b' && al.team === e.team && al.hp < al.maxHp * 0.45 && Math.hypot(al.x - o.x, al.y - o.y) < 4 * T) { s += 1.2 * sk; break; }
+      // reactions: a foe already carrying a different element is a combo waiting to happen
+      if (o.elS && o.els && o.els[o.elS] && G.t - o.els[o.elS].t < 2.5 && o.elS !== elemOf(e.def)) s += 1.6 * sk;
+      // kit: hunters chase the wounded, openers hunt fresh targets, rivals are personal
+      if (typeof kitOf === 'function') { const K = kitOf(e.def); if (K.q === 'hunter' && o.hp < o.maxHp * 0.5) s += 1.5 * sk; if (K.q === 'open' && o.hp >= o.maxHp * 0.99) s += 0.8 * sk; if (o.def && o.def.id === K.rival) s += 0.6; }
     }
     if (s > bs) { bs = s; best = o; }
   }
   ai.tgt = best;
-  const pref = atkRange(e) * (role === 'Tank' || role === 'Assassin' ? 0.35 : role === 'Sniper' || role === 'Artillery' ? 0.82 : 0.62);
+  let pref = atkRange(e) * (role === 'Tank' || role === 'Assassin' ? 0.35 : role === 'Sniper' || role === 'Artillery' ? 0.82 : 0.62);
+  // quirk-aware spacing: long-range quirks hang back at the edge of range, close-range ones press in
+  if (typeof kitOf === 'function') { const q = kitOf(e.def).q; if (q === 'far') pref = Math.max(pref, Math.min(atkRange(e) * 0.92, 6.4 * T)); else if (q === 'close') pref = Math.min(pref, 3 * T); }
   let goal = null, state = 'roam';
   const center = { x: G.map.W * T / 2, y: G.map.H * T / 2 };
   const threats = G.ents.filter(o => o.alive && o.type === 'b' && o.team !== e.team && Math.hypot(o.x - e.x, o.y - e.y) < 6 * T);

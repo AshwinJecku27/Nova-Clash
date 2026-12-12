@@ -18,7 +18,7 @@ function genMap(mode, seed) {
     const qw = Math.ceil(W / 2), qh = Math.ceil(H / 2);
     const rect = (x, y, w, h, v) => { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (x + i < qw && y + j < qh) set(x + i, y + j, v); };
     if (!prac) {
-      const nW = solo ? 5 : 6, nF = solo ? 3 : 3, nV = solo ? 1 : 1, nC = solo ? 2 : 2;
+      const nW = solo ? 5 : 6, nF = solo ? 3 : 3, nV = solo ? 1 : 1, nC = solo ? 3 : 3;
       for (let i = 0; i < nF; i++) rect(R() * qw | 0, 1 + R() * (qh - 1) | 0, 2 + (R() * 2 | 0), 2 + (R() * 2 | 0), 2);
       for (let i = 0; i < nV; i++) rect(2 + R() * (qw - 3) | 0, 3 + R() * (qh - 5) | 0, 2 + (R() * 2 | 0), 2, 3);
       for (let i = 0; i < nW; i++) {
@@ -93,6 +93,7 @@ const M = () => G.map;
 function tileAt(px, py) { const m = G.map, x = Math.floor(px / T), y = Math.floor(py / T); if (x < 0 || y < 0 || x >= m.W || y >= m.H) return 1; return m.t[y * m.W + x]; }
 function setTile(x, y, v) { const m = G.map; if (x < 0 || y < 0 || x >= m.W || y >= m.H) return; const was = m.t[y * m.W + x]; m.t[y * m.W + x] = v; G.mapDirty = true;
   if (v === 0 && (was === 1 || was === 4) && G.broken) G.broken.push(y * m.W + x);
+  if (v === 0 && (was === 1 || was === 4) && typeof warBroke === 'function') warBroke(y * m.W + x, was);
   if (was === 1 && v === 0) { const px = x * T + T / 2, py = y * T + T / 2, th = MG.th || {}; // a wall gives way: rubble, dust and a thump
     if (R3.scar) R3.scar(px, py, 44, 'rubble', [th.top || '#a6e872', th.front || '#a48ad8', th.side || '#6a55a8', '#ffffff']);
     if (R3.chunks) { R3.chunks(px, py, 0.7, [th.top || '#a6e872', th.front || '#a48ad8', th.side || '#6a55a8', (th.dirt && th.dirt[0]) || '#9a6e5c'], 16, 4.2, 0.34, 0); R3.chunks(px, py, 1.1, [th.top || '#a6e872', '#ffffff'], 5, 3, 0.18, 1); }
@@ -231,7 +232,7 @@ function hurt(t, amt, src, o = {}) {
   if (d > 0 && t.type === 'b' && src && src !== t && src.x != null) { const hx = t.x - src.x, hy = t.y - src.y, hl = Math.hypot(hx, hy) || 1, k = Math.min(1, 0.35 + d / 1400) * (o.crit ? 1.4 : 1); t.hkx = (t.hkx || 0) * 0.5 + hx / hl * k; t.hky = (t.hky || 0) * 0.5 + hy / hl * k; }
   // super / overdrive charge for attacker that this machine controls
   if (src && src.type === 'b' && src.auth && src !== t) {
-    if (o.ch) { let c = o.ch * (src.supK || 1) * (src.trait === 'quick' ? 1.25 : 1) * (src.mods.includes('capacitor') ? 1.12 : 1) * (G.mut === 'super' ? 2.5 : G.mut === 'tank' ? 1.5 : 1) * (G.surge ? 1.5 : 1); const was = src.sup; src.sup = Math.min(1, src.sup + c); if (was < 1 && src.sup >= 1 && src.local) { AU.play('superReady'); (G.pops = G.pops || []).push({ txt: 'SUPER READY!', c: '#ffd23a', t: 0, life: 1.2, size: 30, small: 1 }); } }
+    if (o.ch) { let c = o.ch * (src.supK || 1) * (src.trait === 'quick' ? 1.25 : 1) * (src.mods.includes('capacitor') ? 1.12 : 1) * (G.mut === 'super' ? 2.5 : G.mut === 'tank' ? 1.5 : 1) * (G.surge ? 1.5 : 1) * warSupK(); const was = src.sup; src.sup = Math.min(1, src.sup + c); if (was < 1 && src.sup >= 1 && src.local) { AU.play('superReady'); (G.pops = G.pops || []).push({ txt: 'SUPER READY!', c: '#ffd23a', t: 0, life: 1.2, size: 30, small: 1 }); } }
     if (src.hasOD && src.odT <= 0) src.od = Math.min(1, src.od + d / 16000);
     src.dmgDone += d;
     if (src.trait === 'vamp' && d > 0) heal(src, d * 0.12);
@@ -544,6 +545,7 @@ function castSuper(e, ang, dist, seed, od) {
   if (e.local) { if (typeof DIR !== 'undefined') DIR.onSuper(e); G.shake = Math.max(G.shake, 6); e.supN = (e.supN || 0) + 1; G.supCine = { t: 0, n: supName(e.def), p: e.def.name, c: col, c1, d: e.def, sk: e.skin }; G.zoomP = 0.14; G.hitstop = Math.max(G.hitstop || 0, 0.06); for (let i = 0; i < 2; i++) ring(e.x, e.y - 20, i ? c1 : '#ffffff', 160 + i * 60, 0.45, 8); }
   e.supT = G.t; R3.flash(e.x, e.y, col, 130, 0.9); elemSuper(e.x, e.y, elemOf(e.def), col);
   const X = sigOf(e.def).x || {}, Q = (dt2, fn) => e.q.push({ at: G.t + dt2, fn });
+  Q(0.35, () => warSuper(e, tx, ty));
   switch (k) {
     case 'barrage': {
       const vol = (n, sp, delay) => Q(delay, () => { for (let i = 0; i < n; i++) { const a = ang + (i / (n - 1) - 0.5) * sp; addProj(Object.assign({}, base, { x: e.x, y: e.y - 24, vx: Math.cos(a) * 1300, vy: Math.sin(a) * 1300, r: 11, dmg: 380 * m, life: 7.5 * T / 1300, kind: 'bolt', kb: 160, crystal: 1, trail: 1, vs: sigOf(e.def).v },

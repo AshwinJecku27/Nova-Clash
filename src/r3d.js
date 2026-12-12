@@ -1308,6 +1308,7 @@ R3.syncEnts = function (dt) {
       // contact shadow: a soft dark blob that shrinks and fades as the pilot leaves the ground
       if (e.alive) { const hz = Math.min(1, (e.z || 0) / (2 * T)); const bs = (P.gk === 'heavy' ? 1.25 : 1) * (1 - hz * 0.5) * (v.gs || 1); R3.gn.circle(e.x, e.y + 4, 13 * bs, '#0a0420', (R3.q > 0 ? 0.2 : 0.38) * (1 - hz * 0.7), { glow: 15 * bs }); }
       if (stepped && e.alive && !e.z && FOOT[G.mode] && (e.mv || 0) > 0.3) { const fp = G.fp || (G.fp = []), sp = Math.hypot(e.vx || 0, e.vy || 0) || 1, ux = (e.vx || 0) / sp, uy = (e.vy || 0) / sp, sd = (v.fs = -(v.fs || 1)) * (P.bk === 'heavy' ? 10 : 7); fp.push({ x: e.x - uy * sd, y: e.y + 4 + ux * sd, ux, uy, t: G.t, w: P.bk === 'heavy' ? 13 : 9 }); if (fp.length > 150) fp.shift(); }
+      if (stepped && e.alive && !e.z) warStep(e, P);
       if (stepped && e.alive && !e.z) { const hv = P.gk === 'heavy'; for (let i = 0; i < (hv ? 3 : 1); i++) addP({ k: 'puff', x: e.x + rnd(-14, 14), y: e.y + rnd(-2, 6), vx: rnd(-40, 40), vy: rnd(-30, -5), life: hv ? 0.5 : 0.35, c: v.pal.c1, s: hv ? rnd(7, 10) : rnd(4, 6) }); if (hv && e.local) G.shake = Math.max(G.shake, 0.6); }
       if (an.s < 0.6 && e.alive) { const k = 1 - an.s / 0.6; R3.sa.add(e.x / T, 1, e.y / T, 3.2 * (1.2 - k * 0.5), 3.2 * (1.2 - k * 0.5), 0, v.pal.c2, 1.4, k * 0.7, 0); R3.sa.add(e.x / T, 0.06, e.y / T, 3 * (1.4 - k), 3 * (1.4 - k), t * 3, v.pal.c1, 2, k, 7); }
       flashPilot(P, v.st.die > 0 ? 0.8 * (1 - v.st.die) : e.flashT > 0 ? Math.min(0.9, e.flashT * 9) : 0);
@@ -1804,20 +1805,22 @@ R3.aim3 = function (dt) {
 R3.PITCH = 0.96;
 R3.act = () => true; // one camera: the adaptive chase cam
 R3.camSet = function () {
-  const a = R3.act(), fov = a ? 46 : 40; R3.PITCH = a ? 0.86 : 0.96;
+  const fov = 42; R3.PITCH = 0.99; R3.fov0 = fov; // arena cam: high enough to read the whole fight, low enough to feel 3D
   if (R3.cam.fov !== fov) { R3.cam.fov = fov; R3.cam.updateProjectionMatrix(); }
 };
 function smooth01(x) { return x * x * (3 - 2 * x); }
 R3.camDist = function () {
   const asp = VW / Math.max(1, VH), tanH = Math.tan(R3.cam.fov * Math.PI / 360), port = asp < 1, a = R3.act();
-  const wantW = a ? (port ? 11 : 17.5) : (port ? 12.5 : 21), wantH = a ? (port ? 14 : 10.5) : (port ? 17 : 12.5);
+  const wantW = port ? 12 : 19, wantH = port ? 16 : 11.6;
+  // long-range pilots get a wider view so they can actually use their reach
+  const rk = G.me && G.me.def ? clamp((G.me.def.atk.rng - 6.5) / 4, 0, 1) * 0.12 : 0;
   const z = clamp((SAVE.d && SAVE.d.zoom) || 1, 0.75, 1.3);
-  return Math.max(wantW / (2 * tanH * asp), wantH * Math.sin(R3.PITCH) / (2 * tanH)) * (G.mode === 'raid' ? 1.12 : 1) * z * (R3.cz || 1) / (1 + (G.zoomP || 0));
+  return Math.max(wantW / (2 * tanH * asp), wantH * Math.sin(R3.PITCH) / (2 * tanH)) * (G.mode === 'raid' ? 1.12 : 1) * z * (1 + rk) * (R3.cz || 1) / (1 + (G.zoomP || 0));
 };
 // wheel / trackpad: a sideways two-finger swipe orbits the camera, a pinch (ctrl+wheel) or vertical scroll zooms
 addEventListener('wheel', ev => { if (!G.on || !R3.ok || !SAVE.d) return; if (ev.ctrlKey) ev.preventDefault();
   const dx = ev.deltaMode === 1 ? ev.deltaX * 16 : ev.deltaX, dy = ev.deltaMode === 1 ? ev.deltaY * 16 : ev.deltaY;
-  if (Math.abs(dx) > Math.abs(dy) * 0.8 && !ev.ctrlKey) { INP.camU = (INP.camU || 0) + dx * 0.0042; INP.camT = performance.now(); return; }
+  if (Math.abs(dx) > Math.abs(dy) * 0.8 && !ev.ctrlKey) { INP.camU = (INP.camU || 0) + dx * 0.0042 * (SAVE.d.camSens || 1) * (SAVE.d.camInv ? -1 : 1); INP.camT = performance.now(); INP.camV = 0; return; }
   const k = ev.ctrlKey ? Math.exp(dy * 0.012) : Math.exp(clamp(dy, -60, 60) * 0.0016); SAVE.d.zoom = clamp((SAVE.d.zoom || 1) * k, 0.72, 1.35); }, { passive: false });
 R3.s2w = function (sx, sy) {
   const cam = R3.cam, v = R3._v.set(sx / VW * 2 - 1, -(sy / VH) * 2 + 1, 0.5).unproject(cam).sub(cam.position).normalize(), h = PH;
@@ -1843,9 +1846,13 @@ R3.frame = function (g, dt) {
     if (R3.dcK > 0.001 && R3.dcX != null) { const k = smooth01(clamp(R3.dcK, 0, 1)); fx = lerp(fx, R3.dcX, k); fy = lerp(fy, R3.dcY, k); } }
   // look-ahead toward the cursor, measured on screen so the camera never chases its own aim point
   { const fl = me && me.team === 1 && G.mode !== 'orbit' ? -1 : 1; let lx = 0, ly = 0;
-    if (me && me.alive && INP.hasMouse && !INP.touchOn) { const sx = clamp(INP.mouse.x / VW * 2 - 1, -1, 1) * (act ? 1.1 : 1.4) * T, sy = clamp(INP.mouse.y / VH * 2 - 1, -1, 1) * (act ? 0.8 : 1.1) * T, r = R3.inRot || 0; lx = sx * Math.cos(r) - sy * Math.sin(r); ly = sx * Math.sin(r) + sy * Math.cos(r); }
+    if (me && me.alive && INP.hasMouse && !INP.touchOn) { const la = me.def ? clamp(me.def.atk.rng * 0.26, 1.2, 2.8) : 1.4, sx = clamp(INP.mouse.x / VW * 2 - 1, -1, 1) * la * T, sy = clamp(INP.mouse.y / VH * 2 - 1, -1, 1) * la * 0.75 * T, r = R3.inRot || 0; lx = sx * Math.cos(r) - sy * Math.sin(r); ly = sx * Math.sin(r) + sy * Math.cos(r); }
     else if (me && me.alive) { lx = clamp(me.vx || 0, -400, 400) * 0.0028 * T; ly = clamp(me.vy || 0, -400, 400) * 0.0022 * T; }
     const kl = 1 - Math.exp(-dt * 4); R3.lx = (R3.lx || 0) + (lx - (R3.lx || 0)) * kl; R3.ly = (R3.ly || 0) + (ly - (R3.ly || 0)) * kl; fx += R3.lx; fy += R3.ly; }
+  // combat framing: lean toward your nearest visible foe so the two of you share the screen
+  { let tg = null, nd = 10 * T; if (me && me.alive && G.on && !G.over) for (const e of G.ents) if (e.type === 'b' && e.alive && e.team !== me.team && visibleTo(e, me.team)) { const d = Math.hypot(e.x - me.x, e.y - me.y); if (d < nd) { nd = d; tg = e; } }
+    const w = tg ? clamp((nd - 2.5 * T) / (5 * T), 0, 1) : 0, kx = tg ? (tg.x - me.x) * 0.3 * w : 0, ky = tg ? (tg.y - me.y) * 0.3 * w : 0, kf = 1 - Math.exp(-dt * 2.2);
+    R3.fx2 = (R3.fx2 || 0) + (kx - (R3.fx2 || 0)) * kf; R3.fy2 = (R3.fy2 || 0) + (ky - (R3.fy2 || 0)) * kf; fx += R3.fx2; fy += R3.fy2; R3.frameD = tg ? nd : 0; }
   if (G.boss && G.boss.alive && me) { const d = Math.hypot(G.boss.x - fx, G.boss.y - fy); if (d < 17 * T) { const k = G.mode === 'raid' ? 0.5 : 0.4 * clamp(1.3 - d / (14 * T), 0, 1); fx = lerp(fx, G.boss.x, k); fy = lerp(fy, G.boss.y, k); } }
   if (typeof DIR !== 'undefined') [fx, fy] = DIR.focus(fx, fy);
   { // keep the arena framed: centre it when it fits, otherwise stop ~1.5 tiles past the rim
@@ -1865,16 +1872,22 @@ R3.frame = function (g, dt) {
   // Action cam turns gently toward where your pilot looks: at most ~23 degrees, eased over about two thirds of a second.
   // Gain under 1 keeps it stable with mouse aim (the turn can never chase the cursor round in circles),
   // and looking straight back leaves the view put, so a quick shot behind you doesn't whip the camera.
-  { const base = G.flip ? Math.PI / 2 : -Math.PI / 2, tgt = act && me && me.alive && !G.over && G.cd <= 0 ? 0.4 * Math.sin(me.aim - base) : 0;
+  { const base = G.flip ? Math.PI / 2 : -Math.PI / 2, tgt = 0; // no auto-yaw: the view only turns when you turn it
     R3.yaw = (R3.yaw || 0) + (tgt - (R3.yaw || 0)) * (1 - Math.exp(-dt * 1.5));
     // free orbit: Z / X (or middle-drag, or the top strip on touch) swing the view a full 360 around your pilot; V resets
     { const K = INP.keys || {}, live = G.on && !G.over && G.cd <= 0 && me && me.alive; if (live) INP.camU = (INP.camU || 0) + ((K['x'] ? 1 : 0) - (K['z'] ? 1 : 0)) * dt * 2.2;
       // edge orbit: the cursor resting in the outer band of the screen turns the view, faster the deeper it sits (eased in so a passing flick does nothing)
-      if (live && INP.hasMouse && !INP.touchOn && SAVE.d.camEdge !== 0 && document.hasFocus()) { const band = Math.min(110, VW * 0.075), x = INP.mouse.x, y = INP.mouse.y; let e = 0;
+      if (live && INP.hasMouse && !INP.touchOn && SAVE.d.camEdge === 1 && document.hasFocus()) { const band = Math.min(110, VW * 0.075), x = INP.mouse.x, y = INP.mouse.y; let e = 0;
         if (y > 70 && y < VH - 60) { if (x < band) e = -(1 - x / band); else if (x > VW - band) e = (x - (VW - band)) / band; }
-        R3.edgeK = (R3.edgeK || 0) + (e - (R3.edgeK || 0)) * (1 - Math.exp(-dt * (e ? 3.5 : 9))); if (Math.abs(R3.edgeK) > 0.02) { INP.camU = (INP.camU || 0) + Math.sign(R3.edgeK) * Math.pow(Math.abs(R3.edgeK), 1.6) * dt * 2.6; INP.camT = performance.now(); } } else R3.edgeK = 0;
+        R3.edgeK = (R3.edgeK || 0) + (e - (R3.edgeK || 0)) * (1 - Math.exp(-dt * (e ? 3.5 : 9))); if (Math.abs(R3.edgeK) > 0.02) { INP.camU = (INP.camU || 0) + Math.sign(R3.edgeK) * Math.pow(Math.abs(R3.edgeK), 1.6) * dt * 2.6 * (SAVE.d.camSens || 1); INP.camT = performance.now(); } } else R3.edgeK = 0;
+      // drag inertia: a flicked orbit glides to a stop instead of halting dead
+      if (INP.camV && !INP.camDrag) { INP.camU = (INP.camU || 0) + INP.camV * dt; INP.camV *= Math.exp(-dt * 5); if (Math.abs(INP.camV) < 0.02) INP.camV = 0; INP.camT = performance.now(); }
+      // magnetic angles: left alone near a clean 45-degree view, the orbit settles onto it
+      if (live && !INP.camDrag && !INP.camV && Math.abs(R3.edgeK || 0) < 0.02 && performance.now() - (INP.camT || 0) > 1200) { const q = Math.PI / 4, u = INP.camU || 0, sn = Math.round(u / q) * q; if (Math.abs(u - sn) < 0.13 && Math.abs(u - sn) > 0.0005) INP.camU = u + (sn - u) * (1 - Math.exp(-dt * 3)); }
+      // respawn: the view swings back to its home angle so you come back facing the arena
+      { const al = !!(me && me.alive); if (al && R3.wasDead) { INP.camU = Math.round((INP.camU || 0) / TAU) * TAU; INP.camP = 0; INP.camV = 0; } R3.wasDead = !!(me && !me.alive && G.on); }
       // threat turn: hit from off screen and the view swings partway toward the attacker (never while you're steering it yourself)
-      if (live && SAVE.d.camTurn !== 0 && G.lastHitBy && G.lastHitT > (R3.thrT || 0) && performance.now() - (INP.camT || 0) > 1500) { R3.thrT = G.lastHitT; const src = G.ents.find(q => q.id === G.lastHitBy && q.alive);
+      if (live && SAVE.d.camTurn === 1 && G.lastHitBy && G.lastHitT > (R3.thrT || 0) && performance.now() - (INP.camT || 0) > 1500) { R3.thrT = G.lastHitT; const src = G.ents.find(q => q.id === G.lastHitBy && q.alive);
         if (src) { const p = R3.proj(src.x, 1, src.y); if (p && (p.x < 0 || p.x > VW || p.y < 0 || p.y > VH)) { const base = G.flip ? Math.PI / 2 : -Math.PI / 2, ang = Math.atan2(src.y - me.y, src.x - me.x) - base - R3.yaw - (INP.camU || 0); const d = Math.atan2(Math.sin(ang), Math.cos(ang)); INP.camU = (INP.camU || 0) + d * 0.6; } } }
       const want = INP.camU || 0, wp = INP.camP || 0;
       R3.uyaw = (R3.uyaw || 0) + (want - (R3.uyaw || 0)) * (1 - Math.exp(-dt * 10)); R3.upit = (R3.upit || 0) + (wp - (R3.upit || 0)) * (1 - Math.exp(-dt * 10)); }
@@ -1882,10 +1895,15 @@ R3.frame = function (g, dt) {
     // adaptive framing: pull back a touch when a fight is on (nearest foe in view) or you're moving fast; tilt a little lower and closer when it's calm
   { let near = 99; if (me && me.alive && G.on) for (const e of G.ents) if (e.type === 'b' && e.alive && e.team !== me.team && visibleTo(e, me.team)) near = Math.min(near, Math.hypot(e.x - me.x, e.y - me.y) / T);
     const fight = me && me.alive ? clamp((10 - near) / 5, 0, 1) : 0, spd = me ? clamp(Math.hypot(me.vx || 0, me.vy || 0) / 420, 0, 1) : 0, k = 1 - Math.exp(-dt * 1.6);
-    R3.cz = (R3.cz || 1) + ((1 + fight * 0.09 + spd * 0.04) - (R3.cz || 1)) * k; R3.cp = (R3.cp || 0) + ((fight > 0.05 ? 0.04 * fight : -0.05) - (R3.cp || 0)) * k; }
-  const cam = R3.cam, D = R3.camDist(), pitch = clamp(R3.PITCH + (R3.upit || 0) + (R3.cp || 0), 0.5, 1.4) - outro * 0.2, sgn = G.flip ? -1 : 1;
+    const air = me ? Math.min(0.16, (me.z || 0) / T * 0.06) : 0, low = me && me.alive && me.hp < me.maxHp * 0.35 ? fight * 0.05 : 0;
+    const fit = R3.frameD > 6 * T ? Math.min(0.12, (R3.frameD / T - 6) * 0.03) : 0; R3.cz = (R3.cz || 1) + ((1 + fight * 0.03 + fit + spd * 0.03 + air + low) - (R3.cz || 1)) * k;
+    // speed FOV: a slight widen at speed (dashes, pads) for a sense of rush
+    { const want = (R3.fov0 || 42) * (1 + spd * 0.035 + air * 0.4); if (Math.abs(R3.cam.fov - want) > 0.02) { R3.cam.fov += (want - R3.cam.fov) * k * 2; R3.cam.updateProjectionMatrix(); } } R3.cp = (R3.cp || 0) * (1 - k); } // steady tilt: no bobbing between calm and combat
+  // super swing: your own Super gets a quick cinematic arc around the pilot and a lower tilt, then eases home
+  const sst = me && me.local && me.supT != null && G.on ? G.t - me.supT : 9, ssw = sst >= 0 && sst < 1.1 ? Math.sin(sst / 1.1 * Math.PI) : 0;
+  const cam = R3.cam, D = R3.camDist(), pitch = clamp(R3.PITCH + (R3.upit || 0) + (R3.cp || 0) - ssw * 0.07, 0.5, 1.4) - outro * 0.2, sgn = G.flip ? -1 : 1;
   const tx = CAM.x / T, tz = CAM.y / T, sh = G.shake * 0.01 * shakeK();
-  const intro = G.cd > 0 && !G.over ? smooth01(clamp(G.cd / 3.6, 0, 1)) : 0, ia = intro * 0.75 * sgn + outro * (0.25 + Math.min(oT, 6) * 0.12) * sgn - sgn * (R3.yaw + (R3.uyaw || 0));
+  const intro = G.cd > 0 && !G.over ? smooth01(clamp(G.cd / 3.6, 0, 1)) : 0, ia = intro * 0.75 * sgn + outro * (0.25 + Math.min(oT, 6) * 0.12) * sgn - sgn * (R3.yaw + (R3.uyaw || 0)) + ssw * 0.2 * sgn;
   R3.cd = lerp(R3.cd || D, D * (1 + intro * 1.1 - outro * 0.36), 1 - Math.exp(-dt * 4));
   const nt = performance.now() / 1000, n1 = Math.sin(nt * 53) * 0.6 + Math.sin(nt * 97 + 1.7) * 0.4, n2 = Math.sin(nt * 61 + 0.6) * 0.6 + Math.sin(nt * 89 + 2.9) * 0.4; // smooth shake, no white-noise jitter
   cam.position.set(tx + n1 * sh * 0.5 + Math.sin(ia) * Math.cos(pitch) * R3.cd, 0.4 + Math.sin(pitch) * R3.cd + n2 * sh * 0.5, tz + sgn * Math.cos(ia) * Math.cos(pitch) * R3.cd);

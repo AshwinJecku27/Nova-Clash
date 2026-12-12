@@ -883,6 +883,7 @@ img.ico{object-fit:contain;-webkit-user-drag:none;user-select:none}
 .ktip{margin:10px 0 0!important;padding:7px 10px;border-radius:10px;background:rgba(255,255,255,.05)}.ktip b{font-size:12px;color:var(--c2);margin-right:6px}
 .rwl{display:block;margin-top:4px;font-style:italic;color:#ffe9a8;font-size:14px}
 .mtit{font-style:normal;color:var(--c);text-transform:none;letter-spacing:0}
+.rng{display:flex;align-items:center;gap:10px;margin:6px 0}.rng input{flex:1;accent-color:#7dffef}.rng b{min-width:38px;text-align:right;color:#7dffef}
 </style></head><body>
 <div id="boot"><div class="bplan"><i></i><b></b></div><div class="blogo">NOVA<span>CLASH</span></div><div class="bbar"><i></i></div><div class="btip">Warming up the arena…</div></div>
 <canvas id="cv"></canvas><div id="ui"></div>
@@ -6476,7 +6477,7 @@ function genMap(mode, seed) {
     const qw = Math.ceil(W / 2), qh = Math.ceil(H / 2);
     const rect = (x, y, w, h, v) => { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (x + i < qw && y + j < qh) set(x + i, y + j, v); };
     if (!prac) {
-      const nW = solo ? 5 : 6, nF = solo ? 3 : 3, nV = solo ? 1 : 1, nC = solo ? 2 : 2;
+      const nW = solo ? 5 : 6, nF = solo ? 3 : 3, nV = solo ? 1 : 1, nC = solo ? 3 : 3;
       for (let i = 0; i < nF; i++) rect(R() * qw | 0, 1 + R() * (qh - 1) | 0, 2 + (R() * 2 | 0), 2 + (R() * 2 | 0), 2);
       for (let i = 0; i < nV; i++) rect(2 + R() * (qw - 3) | 0, 3 + R() * (qh - 5) | 0, 2 + (R() * 2 | 0), 2, 3);
       for (let i = 0; i < nW; i++) {
@@ -6551,6 +6552,7 @@ const M = () => G.map;
 function tileAt(px, py) { const m = G.map, x = Math.floor(px / T), y = Math.floor(py / T); if (x < 0 || y < 0 || x >= m.W || y >= m.H) return 1; return m.t[y * m.W + x]; }
 function setTile(x, y, v) { const m = G.map; if (x < 0 || y < 0 || x >= m.W || y >= m.H) return; const was = m.t[y * m.W + x]; m.t[y * m.W + x] = v; G.mapDirty = true;
   if (v === 0 && (was === 1 || was === 4) && G.broken) G.broken.push(y * m.W + x);
+  if (v === 0 && (was === 1 || was === 4) && typeof warBroke === 'function') warBroke(y * m.W + x, was);
   if (was === 1 && v === 0) { const px = x * T + T / 2, py = y * T + T / 2, th = MG.th || {}; // a wall gives way: rubble, dust and a thump
     if (R3.scar) R3.scar(px, py, 44, 'rubble', [th.top || '#a6e872', th.front || '#a48ad8', th.side || '#6a55a8', '#ffffff']);
     if (R3.chunks) { R3.chunks(px, py, 0.7, [th.top || '#a6e872', th.front || '#a48ad8', th.side || '#6a55a8', (th.dirt && th.dirt[0]) || '#9a6e5c'], 16, 4.2, 0.34, 0); R3.chunks(px, py, 1.1, [th.top || '#a6e872', '#ffffff'], 5, 3, 0.18, 1); }
@@ -6689,7 +6691,7 @@ function hurt(t, amt, src, o = {}) {
   if (d > 0 && t.type === 'b' && src && src !== t && src.x != null) { const hx = t.x - src.x, hy = t.y - src.y, hl = Math.hypot(hx, hy) || 1, k = Math.min(1, 0.35 + d / 1400) * (o.crit ? 1.4 : 1); t.hkx = (t.hkx || 0) * 0.5 + hx / hl * k; t.hky = (t.hky || 0) * 0.5 + hy / hl * k; }
   // super / overdrive charge for attacker that this machine controls
   if (src && src.type === 'b' && src.auth && src !== t) {
-    if (o.ch) { let c = o.ch * (src.supK || 1) * (src.trait === 'quick' ? 1.25 : 1) * (src.mods.includes('capacitor') ? 1.12 : 1) * (G.mut === 'super' ? 2.5 : G.mut === 'tank' ? 1.5 : 1) * (G.surge ? 1.5 : 1); const was = src.sup; src.sup = Math.min(1, src.sup + c); if (was < 1 && src.sup >= 1 && src.local) { AU.play('superReady'); (G.pops = G.pops || []).push({ txt: 'SUPER READY!', c: '#ffd23a', t: 0, life: 1.2, size: 30, small: 1 }); } }
+    if (o.ch) { let c = o.ch * (src.supK || 1) * (src.trait === 'quick' ? 1.25 : 1) * (src.mods.includes('capacitor') ? 1.12 : 1) * (G.mut === 'super' ? 2.5 : G.mut === 'tank' ? 1.5 : 1) * (G.surge ? 1.5 : 1) * warSupK(); const was = src.sup; src.sup = Math.min(1, src.sup + c); if (was < 1 && src.sup >= 1 && src.local) { AU.play('superReady'); (G.pops = G.pops || []).push({ txt: 'SUPER READY!', c: '#ffd23a', t: 0, life: 1.2, size: 30, small: 1 }); } }
     if (src.hasOD && src.odT <= 0) src.od = Math.min(1, src.od + d / 16000);
     src.dmgDone += d;
     if (src.trait === 'vamp' && d > 0) heal(src, d * 0.12);
@@ -7002,6 +7004,7 @@ function castSuper(e, ang, dist, seed, od) {
   if (e.local) { if (typeof DIR !== 'undefined') DIR.onSuper(e); G.shake = Math.max(G.shake, 6); e.supN = (e.supN || 0) + 1; G.supCine = { t: 0, n: supName(e.def), p: e.def.name, c: col, c1, d: e.def, sk: e.skin }; G.zoomP = 0.14; G.hitstop = Math.max(G.hitstop || 0, 0.06); for (let i = 0; i < 2; i++) ring(e.x, e.y - 20, i ? c1 : '#ffffff', 160 + i * 60, 0.45, 8); }
   e.supT = G.t; R3.flash(e.x, e.y, col, 130, 0.9); elemSuper(e.x, e.y, elemOf(e.def), col);
   const X = sigOf(e.def).x || {}, Q = (dt2, fn) => e.q.push({ at: G.t + dt2, fn });
+  Q(0.35, () => warSuper(e, tx, ty));
   switch (k) {
     case 'barrage': {
       const vol = (n, sp, delay) => Q(delay, () => { for (let i = 0; i < n; i++) { const a = ang + (i / (n - 1) - 0.5) * sp; addProj(Object.assign({}, base, { x: e.x, y: e.y - 24, vx: Math.cos(a) * 1300, vy: Math.sin(a) * 1300, r: 11, dmg: 380 * m, life: 7.5 * T / 1300, kind: 'bolt', kb: 160, crystal: 1, trail: 1, vs: sigOf(e.def).v },
@@ -7353,6 +7356,10 @@ function botUpdate(e, dt) {
     if (ai.want) { const err = (d - ai.want) / T; if (Math.abs(err) > 0.4) { const k = clamp(err, -1.2, 1.2) * 0.6; mx += dx / d * k; my += dy / d * k; } }
   }
   if (ai.unst > 0) { ai.unst -= dt; mx += Math.cos(ai.ua) * 1.5; my += Math.sin(ai.ua) * 1.5; }
+  // battlefield events: lean against a gravity well's pull instead of being dragged into the brawl
+  if (G.well && G.t < G.well.until) { const dx = e.x - G.well.x, dy = e.y - G.well.y, d = Math.hypot(dx, dy) || 1; if (d < 9 * T && ai.state !== 'fight') { mx += dx / d * 0.7 * ai.sk; my += dy / d * 0.7 * ai.sk; } }
+  // bulwark pilots plant their feet mid-fight (the quirk rewards standing still)
+  if (ai.state === 'fight' && typeof kitOf === 'function' && kitOf(e.def).q === 'bulwark' && e.hp > e.maxHp * 0.4 && ai.sk > 0.5 && t && Math.hypot(t.x - e.x, t.y - e.y) < atkRange(e)) { mx *= 0.25; my *= 0.25; }
   // dodge projectiles
   if (Math.random() < 0.2 + ai.sk * 0.8) {
     let ddx = 0, ddy = 0;
@@ -7456,11 +7463,17 @@ function botDecide(e, ai) {
       for (const al of G.ents) if (al !== e && al.alive && al.team === e.team && al.bot && al.bot.tgt === o) s += 1.4 * sk;
       // protect hurt teammates being pressured
       for (const al of G.ents) if (al !== e && al.alive && al.type === 'b' && al.team === e.team && al.hp < al.maxHp * 0.45 && Math.hypot(al.x - o.x, al.y - o.y) < 4 * T) { s += 1.2 * sk; break; }
+      // reactions: a foe already carrying a different element is a combo waiting to happen
+      if (o.elS && o.els && o.els[o.elS] && G.t - o.els[o.elS].t < 2.5 && o.elS !== elemOf(e.def)) s += 1.6 * sk;
+      // kit: hunters chase the wounded, openers hunt fresh targets, rivals are personal
+      if (typeof kitOf === 'function') { const K = kitOf(e.def); if (K.q === 'hunter' && o.hp < o.maxHp * 0.5) s += 1.5 * sk; if (K.q === 'open' && o.hp >= o.maxHp * 0.99) s += 0.8 * sk; if (o.def && o.def.id === K.rival) s += 0.6; }
     }
     if (s > bs) { bs = s; best = o; }
   }
   ai.tgt = best;
-  const pref = atkRange(e) * (role === 'Tank' || role === 'Assassin' ? 0.35 : role === 'Sniper' || role === 'Artillery' ? 0.82 : 0.62);
+  let pref = atkRange(e) * (role === 'Tank' || role === 'Assassin' ? 0.35 : role === 'Sniper' || role === 'Artillery' ? 0.82 : 0.62);
+  // quirk-aware spacing: long-range quirks hang back at the edge of range, close-range ones press in
+  if (typeof kitOf === 'function') { const q = kitOf(e.def).q; if (q === 'far') pref = Math.max(pref, Math.min(atkRange(e) * 0.92, 6.4 * T)); else if (q === 'close') pref = Math.min(pref, 3 * T); }
   let goal = null, state = 'roam';
   const center = { x: G.map.W * T / 2, y: G.map.H * T / 2 };
   const threats = G.ents.filter(o => o.alive && o.type === 'b' && o.team !== e.team && Math.hypot(o.x - e.x, o.y - e.y) < 6 * T);
@@ -7651,7 +7664,7 @@ function botSkill(glory, diff) { return clamp(0.35 + (+glory || 0) / 900 + (+dif
 function startMatch(cfg) {
   // cfg: {mode, mapIdx, def, lvl, skin, lo, name, glory, net:{...} }
   if (typeof DIR !== 'undefined') DIR.reset();
-  Object.assign(G, { ot: 0, hitMk: null, broken: [], brokenK: '', surge: 0, surgeV: 0, oc: null, ocDone: 0, ocReq: 0, hooks: [], sbOpen: false, fp: [], pings: [], pingN: null, pingT: -9, sigils: [], dmgDirs: [], kick: null, ammoShk: 0, hitN: 0, orbT: null, mut: !cfg.net && cfg.mut && cfg.mode !== 'practice' && cfg.mode !== 'raid' ? cfg.mut : null, tip: cfg.tip != null ? cfg.tip : -1, tipT: 0, tele: [], metW: null, mid: Math.random(), boss: null, on: true, mode: cfg.mode, ents: [], projs: [], areas: [], picks: [], twalls: [], feed: [], t: 0, score: [0, 0], prog: [0, 0], over: false, result: null, shake: 0, cd: 3.2, coreT: 3, hold: null, ring: null, uid: 1, myKillFlash: 0, dmgFlash: 0, hitstop: 0, slowT: 0, pops: [], streak: 0, lastKo: -99, vs: !cfg.net && cfg.mode !== 'orbit' && cfg.mode !== 'practice' && cfg.mode !== 'swarm', killedBy: null, netDeath: 0, net: !!cfg.net, host: !cfg.net || cfg.host, stats: null, mapDirty: true, cfg });
+  Object.assign(G, { regrow: [], warN: null, warLast: -1, warEv: null, well: null, warSup: 0, ot: 0, hitMk: null, broken: [], brokenK: '', surge: 0, surgeV: 0, oc: null, ocDone: 0, ocReq: 0, hooks: [], sbOpen: false, fp: [], pings: [], pingN: null, pingT: -9, sigils: [], dmgDirs: [], kick: null, ammoShk: 0, hitN: 0, orbT: null, mut: !cfg.net && cfg.mut && cfg.mode !== 'practice' && cfg.mode !== 'raid' ? cfg.mut : null, tip: cfg.tip != null ? cfg.tip : -1, tipT: 0, tele: [], metW: null, mid: Math.random(), boss: null, on: true, mode: cfg.mode, ents: [], projs: [], areas: [], picks: [], twalls: [], feed: [], t: 0, score: [0, 0], prog: [0, 0], over: false, result: null, shake: 0, cd: 3.2, coreT: 3, hold: null, ring: null, uid: 1, myKillFlash: 0, dmgFlash: 0, hitstop: 0, slowT: 0, pops: [], streak: 0, lastKo: -99, vs: !cfg.net && cfg.mode !== 'orbit' && cfg.mode !== 'practice' && cfg.mode !== 'swarm', killedBy: null, netDeath: 0, net: !!cfg.net, host: !cfg.net || cfg.host, stats: null, mapDirty: true, cfg });
   PARTS.length = 0;
   const mode = cfg.mode; const md = MODES[mode];
   const seed = cfg.seed != null ? cfg.seed : (cfg.mapIdx || 0) + 1 + Object.keys(MODES).indexOf(mode) * 10;
@@ -7803,6 +7816,7 @@ function updMode(dt) {
   if (G.over) return;
   const m = G.map, cx = m.W * T / 2, cy = m.H * T / 2;
   if (G.mode === 'skirmish') starfall(dt);
+  warTick(dt);
   if (G.net && !G.host) return; // host-authoritative objective
   // power orbs: offline team modes drop one every ~13s on open ground near the middle (two at most)
   if (!G.net && (G.mode === 'hunt' || G.mode === 'rush' || G.mode === 'uplink' || G.mode === 'skirmish' || G.mode === 'duel' || G.mode === 'swarm') && G.cd <= 0) {
@@ -8139,6 +8153,121 @@ function ocClaimed(c) {
   (G.pops = G.pops || []).push(mine ? { txt: 'OVERCHARGED!', sub: 'Super ready · +damage · +speed', c: '#ffd23a', t: 0, life: 2, size: 44 } : { txt: (c.n || 'A pilot') + ' OVERCHARGED', c: ally ? '#3aa0ff' : '#ff3d6e', t: 0, life: 1.6, size: 24, small: 1 });
   AU.play(mine ? 'od' : 'reveal', mine ? 1 : 1.4); if (mine) G.shake = Math.max(G.shake || 0, 8);
 }
+
+// ===================== WAR ZONE =====================
+// The arena is a living battlefield: walls that break grow back, Supers tear through cover, heavy pilots shake the
+// ground, and every match rolls its own sequence of battlefield events (creation and destruction alike), so no two
+// rounds play the same.
+//  - Regrowth: a broken wall or crystal re-forms 22-30s later (never on top of anyone), rising out of the ground.
+//  - Super impact: every Super cracks the floor and smashes the cover around where it lands.
+//  - Titan footfalls: heavy and beast pilots crack the floor and rattle the camera when they run.
+//  - Battlefield events: a timetable of events from the map seed and match clock, identical on every client.
+const WAR_MODES = { hunt: 1, rush: 1, uplink: 1, skirmish: 1, orbit: 1, ball: 1, duel: 1, swarm: 1 };
+const REGROW = [22, 30];
+
+// ---- regrowth ----
+function warBroke(i, was) { // called by setTile when cover breaks
+  if (!G.on || G.mode === 'practice' || G.mode === 'raid') return; const m = G.map; if (!m) return;
+  const x = i % m.W, y = (i / m.W) | 0; if (x <= 0 || y <= 0 || x >= m.W - 1 || y >= m.H - 1) return;
+  (G.regrow = G.regrow || []).push({ i, v: was, at: G.t + REGROW[0] + ((i * 7919) % 97) / 97 * (REGROW[1] - REGROW[0]) });
+}
+function warRegrow() {
+  const L = G.regrow; if (!L || !L.length || !G.map) return; const m = G.map;
+  for (let k = L.length - 1; k >= 0; k--) { const r = L[k]; if (G.t < r.at) continue;
+    if (m.t[r.i] !== 0) { L.splice(k, 1); continue; } // something else claimed the tile
+    const x = r.i % m.W, y = (r.i / m.W) | 0, px = x * T + T / 2, py = y * T + T / 2;
+    if (G.ents.some(e => e.alive && (e.type === 'b' || e.type === 'boss' || e.type === 'd') && Math.abs(e.x - px) < T * 0.95 && Math.abs(e.y - py) < T * 0.95) || (G.ball && Math.hypot(G.ball.x - px, G.ball.y - py) < T)) { r.at = G.t + 1.5; continue; }
+    L.splice(k, 1); setTile(x, y, r.v);
+    if (G.broken) { const j = G.broken.lastIndexOf(r.i); if (j >= 0) G.broken.splice(j, 1); }
+    const th = MG.th || {}, c = r.v === 4 ? (th.crys || '#9ff6ff') : (th.top || '#a6e872');
+    for (let i = 0; i < 8; i++) addP({ k: 'dot', x: px + rnd(-26, 26), y: py + rnd(-20, 20), vx: 0, vy: rnd(-180, -80), life: rnd(0.4, 0.8), c: i % 2 ? c : '#ffffff', s: rnd(4, 7) });
+    ring(px, py, c, 60, 0.45, 4); flash(px, py - 20, c, 70, 0.2);
+    if (typeof R3 !== 'undefined' && R3.chunks) R3.chunks(px, py, 0.5, [c, '#ffffff'], 6, 2, 0.12, 1);
+    if (G.me && Math.hypot(G.me.x - px, G.me.y - py) < 6 * T) AU.play('crack', 1.4, 0.4);
+  }
+}
+
+// ---- Supers smash cover and scar the floor where they land ----
+function warSuper(e, x, y) {
+  if (!G.on || G.mode === 'practice') return;
+  breakCrystal(x, y, 92, { w: 2 });
+  if (typeof R3 !== 'undefined') { if (R3.scar) R3.scar(x, y, 58, 'blast', palOf(e.def, e.skin).c2); if (R3.gblast) R3.gblast(x, y, 150, 0.8); }
+  if (G.me && Math.hypot(G.me.x - x, G.me.y - y) < 8 * T) G.shake = Math.max(G.shake || 0, e.local ? 9 : 5);
+}
+
+// ---- titan footfalls (visual): heavy bodies crack the floor and thud ----
+function warStep(e, P) {
+  if (!P || (P.gk !== 'heavy' && P.gk !== 'beast') || (e.mv || 0) < 0.5) return;
+  const hv = P.gk === 'heavy';
+  if (typeof R3 !== 'undefined' && R3.gn) { e.stepN = (e.stepN || 0) + 1; if (hv && e.stepN % 2 === 0 && R3.scar && R3.q > 0) R3.scar(e.x + rnd(-6, 6), e.y + 6, 16, 'crack', '#000000'); }
+  ring(e.x, e.y + 6, '#ffffff', hv ? 34 : 24, 0.25, 2);
+  if (G.me && e !== G.me && Math.hypot(G.me.x - e.x, G.me.y - e.y) < 4 * T) G.shake = Math.max(G.shake || 0, hv ? 2.2 : 1.2);
+  if (e.local) G.shake = Math.max(G.shake || 0, hv ? 1.6 : 0.8);
+}
+
+// ---- battlefield events ----
+// [name, colour, blurb, run(R, n)]: R is a seeded rng shared by every client, n the event number.
+const WAR_EV = [
+  ['ION STORM', '#9ad8ff', 'Lightning strikes the arena. Watch the circles!', warIon],
+  ['TECTONIC SHIFT', '#ffb46a', 'New walls erupt from the ground.', warRise],
+  ['ORBITAL BARRAGE', '#ff5a8a', 'Strike lanes sweep the arena and level the cover.', warBarrage],
+  ['CRYSTAL BLOOM', '#7dffef', 'Crystal cover sprouts across the field.', warBloom],
+  ['GRAVITY WELL', '#b46aff', 'The arena\'s core pulls everyone inward.', warWell],
+  ['SUPERCHARGE', '#ffd23a', 'Super charge doubled for 15 seconds!', warCharge],
+];
+function warEvents(dt) {
+  if (!WAR_MODES[G.mode] || G.over || G.cd > 0 || !G.map || !MODES[G.mode]) return;
+  const tot = MODES[G.mode].t, el = G.mode === 'orbit' ? G.t - (G.goT || 0) : tot - G.time, first = G.mode === 'skirmish' ? 40 : 28, gap = G.mode === 'skirmish' ? 46 : 36;
+  const n = Math.floor((el - first) / gap); if (n < 0 || n <= (G.warN == null ? -1 : G.warN)) return;
+  G.warN = n; if (el - (first + n * gap) > 1.5) return; // joined late
+  const m = G.map, R = mulberry(m.seed * 613 + n * 977 + 3), order = (m.seed * 7 + n * 5) % WAR_EV.length, ev = WAR_EV[(order + (n > 0 && order === G.warLast ? 1 : 0)) % WAR_EV.length];
+  G.warLast = WAR_EV.indexOf(ev); G.warEv = { n: ev[0], c: ev[1], d: ev[2], t: G.t };
+  (G.pops = G.pops || []).push({ txt: ev[0], c: ev[1], t: 0, life: 2.2, size: 36, y: 0.3 }, { txt: ev[2], c: '#ffffff', t: 0, life: 2.2, size: 18, y: 0.36, small: 1 }); AU.play('alarm');
+  ev[3](R, n);
+}
+const warFloor = (R, tries, ok) => { const m = G.map; for (let k = 0; k < tries; k++) { const x = 1 + (R() * (m.W - 2) | 0), y = 2 + (R() * (m.H - 4) | 0); if (m.t[y * m.W + x] === 0 && (!ok || ok(x, y))) return [x, y]; } return null; };
+const warLater = (s, fn) => { const mid = G.mid; setTimeout(() => { if (G.on && !G.over && G.mid === mid) fn(); }, s * 1000); };
+function warStrike(x, y, r, dmg, c, dur) {
+  G.tele.push({ x, y, r, t: 0, dur, c, met: 1 });
+  warLater(dur, () => {
+    addP({ k: 'beam', x, y: y - 900, x2: x, y2: y, life: 0.25, c: '#ffffff', w: 30 }); explosion(x, y, c, r);
+    for (const e of G.ents) if (e.alive && e.type === 'b' && Math.hypot(e.x - x, e.y - y) < r + e.r * 0.5) hurt(e, dmg, null, { noCrit: 1, kb: { x: (e.x - x) * 2.5, y: (e.y - y) * 2.5 } });
+    breakCrystal(x, y, r * 0.9, { w: 1 }); if (G.me && Math.hypot(G.me.x - x, G.me.y - y) < 6 * T) G.shake = Math.max(G.shake || 0, 9);
+    if (typeof R3 !== 'undefined' && R3.scar) R3.scar(x, y, r * 0.5, 'blast', c);
+  });
+}
+function warIon(R) { for (let i = 0; i < 9; i++) { const p = warFloor(R, 40); if (p) warStrike(p[0] * T + T / 2, p[1] * T + T / 2, 84, 900, '#9ad8ff', 1.4 + i * 0.45); } }
+function warBarrage(R) {
+  const m = G.map, horiz = R() < 0.5, lanes = 2;
+  for (let l = 0; l < lanes; l++) { const at = horiz ? (4 + R() * (m.H - 8)) : (3 + R() * (m.W - 6)), len = horiz ? m.W : m.H;
+    for (let s = 0; s < len; s += 2) { const x = horiz ? (s + 0.5) * T : at * T, y = horiz ? at * T : (s + 0.5) * T; warStrike(x, y, 72, 700, '#ff5a8a', 1.5 + l * 1.6 + s * 0.06); } }
+}
+// raise cover on empty floor (both sides, mirrored like the map). Anyone standing there is nudged clear by its owner.
+function warRaise(cells, v, label) {
+  const m = G.map, seen = new Set();
+  for (const [x, y] of cells) for (const [a, b] of [[x, y], [m.W - 1 - x, m.H - 1 - y]]) { const i = b * m.W + a; if (seen.has(i) || a <= 0 || b <= 1 || a >= m.W - 1 || b >= m.H - 2 || m.t[i] !== 0) continue; seen.add(i);
+    const px = a * T + T / 2, py = b * T + T / 2; G.tele.push({ x: px, y: py, r: 34, t: 0, dur: 1.2, c: label, met: 1 });
+    warLater(1.2, () => { if (m.t[i] !== 0) return;
+      for (const e of G.ents) if (e.alive && e.auth && (e.type === 'b' || e.type === 'd') && Math.abs(e.x - px) < T * 0.9 && Math.abs(e.y - py) < T * 0.9) { let best = null; for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) { const nx = px + ox * T, ny = py + oy * T; if (!solidAt(nx, ny)) { best = [nx, ny]; break; } } if (best) { e.x = best[0]; e.y = best[1]; } }
+      setTile(a, b, v); for (let k = 0; k < 6; k++) addP({ k: 'puff', x: px + rnd(-26, 26), y: py + rnd(-10, 20), vx: rnd(-80, 80), vy: rnd(-60, 0), life: rnd(0.5, 0.9), c: label, s: rnd(12, 20), drag: 2.5 });
+      ring(px, py, label, 60, 0.35, 4); if (G.me && Math.hypot(G.me.x - px, G.me.y - py) < 5 * T) G.shake = Math.max(G.shake || 0, 5);
+      // event walls are temporary: they crumble again later
+      warLater(24 + (i % 7), () => { if (m.t[i] === v && !G.ents.some(e => e.alive && Math.abs(e.x - px) < T && Math.abs(e.y - py) < T)) { setTile(a, b, 0); if (G.regrow) G.regrow = G.regrow.filter(r => r.i !== i); } });
+    }); }
+}
+function warRise(R) { const cells = []; for (let k = 0; k < 4; k++) { const p = warFloor(R, 60, (x, y) => y > 4 && y < G.map.H - 5); if (!p) continue; const horiz = R() < 0.5; for (let j = 0; j < 3; j++) cells.push(horiz ? [p[0] + j, p[1]] : [p[0], p[1] + j]); } warRaise(cells, 1, '#ffb46a'); }
+function warBloom(R) { const cells = []; for (let k = 0; k < 7; k++) { const p = warFloor(R, 60, (x, y) => y > 3 && y < G.map.H - 4); if (p) cells.push(p); } warRaise(cells, 4, '#7dffef'); }
+function warWell() { const m = G.map; G.well = { x: m.W * T / 2, y: m.H * T / 2, until: G.t + 9 }; }
+function warCharge() { G.warSup = G.t + 15; }
+function warTick(dt) {
+  warEvents(dt); warRegrow();
+  const W = G.well; if (W && G.t < W.until) {
+    for (const e of G.ents) if (e.alive && e.auth && e.type === 'b') { const dx = W.x - e.x, dy = W.y - e.y, d = Math.hypot(dx, dy) || 1; if (d > 60) { const k = Math.min(1, 520 / d) * 95 * dt, nx = e.x + dx / d * k, ny = e.y + dy / d * k; if (!solidAt(nx, ny)) { e.x = nx; e.y = ny; } } }
+    if (Math.random() < dt * 30) { const a = rnd(0, TAU), r = rnd(160, 420); addP({ k: 'spark', x: W.x + Math.cos(a) * r, y: W.y + Math.sin(a) * r, vx: -Math.cos(a) * r * 1.6, vy: -Math.sin(a) * r * 1.6, life: 0.6, c: Math.random() < 0.5 ? '#b46aff' : '#ff4df2', s: 3, drag: 0 }); }
+    if (Math.random() < dt * 2) ring(W.x, W.y, '#b46aff', 200, 0.8, 4);
+  } else if (W) G.well = null;
+}
+function warSupK() { return G.warSup && G.t < G.warSup ? 2 : 1; }
 
 // ===================== TITAN RAID (co-op boss mode) =====================
 const TITANS = [
@@ -9318,7 +9447,7 @@ function drawButtons(g, sc) {
     actBtn(g, ox, oy, orr, '#ff3df2', me.odT > 0 ? me.odT / 5.5 : me.od, me.od >= 1 || me.odT > 0, (x, y) => { g.font = '900 11px "Russo One"'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.fillText('OVR', x, y + 1); }, touch ? '' : 'F');
   } else BTN.od = null;
   g.textBaseline = 'alphabetic';
-  if (!touch && G.t < 25) { g.globalAlpha = clamp((25 - G.t) / 3, 0, 1) * 0.7; g.font = '600 12px "Baloo 2"'; g.textAlign = 'center'; g.fillStyle = '#fff'; g.fillText('WASD move · Mouse aim · Click attack · Space auto-aim · Wheel zoom · 1-6 quick chat · G ping · Push the cursor to a screen edge (or two-finger swipe) to orbit 360° · Tab scores', VW / 2, VH - 14); g.globalAlpha = 1; }
+  if (!touch && G.t < 25) { g.globalAlpha = clamp((25 - G.t) / 3, 0, 1) * 0.7; g.font = '600 12px "Baloo 2"'; g.textAlign = 'center'; g.fillStyle = '#fff'; g.fillText('WASD move · Mouse aim · Click attack · Space auto-aim · Wheel zoom · 1-6 quick chat · G ping · Two-finger swipe or middle-drag to orbit · Tab scores', VW / 2, VH - 14); g.globalAlpha = 1; }
   // quick chat
   const cx = VW - 36, cy = port ? 170 : 160; BTN.chat = { cx, cy, r: 22 };
   actBtn(g, cx, cy, 20, '#7dffef', 0, INP.chatOpen, (x, y) => { g.fillStyle = '#ffffff'; rr(g, x - 10, y - 8, 20, 14, 5); g.fill(); g.beginPath(); g.moveTo(x - 4, y + 5); g.lineTo(x - 7, y + 10); g.lineTo(x + 2, y + 5); g.fill(); });
@@ -9387,13 +9516,13 @@ function setupInput() {
     if (hitBtn(BTN.sup, x, y)) { INP.aimMode = 'super'; INP.btnSup = true; return; }
     if (hitBtn(BTN.tech, x, y)) { doTech(G.me, INP.aimAng); return; }
     if (hitBtn(BTN.od, x, y)) { doOD(G.me); return; }
-    if (e.button === 1) { INP.camDrag = { lx: x, ly: y }; e.preventDefault(); return; }
+    if (e.button === 1) { const nw = performance.now(); if (nw - (INP.midT || 0) < 320) { INP.camU = Math.round((INP.camU || 0) / TAU) * TAU; INP.camP = 0; INP.camV = 0; } INP.midT = nw; INP.camDrag = { lx: x, ly: y, t: nw, v: 0 }; INP.camV = 0; e.preventDefault(); return; }
     if (e.button === 2) { INP.aimMode = 'super'; return; }
     if (e.button === 0) { INP.mouse.down = true; doAttack(G.me, INP.aimAng, INP.aimDist); }
   });
   CV.addEventListener('pointermove', e => {
     INP.mouse.x = e.clientX; INP.mouse.y = e.clientY;
-    { const cd = INP.camDrag || (e.pointerType === 'touch' && INP.touch && INP.touch.cam && INP.touch.cam.id === e.pointerId ? INP.touch.cam : null); if (cd) { INP.camU = (INP.camU || 0) - (e.clientX - cd.lx) * 0.0075; INP.camP = clamp((INP.camP || 0) + (e.clientY - cd.ly) * 0.003, -0.32, 0.42); cd.lx = e.clientX; cd.ly = e.clientY; if (e.pointerType === 'touch') return; } }
+    { const cd = INP.camDrag || (e.pointerType === 'touch' && INP.touch && INP.touch.cam && INP.touch.cam.id === e.pointerId ? INP.touch.cam : null); if (cd) { const du = -(e.clientX - cd.lx) * 0.0075 * (SAVE.d.camSens || 1) * (SAVE.d.camInv ? -1 : 1), nw = performance.now(), dtm = Math.max(8, nw - (cd.t || nw - 16)); cd.v = (cd.v || 0) * 0.5 + du / dtm * 1000 * 0.5; cd.t = nw; INP.camT = nw; INP.camU = (INP.camU || 0) + du; INP.camP = clamp((INP.camP || 0) + (e.clientY - cd.ly) * 0.003, -0.32, 0.42); cd.lx = e.clientX; cd.ly = e.clientY; if (e.pointerType === 'touch') return; } }
     if (e.pointerType === 'touch' && INP.touch) {
       for (const k of ['mv', 'atk', 'sup']) { const t = INP.touch[k]; if (t && t.id === e.pointerId) { let dx = e.clientX - t.ox, dy = e.clientY - t.oy; const l = Math.hypot(dx, dy), mx = 64; if (l > mx) { dx = dx / l * mx; dy = dy / l * mx; } t.dx = dx; t.dy = dy; } }
     } else if (e.pointerType === 'mouse') INP.hasMouse = true;
@@ -9409,7 +9538,7 @@ function setupInput() {
       return;
     }
     if (e.button === 0) INP.mouse.down = false;
-    if (e.button === 1) INP.camDrag = null;
+    if (e.button === 1) { if (INP.camDrag && performance.now() - INP.camDrag.t < 80) INP.camV = clamp(INP.camDrag.v || 0, -9, 9); INP.camDrag = null; }
     if ((e.button === 2 || INP.btnSup) && INP.aimMode === 'super') { INP.aimMode = null; INP.btnSup = false; doSuper(G.me, INP.aimAng, INP.aimDist); }
   };
   addEventListener('pointerup', up); addEventListener('pointercancel', up);
@@ -10949,6 +11078,7 @@ R3.syncEnts = function (dt) {
       // contact shadow: a soft dark blob that shrinks and fades as the pilot leaves the ground
       if (e.alive) { const hz = Math.min(1, (e.z || 0) / (2 * T)); const bs = (P.gk === 'heavy' ? 1.25 : 1) * (1 - hz * 0.5) * (v.gs || 1); R3.gn.circle(e.x, e.y + 4, 13 * bs, '#0a0420', (R3.q > 0 ? 0.2 : 0.38) * (1 - hz * 0.7), { glow: 15 * bs }); }
       if (stepped && e.alive && !e.z && FOOT[G.mode] && (e.mv || 0) > 0.3) { const fp = G.fp || (G.fp = []), sp = Math.hypot(e.vx || 0, e.vy || 0) || 1, ux = (e.vx || 0) / sp, uy = (e.vy || 0) / sp, sd = (v.fs = -(v.fs || 1)) * (P.bk === 'heavy' ? 10 : 7); fp.push({ x: e.x - uy * sd, y: e.y + 4 + ux * sd, ux, uy, t: G.t, w: P.bk === 'heavy' ? 13 : 9 }); if (fp.length > 150) fp.shift(); }
+      if (stepped && e.alive && !e.z) warStep(e, P);
       if (stepped && e.alive && !e.z) { const hv = P.gk === 'heavy'; for (let i = 0; i < (hv ? 3 : 1); i++) addP({ k: 'puff', x: e.x + rnd(-14, 14), y: e.y + rnd(-2, 6), vx: rnd(-40, 40), vy: rnd(-30, -5), life: hv ? 0.5 : 0.35, c: v.pal.c1, s: hv ? rnd(7, 10) : rnd(4, 6) }); if (hv && e.local) G.shake = Math.max(G.shake, 0.6); }
       if (an.s < 0.6 && e.alive) { const k = 1 - an.s / 0.6; R3.sa.add(e.x / T, 1, e.y / T, 3.2 * (1.2 - k * 0.5), 3.2 * (1.2 - k * 0.5), 0, v.pal.c2, 1.4, k * 0.7, 0); R3.sa.add(e.x / T, 0.06, e.y / T, 3 * (1.4 - k), 3 * (1.4 - k), t * 3, v.pal.c1, 2, k, 7); }
       flashPilot(P, v.st.die > 0 ? 0.8 * (1 - v.st.die) : e.flashT > 0 ? Math.min(0.9, e.flashT * 9) : 0);
@@ -11445,20 +11575,22 @@ R3.aim3 = function (dt) {
 R3.PITCH = 0.96;
 R3.act = () => true; // one camera: the adaptive chase cam
 R3.camSet = function () {
-  const a = R3.act(), fov = a ? 46 : 40; R3.PITCH = a ? 0.86 : 0.96;
+  const fov = 42; R3.PITCH = 0.99; R3.fov0 = fov; // arena cam: high enough to read the whole fight, low enough to feel 3D
   if (R3.cam.fov !== fov) { R3.cam.fov = fov; R3.cam.updateProjectionMatrix(); }
 };
 function smooth01(x) { return x * x * (3 - 2 * x); }
 R3.camDist = function () {
   const asp = VW / Math.max(1, VH), tanH = Math.tan(R3.cam.fov * Math.PI / 360), port = asp < 1, a = R3.act();
-  const wantW = a ? (port ? 11 : 17.5) : (port ? 12.5 : 21), wantH = a ? (port ? 14 : 10.5) : (port ? 17 : 12.5);
+  const wantW = port ? 12 : 19, wantH = port ? 16 : 11.6;
+  // long-range pilots get a wider view so they can actually use their reach
+  const rk = G.me && G.me.def ? clamp((G.me.def.atk.rng - 6.5) / 4, 0, 1) * 0.12 : 0;
   const z = clamp((SAVE.d && SAVE.d.zoom) || 1, 0.75, 1.3);
-  return Math.max(wantW / (2 * tanH * asp), wantH * Math.sin(R3.PITCH) / (2 * tanH)) * (G.mode === 'raid' ? 1.12 : 1) * z * (R3.cz || 1) / (1 + (G.zoomP || 0));
+  return Math.max(wantW / (2 * tanH * asp), wantH * Math.sin(R3.PITCH) / (2 * tanH)) * (G.mode === 'raid' ? 1.12 : 1) * z * (1 + rk) * (R3.cz || 1) / (1 + (G.zoomP || 0));
 };
 // wheel / trackpad: a sideways two-finger swipe orbits the camera, a pinch (ctrl+wheel) or vertical scroll zooms
 addEventListener('wheel', ev => { if (!G.on || !R3.ok || !SAVE.d) return; if (ev.ctrlKey) ev.preventDefault();
   const dx = ev.deltaMode === 1 ? ev.deltaX * 16 : ev.deltaX, dy = ev.deltaMode === 1 ? ev.deltaY * 16 : ev.deltaY;
-  if (Math.abs(dx) > Math.abs(dy) * 0.8 && !ev.ctrlKey) { INP.camU = (INP.camU || 0) + dx * 0.0042; INP.camT = performance.now(); return; }
+  if (Math.abs(dx) > Math.abs(dy) * 0.8 && !ev.ctrlKey) { INP.camU = (INP.camU || 0) + dx * 0.0042 * (SAVE.d.camSens || 1) * (SAVE.d.camInv ? -1 : 1); INP.camT = performance.now(); INP.camV = 0; return; }
   const k = ev.ctrlKey ? Math.exp(dy * 0.012) : Math.exp(clamp(dy, -60, 60) * 0.0016); SAVE.d.zoom = clamp((SAVE.d.zoom || 1) * k, 0.72, 1.35); }, { passive: false });
 R3.s2w = function (sx, sy) {
   const cam = R3.cam, v = R3._v.set(sx / VW * 2 - 1, -(sy / VH) * 2 + 1, 0.5).unproject(cam).sub(cam.position).normalize(), h = PH;
@@ -11484,9 +11616,13 @@ R3.frame = function (g, dt) {
     if (R3.dcK > 0.001 && R3.dcX != null) { const k = smooth01(clamp(R3.dcK, 0, 1)); fx = lerp(fx, R3.dcX, k); fy = lerp(fy, R3.dcY, k); } }
   // look-ahead toward the cursor, measured on screen so the camera never chases its own aim point
   { const fl = me && me.team === 1 && G.mode !== 'orbit' ? -1 : 1; let lx = 0, ly = 0;
-    if (me && me.alive && INP.hasMouse && !INP.touchOn) { const sx = clamp(INP.mouse.x / VW * 2 - 1, -1, 1) * (act ? 1.1 : 1.4) * T, sy = clamp(INP.mouse.y / VH * 2 - 1, -1, 1) * (act ? 0.8 : 1.1) * T, r = R3.inRot || 0; lx = sx * Math.cos(r) - sy * Math.sin(r); ly = sx * Math.sin(r) + sy * Math.cos(r); }
+    if (me && me.alive && INP.hasMouse && !INP.touchOn) { const la = me.def ? clamp(me.def.atk.rng * 0.26, 1.2, 2.8) : 1.4, sx = clamp(INP.mouse.x / VW * 2 - 1, -1, 1) * la * T, sy = clamp(INP.mouse.y / VH * 2 - 1, -1, 1) * la * 0.75 * T, r = R3.inRot || 0; lx = sx * Math.cos(r) - sy * Math.sin(r); ly = sx * Math.sin(r) + sy * Math.cos(r); }
     else if (me && me.alive) { lx = clamp(me.vx || 0, -400, 400) * 0.0028 * T; ly = clamp(me.vy || 0, -400, 400) * 0.0022 * T; }
     const kl = 1 - Math.exp(-dt * 4); R3.lx = (R3.lx || 0) + (lx - (R3.lx || 0)) * kl; R3.ly = (R3.ly || 0) + (ly - (R3.ly || 0)) * kl; fx += R3.lx; fy += R3.ly; }
+  // combat framing: lean toward your nearest visible foe so the two of you share the screen
+  { let tg = null, nd = 10 * T; if (me && me.alive && G.on && !G.over) for (const e of G.ents) if (e.type === 'b' && e.alive && e.team !== me.team && visibleTo(e, me.team)) { const d = Math.hypot(e.x - me.x, e.y - me.y); if (d < nd) { nd = d; tg = e; } }
+    const w = tg ? clamp((nd - 2.5 * T) / (5 * T), 0, 1) : 0, kx = tg ? (tg.x - me.x) * 0.3 * w : 0, ky = tg ? (tg.y - me.y) * 0.3 * w : 0, kf = 1 - Math.exp(-dt * 2.2);
+    R3.fx2 = (R3.fx2 || 0) + (kx - (R3.fx2 || 0)) * kf; R3.fy2 = (R3.fy2 || 0) + (ky - (R3.fy2 || 0)) * kf; fx += R3.fx2; fy += R3.fy2; R3.frameD = tg ? nd : 0; }
   if (G.boss && G.boss.alive && me) { const d = Math.hypot(G.boss.x - fx, G.boss.y - fy); if (d < 17 * T) { const k = G.mode === 'raid' ? 0.5 : 0.4 * clamp(1.3 - d / (14 * T), 0, 1); fx = lerp(fx, G.boss.x, k); fy = lerp(fy, G.boss.y, k); } }
   if (typeof DIR !== 'undefined') [fx, fy] = DIR.focus(fx, fy);
   { // keep the arena framed: centre it when it fits, otherwise stop ~1.5 tiles past the rim
@@ -11506,16 +11642,22 @@ R3.frame = function (g, dt) {
   // Action cam turns gently toward where your pilot looks: at most ~23 degrees, eased over about two thirds of a second.
   // Gain under 1 keeps it stable with mouse aim (the turn can never chase the cursor round in circles),
   // and looking straight back leaves the view put, so a quick shot behind you doesn't whip the camera.
-  { const base = G.flip ? Math.PI / 2 : -Math.PI / 2, tgt = act && me && me.alive && !G.over && G.cd <= 0 ? 0.4 * Math.sin(me.aim - base) : 0;
+  { const base = G.flip ? Math.PI / 2 : -Math.PI / 2, tgt = 0; // no auto-yaw: the view only turns when you turn it
     R3.yaw = (R3.yaw || 0) + (tgt - (R3.yaw || 0)) * (1 - Math.exp(-dt * 1.5));
     // free orbit: Z / X (or middle-drag, or the top strip on touch) swing the view a full 360 around your pilot; V resets
     { const K = INP.keys || {}, live = G.on && !G.over && G.cd <= 0 && me && me.alive; if (live) INP.camU = (INP.camU || 0) + ((K['x'] ? 1 : 0) - (K['z'] ? 1 : 0)) * dt * 2.2;
       // edge orbit: the cursor resting in the outer band of the screen turns the view, faster the deeper it sits (eased in so a passing flick does nothing)
-      if (live && INP.hasMouse && !INP.touchOn && SAVE.d.camEdge !== 0 && document.hasFocus()) { const band = Math.min(110, VW * 0.075), x = INP.mouse.x, y = INP.mouse.y; let e = 0;
+      if (live && INP.hasMouse && !INP.touchOn && SAVE.d.camEdge === 1 && document.hasFocus()) { const band = Math.min(110, VW * 0.075), x = INP.mouse.x, y = INP.mouse.y; let e = 0;
         if (y > 70 && y < VH - 60) { if (x < band) e = -(1 - x / band); else if (x > VW - band) e = (x - (VW - band)) / band; }
-        R3.edgeK = (R3.edgeK || 0) + (e - (R3.edgeK || 0)) * (1 - Math.exp(-dt * (e ? 3.5 : 9))); if (Math.abs(R3.edgeK) > 0.02) { INP.camU = (INP.camU || 0) + Math.sign(R3.edgeK) * Math.pow(Math.abs(R3.edgeK), 1.6) * dt * 2.6; INP.camT = performance.now(); } } else R3.edgeK = 0;
+        R3.edgeK = (R3.edgeK || 0) + (e - (R3.edgeK || 0)) * (1 - Math.exp(-dt * (e ? 3.5 : 9))); if (Math.abs(R3.edgeK) > 0.02) { INP.camU = (INP.camU || 0) + Math.sign(R3.edgeK) * Math.pow(Math.abs(R3.edgeK), 1.6) * dt * 2.6 * (SAVE.d.camSens || 1); INP.camT = performance.now(); } } else R3.edgeK = 0;
+      // drag inertia: a flicked orbit glides to a stop instead of halting dead
+      if (INP.camV && !INP.camDrag) { INP.camU = (INP.camU || 0) + INP.camV * dt; INP.camV *= Math.exp(-dt * 5); if (Math.abs(INP.camV) < 0.02) INP.camV = 0; INP.camT = performance.now(); }
+      // magnetic angles: left alone near a clean 45-degree view, the orbit settles onto it
+      if (live && !INP.camDrag && !INP.camV && Math.abs(R3.edgeK || 0) < 0.02 && performance.now() - (INP.camT || 0) > 1200) { const q = Math.PI / 4, u = INP.camU || 0, sn = Math.round(u / q) * q; if (Math.abs(u - sn) < 0.13 && Math.abs(u - sn) > 0.0005) INP.camU = u + (sn - u) * (1 - Math.exp(-dt * 3)); }
+      // respawn: the view swings back to its home angle so you come back facing the arena
+      { const al = !!(me && me.alive); if (al && R3.wasDead) { INP.camU = Math.round((INP.camU || 0) / TAU) * TAU; INP.camP = 0; INP.camV = 0; } R3.wasDead = !!(me && !me.alive && G.on); }
       // threat turn: hit from off screen and the view swings partway toward the attacker (never while you're steering it yourself)
-      if (live && SAVE.d.camTurn !== 0 && G.lastHitBy && G.lastHitT > (R3.thrT || 0) && performance.now() - (INP.camT || 0) > 1500) { R3.thrT = G.lastHitT; const src = G.ents.find(q => q.id === G.lastHitBy && q.alive);
+      if (live && SAVE.d.camTurn === 1 && G.lastHitBy && G.lastHitT > (R3.thrT || 0) && performance.now() - (INP.camT || 0) > 1500) { R3.thrT = G.lastHitT; const src = G.ents.find(q => q.id === G.lastHitBy && q.alive);
         if (src) { const p = R3.proj(src.x, 1, src.y); if (p && (p.x < 0 || p.x > VW || p.y < 0 || p.y > VH)) { const base = G.flip ? Math.PI / 2 : -Math.PI / 2, ang = Math.atan2(src.y - me.y, src.x - me.x) - base - R3.yaw - (INP.camU || 0); const d = Math.atan2(Math.sin(ang), Math.cos(ang)); INP.camU = (INP.camU || 0) + d * 0.6; } } }
       const want = INP.camU || 0, wp = INP.camP || 0;
       R3.uyaw = (R3.uyaw || 0) + (want - (R3.uyaw || 0)) * (1 - Math.exp(-dt * 10)); R3.upit = (R3.upit || 0) + (wp - (R3.upit || 0)) * (1 - Math.exp(-dt * 10)); }
@@ -11523,10 +11665,15 @@ R3.frame = function (g, dt) {
     // adaptive framing: pull back a touch when a fight is on (nearest foe in view) or you're moving fast; tilt a little lower and closer when it's calm
   { let near = 99; if (me && me.alive && G.on) for (const e of G.ents) if (e.type === 'b' && e.alive && e.team !== me.team && visibleTo(e, me.team)) near = Math.min(near, Math.hypot(e.x - me.x, e.y - me.y) / T);
     const fight = me && me.alive ? clamp((10 - near) / 5, 0, 1) : 0, spd = me ? clamp(Math.hypot(me.vx || 0, me.vy || 0) / 420, 0, 1) : 0, k = 1 - Math.exp(-dt * 1.6);
-    R3.cz = (R3.cz || 1) + ((1 + fight * 0.09 + spd * 0.04) - (R3.cz || 1)) * k; R3.cp = (R3.cp || 0) + ((fight > 0.05 ? 0.04 * fight : -0.05) - (R3.cp || 0)) * k; }
-  const cam = R3.cam, D = R3.camDist(), pitch = clamp(R3.PITCH + (R3.upit || 0) + (R3.cp || 0), 0.5, 1.4) - outro * 0.2, sgn = G.flip ? -1 : 1;
+    const air = me ? Math.min(0.16, (me.z || 0) / T * 0.06) : 0, low = me && me.alive && me.hp < me.maxHp * 0.35 ? fight * 0.05 : 0;
+    const fit = R3.frameD > 6 * T ? Math.min(0.12, (R3.frameD / T - 6) * 0.03) : 0; R3.cz = (R3.cz || 1) + ((1 + fight * 0.03 + fit + spd * 0.03 + air + low) - (R3.cz || 1)) * k;
+    // speed FOV: a slight widen at speed (dashes, pads) for a sense of rush
+    { const want = (R3.fov0 || 42) * (1 + spd * 0.035 + air * 0.4); if (Math.abs(R3.cam.fov - want) > 0.02) { R3.cam.fov += (want - R3.cam.fov) * k * 2; R3.cam.updateProjectionMatrix(); } } R3.cp = (R3.cp || 0) * (1 - k); } // steady tilt: no bobbing between calm and combat
+  // super swing: your own Super gets a quick cinematic arc around the pilot and a lower tilt, then eases home
+  const sst = me && me.local && me.supT != null && G.on ? G.t - me.supT : 9, ssw = sst >= 0 && sst < 1.1 ? Math.sin(sst / 1.1 * Math.PI) : 0;
+  const cam = R3.cam, D = R3.camDist(), pitch = clamp(R3.PITCH + (R3.upit || 0) + (R3.cp || 0) - ssw * 0.07, 0.5, 1.4) - outro * 0.2, sgn = G.flip ? -1 : 1;
   const tx = CAM.x / T, tz = CAM.y / T, sh = G.shake * 0.01 * shakeK();
-  const intro = G.cd > 0 && !G.over ? smooth01(clamp(G.cd / 3.6, 0, 1)) : 0, ia = intro * 0.75 * sgn + outro * (0.25 + Math.min(oT, 6) * 0.12) * sgn - sgn * (R3.yaw + (R3.uyaw || 0));
+  const intro = G.cd > 0 && !G.over ? smooth01(clamp(G.cd / 3.6, 0, 1)) : 0, ia = intro * 0.75 * sgn + outro * (0.25 + Math.min(oT, 6) * 0.12) * sgn - sgn * (R3.yaw + (R3.uyaw || 0)) + ssw * 0.2 * sgn;
   R3.cd = lerp(R3.cd || D, D * (1 + intro * 1.1 - outro * 0.36), 1 - Math.exp(-dt * 4));
   const nt = performance.now() / 1000, n1 = Math.sin(nt * 53) * 0.6 + Math.sin(nt * 97 + 1.7) * 0.4, n2 = Math.sin(nt * 61 + 0.6) * 0.6 + Math.sin(nt * 89 + 2.9) * 0.4; // smooth shake, no white-noise jitter
   cam.position.set(tx + n1 * sh * 0.5 + Math.sin(ia) * Math.cos(pitch) * R3.cd, 0.4 + Math.sin(pitch) * R3.cd + n2 * sh * 0.5, tz + sgn * Math.cos(ia) * Math.cos(pitch) * R3.cd);
@@ -13640,9 +13787,11 @@ const UI = {
       <h3>Graphics</h3>
       <div class="setgrid"><div class="fl">Quality<div class="seg" id="gq">${[['auto', 'Auto'], [0, 'Low'], [1, 'Medium'], [2, 'High']].map(([v, n]) => `<button class="btn sm ${String(gfx().q) === String(v) ? 'on' : ''}" data-q="${v}">${n}</button>`).join('')}</div></div>
       <label class="fl">Screen shake<input type="range" id="gsh" min="0" max="1" step="0.1" value="${gfx().shake}"></label></div>
-      <div class="fl">Camera<small class="mut">One adaptive chase camera, all mouse or trackpad. Nudge the cursor into the left or right edge of the screen to orbit a full 360°, swipe sideways with two fingers on a trackpad, or drag with the middle button. Pinch or scroll to zoom. It swings toward whoever hits you from off screen, and walls go see-through when they block a pilot.</small></div>
-      <label class="chk"><input type="checkbox" id="gedge" ${s.camEdge !== 0 ? 'checked' : ''}> Edge orbit (cursor at the screen edge turns the view)</label>
-      <label class="chk"><input type="checkbox" id="gturn" ${s.camTurn !== 0 ? 'checked' : ''}> Auto-turn toward attackers</label>
+      <div class="fl">Camera<small class="mut">The arena cam frames you and your nearest foe, leads toward your aim and widens for long-range pilots. It never turns on its own. Want a different angle? Swipe sideways with two fingers or drag with the middle button (double-click it to reset). Pinch or scroll to zoom. Walls go see-through when they block a pilot.</small></div>
+      <label class="chk"><input type="checkbox" id="gedge" ${s.camEdge === 1 ? 'checked' : ''}> Edge orbit (cursor at the screen edge turns the view)</label>
+      <label class="chk"><input type="checkbox" id="gturn" ${s.camTurn === 1 ? 'checked' : ''}> Auto-turn toward off-screen attackers</label>
+      <label class="chk"><input type="checkbox" id="ginv" ${s.camInv ? 'checked' : ''}> Invert orbit direction</label>
+      <label class="rng">Orbit sensitivity <input type="range" id="gsens" min="0.4" max="2" step="0.1" value="${s.camSens || 1}"><b id="gsensv">${(s.camSens || 1).toFixed(1)}×</b></label>
       <label class="chk"><input type="checkbox" id="gdmg" ${gfx().dmg ? 'checked' : ''}> Show damage numbers</label>
       <label class="chk"><input type="checkbox" id="gfps" ${gfx().fps ? 'checked' : ''}> Show frame rate</label>
       <label class="chk"><input type="checkbox" id="gwx" ${gfx().wx ? 'checked' : ''}> Weather and ambient particles</label>
@@ -13662,6 +13811,8 @@ const UI = {
     gb('gdmg', 'dmg'); gb('gfps', 'fps'); gb('gwx', 'wx'); gb('gvib', 'vib');
     document.getElementById('gedge').addEventListener('change', e => { s.camEdge = e.target.checked ? 1 : 0; SAVE.save(); AU.play('click'); });
     document.getElementById('gturn').addEventListener('change', e => { s.camTurn = e.target.checked ? 1 : 0; SAVE.save(); AU.play('click'); });
+    document.getElementById('ginv').addEventListener('change', e => { s.camInv = e.target.checked ? 1 : 0; SAVE.save(); AU.play('click'); });
+    document.getElementById('gsens').addEventListener('input', e => { s.camSens = +e.target.value; document.getElementById('gsensv').textContent = s.camSens.toFixed(1) + '×'; SAVE.save(); });
     const gs = document.getElementById('gsh'); gs.addEventListener('input', () => { gfx().shake = +gs.value; SAVE.save(); });
     const cg = document.getElementById('chatg'); cg.addEventListener('change', () => { s.chatG = cg.checked ? 1 : 0; if (!s.chatG) SOC.unread.g = 0; SAVE.save(); SOC.badge(); });
   },

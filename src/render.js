@@ -948,7 +948,7 @@ function drawButtons(g, sc) {
     actBtn(g, ox, oy, orr, '#ff3df2', me.odT > 0 ? me.odT / 5.5 : me.od, me.od >= 1 || me.odT > 0, (x, y) => { g.font = '900 11px "Russo One"'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.fillText('OVR', x, y + 1); }, touch ? '' : 'F');
   } else BTN.od = null;
   g.textBaseline = 'alphabetic';
-  if (!touch && G.t < 25) { g.globalAlpha = clamp((25 - G.t) / 3, 0, 1) * 0.7; g.font = '600 12px "Baloo 2"'; g.textAlign = 'center'; g.fillStyle = '#fff'; g.fillText('WASD move · Mouse aim · Click attack · Space auto-aim · Wheel zoom · 1-6 quick chat · G ping · Push the cursor to a screen edge (or two-finger swipe) to orbit 360° · Tab scores', VW / 2, VH - 14); g.globalAlpha = 1; }
+  if (!touch && G.t < 25) { g.globalAlpha = clamp((25 - G.t) / 3, 0, 1) * 0.7; g.font = '600 12px "Baloo 2"'; g.textAlign = 'center'; g.fillStyle = '#fff'; g.fillText('WASD move · Mouse aim · Click attack · Space auto-aim · Wheel zoom · 1-6 quick chat · G ping · Two-finger swipe or middle-drag to orbit · Tab scores', VW / 2, VH - 14); g.globalAlpha = 1; }
   // quick chat
   const cx = VW - 36, cy = port ? 170 : 160; BTN.chat = { cx, cy, r: 22 };
   actBtn(g, cx, cy, 20, '#7dffef', 0, INP.chatOpen, (x, y) => { g.fillStyle = '#ffffff'; rr(g, x - 10, y - 8, 20, 14, 5); g.fill(); g.beginPath(); g.moveTo(x - 4, y + 5); g.lineTo(x - 7, y + 10); g.lineTo(x + 2, y + 5); g.fill(); });
@@ -1017,13 +1017,13 @@ function setupInput() {
     if (hitBtn(BTN.sup, x, y)) { INP.aimMode = 'super'; INP.btnSup = true; return; }
     if (hitBtn(BTN.tech, x, y)) { doTech(G.me, INP.aimAng); return; }
     if (hitBtn(BTN.od, x, y)) { doOD(G.me); return; }
-    if (e.button === 1) { INP.camDrag = { lx: x, ly: y }; e.preventDefault(); return; }
+    if (e.button === 1) { const nw = performance.now(); if (nw - (INP.midT || 0) < 320) { INP.camU = Math.round((INP.camU || 0) / TAU) * TAU; INP.camP = 0; INP.camV = 0; } INP.midT = nw; INP.camDrag = { lx: x, ly: y, t: nw, v: 0 }; INP.camV = 0; e.preventDefault(); return; }
     if (e.button === 2) { INP.aimMode = 'super'; return; }
     if (e.button === 0) { INP.mouse.down = true; doAttack(G.me, INP.aimAng, INP.aimDist); }
   });
   CV.addEventListener('pointermove', e => {
     INP.mouse.x = e.clientX; INP.mouse.y = e.clientY;
-    { const cd = INP.camDrag || (e.pointerType === 'touch' && INP.touch && INP.touch.cam && INP.touch.cam.id === e.pointerId ? INP.touch.cam : null); if (cd) { INP.camU = (INP.camU || 0) - (e.clientX - cd.lx) * 0.0075; INP.camP = clamp((INP.camP || 0) + (e.clientY - cd.ly) * 0.003, -0.32, 0.42); cd.lx = e.clientX; cd.ly = e.clientY; if (e.pointerType === 'touch') return; } }
+    { const cd = INP.camDrag || (e.pointerType === 'touch' && INP.touch && INP.touch.cam && INP.touch.cam.id === e.pointerId ? INP.touch.cam : null); if (cd) { const du = -(e.clientX - cd.lx) * 0.0075 * (SAVE.d.camSens || 1) * (SAVE.d.camInv ? -1 : 1), nw = performance.now(), dtm = Math.max(8, nw - (cd.t || nw - 16)); cd.v = (cd.v || 0) * 0.5 + du / dtm * 1000 * 0.5; cd.t = nw; INP.camT = nw; INP.camU = (INP.camU || 0) + du; INP.camP = clamp((INP.camP || 0) + (e.clientY - cd.ly) * 0.003, -0.32, 0.42); cd.lx = e.clientX; cd.ly = e.clientY; if (e.pointerType === 'touch') return; } }
     if (e.pointerType === 'touch' && INP.touch) {
       for (const k of ['mv', 'atk', 'sup']) { const t = INP.touch[k]; if (t && t.id === e.pointerId) { let dx = e.clientX - t.ox, dy = e.clientY - t.oy; const l = Math.hypot(dx, dy), mx = 64; if (l > mx) { dx = dx / l * mx; dy = dy / l * mx; } t.dx = dx; t.dy = dy; } }
     } else if (e.pointerType === 'mouse') INP.hasMouse = true;
@@ -1039,7 +1039,7 @@ function setupInput() {
       return;
     }
     if (e.button === 0) INP.mouse.down = false;
-    if (e.button === 1) INP.camDrag = null;
+    if (e.button === 1) { if (INP.camDrag && performance.now() - INP.camDrag.t < 80) INP.camV = clamp(INP.camDrag.v || 0, -9, 9); INP.camDrag = null; }
     if ((e.button === 2 || INP.btnSup) && INP.aimMode === 'super') { INP.aimMode = null; INP.btnSup = false; doSuper(G.me, INP.aimAng, INP.aimDist); }
   };
   addEventListener('pointerup', up); addEventListener('pointercancel', up);

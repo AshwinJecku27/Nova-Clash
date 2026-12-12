@@ -849,3 +849,4 @@ img.ico{object-fit:contain;-webkit-user-drag:none;user-select:none}
 .ktip{margin:10px 0 0!important;padding:7px 10px;border-radius:10px;background:rgba(255,255,255,.05)}.ktip b{font-size:12px;color:var(--c2);margin-right:6px}
 .rwl{display:block;margin-top:4px;font-style:italic;color:#ffe9a8;font-size:14px}
 .mtit{font-style:normal;color:var(--c);text-transform:none;letter-spacing:0}
+.rng{display:flex;align-items:center;gap:10px;margin:6px 0}.rng input{flex:1;accent-color:#7dffef}.rng b{min-width:38px;text-align:right;color:#7dffef}

@@ -823,9 +823,11 @@ const UI = {
       <h3>Graphics</h3>
       <div class="setgrid"><div class="fl">Quality<div class="seg" id="gq">${[['auto', 'Auto'], [0, 'Low'], [1, 'Medium'], [2, 'High']].map(([v, n]) => `<button class="btn sm ${String(gfx().q) === String(v) ? 'on' : ''}" data-q="${v}">${n}</button>`).join('')}</div></div>
       <label class="fl">Screen shake<input type="range" id="gsh" min="0" max="1" step="0.1" value="${gfx().shake}"></label></div>
-      <div class="fl">Camera<small class="mut">One adaptive chase camera, all mouse or trackpad. Nudge the cursor into the left or right edge of the screen to orbit a full 360°, swipe sideways with two fingers on a trackpad, or drag with the middle button. Pinch or scroll to zoom. It swings toward whoever hits you from off screen, and walls go see-through when they block a pilot.</small></div>
-      <label class="chk"><input type="checkbox" id="gedge" ${s.camEdge !== 0 ? 'checked' : ''}> Edge orbit (cursor at the screen edge turns the view)</label>
-      <label class="chk"><input type="checkbox" id="gturn" ${s.camTurn !== 0 ? 'checked' : ''}> Auto-turn toward attackers</label>
+      <div class="fl">Camera<small class="mut">The arena cam frames you and your nearest foe, leads toward your aim and widens for long-range pilots. It never turns on its own. Want a different angle? Swipe sideways with two fingers or drag with the middle button (double-click it to reset). Pinch or scroll to zoom. Walls go see-through when they block a pilot.</small></div>
+      <label class="chk"><input type="checkbox" id="gedge" ${s.camEdge === 1 ? 'checked' : ''}> Edge orbit (cursor at the screen edge turns the view)</label>
+      <label class="chk"><input type="checkbox" id="gturn" ${s.camTurn === 1 ? 'checked' : ''}> Auto-turn toward off-screen attackers</label>
+      <label class="chk"><input type="checkbox" id="ginv" ${s.camInv ? 'checked' : ''}> Invert orbit direction</label>
+      <label class="rng">Orbit sensitivity <input type="range" id="gsens" min="0.4" max="2" step="0.1" value="${s.camSens || 1}"><b id="gsensv">${(s.camSens || 1).toFixed(1)}×</b></label>
       <label class="chk"><input type="checkbox" id="gdmg" ${gfx().dmg ? 'checked' : ''}> Show damage numbers</label>
       <label class="chk"><input type="checkbox" id="gfps" ${gfx().fps ? 'checked' : ''}> Show frame rate</label>
       <label class="chk"><input type="checkbox" id="gwx" ${gfx().wx ? 'checked' : ''}> Weather and ambient particles</label>
@@ -845,6 +847,8 @@ const UI = {
     gb('gdmg', 'dmg'); gb('gfps', 'fps'); gb('gwx', 'wx'); gb('gvib', 'vib');
     document.getElementById('gedge').addEventListener('change', e => { s.camEdge = e.target.checked ? 1 : 0; SAVE.save(); AU.play('click'); });
     document.getElementById('gturn').addEventListener('change', e => { s.camTurn = e.target.checked ? 1 : 0; SAVE.save(); AU.play('click'); });
+    document.getElementById('ginv').addEventListener('change', e => { s.camInv = e.target.checked ? 1 : 0; SAVE.save(); AU.play('click'); });
+    document.getElementById('gsens').addEventListener('input', e => { s.camSens = +e.target.value; document.getElementById('gsensv').textContent = s.camSens.toFixed(1) + '×'; SAVE.save(); });
     const gs = document.getElementById('gsh'); gs.addEventListener('input', () => { gfx().shake = +gs.value; SAVE.save(); });
     const cg = document.getElementById('chatg'); cg.addEventListener('change', () => { s.chatG = cg.checked ? 1 : 0; if (!s.chatG) SOC.unread.g = 0; SAVE.save(); SOC.badge(); });
   },
