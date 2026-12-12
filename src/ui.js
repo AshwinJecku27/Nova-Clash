@@ -211,6 +211,7 @@ const UI = {
       case 'riftGo': SAVE.d.seenRift = 1; SAVE.save(); this.closeModal(); gauntStart(); break;
       case 'gauntD': gauntStartDaily(); break;
       case 'gNext': gauntLaunch(v); break;
+      case 'gBuy': gauntBuy(v); break;
       case 'gEnd': { const R = GNT; GNT = null; this.home(); if (R) this.toast(`Run banked: ${R.cleared} rounds · +${R.flux} Flux`); break; }
       case 'online': this.online(); break;
       case 'joinArena': if (SOC.members().length > 1) SOC.launch(v); else this.joinOnline(v); break;

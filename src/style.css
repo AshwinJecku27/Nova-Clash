@@ -1096,3 +1096,9 @@ img.ico{object-fit:contain;-webkit-user-drag:none;user-select:none}
 @media (max-height:520px){.rsplash>p.mut{display:none}.rsplash h2{font-size:22px;margin:0}.rsplash .rsk{font-size:10px}.rsplash .rsi span{font-size:10.5px}.rsplash .row{margin-top:2px}}
 #augd .augset{display:inline-block;margin-top:5px;font:800 10.5px "Baloo 2";color:var(--sc);border:1.5px solid color-mix(in srgb,var(--sc) 60%,transparent);border-radius:7px;padding:0 6px;background:color-mix(in srgb,var(--sc) 12%,transparent)}
 #augd .augset.go{color:#140628;background:var(--sc);box-shadow:0 0 12px var(--sc);animation:augPulse 1s ease-in-out infinite alternate;--fc:var(--sc)}
+.gshop{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;margin:2px auto}
+.gshop .gsh{font:800 16px "Russo One";color:#7dffef;text-shadow:0 0 10px #7dffef;margin-right:4px}.gshop .gsh small{font:800 10px "Baloo 2";color:#bfefff;letter-spacing:1px}
+.gbuy{border:0;cursor:pointer;color:#fff;font-family:"Baloo 2";text-align:left;padding:5px 10px;border-radius:12px;background:linear-gradient(160deg,color-mix(in srgb,var(--c) 26%,#1a0c38),#140828);box-shadow:inset 0 0 0 1.5px var(--c);display:grid;grid-template-columns:auto auto;column-gap:8px;align-items:center;transition:transform .12s}
+.gbuy:hover{transform:translateY(-2px)}.gbuy b{font:13px "Russo One";color:var(--c)}.gbuy small{grid-column:1;font-size:11px;color:#d8d0f0}.gbuy em{grid-row:1/3;grid-column:2;font:800 14px "Russo One";font-style:normal;color:#7dffef}
+.gbuy.off{opacity:.38;filter:saturate(.4);cursor:default}
+@media (max-height:520px){.gbuy{padding:3px 7px}.gbuy small{display:none}.gshop .gsh{font-size:13px}}

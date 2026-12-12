@@ -394,7 +394,7 @@ function gauntRes(ui) {
   const R = G.cfg.gaunt, me = G.me, r = G.result || { res: 'lose' }, s = SAVE.d; G.on = false; NET.lobbyPresence();
   R.augs = (me.augL || []).slice(); let head, body = '', btns, col;
   if (r.res === 'win') {
-    R.cleared++; R.owed++; let f = 30 + R.round * 12 + (gauntChamp(R.round) ? 80 : 0) + (R.path === 'gold' ? 120 : 0); const healed = R.path === 'rest' && R.lives < 3; if (healed) R.lives++; else if (R.path === 'rest') f += 60; R.twist = null; R.flux += f; s.flux += f; const pod = GNT_PODS[R.cleared]; let podTxt = '';
+    R.cleared++; R.owed++; R.sh = (R.sh || 0) + (gauntChamp(R.round) ? 3 : R.path === 'elite' ? 2 : 1); let f = 30 + R.round * 12 + (gauntChamp(R.round) ? 80 : 0) + (R.path === 'gold' ? 120 : 0); const healed = R.path === 'rest' && R.lives < 3; if (healed) R.lives++; else if (R.path === 'rest') f += 60; R.twist = null; R.flux += f; s.flux += f; const pod = GNT_PODS[R.cleared]; let podTxt = '';
     if (pod != null) { s.pods[pod] = (s.pods[pod] || 0) + 1; R.pods++; podTxt = `<div class="quest-done pop">Milestone: ${['Nova Pod', 'Super Pod', 'Mega Pod', 'Hyper Pod'][pod] || 'Pod'} earned!</div>`; }
     s.gBest = Math.max(s.gBest || 0, R.cleared); R.round++; col = '#ffd23a';
     if (R.daily) { const DB = s.gDay && s.gDay.d === R.daily ? s.gDay : (s.gDay = { d: R.daily, b: 0, rw: 0 }); DB.b = Math.max(DB.b, R.cleared); if (DB.b >= 3 && !DB.rw) { DB.rw = 1; s.pods[1] = (s.pods[1] || 0) + 1; podTxt += '<div class="quest-done pop">Daily Rift Run: 3 rounds cleared · Super Pod earned!</div>'; } }
@@ -402,7 +402,7 @@ function gauntRes(ui) {
     head = `<h1 class="rt">Round ${R.round - 1} cleared!</h1><p class="gsub">${gauntLives(R.lives)}${healed ? ' <b style="color:#4dff9a">+1 life</b>' : ''} · +${f} Flux${nx ? ' · <b style="color:#ff9a3c">A RIFT CHAMPION awaits</b>' : ''}</p>`;
     R.choose = 1; const tw = ['Blood Moon', 'Hyperspeed', 'Supercharge'][(R.seed + R.round) % 3];
     const path = (k, c, ic, n, d, rw) => `<button class="gpath" data-a="gNext" data-v="${k}" style="--c:${c}"><span>${ic}</span><b>${n}</b><p>${d}</p><em>${rw}</em></button>`;
-    body = podTxt + `<p class="mut center gpick">Choose your route to Round ${R.round}${R.round % 3 === 0 ? ' · Legendary draft guaranteed' : ''}</p><div class="gpaths">`
+    body = podTxt + gauntShop(R) + `<p class="mut center gpick">Choose your route to Round ${R.round}${R.round % 3 === 0 ? ' · Legendary draft guaranteed' : ''}</p><div class="gpaths">`
       + path('elite', '#ff3d6e', '☠', 'Elite Rival', 'A tougher rival: +25% health and 2 extra augments.', 'Reward: a bonus draft')
       + path('rest', '#4dff9a', '✚', 'Safe Harbor', 'A standard rival. Catch your breath.', R.lives < 3 ? 'Reward: +1 life' : 'Reward: +60 Flux')
       + path('gold', '#ffd23a', '◆', 'Rift Cache', `The whole round runs under ${tw}.`, 'Reward: +120 Flux') + '</div>';
@@ -433,4 +433,21 @@ function augHoles(dt) {
     if (G.me && dist2(h.x, h.y, G.me.x, G.me.y) < (12 * T) ** 2) { for (let j = 0; j < 3; j++) { const a = Math.random() * TAU, r = h.r * (0.5 + Math.random() * 0.5) * k; addP({ k: 'spark', x: h.x + Math.cos(a) * r, y: h.y + Math.sin(a) * r, vx: -Math.cos(a) * r * 2.2 + Math.sin(a) * 160, vy: -Math.sin(a) * r * 2.2 - Math.cos(a) * 160, life: 0.4, c: j ? '#9a5aff' : '#ffffff', s: 2.5, drag: 0 }); }
       if (Math.random() < dt * 6 && typeof R3 !== 'undefined' && R3.fx3) R3.fx3('dome', h.x, h.y, { r0: 1.2 * k, r: 0.2, c: '#5a2aff', life: 0.3 }); }
   }
+}
+
+// Rift Merchant: spend shards earned from wins between rounds
+const GNT_SHOP = [
+  { k: 'life', n: 'Extra Life', c: '#ff3d6e', cost: 3, ok: R => R.lives < 3, d: 'Restore a heart' },
+  { k: 'draft', n: 'Bonus Draft', c: '#ffd23a', cost: 2, ok: () => true, d: 'One more draft next round' },
+  { k: 'purge', n: 'Purge Curse', c: '#b98aff', cost: 2, ok: R => R.augs.some(id => AUG[id] && AUG[id].r === 4), d: 'Remove your Cursed augments' },
+];
+function gauntShop(R) {
+  return `<div class="gshop"><span class="gsh">◆ ${R.sh || 0} <small>RIFT SHARDS</small></span>${GNT_SHOP.map(o => { const can = o.ok(R) && (R.sh || 0) >= o.cost; return `<button class="gbuy${can ? '' : ' off'}" data-a="gBuy" data-v="${o.k}" style="--c:${o.c}"><b>${o.n}</b><small>${o.d}</small><em>◆ ${o.cost}</em></button>`; }).join('')}</div>`;
+}
+function gauntBuy(k) {
+  const R = GNT, o = GNT_SHOP.find(x => x.k === k); if (!R || !o || !o.ok(R) || (R.sh || 0) < o.cost) { AU.play('deny'); return; }
+  R.sh -= o.cost; if (k === 'life') R.lives = Math.min(3, R.lives + 1); else if (k === 'draft') R.owed++; else if (k === 'purge') R.augs = R.augs.filter(id => AUG[id].r !== 4);
+  AU.play('coin'); const el = document.querySelector('.gshop'); if (el) el.outerHTML = gauntShop(R); const lv = document.querySelector('.results.gaunt .glives'); if (lv) lv.outerHTML = gauntLives(R.lives);
+  const b = document.querySelector('.results.gaunt .rbuild'); if (b && k === 'purge') b.outerHTML = gauntBuild(R.augs);
+  if (typeof UI !== 'undefined' && UI.toast) UI.toast(o.n + '!');
 }

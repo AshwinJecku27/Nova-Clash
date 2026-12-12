@@ -1136,6 +1136,12 @@ img.ico{object-fit:contain;-webkit-user-drag:none;user-select:none}
 @media (max-height:520px){.rsplash>p.mut{display:none}.rsplash h2{font-size:22px;margin:0}.rsplash .rsk{font-size:10px}.rsplash .rsi span{font-size:10.5px}.rsplash .row{margin-top:2px}}
 #augd .augset{display:inline-block;margin-top:5px;font:800 10.5px "Baloo 2";color:var(--sc);border:1.5px solid color-mix(in srgb,var(--sc) 60%,transparent);border-radius:7px;padding:0 6px;background:color-mix(in srgb,var(--sc) 12%,transparent)}
 #augd .augset.go{color:#140628;background:var(--sc);box-shadow:0 0 12px var(--sc);animation:augPulse 1s ease-in-out infinite alternate;--fc:var(--sc)}
+.gshop{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;margin:2px auto}
+.gshop .gsh{font:800 16px "Russo One";color:#7dffef;text-shadow:0 0 10px #7dffef;margin-right:4px}.gshop .gsh small{font:800 10px "Baloo 2";color:#bfefff;letter-spacing:1px}
+.gbuy{border:0;cursor:pointer;color:#fff;font-family:"Baloo 2";text-align:left;padding:5px 10px;border-radius:12px;background:linear-gradient(160deg,color-mix(in srgb,var(--c) 26%,#1a0c38),#140828);box-shadow:inset 0 0 0 1.5px var(--c);display:grid;grid-template-columns:auto auto;column-gap:8px;align-items:center;transition:transform .12s}
+.gbuy:hover{transform:translateY(-2px)}.gbuy b{font:13px "Russo One";color:var(--c)}.gbuy small{grid-column:1;font-size:11px;color:#d8d0f0}.gbuy em{grid-row:1/3;grid-column:2;font:800 14px "Russo One";font-style:normal;color:#7dffef}
+.gbuy.off{opacity:.38;filter:saturate(.4);cursor:default}
+@media (max-height:520px){.gbuy{padding:3px 7px}.gbuy small{display:none}.gshop .gsh{font-size:13px}}
 </style></head><body>
 <div id="boot"><div class="bplan"><i></i><b></b><s><u style="--a:0deg;--c:#ff8a2a"></u><u style="--a:51deg;--c:#8ae6ff"></u><u style="--a:103deg;--c:#fff06a"></u><u style="--a:154deg;--c:#b46aff"></u><u style="--a:206deg;--c:#ffe88a"></u><u style="--a:257deg;--c:#9dff4a"></u><u style="--a:309deg;--c:#e8ecff"></u></s></div><div class="blogo">NOVA<span>CLASH</span></div><div class="bbar"><i></i></div><div class="btip" id="btip">Warming up the arena…</div></div><script>(function(){var t=["Warming up the arena…","Charging 7 elements…","Teaching bots new tricks…","Polishing 62 pilots…","Raising the walls…","Calibrating the arena cam…"],i=0,e=document.getElementById("btip");var h=setInterval(function(){if(!document.getElementById("boot")){clearInterval(h);return}i=(i+1)%t.length;e.style.opacity=0;setTimeout(function(){e.textContent=t[i];e.style.opacity=.7},180)},900)})();</script>
 <canvas id="cv"></canvas><div id="ui"></div>
@@ -8899,7 +8905,7 @@ function gauntRes(ui) {
   const R = G.cfg.gaunt, me = G.me, r = G.result || { res: 'lose' }, s = SAVE.d; G.on = false; NET.lobbyPresence();
   R.augs = (me.augL || []).slice(); let head, body = '', btns, col;
   if (r.res === 'win') {
-    R.cleared++; R.owed++; let f = 30 + R.round * 12 + (gauntChamp(R.round) ? 80 : 0) + (R.path === 'gold' ? 120 : 0); const healed = R.path === 'rest' && R.lives < 3; if (healed) R.lives++; else if (R.path === 'rest') f += 60; R.twist = null; R.flux += f; s.flux += f; const pod = GNT_PODS[R.cleared]; let podTxt = '';
+    R.cleared++; R.owed++; R.sh = (R.sh || 0) + (gauntChamp(R.round) ? 3 : R.path === 'elite' ? 2 : 1); let f = 30 + R.round * 12 + (gauntChamp(R.round) ? 80 : 0) + (R.path === 'gold' ? 120 : 0); const healed = R.path === 'rest' && R.lives < 3; if (healed) R.lives++; else if (R.path === 'rest') f += 60; R.twist = null; R.flux += f; s.flux += f; const pod = GNT_PODS[R.cleared]; let podTxt = '';
     if (pod != null) { s.pods[pod] = (s.pods[pod] || 0) + 1; R.pods++; podTxt = `<div class="quest-done pop">Milestone: ${['Nova Pod', 'Super Pod', 'Mega Pod', 'Hyper Pod'][pod] || 'Pod'} earned!</div>`; }
     s.gBest = Math.max(s.gBest || 0, R.cleared); R.round++; col = '#ffd23a';
     if (R.daily) { const DB = s.gDay && s.gDay.d === R.daily ? s.gDay : (s.gDay = { d: R.daily, b: 0, rw: 0 }); DB.b = Math.max(DB.b, R.cleared); if (DB.b >= 3 && !DB.rw) { DB.rw = 1; s.pods[1] = (s.pods[1] || 0) + 1; podTxt += '<div class="quest-done pop">Daily Rift Run: 3 rounds cleared · Super Pod earned!</div>'; } }
@@ -8907,7 +8913,7 @@ function gauntRes(ui) {
     head = `<h1 class="rt">Round ${R.round - 1} cleared!</h1><p class="gsub">${gauntLives(R.lives)}${healed ? ' <b style="color:#4dff9a">+1 life</b>' : ''} · +${f} Flux${nx ? ' · <b style="color:#ff9a3c">A RIFT CHAMPION awaits</b>' : ''}</p>`;
     R.choose = 1; const tw = ['Blood Moon', 'Hyperspeed', 'Supercharge'][(R.seed + R.round) % 3];
     const path = (k, c, ic, n, d, rw) => `<button class="gpath" data-a="gNext" data-v="${k}" style="--c:${c}"><span>${ic}</span><b>${n}</b><p>${d}</p><em>${rw}</em></button>`;
-    body = podTxt + `<p class="mut center gpick">Choose your route to Round ${R.round}${R.round % 3 === 0 ? ' · Legendary draft guaranteed' : ''}</p><div class="gpaths">`
+    body = podTxt + gauntShop(R) + `<p class="mut center gpick">Choose your route to Round ${R.round}${R.round % 3 === 0 ? ' · Legendary draft guaranteed' : ''}</p><div class="gpaths">`
       + path('elite', '#ff3d6e', '☠', 'Elite Rival', 'A tougher rival: +25% health and 2 extra augments.', 'Reward: a bonus draft')
       + path('rest', '#4dff9a', '✚', 'Safe Harbor', 'A standard rival. Catch your breath.', R.lives < 3 ? 'Reward: +1 life' : 'Reward: +60 Flux')
       + path('gold', '#ffd23a', '◆', 'Rift Cache', `The whole round runs under ${tw}.`, 'Reward: +120 Flux') + '</div>';
@@ -8938,6 +8944,23 @@ function augHoles(dt) {
     if (G.me && dist2(h.x, h.y, G.me.x, G.me.y) < (12 * T) ** 2) { for (let j = 0; j < 3; j++) { const a = Math.random() * TAU, r = h.r * (0.5 + Math.random() * 0.5) * k; addP({ k: 'spark', x: h.x + Math.cos(a) * r, y: h.y + Math.sin(a) * r, vx: -Math.cos(a) * r * 2.2 + Math.sin(a) * 160, vy: -Math.sin(a) * r * 2.2 - Math.cos(a) * 160, life: 0.4, c: j ? '#9a5aff' : '#ffffff', s: 2.5, drag: 0 }); }
       if (Math.random() < dt * 6 && typeof R3 !== 'undefined' && R3.fx3) R3.fx3('dome', h.x, h.y, { r0: 1.2 * k, r: 0.2, c: '#5a2aff', life: 0.3 }); }
   }
+}
+
+// Rift Merchant: spend shards earned from wins between rounds
+const GNT_SHOP = [
+  { k: 'life', n: 'Extra Life', c: '#ff3d6e', cost: 3, ok: R => R.lives < 3, d: 'Restore a heart' },
+  { k: 'draft', n: 'Bonus Draft', c: '#ffd23a', cost: 2, ok: () => true, d: 'One more draft next round' },
+  { k: 'purge', n: 'Purge Curse', c: '#b98aff', cost: 2, ok: R => R.augs.some(id => AUG[id] && AUG[id].r === 4), d: 'Remove your Cursed augments' },
+];
+function gauntShop(R) {
+  return `<div class="gshop"><span class="gsh">◆ ${R.sh || 0} <small>RIFT SHARDS</small></span>${GNT_SHOP.map(o => { const can = o.ok(R) && (R.sh || 0) >= o.cost; return `<button class="gbuy${can ? '' : ' off'}" data-a="gBuy" data-v="${o.k}" style="--c:${o.c}"><b>${o.n}</b><small>${o.d}</small><em>◆ ${o.cost}</em></button>`; }).join('')}</div>`;
+}
+function gauntBuy(k) {
+  const R = GNT, o = GNT_SHOP.find(x => x.k === k); if (!R || !o || !o.ok(R) || (R.sh || 0) < o.cost) { AU.play('deny'); return; }
+  R.sh -= o.cost; if (k === 'life') R.lives = Math.min(3, R.lives + 1); else if (k === 'draft') R.owed++; else if (k === 'purge') R.augs = R.augs.filter(id => AUG[id].r !== 4);
+  AU.play('coin'); const el = document.querySelector('.gshop'); if (el) el.outerHTML = gauntShop(R); const lv = document.querySelector('.results.gaunt .glives'); if (lv) lv.outerHTML = gauntLives(R.lives);
+  const b = document.querySelector('.results.gaunt .rbuild'); if (b && k === 'purge') b.outerHTML = gauntBuild(R.augs);
+  if (typeof UI !== 'undefined' && UI.toast) UI.toast(o.n + '!');
 }
 
 // ===================== WAR ZONE =====================
@@ -14185,6 +14208,7 @@ const UI = {
       case 'riftGo': SAVE.d.seenRift = 1; SAVE.save(); this.closeModal(); gauntStart(); break;
       case 'gauntD': gauntStartDaily(); break;
       case 'gNext': gauntLaunch(v); break;
+      case 'gBuy': gauntBuy(v); break;
       case 'gEnd': { const R = GNT; GNT = null; this.home(); if (R) this.toast(`Run banked: ${R.cleared} rounds · +${R.flux} Flux`); break; }
       case 'online': this.online(); break;
       case 'joinArena': if (SOC.members().length > 1) SOC.launch(v); else this.joinOnline(v); break;
