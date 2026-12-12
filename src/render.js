@@ -532,6 +532,23 @@ function drawOcArrow(g) {
 }
 // ping labels over the arena (and a chevron on the screen edge when the spot is out of view)
 // scoreboard: hold Tab (or tap the score bar on touch) for every pilot's takedowns, deaths, damage and Super
+// team resonance card: the elemental bond of each team, shown through the countdown and into the fight
+function drawRes(g, a, mini) {
+  const R = G.res && G.me && G.res[G.me.team]; if (!R || a <= 0) return; const E = G.res[1 - (G.me.team || 0)];
+  g.save(); g.globalAlpha = Math.max(0, Math.min(1, a)); g.textAlign = 'center'; g.textBaseline = 'middle';
+  const cx = VW / 2, cy = mini ? VH * 0.7 : VH * 0.42 + 158, w = Math.min(VW - 24, mini ? 360 : 460), h = mini ? 54 : 46 + R.lines.length * 19 + (E ? 22 : 0);
+  const c1 = EL[R.els[0]].c, c2 = EL[R.els[R.els.length - 1]].c, gr = g.createLinearGradient(cx - w / 2, 0, cx + w / 2, 0);
+  gr.addColorStop(0, c1 + '55'); gr.addColorStop(0.5, 'rgba(14,6,34,0.86)'); gr.addColorStop(1, c2 + '55');
+  g.fillStyle = gr; g.beginPath(); g.roundRect(cx - w / 2, cy - 24, w, h, 14); g.fill(); g.strokeStyle = c1 + 'aa'; g.lineWidth = 1.5; g.stroke();
+  // element orbs
+  const n = R.els.length; for (let i = 0; i < n; i++) { const el = EL[R.els[i]], ox = cx - w / 2 + 26 + i * 18, oy = cy; const rg = g.createRadialGradient(ox - 3, oy - 3, 1, ox, oy, 10); rg.addColorStop(0, el.c2); rg.addColorStop(1, el.c); g.fillStyle = rg; g.beginPath(); g.arc(ox, oy, 8, 0, 6.283); g.fill(); g.strokeStyle = '#0008'; g.lineWidth = 1; g.stroke(); }
+  g.font = '700 11px "Russo One"'; g.fillStyle = 'rgba(255,255,255,0.65)'; g.fillText(mini ? 'RESONANCE ACTIVE' : 'TEAM RESONANCE', cx, cy - 11);
+  const tg = g.createLinearGradient(cx - 120, 0, cx + 120, 0); tg.addColorStop(0, EL[R.els[0]].c2); tg.addColorStop(1, c2);
+  g.font = `700 ${mini ? 17 : 19}px "Russo One"`; g.fillStyle = tg; g.shadowColor = c1; g.shadowBlur = 10; g.fillText(R.name.toUpperCase(), cx, cy + 8, w - 90); g.shadowBlur = 0;
+  if (!mini) { g.font = '600 13px "Baloo 2"'; g.fillStyle = '#e8e4ff'; R.lines.forEach((l, i) => g.fillText(l, cx, cy + 30 + i * 19, w - 30));
+    if (E) { g.font = '600 12px "Baloo 2"'; g.fillStyle = '#ff9ab0'; g.fillText(`Enemy bond: ${E.name}`, cx, cy + 30 + R.lines.length * 19 + 4, w - 30); } }
+  g.restore();
+}
 function drawScoreboard(g) {
   const me = G.me; if (!me || G.over || !(INP.keys.tab || G.sbOpen)) return;
   const pl = G.ents.filter(e => e.type === 'b' && !e.decoy && !e.minion && !e.dummy), solo = G.mode === 'orbit';
@@ -684,7 +701,9 @@ function drawHUD(g, dt) {
     if (n <= 3) otext(g, String(n), 0, 0, 120, ['#ff3d6e', '#ffd23a', '#4dff9a'][n - 1] || '#fff', 14); g.restore();
     g.font = '700 18px "Russo One"'; g.fillStyle = '#fff'; g.fillText(`${MODES[G.mode].n.toUpperCase()}  ·  ${G.mapName.toUpperCase()}`, VW / 2, VH * 0.42 + 80);
     g.font = '500 15px "Baloo 2"'; g.fillStyle = 'rgba(255,255,255,0.75)'; g.fillText(MODES[G.mode].d, VW / 2, VH * 0.42 + 108);
+    drawRes(g, Math.min(1, (3.2 - G.cd) * 3));
   } else if (G.t - G.goT < 0.9) { const f = (G.t - G.goT) / 0.9; g.save(); g.globalAlpha = 1 - Math.max(0, f - 0.6) / 0.4; g.translate(VW / 2, VH * 0.42); g.rotate(-0.05); g.scale(f < 0.12 ? 1.9 - f / 0.12 * 0.9 : 1, f < 0.12 ? 1.9 - f / 0.12 * 0.9 : 1); hype(g, 'FIGHT!', Math.min(100, VW * 0.09), '#ffd23a', f * 0.9); g.restore(); }
+  if (G.cd <= 0 && G.t - G.goT < 3.5) drawRes(g, 1 - Math.max(0, (G.t - G.goT) - 2.8) / 0.7, 1);
   drawThreats(g); drawCamUI(g); drawOcArrow(g); drawBallArrow(g); drawPings(g); drawPops(g, dt); drawScoreboard(g);
   // practice bay: live damage-per-second readout (resets after 4s without hitting anything)
   if (G.mode === 'practice' && !G.over) { const L = G.dps || []; while (L.length && G.t - L[0][0] > 3) L.shift(); if (!L.length && G.dpsTot && G.t - (G.dpsLast || 0) > 4) G.dpsTot = 0; if (L.length) G.dpsLast = G.t;

@@ -460,7 +460,7 @@ function drawParts(g, layer) {
         g.save(); g.translate(p.x, p.y); if (typeof G !== 'undefined' && G.flip) g.rotate(Math.PI);
         g.rotate(-0.08); g.font = `${Math.round(p.s * sc * 1.05)}px Bungee, "Russo One", sans-serif`; g.textAlign = 'center'; g.lineJoin = 'round'; g.globalAlpha = Math.min(1, a * 2);
         g.lineWidth = 7; g.strokeStyle = '#0b0420'; g.strokeText(p.txt, 0, 3); g.strokeText(p.txt, 0, 0);
-        g.fillStyle = p.c; g.fillText(p.txt, 0, 0); g.globalAlpha = 1; g.restore(); break;
+        if (p.rx) { const gg = g.createLinearGradient(0, -p.s, 0, 2); gg.addColorStop(0, '#ffffff'); gg.addColorStop(0.45, p.c); gg.addColorStop(1, p.rx); g.fillStyle = gg; } else g.fillStyle = p.c; g.fillText(p.txt, 0, 0); g.globalAlpha = 1; g.restore(); break;
       }
     }
   }

@@ -865,6 +865,16 @@ img.ico{object-fit:contain;-webkit-user-drag:none;user-select:none}
 @media (max-width:700px){.pfrow.chips{flex-wrap:nowrap!important;overflow-x:auto!important;scrollbar-width:none}.pfrow.chips::-webkit-scrollbar{display:none}}
 @media (min-width:701px){.pfrow.chips>:last-child{margin-right:0!important}}
 @media (max-width:900px){.onl{grid-template-columns:minmax(0,1fr)!important}.onl>*{min-width:0}}
+.elp{background:color-mix(in srgb,var(--c) 22%,transparent);color:var(--c);border:1px solid color-mix(in srgb,var(--c) 55%,transparent);border-radius:99px;padding:1px 9px;font-weight:700}
+.elpan{margin-top:10px;padding:12px 14px;border-color:color-mix(in srgb,var(--c) 45%,transparent);background:linear-gradient(135deg,color-mix(in srgb,var(--c) 14%,rgba(14,6,34,.85)),rgba(14,6,34,.85) 60%)}
+.elh{display:flex;gap:12px;align-items:flex-start}.elh b{font-family:"Russo One";font-size:15px;color:var(--c)}.elh p{margin:3px 0 0;font-size:13px;opacity:.9}.elh em{font-style:normal;color:var(--c);font-weight:700}
+.elorb{flex:0 0 34px;height:34px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,var(--c) 40%,var(--c2) 75%,#0000 76%);box-shadow:0 0 18px var(--c);animation:elp 2.4s ease-in-out infinite}
+@keyframes elp{50%{transform:scale(1.08);box-shadow:0 0 28px var(--c)}}
+.rxl{list-style:none;margin:10px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:6px}
+.rxl li{position:relative;padding:7px 9px 7px 30px;border-radius:10px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08)}
+.rxl li b{display:block;font-family:"Russo One";font-size:12.5px;background:linear-gradient(90deg,color-mix(in srgb,var(--a),#fff 40%),color-mix(in srgb,var(--b),#fff 15%));-webkit-background-clip:text;background-clip:text;color:transparent;filter:brightness(1.25)}
+.rxl li span{font-size:11px;opacity:.6}.rxl li p{margin:2px 0 0;font-size:12px;opacity:.85}
+.rxo{position:absolute;left:9px;top:10px;width:13px;height:13px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,var(--o) 55%);box-shadow:0 0 8px var(--o)}
 </style></head><body>
 <div id="boot"><div class="bplan"><i></i><b></b></div><div class="blogo">NOVA<span>CLASH</span></div><div class="bbar"><i></i></div><div class="btip">Warming up the arena…</div></div>
 <canvas id="cv"></canvas><div id="ui"></div>
@@ -5275,6 +5285,180 @@ function sigLand(p, x, y) {
   if (g.cluster && p.kind === 'lob') for (let i = 0; i < 3; i++) { const a = i / 3 * TAU + 0.5, tx = x + Math.cos(a) * 70, ty = y + Math.sin(a) * 70; addProj({ kind: 'lob', owner: p.owner, team: p.team, col: p.col, c1: p.c1, ch: 0, sx: x, sy: y - 24, tx, ty, dur: 0.3, r: 9, dmg: p.dmg * 0.3, aoe: 50, x, y, vs: p.vs, sub: 1 }); }
 }
 
+// ===================== ELEMENTS =====================
+// Every pilot fights with one of seven elements. Hits leave that element on the target as a visible status;
+// a second element landing on top sets off a REACTION (28 of them: every pair, same-element overloads included).
+// Teams also RESONATE: every possible mix of 2 or 3 elements (28 duos + 84 trios) is its own named bond with its own stats and aura.
+const EL = {
+  fire:  { n: 'Fire',    c: '#ff8a2a', c2: '#ffd23a', d: '#5a1400', A: 'Blazing',   N: 'Ember',   T: 'Inferno Trinity',   cell: 4,  st: 'Burning',    stat: 'dmg',   v: 0.06, sd: 'damage' },
+  ice:   { n: 'Frost',   c: '#8ae6ff', c2: '#e8fbff', d: '#0a3050', A: 'Frozen',    N: 'Glacier', T: 'Eternal Winter',    cell: 12, st: 'Chilled',    stat: 'hp',    v: 0.08, sd: 'health' },
+  shock: { n: 'Shock',   c: '#fff06a', c2: '#9ad8ff', d: '#3a3000', A: 'Crackling', N: 'Storm',   T: 'Thunder Covenant',  cell: 2,  st: 'Shocked',    stat: 'rl',    v: 0.08, sd: 'reload speed' },
+  void:  { n: 'Void',    c: '#b46aff', c2: '#ff4df2', d: '#1a0538', A: 'Hollow',    N: 'Abyss',   T: 'Event Horizon',     cell: 13, st: 'Voidbound',  stat: 'sup',   v: 0.1,  sd: 'Super charge' },
+  light: { n: 'Light',   c: '#ffe88a', c2: '#ffffff', d: '#4a3a00', A: 'Radiant',   N: 'Halo',    T: 'Celestial Choir',   cell: 9,  st: 'Exposed',    stat: 'regen', v: 0.3,  sd: 'regeneration' },
+  toxic: { n: 'Toxic',   c: '#9dff4a', c2: '#3dd16a', d: '#0f3000', A: 'Venomous',  N: 'Bloom',   T: 'Plague Garden',     cell: 4,  st: 'Poisoned',   stat: 'tox',   v: 60,   sd: 'poison per hit' },
+  kin:   { n: 'Kinetic', c: '#e8ecff', c2: '#ffd08a', d: '#2a2a3a', A: 'Iron',      N: 'Impact',  T: 'Juggernaut Pact',   cell: 7,  st: 'Staggered',  stat: 'spd',   v: 0.05, sd: 'move speed' },
+};
+const EL_K = Object.keys(EL);
+// pure trios unlock a team-wide signature on top of their stats
+const EL_PURE = { fire: 'Every hit sets foes burning.', ice: 'Every hit chills foes.', shock: 'Every 4th hit stuns for a moment.', void: 'Takedowns collapse into a pulling vortex.', light: 'Takedowns heal the whole team.', toxic: 'Poison spreads to foes nearby.', kin: 'Hits knock foes back.' };
+
+// ---- reactions: [name, style, colour, colour2, blurb] ----
+const RX = {
+  'fire+fire': ['INFERNO', 'blast', '#ff7a1a', '#ffd23a', 'Burn erupts into a fireball.'],
+  'ice+ice': ['DEEP FREEZE', 'freeze', '#8ae6ff', '#ffffff', 'Frozen solid for a moment.'],
+  'shock+shock': ['OVERCHARGE', 'chain', '#fff06a', '#9ad8ff', 'Lightning leaps to every foe nearby.'],
+  'void+void': ['EVENT HORIZON', 'vortex', '#b46aff', '#1a0538', 'A singularity drags foes in.'],
+  'light+light': ['RADIANCE', 'nova', '#fff2a0', '#ffffff', 'A flash that heals your allies.'],
+  'toxic+toxic': ['PLAGUE', 'cloud', '#9dff4a', '#3dd16a', 'Poison spreads to foes nearby.'],
+  'kin+kin': ['CONCUSSION', 'quake', '#e8ecff', '#ffd08a', 'A shockwave hurls foes back.'],
+  'fire+ice': ['STEAM BURST', 'steam', '#ffffff', '#ffb43a', 'Scalding steam blasts and slows.'],
+  'fire+shock': ['OVERLOAD', 'blast', '#ffb43a', '#fff06a', 'An explosive surge with big knockback.'],
+  'fire+void': ['HELLFIRE', 'vortex', '#ff5a2a', '#b46aff', 'A burning singularity.'],
+  'fire+light': ['SOLAR FLARE', 'nova', '#ffd23a', '#ff7a1a', 'A sunburst of heavy damage.'],
+  'fire+toxic': ['COMBUSTION', 'blast', '#c6ff4a', '#ff7a1a', 'The poison ignites in a wide blast.'],
+  'fire+kin': ['SHRAPNEL BLAZE', 'shatter', '#ff9a4a', '#e8ecff', 'Burning shrapnel bursts outward.'],
+  'ice+shock': ['SUPERCONDUCT', 'chain', '#8ae6ff', '#fff06a', 'Stuns and arcs to a nearby foe.'],
+  'ice+void': ['ABSOLUTE ZERO', 'freeze', '#b4c8ff', '#b46aff', 'A long freeze from the cold of space.'],
+  'ice+light': ['PRISM FROST', 'shatter', '#bff4ff', '#fff2a0', 'Refracting ice shards cut all around.'],
+  'ice+toxic': ['FROSTBITE', 'cloud', '#8ae6ff', '#9dff4a', 'A freezing, poisonous mist.'],
+  'ice+kin': ['SHATTER', 'shatter', '#e8fbff', '#8ae6ff', 'Frozen armour breaks for big damage.'],
+  'shock+void': ['ION COLLAPSE', 'vortex', '#fff06a', '#b46aff', 'Pulls in and stuns.'],
+  'shock+light': ['RADIANT ARC', 'chain', '#ffffff', '#fff06a', 'Holy lightning chains through foes.'],
+  'shock+toxic': ['CORROSION', 'cloud', '#c6ff4a', '#fff06a', 'Foes take 25% more damage for a while.'],
+  'shock+kin': ['THUNDERCLAP', 'quake', '#fff06a', '#e8ecff', 'Stuns and knocks back.'],
+  'void+light': ['ECLIPSE', 'nova', '#1a0538', '#ffe88a', 'Massive damage and exposes the target.'],
+  'void+toxic': ['BLIGHT RIFT', 'vortex', '#9dff4a', '#b46aff', 'A poisonous rift that drags foes in.'],
+  'void+kin': ['GRAVITY CRUSH', 'vortex', '#b46aff', '#e8ecff', 'Crushing gravity damage.'],
+  'light+toxic': ['PURGE', 'nova', '#fff2a0', '#9dff4a', 'Burns the poison out and heals allies.'],
+  'light+kin': ['JUDGMENT', 'pillar', '#ffe88a', '#ffffff', 'A pillar of light; brutal on weak foes.'],
+  'toxic+kin': ['SPORE BURST', 'cloud', '#9dff4a', '#e8ecff', 'A cloud of choking spores.'],
+};
+function rxKey(a, b) { const i = EL_K.indexOf(a), j = EL_K.indexOf(b); return i <= j ? a + '+' + b : b + '+' + a; }
+
+// ---- team resonance: every multiset of 2-3 elements gets a unique name and stat blend ----
+function resonanceOf(els) {
+  const L = els.filter(Boolean).slice().sort((a, b) => EL_K.indexOf(a) - EL_K.indexOf(b)); if (L.length < 2) return null;
+  const cnt = {}; for (const e of L) cnt[e] = (cnt[e] || 0) + 1; const ks = Object.keys(cnt);
+  let name;
+  if (L.length === 2) name = ks.length === 1 ? `Twin ${EL[ks[0]].N}` : `${EL[L[0]].A} ${EL[L[1]].N}`;
+  else if (ks.length === 1) name = EL[ks[0]].T;
+  else if (ks.length === 2) { const dbl = ks.find(k => cnt[k] === 2), one = ks.find(k => cnt[k] === 1); name = `Twin-${EL[dbl].N} ${EL[one].N}`; }
+  else name = `${EL[L[0]].A} ${EL[L[1]].N} ${['Accord', 'Pact', 'Covenant', 'Concord', 'Union'][(EL_K.indexOf(L[0]) * 7 + EL_K.indexOf(L[1]) * 3 + EL_K.indexOf(L[2])) % 5]} of ${EL[L[2]].N}`;
+  // stats: each element's bonus, stacking with diminishing returns, plus a prismatic bonus for three different elements
+  const fx = { dmg: 0, hp: 0, rl: 0, sup: 0, regen: 0, tox: 0, spd: 0 }; const lines = [];
+  for (const k of ks) { const n = cnt[k], m = n === 1 ? 1 : n === 2 ? 1.75 : 2.4, E = EL[k]; fx[E.stat] += E.v * m; }
+  if (ks.length === 3) { for (const k of ['dmg', 'hp', 'rl', 'sup']) fx[k] += 0.03; lines.push('Prismatic: +3% damage, health, reload and Super charge'); }
+  for (const k of ks) { const E = EL[k], v = fx[E.stat]; lines.unshift(E.stat === 'tox' ? `+${Math.round(v)} poison per hit` : `+${Math.round(v * 100)}% ${E.sd}`); }
+  const pure = ks.length === 1 && L.length === 3 ? ks[0] : null; if (pure) lines.push(EL_PURE[pure]);
+  return { key: L.join('+'), name, els: L, fx, pure, lines };
+}
+// apply a resonance to every member of a team (called once when a match starts)
+function applyResonance(team) {
+  if (!G.ents) return null; const mem = G.ents.filter(e => e.type === 'b' && e.team === team && !e.minion); if (mem.length < 2 || G.mode === 'orbit' || G.mode === 'duel') return null;
+  const R = resonanceOf(mem.slice(0, 3).map(e => elemOf(e.def))); if (!R) return null;
+  for (const e of mem) { const f = R.fx; e.dmgMul *= 1 + f.dmg; e.maxHp = Math.round(e.maxHp * (1 + f.hp)); e.hp = e.maxHp; e.rlK = 1 + f.rl; e.supK = 1 + f.sup; e.regK = 1 + f.regen; e.tox = f.tox; e.spdK = 1 + f.spd; e.res = R; }
+  return R;
+}
+
+// ---- statuses + reactions on hit ----
+function elemStatus(t, d, src) {
+  if (!t || t.type !== 'b' || !src || src.type !== 'b' || src.team === t.team || !t.alive || d <= 0) return;
+  const el = elemOf(src.def), S = t.els || (t.els = {}), now = G.t; const R = src.res;
+  // team signatures and poison ride along with every hit
+  if (src.tox > 0) hurt(t, src.tox * (src.dmgMul || 1), src, { dot: 1, noCrit: true });
+  if (R && R.pure && t.auth) { const p = R.pure; if (p === 'fire') { t.st.burn = Math.max(t.st.burn || 0, 1.5); t.st.burnBy = src; } else if (p === 'ice') { t.st.slow = Math.max(t.st.slow || 0, 0.8); t.st.slowV = Math.max(t.st.slowV || 0, 0.2); } else if (p === 'shock') { src.pc4 = (src.pc4 || 0) + 1; if (src.pc4 % 4 === 0) t.st.stun = Math.max(t.st.stun || 0, 0.35); } else if (p === 'kin') { const a = Math.atan2(t.y - src.y, t.x - src.x); t.kbx = (t.kbx || 0) + Math.cos(a) * 140; t.kby = (t.kby || 0) + Math.sin(a) * 140; } }
+  if ((t.rxT || -9) > now - 1.4) { S[el] = { t: now, n: 1 }; t.elS = el; return; } // reaction cooldown
+  // find another element still on the target (or this one stacked high enough to overload)
+  let other = null; for (const k in S) { if (now - S[k].t > 3) { delete S[k]; continue; } if (k !== el) other = k; }
+  const cur = S[el] && now - S[el].t < 3 ? S[el] : null;
+  if (other) { delete S[other]; delete S[el]; elemReact(t, src, el, other); }
+  else if (cur && cur.n + 1 >= 4) { delete S[el]; elemReact(t, src, el, el); }
+  else { S[el] = { t: now, n: (cur ? cur.n : 0) + 1 }; t.elS = el; t.elT = now; }
+}
+function elemReact(t, src, a, b) {
+  const key = rxKey(a, b), X = RX[key]; if (!X) return; t.rxT = G.t; t.elS = null;
+  const [nm, style, c1, c2] = X, x = t.x, y = t.y, auth = !G.net || t.auth, dm = 1 + ((src.dmgMul || 1) - 1) * 0.6;
+  // gameplay (only where the target is simulated)
+  const foes = (r) => G.ents.filter(e => e.type === 'b' && e.alive && e.team !== src.team && Math.hypot(e.x - x, e.y - y) < r);
+  const pull = (r, k) => { for (const e of foes(r)) if (e.auth) { const dx = x - e.x, dy = y - e.y, l = Math.hypot(dx, dy) || 1; e.kbx = (e.kbx || 0) + dx / l * k; e.kby = (e.kby || 0) + dy / l * k; } };
+  const push = (r, k) => { for (const e of foes(r)) if (e.auth) { const dx = e.x - x, dy = e.y - y, l = Math.hypot(dx, dy) || 1; e.kbx = (e.kbx || 0) + dx / l * k; e.kby = (e.kby || 0) + dy / l * k; } };
+  const healA = v => { for (const e of G.ents) if (e.type === 'b' && e.alive && e.team === src.team && Math.hypot(e.x - x, e.y - y) < 260) heal(e, v); };
+  G.inRx = true; try { if (!G.net || netCtl(src) === 'me') switch (key) {
+    case 'fire+fire': aoe(x, y, 110, 520 * dm, src, src.team, c1, { burn: 1 }); break;
+    case 'ice+ice': t.st.stun = Math.max(t.st.stun || 0, 0.9); hurt(t, 260 * dm, src, { noCrit: true }); break;
+    case 'shock+shock': for (const e of foes(260).slice(0, 4)) { hurt(e, 300 * dm, src, { noCrit: true }); addP({ k: 'zap', x, y: y - 30, x2: e.x, y2: e.y - 30, life: 0.25, c: c1 }); } break;
+    case 'void+void': pull(260, 420); aoe(x, y, 120, 360 * dm, src, src.team, c1); break;
+    case 'light+light': hurt(t, 320 * dm, src, { noCrit: true }); healA(600); break;
+    case 'toxic+toxic': for (const e of foes(220)) { e.st.burn = Math.max(e.st.burn || 0, 3); e.st.burnBy = src; } hurt(t, 240 * dm, src, { noCrit: true }); break;
+    case 'kin+kin': push(200, 520); aoe(x, y, 140, 300 * dm, src, src.team, c1); break;
+    case 'fire+ice': aoe(x, y, 130, 420 * dm, src, src.team, '#ffffff', { slow: 0.4, slowT: 1.6 }); break;
+    case 'fire+shock': push(180, 600); aoe(x, y, 120, 480 * dm, src, src.team, c1); break;
+    case 'fire+void': pull(220, 360); aoe(x, y, 110, 380 * dm, src, src.team, c1, { burn: 1 }); break;
+    case 'fire+light': aoe(x, y, 120, 640 * dm, src, src.team, c1); break;
+    case 'fire+toxic': aoe(x, y, 170, 460 * dm, src, src.team, c1, { burn: 1 }); break;
+    case 'fire+kin': aoe(x, y, 130, 420 * dm, src, src.team, c1, { burn: 1 }); push(150, 280); break;
+    case 'ice+shock': t.st.stun = Math.max(t.st.stun || 0, 0.6); hurt(t, 300 * dm, src, { noCrit: true }); { const n = foes(240).find(e => e !== t); if (n) { n.st.stun = Math.max(n.st.stun || 0, 0.4); addP({ k: 'zap', x, y: y - 30, x2: n.x, y2: n.y - 30, life: 0.3, c: c2 }); } } break;
+    case 'ice+void': t.st.stun = Math.max(t.st.stun || 0, 1.2); hurt(t, 220 * dm, src, { noCrit: true }); break;
+    case 'ice+light': aoe(x, y, 150, 380 * dm, src, src.team, c1, { slow: 0.3 }); break;
+    case 'ice+toxic': aoe(x, y, 150, 300 * dm, src, src.team, c1, { slow: 0.45, slowT: 2, burn: 1 }); break;
+    case 'ice+kin': hurt(t, 700 * dm, src, { noCrit: true }); break;
+    case 'shock+void': pull(200, 320); for (const e of foes(170)) e.st.stun = Math.max(e.st.stun || 0, 0.5); hurt(t, 260 * dm, src, { noCrit: true }); break;
+    case 'shock+light': for (const e of foes(300).slice(0, 5)) { hurt(e, 340 * dm, src, { noCrit: true }); addP({ k: 'zap', x, y: y - 30, x2: e.x, y2: e.y - 30, life: 0.3, c: '#ffffff' }); } break;
+    case 'shock+toxic': for (const e of foes(170)) { e.st.mark = Math.max(e.st.mark || 0, 4); } hurt(t, 220 * dm, src, { noCrit: true }); break;
+    case 'shock+kin': t.st.stun = Math.max(t.st.stun || 0, 0.5); push(170, 460); hurt(t, 280 * dm, src, { noCrit: true }); break;
+    case 'void+light': hurt(t, 720 * dm, src, { noCrit: true }); t.revealT = Math.max(t.revealT || 0, 5); t.st.mark = Math.max(t.st.mark || 0, 3); break;
+    case 'void+toxic': pull(200, 300); for (const e of foes(200)) { e.st.burn = Math.max(e.st.burn || 0, 2.5); e.st.burnBy = src; } break;
+    case 'void+kin': aoe(x, y, 140, 560 * dm, src, src.team, c1); pull(160, 220); break;
+    case 'light+toxic': hurt(t, 420 * dm, src, { noCrit: true }); healA(450); break;
+    case 'light+kin': hurt(t, (t.hp < t.maxHp * 0.4 ? 900 : 420) * dm, src, { noCrit: true }); break;
+    case 'toxic+kin': aoe(x, y, 160, 360 * dm, src, src.team, c1, { slow: 0.25, burn: 1 }); break;
+  } } finally { G.inRx = false; }
+  rxFx(x, y, style, c1, c2, nm, src.local || t.local);
+}
+// reaction visuals: a style-specific burst plus the reaction's name popping off the target
+function rxFx(x, y, style, c1, c2, nm, mine) {
+  const R3o = typeof R3 !== 'undefined' && R3.ok && G.on;
+  addP({ k: 'text', x, y: y - 10, vx: 0, vy: -90, drag: 1.8, life: 1.3, txt: nm + '!', c: c1, s: mine ? 30 : 24, rx: c2 });
+  flash(x, y - 30, '#ffffff', 90, 0.12); ring(x, y, c1, 150, 0.45, 7); ring(x, y, c2, 95, 0.32, 4);
+  if (R3o) { R3.flash(x, y, c1, 200, 1.6); if (R3.wave) R3.wave(x, y, 0.45, 0.22, 0.5); if (R3.gblast) R3.gblast(x, y, 120, 0.7); }
+  if (mine) { G.shake = Math.max(G.shake || 0, 7); AU.play('crit', 0.8); AU.play('explode', 1.4, 0.5); }
+  const sp = (n, v, col, life, s, g) => { for (let i = 0; i < n; i++) { const a = Math.random() * TAU, u = rnd(0.5, 1) * v; addP({ k: 'spark', x, y: y - 30, vx: Math.cos(a) * u, vy: Math.sin(a) * u - 60, life: rnd(life * 0.6, life), c: i % 2 ? c1 : c2, s, g: g || 0, drag: 2 }); } };
+  switch (style) {
+    case 'blast': explosion(x, y, c1, 110); sp(18, 520, c1, 0.5, 4, 400); if (R3o) R3.chunks(x, y, 0.4, [c1, c2, '#ffffff'], 14, 3, 0.16, 0); break;
+    case 'freeze': for (let i = 0; i < 10; i++) { const a = i / 10 * TAU; addP({ k: 'shard', x: x + Math.cos(a) * 20, y: y - 30 + Math.sin(a) * 20, vx: Math.cos(a) * 320, vy: Math.sin(a) * 320 - 80, life: 0.6, c: i % 2 ? c1 : '#ffffff', s: 14, drag: 3 }); } addP({ k: 'pillar', x, y, life: 0.5, c: c1, r: 40 }); if (R3o) R3.chunks(x, y, 0.8, ['#e8fbff', c1, '#bff4ff'], 16, 2.2, 0.2, 1); break;
+    case 'chain': for (let i = 0; i < 6; i++) { const a = Math.random() * TAU, r = rnd(60, 140); addP({ k: 'zap', x, y: y - 30, x2: x + Math.cos(a) * r, y2: y - 30 + Math.sin(a) * r, life: 0.25, c: i % 2 ? c1 : c2 }); } sp(14, 600, c1, 0.35, 3); break;
+    case 'vortex': for (let i = 0; i < 26; i++) { const a = Math.random() * TAU, r = rnd(120, 220); addP({ k: 'spark', x: x + Math.cos(a) * r, y: y - 20 + Math.sin(a) * r, vx: -Math.cos(a) * r * 2.6, vy: -Math.sin(a) * r * 2.6, life: 0.38, c: i % 2 ? c1 : c2, s: 4, drag: 0 }); } for (let i = 0; i < 3; i++) ring(x, y, i ? c1 : '#000000', 70 + i * 50, 0.5 + i * 0.1, 9 - i * 2); break;
+    case 'nova': for (let i = 0; i < 3; i++) addP({ k: 'pillar', x: x + rnd(-14, 14), y, life: 0.4 + i * 0.12, c: i ? c1 : '#ffffff', r: 34 - i * 8 }); sp(22, 560, c1, 0.5, 4); for (const [c, r, l] of [['#ffffff', 80, 0.3], [c1, 160, 0.45], [c2, 230, 0.6]]) ring(x, y, c, r, l, 10); break;
+    case 'cloud': for (let i = 0; i < 10; i++) { const a = Math.random() * TAU, r = rnd(10, 80); addP({ k: 'cloud', x: x + Math.cos(a) * r, y: y + Math.sin(a) * r * 0.6, vx: Math.cos(a) * 40, vy: Math.sin(a) * 30 - 20, life: rnd(1.1, 1.7), c: i % 2 ? c1 : c2, s: rnd(26, 40) }); } break;
+    case 'quake': for (let i = 0; i < 3; i++) ring(x, y, i ? c1 : '#ffffff', 90 + i * 70, 0.35 + i * 0.12, 12 - i * 3); if (R3o) R3.chunks(x, y, 0.3, ['#8a7ab8', c2, '#5a4a80'], 18, 3.4, 0.2, 0); G.shake = Math.max(G.shake || 0, mine ? 12 : 5); break;
+    case 'steam': for (let i = 0; i < 14; i++) { const a = Math.random() * TAU, u = rnd(60, 200); addP({ k: 'puff', x, y: y - 20, vx: Math.cos(a) * u, vy: Math.sin(a) * u * 0.6 - 60, life: rnd(0.7, 1.1), c: i % 3 ? '#ffffff' : c2, s: rnd(14, 24), drag: 2 }); } sp(10, 360, c2, 0.4, 3); break;
+    case 'shatter': for (let i = 0; i < 16; i++) { const a = Math.random() * TAU, u = rnd(260, 520); addP({ k: 'shard', x, y: y - 30, vx: Math.cos(a) * u, vy: Math.sin(a) * u - 100, life: rnd(0.4, 0.7), c: i % 2 ? c1 : c2, s: rnd(10, 16), drag: 2.5 }); } break;
+    case 'pillar': addP({ k: 'pillar', x, y, life: 0.7, c: c1, r: 54 }); addP({ k: 'pillar', x, y, life: 0.5, c: '#ffffff', r: 22 }); sp(16, 420, c1, 0.6, 4, -200); break;
+  }
+}
+// ---- per-frame visuals: the element sitting on each pilot, and resonance auras ----
+function elemVis(e, v, t) {
+  if (!R3.ok) return; const A = R3.sa, N = R3.sn, x = e.x / T, z = e.y / T, hz = (e.z || 0) / T, P = v.P;
+  let tint = null, ta = 0;
+  const el = e.elS && e.els && e.els[e.elS] && G.t - e.els[e.elS].t < 3 ? e.elS : null;
+  if (el && e.alive) { const f = 1 - (G.t - e.els[el].t) / 3, k = Math.min(1, f * 1.6), n = e.els[el].n || 1, E = EL[el]; tint = E.c; ta = (0.18 + Math.min(3, n) * 0.07) * k;
+    // stack pips over the head
+    for (let i = 0; i < Math.min(3, n); i++) N.add(x - 0.2 + i * 0.2, 2.2 + hz, z, 0.17, 0.17, t * 3 + i, E.c, 1.1, k, E.cell === 4 ? 11 : E.cell);
+    switch (el) {
+      case 'fire': for (let i = 0; i < 4; i++) { const ph = (t * 1.8 + i / 4) % 1, a = i * 1.7 + t; N.add(x + Math.cos(a) * 0.28, 0.3 + ph * 1.5 + hz, z + Math.sin(a) * 0.22, 0.45 * (1 - ph * 0.6), 0.7 * (1 - ph * 0.5), 0, ph < 0.3 ? '#fff0b0' : ph < 0.6 ? E.c2 : E.c, 1, k * (1 - ph), 4); } A.add(x, 0.8 + hz, z, 1.8, 1.8, 0, E.c, 0.9, 0.3 * k, 0); break;
+      case 'ice': for (let i = 0; i < 5; i++) { const a = i / 5 * TAU + 0.4; N.add(x + Math.cos(a) * 0.36, 0.18 + (i % 2) * 0.35 + hz, z + Math.sin(a) * 0.3, 0.32, 0.42, a, '#e8fbff', 1.1, 0.9 * k, 12); } A.add(x, 0.12, z, 1.6, 1.6, t * 0.5, E.c, 1.2, 0.5 * k, 3); if (Math.random() < 0.2) addP({ k: 'puff', x: e.x + rnd(-14, 14), y: e.y, vx: rnd(-20, 20), vy: -20, life: 0.5, c: '#e8fbff', s: 8 }); break;
+      case 'shock': if (Math.random() < 0.55) { const a = Math.random() * TAU, b = a + rnd(0.8, 2); R3.beam(x + Math.cos(a) * 0.35, 0.5 + Math.random() + hz, z + Math.sin(a) * 0.3, x + Math.cos(b) * 0.35, 0.4 + Math.random() + hz, z + Math.sin(b) * 0.3, 0.03, '#ffffff', k); } A.add(x, 0.9 + hz, z, 1.4 + Math.random() * 0.5, 1.4, Math.random() * 6, E.c, 1.6, 0.4 * k, 2); break;
+      case 'void': N.add(x, 0.08, z, 1.7, 1.7, -t * 4, E.d, 1, 0.75 * k, 13); A.add(x, 0.1, z, 1.7, 1.7, -t * 4 + 1.5, E.c, 1.4, 0.7 * k, 13); for (let i = 0; i < 3; i++) { const ph = (t * 1.2 + i / 3) % 1, a = i * 2.1 - t * 3; A.add(x + Math.cos(a) * (0.7 - ph * 0.6), 0.3 + ph * 0.6 + hz, z + Math.sin(a) * (0.6 - ph * 0.5), 0.2, 0.2, 0, E.c2, 1.6, k * (1 - ph), 0); } break;
+      case 'light': A.add(x, 2.55 + hz, z, 0.8, 0.8, t * 1.5, E.c, 1.8, 0.9 * k, 9); A.add(x, 2.55 + hz, z, 0.45, 0.45, -t * 2, '#ffffff', 2, k, 7); R3.beam(x, 0, z, x, 4, z, 0.22, E.c, 0.12 * k); break;
+      case 'toxic': for (let i = 0; i < 4; i++) { const ph = (t * 0.9 + i / 4) % 1, a = i * 1.9; N.add(x + Math.cos(a) * 0.3, 0.3 + ph * 1.6 + hz, z + Math.sin(a) * 0.25, 0.22 * (0.6 + ph), 0.22 * (0.6 + ph), 0, i % 2 ? E.c : E.c2, 1, k * (1 - ph * ph), 3); } N.add(x, 0.06, z, 1.4, 1.4, 0, E.c2, 1, 0.35 * k, 4); break;
+      case 'kin': for (let i = 0; i < 3; i++) { const a = t * 5 + i * 2.1; A.add(x + Math.cos(a) * 0.3, 2.1 + hz, z + Math.sin(a) * 0.25, 0.26, 0.26, 0, '#ffffff', 1.6, k, 7); } break;
+    } }
+  // resonance aura: the team's elements orbit at the feet in their own colours
+  if (e.res && e.alive && R3.q > 0 && !(e.st.cloak > 0)) { const els = e.res.els; for (let i = 0; i < els.length; i++) { const a = t * 1.2 + i / els.length * TAU, E = EL[els[i]]; A.add(x + Math.cos(a) * 0.62, 0.14 + hz, z + Math.sin(a) * 0.5, 0.26, 0.26, t * 2, E.c, 1.5, 0.75, E.cell === 4 ? 11 : E.cell); } }
+  // tint the pilot itself while an element sits on it
+  if (P && P.mat && P.mat.userData.uStat) { const u = P.mat.userData.uStat.value; const cur = v.stA || 0, tgt = ta; v.stA = cur + (tgt - cur) * 0.25; if (tint) { const c = lin(tint); u.set(c[0], c[1], c[2], v.stA); } else u.w = v.stA; }
+}
+
 // ===================== AUDIO (procedural synth) =====================
 // battle music styles: each mode (and the Golden Hour / Neon Night variants) gets its own progression, groove and arp
 // q: chord quality per bar ('M' major, 'm' minor); arp/pad thirds and sevenths follow it
@@ -6056,7 +6240,7 @@ function drawParts(g, layer) {
         g.save(); g.translate(p.x, p.y); if (typeof G !== 'undefined' && G.flip) g.rotate(Math.PI);
         g.rotate(-0.08); g.font = `${Math.round(p.s * sc * 1.05)}px Bungee, "Russo One", sans-serif`; g.textAlign = 'center'; g.lineJoin = 'round'; g.globalAlpha = Math.min(1, a * 2);
         g.lineWidth = 7; g.strokeStyle = '#0b0420'; g.strokeText(p.txt, 0, 3); g.strokeText(p.txt, 0, 0);
-        g.fillStyle = p.c; g.fillText(p.txt, 0, 0); g.globalAlpha = 1; g.restore(); break;
+        if (p.rx) { const gg = g.createLinearGradient(0, -p.s, 0, 2); gg.addColorStop(0, '#ffffff'); gg.addColorStop(0.45, p.c); gg.addColorStop(1, p.rx); g.fillStyle = gg; } else g.fillStyle = p.c; g.fillText(p.txt, 0, 0); g.globalAlpha = 1; g.restore(); break;
       }
     }
   }
@@ -6221,7 +6405,7 @@ function mkBrawler(def, o) {
   else if (G.mut === 'long') e.rngMul *= 1.35;
   return e;
 }
-function reloadTime(e) { return (e.def.atk.rl || (e.def.atk.k === 'flame' ? 0.9 : e.def.atk.k === 'cone' ? 1.1 : 1.45)) / (e.mods.includes('coolant') ? 1.12 : 1) / (e.odT > 0 ? 1.2 : 1) / (G.mut === 'ammo' ? 2 : 1); }
+function reloadTime(e) { return 1 / (e.rlK || 1) * (e.def.atk.rl || (e.def.atk.k === 'flame' ? 0.9 : e.def.atk.k === 'cone' ? 1.1 : 1.45)) / (e.mods.includes('coolant') ? 1.12 : 1) / (e.odT > 0 ? 1.2 : 1) / (G.mut === 'ammo' ? 2 : 1); }
 function spdOf(e) {
   let s = 300 * e.def.spd; const st = e.st;
   if (e.trait === 'swift') s *= 1.1;
@@ -6230,6 +6414,7 @@ function spdOf(e) {
   if (G.ball && G.ball.h === e) s *= 0.9;
   if (st.haste > 0) s *= 1.4; if (st.buff > 0) s *= 1.25; if (st.cloak > 0) s *= 1.3; if (e.odT > 0) s *= 1.22;
   if (st.slow > 0) s *= (1 - (st.slowV || 0.3));
+  s *= e.spdK || 1;
   if (e.mods.includes('thruster') && tileAt(e.x, e.y) === 2) s *= 1.15;
   return s;
 }
@@ -6292,7 +6477,7 @@ function hurt(t, amt, src, o = {}) {
   if (d > 0 && t.type === 'b' && src && src !== t && src.x != null) { const hx = t.x - src.x, hy = t.y - src.y, hl = Math.hypot(hx, hy) || 1, k = Math.min(1, 0.35 + d / 1400) * (o.crit ? 1.4 : 1); t.hkx = (t.hkx || 0) * 0.5 + hx / hl * k; t.hky = (t.hky || 0) * 0.5 + hy / hl * k; }
   // super / overdrive charge for attacker that this machine controls
   if (src && src.type === 'b' && src.auth && src !== t) {
-    if (o.ch) { let c = o.ch * (src.trait === 'quick' ? 1.25 : 1) * (src.mods.includes('capacitor') ? 1.12 : 1) * (G.mut === 'super' ? 2.5 : G.mut === 'tank' ? 1.5 : 1) * (G.surge ? 1.5 : 1); const was = src.sup; src.sup = Math.min(1, src.sup + c); if (was < 1 && src.sup >= 1 && src.local) { AU.play('superReady'); (G.pops = G.pops || []).push({ txt: 'SUPER READY!', c: '#ffd23a', t: 0, life: 1.2, size: 30, small: 1 }); } }
+    if (o.ch) { let c = o.ch * (src.supK || 1) * (src.trait === 'quick' ? 1.25 : 1) * (src.mods.includes('capacitor') ? 1.12 : 1) * (G.mut === 'super' ? 2.5 : G.mut === 'tank' ? 1.5 : 1) * (G.surge ? 1.5 : 1); const was = src.sup; src.sup = Math.min(1, src.sup + c); if (was < 1 && src.sup >= 1 && src.local) { AU.play('superReady'); (G.pops = G.pops || []).push({ txt: 'SUPER READY!', c: '#ffd23a', t: 0, life: 1.2, size: 30, small: 1 }); } }
     if (src.hasOD && src.odT <= 0) src.od = Math.min(1, src.od + d / 16000);
     src.dmgDone += d;
     if (src.trait === 'vamp' && d > 0) heal(src, d * 0.12);
@@ -6302,6 +6487,7 @@ function hurt(t, amt, src, o = {}) {
     if (o.slow || src.trait === 'slow') { if (t.type === 'b') { t.st.slow = Math.max(t.st.slow || 0, o.slowT || 1); t.st.slowV = o.slow || 0.25; } }
   }
   if (o.fx && src && src !== t) sigHit(t, d, src, o.fx);
+  if (!o.dot && !o.reflect && !o.net && !G.inRx && src && src !== t) elemStatus(t, d, src);
   if (o.stun && t.type === 'b') t.st.stun = Math.max(t.st.stun || 0, o.stun);
   if (o.kb && t.type === 'b' && t.auth) { t.kbx = (t.kbx || 0) + o.kb.x; t.kby = (t.kby || 0) + o.kb.y; }
   if (!t.auth) return; // remote-controlled: its owner applies damage
@@ -6800,7 +6986,7 @@ function updEnt(e, dt) {
   if (e.ammo < e.maxAmmo) { e.rl += dt / reloadTime(e); if (e.rl >= 1) { e.rl = 0; e.ammo++; } } else e.rl = 0;
   // regen
   e.regenT += dt; const rgDelay = e.trait === 'regen' ? 1.5 : 3;
-  if (e.regenT > rgDelay && G.t - (e.lastAtk || -9) > rgDelay && e.hp < e.maxHp && e.auth) heal(e, e.maxHp * 0.13 * dt * (e.trait === 'regen' ? 1.4 : 1) * (e.mods.includes('nano') ? 1.5 : 1));
+  if (e.regenT > rgDelay && G.t - (e.lastAtk || -9) > rgDelay && e.hp < e.maxHp && e.auth) heal(e, e.maxHp * 0.13 * dt * (e.regK || 1) * (e.trait === 'regen' ? 1.4 : 1) * (e.mods.includes('nano') ? 1.5 : 1));
   // history for rewind
   e.histT = (e.histT || 0) - dt; if (e.histT <= 0) { e.histT = 0.2; e.hist.push({ x: e.x, y: e.y, hp: e.hp }); if (e.hist.length > 15) e.hist.shift(); }
   if (!e.auth) return; // remote entities are moved by net interpolation
@@ -7310,6 +7496,7 @@ function startMatch(cfg) {
   { const R = mulberry(seed * 5 + 3), W = G.map.W * T, H = G.map.H * T; G.rocks = [];
     for (let i = 0; i < 34; i++) { const side = i % 4, r = 18 + R() * 50, o = 110 + R() * 380; const x = side === 0 ? -o : side === 1 ? W + o : R() * W, y = side === 2 ? -o : side === 3 ? H + o + 60 : R() * H;
       G.rocks.push({ x, y, r, s: R() * 10, rot: R() * 6, vr: (R() - 0.5) * 0.3, sh: Array.from({ length: 8 }, () => 0.75 + R() * 0.3), col: mixHex('#4a3a7a', '#1a0f3a', R()) }); } }
+  G.res = typeof applyResonance === 'function' ? [applyResonance(0), applyResonance(1)] : [null, null];
   for (const e of G.ents) if (e.type === 'b') e.st.spawnProt = G.cd;
   CAM.x = G.me ? G.me.x : G.map.W * T / 2; CAM.y = G.me ? G.me.y : G.map.H * T / 2;
   MODE_HOOK.onKill = onKillMode; G.ball = mode === 'ball' ? { x: G.map.W * T / 2, y: G.map.H * T / 2, vx: 0, vy: 0, z: 0, zv: 0, h: null, cdE: null, cdT: 0, gone: 0 } : null; G.ballP = 0; G.ballEnd = null; G.ballTip = 0;
@@ -8500,6 +8687,23 @@ function drawOcArrow(g) {
 }
 // ping labels over the arena (and a chevron on the screen edge when the spot is out of view)
 // scoreboard: hold Tab (or tap the score bar on touch) for every pilot's takedowns, deaths, damage and Super
+// team resonance card: the elemental bond of each team, shown through the countdown and into the fight
+function drawRes(g, a, mini) {
+  const R = G.res && G.me && G.res[G.me.team]; if (!R || a <= 0) return; const E = G.res[1 - (G.me.team || 0)];
+  g.save(); g.globalAlpha = Math.max(0, Math.min(1, a)); g.textAlign = 'center'; g.textBaseline = 'middle';
+  const cx = VW / 2, cy = mini ? VH * 0.7 : VH * 0.42 + 158, w = Math.min(VW - 24, mini ? 360 : 460), h = mini ? 54 : 46 + R.lines.length * 19 + (E ? 22 : 0);
+  const c1 = EL[R.els[0]].c, c2 = EL[R.els[R.els.length - 1]].c, gr = g.createLinearGradient(cx - w / 2, 0, cx + w / 2, 0);
+  gr.addColorStop(0, c1 + '55'); gr.addColorStop(0.5, 'rgba(14,6,34,0.86)'); gr.addColorStop(1, c2 + '55');
+  g.fillStyle = gr; g.beginPath(); g.roundRect(cx - w / 2, cy - 24, w, h, 14); g.fill(); g.strokeStyle = c1 + 'aa'; g.lineWidth = 1.5; g.stroke();
+  // element orbs
+  const n = R.els.length; for (let i = 0; i < n; i++) { const el = EL[R.els[i]], ox = cx - w / 2 + 26 + i * 18, oy = cy; const rg = g.createRadialGradient(ox - 3, oy - 3, 1, ox, oy, 10); rg.addColorStop(0, el.c2); rg.addColorStop(1, el.c); g.fillStyle = rg; g.beginPath(); g.arc(ox, oy, 8, 0, 6.283); g.fill(); g.strokeStyle = '#0008'; g.lineWidth = 1; g.stroke(); }
+  g.font = '700 11px "Russo One"'; g.fillStyle = 'rgba(255,255,255,0.65)'; g.fillText(mini ? 'RESONANCE ACTIVE' : 'TEAM RESONANCE', cx, cy - 11);
+  const tg = g.createLinearGradient(cx - 120, 0, cx + 120, 0); tg.addColorStop(0, EL[R.els[0]].c2); tg.addColorStop(1, c2);
+  g.font = `700 ${mini ? 17 : 19}px "Russo One"`; g.fillStyle = tg; g.shadowColor = c1; g.shadowBlur = 10; g.fillText(R.name.toUpperCase(), cx, cy + 8, w - 90); g.shadowBlur = 0;
+  if (!mini) { g.font = '600 13px "Baloo 2"'; g.fillStyle = '#e8e4ff'; R.lines.forEach((l, i) => g.fillText(l, cx, cy + 30 + i * 19, w - 30));
+    if (E) { g.font = '600 12px "Baloo 2"'; g.fillStyle = '#ff9ab0'; g.fillText(`Enemy bond: ${E.name}`, cx, cy + 30 + R.lines.length * 19 + 4, w - 30); } }
+  g.restore();
+}
 function drawScoreboard(g) {
   const me = G.me; if (!me || G.over || !(INP.keys.tab || G.sbOpen)) return;
   const pl = G.ents.filter(e => e.type === 'b' && !e.decoy && !e.minion && !e.dummy), solo = G.mode === 'orbit';
@@ -8652,7 +8856,9 @@ function drawHUD(g, dt) {
     if (n <= 3) otext(g, String(n), 0, 0, 120, ['#ff3d6e', '#ffd23a', '#4dff9a'][n - 1] || '#fff', 14); g.restore();
     g.font = '700 18px "Russo One"'; g.fillStyle = '#fff'; g.fillText(`${MODES[G.mode].n.toUpperCase()}  ·  ${G.mapName.toUpperCase()}`, VW / 2, VH * 0.42 + 80);
     g.font = '500 15px "Baloo 2"'; g.fillStyle = 'rgba(255,255,255,0.75)'; g.fillText(MODES[G.mode].d, VW / 2, VH * 0.42 + 108);
+    drawRes(g, Math.min(1, (3.2 - G.cd) * 3));
   } else if (G.t - G.goT < 0.9) { const f = (G.t - G.goT) / 0.9; g.save(); g.globalAlpha = 1 - Math.max(0, f - 0.6) / 0.4; g.translate(VW / 2, VH * 0.42); g.rotate(-0.05); g.scale(f < 0.12 ? 1.9 - f / 0.12 * 0.9 : 1, f < 0.12 ? 1.9 - f / 0.12 * 0.9 : 1); hype(g, 'FIGHT!', Math.min(100, VW * 0.09), '#ffd23a', f * 0.9); g.restore(); }
+  if (G.cd <= 0 && G.t - G.goT < 3.5) drawRes(g, 1 - Math.max(0, (G.t - G.goT) - 2.8) / 0.7, 1);
   drawThreats(g); drawCamUI(g); drawOcArrow(g); drawBallArrow(g); drawPings(g); drawPops(g, dt); drawScoreboard(g);
   // practice bay: live damage-per-second readout (resets after 4s without hitting anything)
   if (G.mode === 'practice' && !G.over) { const L = G.dps || []; while (L.length && G.t - L[0][0] > 3) L.shift(); if (!L.length && G.dpsTot && G.t - (G.dpsLast || 0) > 4) G.dpsTot = 0; if (L.length) G.dpsLast = G.t;
@@ -9270,13 +9476,14 @@ let TOONP = null;
 function toonGradP() { if (TOONP) return TOONP; const d = new Uint8Array([86, 86, 96, 255, 160, 160, 168, 255, 232, 232, 236, 255, 255, 255, 255, 255]); TOONP = new TH3.DataTexture(d, 4, 1, TH3.RGBAFormat); TOONP.minFilter = TOONP.magFilter = TH3.NearestFilter; TOONP.generateMipmaps = false; TOONP.needsUpdate = true; return TOONP; }
 function pilotMat(rim, pal) {
   const m = new TH3.MeshToonMaterial({ vertexColors: true, gradientMap: toonGradP() });
-  m.userData.uRim = { value: new TH3.Color(rim).multiplyScalar(0.95) }; m.userData.uPulse = { value: 0 }; m.userData.uTeam = { value: new TH3.Color('#7dffef') };
+  m.userData.uRim = { value: new TH3.Color(rim).multiplyScalar(0.95) }; m.userData.uPulse = { value: 0 }; m.userData.uTeam = { value: new TH3.Color('#7dffef') }; m.userData.uStat = { value: new TH3.Vector4(1, 1, 1, 0) };
   m.onBeforeCompile = s => {
-    s.uniforms.uRim = m.userData.uRim; s.uniforms.uPulse = m.userData.uPulse; s.uniforms.uTeam = m.userData.uTeam;
+    s.uniforms.uRim = m.userData.uRim; s.uniforms.uPulse = m.userData.uPulse; s.uniforms.uTeam = m.userData.uTeam; s.uniforms.uStat = m.userData.uStat;
     s.vertexShader = s.vertexShader.replace('void main() {', 'attribute float aE;\nvarying float vE;\nvoid main() {\n\tvE = aE;');
-    s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform vec3 uRim, uTeam; uniform float uPulse;\nvarying float vE;\nvoid main() {')
+    s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform vec3 uRim, uTeam; uniform float uPulse; uniform vec4 uStat;\nvarying float vE;\nvoid main() {')
+      .replace('#include <color_fragment>', '#include <color_fragment>\n\tdiffuseColor.rgb = mix(diffuseColor.rgb, uStat.rgb * (0.55 + 0.45 * dot(diffuseColor.rgb, vec3(0.33))), uStat.w);')
       // glow parts pulse when firing; a hard cel rim band in the pilot's accent, blended with their team colour so sides read at a glance
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\t{ float fr = 1.0 - clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0); totalEmissiveRadiance += vColor.rgb * vE * (1.0 + uPulse) + mix(uRim, uTeam, 0.45) * (smoothstep(0.6, 0.67, fr) * 0.7 + fr * fr * fr * 0.35); }')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\t{ float fr = 1.0 - clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0); totalEmissiveRadiance += uStat.rgb * uStat.w * 0.35 + vColor.rgb * vE * (1.0 + uPulse) + mix(uRim, uTeam, 0.45) * (smoothstep(0.6, 0.67, fr) * 0.7 + fr * fr * fr * 0.35); }')
       // a crisp toon specular pip from the sun, and a soft violet bounce so shade is never dead grey
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n#if NUM_DIR_LIGHTS > 0\n\t{ vec3 hv = normalize(directionalLights[0].direction + normalize(vViewPosition)); float spc = smoothstep(0.955, 0.972, dot(normal, hv)); reflectedLight.directDiffuse += directionalLights[0].color * spc * 0.42 * (1.0 - vE * 0.3); }\n#endif\n\treflectedLight.indirectDiffuse += vec3(0.06, 0.025, 0.12) * diffuseColor.rgb;');
   };
@@ -10479,7 +10686,7 @@ R3.syncEnts = function (dt) {
       if (e.alive && e.hp < e.maxHp * 0.3 && Math.random() < dt * 7) addP({ k: 'smoke', x: e.x + rnd(-10, 10), y: e.y - 50 - (e.z || 0), vx: rnd(-20, 20), vy: rnd(-70, -40), life: rnd(0.6, 1), c: '#3a3050', s: rnd(9, 14) }); // battle damage
       P.hurt = e.alive && e.maxHp ? clamp(1 - e.hp / (e.maxHp * 0.3), 0, 1) : 0;
       const stepped = animPilot(P, t + (e.idn || (e.idn = Math.random() * 10)), e.alive ? e.mv : 0, e.fire || 0, Math.max(0, e.flashT || 0) * 6, vf, vs, v.st, an);
-      R3.wpnFx(e, v, P, an, t);
+      R3.wpnFx(e, v, P, an, t); elemVis(e, v, t);
       { const U = P.mat.userData; U.uPulse.value = an.a < 0.25 ? (1 - an.a / 0.25) * 1.6 : e.sup >= 1 ? 0.35 + 0.35 * Math.sin(t * 6) : 0; if (v.utc !== teamHex(e)) { v.utc = teamHex(e); U.uTeam.value.set(v.utc); } }
       // contact shadow: a soft dark blob that shrinks and fades as the pilot leaves the ground
       if (e.alive) { const hz = Math.min(1, (e.z || 0) / (2 * T)); const bs = (P.bk === 'heavy' ? 1.25 : 1) * (1 - hz * 0.5) * (v.gs || 1); R3.gn.circle(e.x, e.y + 4, 13 * bs, '#0a0420', (R3.q > 0 ? 0.2 : 0.38) * (1 - hz * 0.7), { glow: 15 * bs }); }
@@ -11160,7 +11367,8 @@ R3.overlay = function (g) {
     if (p.k !== 'text') continue; const f = p.t / p.life, a = 1 - f; if (p.y0 !== p.y0) p.y0 = p.y;
     const q = R3.proj(p.x, 1.4 + Math.max(0, p.y0 - p.y) / T, p.y0 + PZ); const sc = (f < 0.15 ? 0.6 + f / 0.15 * 0.7 : 1.3 - Math.min(0.3, (f - 0.15) * 2)) * clamp(q.s, 0.7, 1.4);
     g.save(); g.translate(q.x, q.y); g.rotate(-0.08); g.font = `${Math.round(p.s * sc * 1.05)}px Bungee, "Russo One", sans-serif`; g.textAlign = 'center'; g.lineJoin = 'round'; g.globalAlpha = Math.min(1, a * 2);
-    g.lineWidth = 7; g.strokeStyle = '#0b0420'; g.strokeText(p.txt, 0, 3); g.strokeText(p.txt, 0, 0); g.fillStyle = p.c; g.fillText(p.txt, 0, 0); g.restore();
+    g.lineWidth = 7; g.strokeStyle = '#0b0420'; g.strokeText(p.txt, 0, 3); g.strokeText(p.txt, 0, 0);
+    if (p.rx) { const gg = g.createLinearGradient(0, -p.s, 0, 2); gg.addColorStop(0, '#ffffff'); gg.addColorStop(0.45, p.c); gg.addColorStop(1, p.rx); g.fillStyle = gg; g.shadowColor = p.c; g.shadowBlur = 14; } else g.fillStyle = p.c; g.fillText(p.txt, 0, 0); g.restore();
   }
   if (!G.me.alive && G.me.rsp > 0 && G.me.spawn) { const p = R3.proj(G.me.spawn.x, 0.6, G.me.spawn.y); g.font = '900 30px "Russo One"'; g.textAlign = 'center'; g.fillStyle = hexA('#7dffef', 0.85); g.fillText(Math.ceil(G.me.rsp), p.x, p.y); }
 };
@@ -12427,6 +12635,13 @@ function newsTicker() {
 const SEARCH_IC = '<svg class="ico" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="#30f0ff" stroke-width="3"/><path d="M15.5 15.5l5 5" stroke="#30f0ff" stroke-width="3.4" stroke-linecap="round"/></svg>';
 const ROLES = ['Striker', 'Tank', 'Sniper', 'Assassin', 'Support', 'Controller', 'Artillery'];
 const ROLE_IC = { Striker: '✦', Tank: '⛨', Sniper: '◎', Assassin: '⚔', Support: '✚', Controller: '❄', Artillery: '☄' };
+// pilot screen: what this pilot's element does, its team bonus and every reaction it can set off
+function elemPanel(d) {
+  if (typeof EL === 'undefined') return ''; const k = elemOf(d), E = EL[k];
+  const bonus = E.stat === 'tox' ? `+${E.v} poison per hit` : `+${Math.round(E.v * 100)}% ${E.sd}`;
+  const rx = EL_K.map(o => { const X = RX[rxKey(k, o)]; return X ? `<li style="--a:${X[2]};--b:${X[3]}"><i class="rxo" style="--o:${EL[o].c}"></i><b>${X[0]}</b><span>${o === k ? `Overload · 4 ${E.n} hits` : `${E.n} + ${EL[o].n}`}</span><p>${X[4]}</p></li>` : ''; }).join('');
+  return `<div class="elpan pan pop" style="--i:6;--c:${E.c};--c2:${E.c2}"><div class="elh"><i class="elorb"></i><div><b>${E.n} element</b><p>Hits leave <em>${E.st}</em> on foes. Land another element on top to set off a reaction. Team bonus: <em>${bonus}</em>, and every mix of 2 or 3 elements on a team forms its own named Resonance.</p></div></div><ul class="rxl">${rx}</ul></div>`;
+}
 const EL_N = { fire: 'Fire', ice: 'Frost', shock: 'Shock', void: 'Void', light: 'Light', toxic: 'Toxic', kin: 'Kinetic' };
 function trialPilot() {
   if (BY_ID.corsair && !SAVE.own('corsair')) return BY_ID.corsair;
@@ -12856,6 +13071,7 @@ const UI = {
       tabC = `<div class="stats">${stats.map(([n, v, f], i) => `<div class="st pan pop" style="--i:${i}"><span>${n}</span><b>${v}</b><i style="--w:${Math.round(clamp(f, 0.05, 1) * 100)}%"></i></div>`).join('')}</div>
         <div class="abil"><div class="ab pan pop" style="--i:4"><div class="abi atk">${ico('atk')}</div><div><b>${atkName(d)} · Attack</b><p>${atkDesc(d)}${SIG[d.id] ? ` <span class="sigt">✦ ${SIG[d.id].ad}</span>` : ''}</p></div></div>
         <div class="ab pan pop" style="--i:5"><div class="abi sup">${ico('star')}</div><div><b>${supName(d)} · Super</b><p>${SIG[d.id] ? SIG[d.id].sd + ` <span class="sigt">(${SUP_NAME[d.sup.k]})</span>` : SUP[d.sup.k]}</p></div></div></div>
+        ${elemPanel(d)}
         <p class="bio">${esc(d.bio)}</p>`;
     } else if (this.tab === 'gear') {
       const itemRow = (kind, list, lvlReq, costV, owned, eq) => list.map(k => {
@@ -12881,7 +13097,7 @@ const UI = {
         <div class="dleft pan pop" style="--c:${d.c1};--c2:${d.c2}">
           <canvas class="big" data-p="${id}" data-s="${p.skin}" data-l="${own ? 0 : 1}" width="320" height="320"></canvas>
           <h1 class="dname">${d.name}</h1>
-          <div class="pmeta"><span class="rar" style="--c:${RARITIES[d.rar].c}">${RARITIES[d.rar].n}</span><span class="diff" style="--c:${DIFF_C[d.diff]}">${DIFFS[d.diff]}</span><span>${d.role}</span></div>
+          <div class="pmeta"><span class="rar" style="--c:${RARITIES[d.rar].c}">${RARITIES[d.rar].n}</span><span class="diff" style="--c:${DIFF_C[d.diff]}">${DIFFS[d.diff]}</span><span>${d.role}</span>${typeof EL !== 'undefined' ? `<span class="elp" style="--c:${EL[elemOf(d)].c}">${EL[elemOf(d)].n}</span>` : ''}</div>
           ${own ? `<div class="lvlbox"><div class="lvl">Power <b>${lv}</b>/11<div class="pips">${Array.from({ length: 11 }, (_, i) => `<i class="${i < lv ? 'on' : ''}"></i>`).join('')}</div></div>
             ${cost ? `<button class="btn gold upg" data-a="upgrade" data-v="${id}">Upgrade <span>${ico('cores')}${cost[0]} ${ico('flux')}${cost[1]}</span></button>` : '<span class="mut">Max power</span>'}</div>
             ${mastBox(p)}

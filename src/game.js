@@ -156,7 +156,7 @@ function mkBrawler(def, o) {
   else if (G.mut === 'long') e.rngMul *= 1.35;
   return e;
 }
-function reloadTime(e) { return (e.def.atk.rl || (e.def.atk.k === 'flame' ? 0.9 : e.def.atk.k === 'cone' ? 1.1 : 1.45)) / (e.mods.includes('coolant') ? 1.12 : 1) / (e.odT > 0 ? 1.2 : 1) / (G.mut === 'ammo' ? 2 : 1); }
+function reloadTime(e) { return 1 / (e.rlK || 1) * (e.def.atk.rl || (e.def.atk.k === 'flame' ? 0.9 : e.def.atk.k === 'cone' ? 1.1 : 1.45)) / (e.mods.includes('coolant') ? 1.12 : 1) / (e.odT > 0 ? 1.2 : 1) / (G.mut === 'ammo' ? 2 : 1); }
 function spdOf(e) {
   let s = 300 * e.def.spd; const st = e.st;
   if (e.trait === 'swift') s *= 1.1;
@@ -165,6 +165,7 @@ function spdOf(e) {
   if (G.ball && G.ball.h === e) s *= 0.9;
   if (st.haste > 0) s *= 1.4; if (st.buff > 0) s *= 1.25; if (st.cloak > 0) s *= 1.3; if (e.odT > 0) s *= 1.22;
   if (st.slow > 0) s *= (1 - (st.slowV || 0.3));
+  s *= e.spdK || 1;
   if (e.mods.includes('thruster') && tileAt(e.x, e.y) === 2) s *= 1.15;
   return s;
 }
@@ -227,7 +228,7 @@ function hurt(t, amt, src, o = {}) {
   if (d > 0 && t.type === 'b' && src && src !== t && src.x != null) { const hx = t.x - src.x, hy = t.y - src.y, hl = Math.hypot(hx, hy) || 1, k = Math.min(1, 0.35 + d / 1400) * (o.crit ? 1.4 : 1); t.hkx = (t.hkx || 0) * 0.5 + hx / hl * k; t.hky = (t.hky || 0) * 0.5 + hy / hl * k; }
   // super / overdrive charge for attacker that this machine controls
   if (src && src.type === 'b' && src.auth && src !== t) {
-    if (o.ch) { let c = o.ch * (src.trait === 'quick' ? 1.25 : 1) * (src.mods.includes('capacitor') ? 1.12 : 1) * (G.mut === 'super' ? 2.5 : G.mut === 'tank' ? 1.5 : 1) * (G.surge ? 1.5 : 1); const was = src.sup; src.sup = Math.min(1, src.sup + c); if (was < 1 && src.sup >= 1 && src.local) { AU.play('superReady'); (G.pops = G.pops || []).push({ txt: 'SUPER READY!', c: '#ffd23a', t: 0, life: 1.2, size: 30, small: 1 }); } }
+    if (o.ch) { let c = o.ch * (src.supK || 1) * (src.trait === 'quick' ? 1.25 : 1) * (src.mods.includes('capacitor') ? 1.12 : 1) * (G.mut === 'super' ? 2.5 : G.mut === 'tank' ? 1.5 : 1) * (G.surge ? 1.5 : 1); const was = src.sup; src.sup = Math.min(1, src.sup + c); if (was < 1 && src.sup >= 1 && src.local) { AU.play('superReady'); (G.pops = G.pops || []).push({ txt: 'SUPER READY!', c: '#ffd23a', t: 0, life: 1.2, size: 30, small: 1 }); } }
     if (src.hasOD && src.odT <= 0) src.od = Math.min(1, src.od + d / 16000);
     src.dmgDone += d;
     if (src.trait === 'vamp' && d > 0) heal(src, d * 0.12);
@@ -237,6 +238,7 @@ function hurt(t, amt, src, o = {}) {
     if (o.slow || src.trait === 'slow') { if (t.type === 'b') { t.st.slow = Math.max(t.st.slow || 0, o.slowT || 1); t.st.slowV = o.slow || 0.25; } }
   }
   if (o.fx && src && src !== t) sigHit(t, d, src, o.fx);
+  if (!o.dot && !o.reflect && !o.net && !G.inRx && src && src !== t) elemStatus(t, d, src);
   if (o.stun && t.type === 'b') t.st.stun = Math.max(t.st.stun || 0, o.stun);
   if (o.kb && t.type === 'b' && t.auth) { t.kbx = (t.kbx || 0) + o.kb.x; t.kby = (t.kby || 0) + o.kb.y; }
   if (!t.auth) return; // remote-controlled: its owner applies damage
@@ -735,7 +737,7 @@ function updEnt(e, dt) {
   if (e.ammo < e.maxAmmo) { e.rl += dt / reloadTime(e); if (e.rl >= 1) { e.rl = 0; e.ammo++; } } else e.rl = 0;
   // regen
   e.regenT += dt; const rgDelay = e.trait === 'regen' ? 1.5 : 3;
-  if (e.regenT > rgDelay && G.t - (e.lastAtk || -9) > rgDelay && e.hp < e.maxHp && e.auth) heal(e, e.maxHp * 0.13 * dt * (e.trait === 'regen' ? 1.4 : 1) * (e.mods.includes('nano') ? 1.5 : 1));
+  if (e.regenT > rgDelay && G.t - (e.lastAtk || -9) > rgDelay && e.hp < e.maxHp && e.auth) heal(e, e.maxHp * 0.13 * dt * (e.regK || 1) * (e.trait === 'regen' ? 1.4 : 1) * (e.mods.includes('nano') ? 1.5 : 1));
   // history for rewind
   e.histT = (e.histT || 0) - dt; if (e.histT <= 0) { e.histT = 0.2; e.hist.push({ x: e.x, y: e.y, hp: e.hp }); if (e.hist.length > 15) e.hist.shift(); }
   if (!e.auth) return; // remote entities are moved by net interpolation

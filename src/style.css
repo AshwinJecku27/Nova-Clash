@@ -831,3 +831,13 @@ img.ico{object-fit:contain;-webkit-user-drag:none;user-select:none}
 @media (max-width:700px){.pfrow.chips{flex-wrap:nowrap!important;overflow-x:auto!important;scrollbar-width:none}.pfrow.chips::-webkit-scrollbar{display:none}}
 @media (min-width:701px){.pfrow.chips>:last-child{margin-right:0!important}}
 @media (max-width:900px){.onl{grid-template-columns:minmax(0,1fr)!important}.onl>*{min-width:0}}
+.elp{background:color-mix(in srgb,var(--c) 22%,transparent);color:var(--c);border:1px solid color-mix(in srgb,var(--c) 55%,transparent);border-radius:99px;padding:1px 9px;font-weight:700}
+.elpan{margin-top:10px;padding:12px 14px;border-color:color-mix(in srgb,var(--c) 45%,transparent);background:linear-gradient(135deg,color-mix(in srgb,var(--c) 14%,rgba(14,6,34,.85)),rgba(14,6,34,.85) 60%)}
+.elh{display:flex;gap:12px;align-items:flex-start}.elh b{font-family:"Russo One";font-size:15px;color:var(--c)}.elh p{margin:3px 0 0;font-size:13px;opacity:.9}.elh em{font-style:normal;color:var(--c);font-weight:700}
+.elorb{flex:0 0 34px;height:34px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,var(--c) 40%,var(--c2) 75%,#0000 76%);box-shadow:0 0 18px var(--c);animation:elp 2.4s ease-in-out infinite}
+@keyframes elp{50%{transform:scale(1.08);box-shadow:0 0 28px var(--c)}}
+.rxl{list-style:none;margin:10px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:6px}
+.rxl li{position:relative;padding:7px 9px 7px 30px;border-radius:10px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08)}
+.rxl li b{display:block;font-family:"Russo One";font-size:12.5px;background:linear-gradient(90deg,color-mix(in srgb,var(--a),#fff 40%),color-mix(in srgb,var(--b),#fff 15%));-webkit-background-clip:text;background-clip:text;color:transparent;filter:brightness(1.25)}
+.rxl li span{font-size:11px;opacity:.6}.rxl li p{margin:2px 0 0;font-size:12px;opacity:.85}
+.rxo{position:absolute;left:9px;top:10px;width:13px;height:13px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,var(--o) 55%);box-shadow:0 0 8px var(--o)}

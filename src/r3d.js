@@ -50,13 +50,14 @@ let TOONP = null;
 function toonGradP() { if (TOONP) return TOONP; const d = new Uint8Array([86, 86, 96, 255, 160, 160, 168, 255, 232, 232, 236, 255, 255, 255, 255, 255]); TOONP = new TH3.DataTexture(d, 4, 1, TH3.RGBAFormat); TOONP.minFilter = TOONP.magFilter = TH3.NearestFilter; TOONP.generateMipmaps = false; TOONP.needsUpdate = true; return TOONP; }
 function pilotMat(rim, pal) {
   const m = new TH3.MeshToonMaterial({ vertexColors: true, gradientMap: toonGradP() });
-  m.userData.uRim = { value: new TH3.Color(rim).multiplyScalar(0.95) }; m.userData.uPulse = { value: 0 }; m.userData.uTeam = { value: new TH3.Color('#7dffef') };
+  m.userData.uRim = { value: new TH3.Color(rim).multiplyScalar(0.95) }; m.userData.uPulse = { value: 0 }; m.userData.uTeam = { value: new TH3.Color('#7dffef') }; m.userData.uStat = { value: new TH3.Vector4(1, 1, 1, 0) };
   m.onBeforeCompile = s => {
-    s.uniforms.uRim = m.userData.uRim; s.uniforms.uPulse = m.userData.uPulse; s.uniforms.uTeam = m.userData.uTeam;
+    s.uniforms.uRim = m.userData.uRim; s.uniforms.uPulse = m.userData.uPulse; s.uniforms.uTeam = m.userData.uTeam; s.uniforms.uStat = m.userData.uStat;
     s.vertexShader = s.vertexShader.replace('void main() {', 'attribute float aE;\nvarying float vE;\nvoid main() {\n\tvE = aE;');
-    s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform vec3 uRim, uTeam; uniform float uPulse;\nvarying float vE;\nvoid main() {')
+    s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform vec3 uRim, uTeam; uniform float uPulse; uniform vec4 uStat;\nvarying float vE;\nvoid main() {')
+      .replace('#include <color_fragment>', '#include <color_fragment>\n\tdiffuseColor.rgb = mix(diffuseColor.rgb, uStat.rgb * (0.55 + 0.45 * dot(diffuseColor.rgb, vec3(0.33))), uStat.w);')
       // glow parts pulse when firing; a hard cel rim band in the pilot's accent, blended with their team colour so sides read at a glance
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\t{ float fr = 1.0 - clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0); totalEmissiveRadiance += vColor.rgb * vE * (1.0 + uPulse) + mix(uRim, uTeam, 0.45) * (smoothstep(0.6, 0.67, fr) * 0.7 + fr * fr * fr * 0.35); }')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\t{ float fr = 1.0 - clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0); totalEmissiveRadiance += uStat.rgb * uStat.w * 0.35 + vColor.rgb * vE * (1.0 + uPulse) + mix(uRim, uTeam, 0.45) * (smoothstep(0.6, 0.67, fr) * 0.7 + fr * fr * fr * 0.35); }')
       // a crisp toon specular pip from the sun, and a soft violet bounce so shade is never dead grey
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n#if NUM_DIR_LIGHTS > 0\n\t{ vec3 hv = normalize(directionalLights[0].direction + normalize(vViewPosition)); float spc = smoothstep(0.955, 0.972, dot(normal, hv)); reflectedLight.directDiffuse += directionalLights[0].color * spc * 0.42 * (1.0 - vE * 0.3); }\n#endif\n\treflectedLight.indirectDiffuse += vec3(0.06, 0.025, 0.12) * diffuseColor.rgb;');
   };
@@ -1259,7 +1260,7 @@ R3.syncEnts = function (dt) {
       if (e.alive && e.hp < e.maxHp * 0.3 && Math.random() < dt * 7) addP({ k: 'smoke', x: e.x + rnd(-10, 10), y: e.y - 50 - (e.z || 0), vx: rnd(-20, 20), vy: rnd(-70, -40), life: rnd(0.6, 1), c: '#3a3050', s: rnd(9, 14) }); // battle damage
       P.hurt = e.alive && e.maxHp ? clamp(1 - e.hp / (e.maxHp * 0.3), 0, 1) : 0;
       const stepped = animPilot(P, t + (e.idn || (e.idn = Math.random() * 10)), e.alive ? e.mv : 0, e.fire || 0, Math.max(0, e.flashT || 0) * 6, vf, vs, v.st, an);
-      R3.wpnFx(e, v, P, an, t);
+      R3.wpnFx(e, v, P, an, t); elemVis(e, v, t);
       { const U = P.mat.userData; U.uPulse.value = an.a < 0.25 ? (1 - an.a / 0.25) * 1.6 : e.sup >= 1 ? 0.35 + 0.35 * Math.sin(t * 6) : 0; if (v.utc !== teamHex(e)) { v.utc = teamHex(e); U.uTeam.value.set(v.utc); } }
       // contact shadow: a soft dark blob that shrinks and fades as the pilot leaves the ground
       if (e.alive) { const hz = Math.min(1, (e.z || 0) / (2 * T)); const bs = (P.bk === 'heavy' ? 1.25 : 1) * (1 - hz * 0.5) * (v.gs || 1); R3.gn.circle(e.x, e.y + 4, 13 * bs, '#0a0420', (R3.q > 0 ? 0.2 : 0.38) * (1 - hz * 0.7), { glow: 15 * bs }); }
@@ -1940,7 +1941,8 @@ R3.overlay = function (g) {
     if (p.k !== 'text') continue; const f = p.t / p.life, a = 1 - f; if (p.y0 !== p.y0) p.y0 = p.y;
     const q = R3.proj(p.x, 1.4 + Math.max(0, p.y0 - p.y) / T, p.y0 + PZ); const sc = (f < 0.15 ? 0.6 + f / 0.15 * 0.7 : 1.3 - Math.min(0.3, (f - 0.15) * 2)) * clamp(q.s, 0.7, 1.4);
     g.save(); g.translate(q.x, q.y); g.rotate(-0.08); g.font = `${Math.round(p.s * sc * 1.05)}px Bungee, "Russo One", sans-serif`; g.textAlign = 'center'; g.lineJoin = 'round'; g.globalAlpha = Math.min(1, a * 2);
-    g.lineWidth = 7; g.strokeStyle = '#0b0420'; g.strokeText(p.txt, 0, 3); g.strokeText(p.txt, 0, 0); g.fillStyle = p.c; g.fillText(p.txt, 0, 0); g.restore();
+    g.lineWidth = 7; g.strokeStyle = '#0b0420'; g.strokeText(p.txt, 0, 3); g.strokeText(p.txt, 0, 0);
+    if (p.rx) { const gg = g.createLinearGradient(0, -p.s, 0, 2); gg.addColorStop(0, '#ffffff'); gg.addColorStop(0.45, p.c); gg.addColorStop(1, p.rx); g.fillStyle = gg; g.shadowColor = p.c; g.shadowBlur = 14; } else g.fillStyle = p.c; g.fillText(p.txt, 0, 0); g.restore();
   }
   if (!G.me.alive && G.me.rsp > 0 && G.me.spawn) { const p = R3.proj(G.me.spawn.x, 0.6, G.me.spawn.y); g.font = '900 30px "Russo One"'; g.textAlign = 'center'; g.fillStyle = hexA('#7dffef', 0.85); g.fillText(Math.ceil(G.me.rsp), p.x, p.y); }
 };
