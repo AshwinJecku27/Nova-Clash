@@ -51,6 +51,7 @@ function augGive(e, id) {
     case 'od': e.hasOD = true; break;
   }
   augFx(e, a); augFusCheck(e);
+  if (e.local) { const C = augCodex(); const first = !C.a[id]; C.a[id] = (C.a[id] || 0) + 1; if (a.r === 3) C.leg = (C.leg || 0) + 1; SAVE.save(); if (first) (G.pops = G.pops || []).push({ txt: 'NEW IN YOUR CODEX', c: '#b98aff', t: 0, life: 1.2, size: 14, y: 0.33 }); }
   if (e.local && G.net && NET.publish) try { NET.publish(true); } catch (er) { }
 }
 function augFx(e, a) {
@@ -196,7 +197,7 @@ function augFusCheck(e) {
     if (!e.alive || !G.on) continue; const near = e.local || (G.me && dist2(e.x, e.y, G.me.x, G.me.y) < (9 * T) ** 2); if (!near) continue;
     for (let i = 0; i < 3; i++) ring(e.x, e.y - 20, i === 1 ? '#ffffff' : F.c, 90 + i * 50, 0.45 + i * 0.1, 7);
     if (typeof R3 !== 'undefined' && R3.fx3) { R3.fx3('dome', e.x, e.y, { r0: 0.4, r: 2.2, c: F.c, life: 0.55 }); R3.fx3('spk', e.x, e.y, { r: 1.1, h: 1, c: F.c, life: 0.8 }); R3.fx3('col', e.x, e.y, { r: 0.7, h: 9, c: F.c, life: 0.8 }); }
-    if (e.local) { AU.play('super'); G.fusBan = { t: 0, n: F.n, d: F.d, c: F.c }; hap([30, 40, 60]); }
+    if (e.local) { AU.play('super'); G.fusBan = { t: 0, n: F.n, d: F.d, c: F.c }; hap([30, 40, 60]); const C = augCodex(); C.f[F.id] = (C.f[F.id] || 0) + 1; SAVE.save(); }
     else addP({ k: 'text', x: e.x, y: e.y - 100, vx: 0, vy: -50, drag: 1.4, life: 1.4, txt: 'FUSION: ' + F.n, c: F.c, s: 18 }); }
 }
 // a fusion banner slides in under the timer
@@ -214,4 +215,14 @@ function augFusBanner(g, dt) {
 function augPlate(g, e, y) {
   if (!e.augL || !e.augL.length) return; const n = e.augL.length, s = 13, w = n * (s + 2) - 2; let x = -w / 2;
   for (const id of e.augL) { const a = AUG[id], im = augImg(a); g.fillStyle = 'rgba(11,4,32,0.85)'; g.beginPath(); g.arc(x + s / 2, y + s / 2, s / 2 + 1.5, 0, TAU); g.fill(); if (im.complete) g.drawImage(im, x + 1.5, y + 1.5, s - 3, s - 3); x += s + 2; }
+}
+// ---- Rift Codex: everything you've drafted, kept forever ----
+function augCodex() { const s = SAVE.d; s.codex = s.codex || {}; s.codex.a = s.codex.a || {}; s.codex.f = s.codex.f || {}; return s.codex; }
+function codexHtml() {
+  const C = augCodex(), na = AUGS.filter(a => C.a[a.id]).length, nf = AUG_FUS.filter(f => C.f[f.id]).length;
+  const cell = a => { const k = C.a[a.id] || 0; return k ? `<div class="cx r${a.r}" style="--c:${a.c}" title="${esc(a.n)}: ${esc(a.d)}">${augIco(a, 26)}<b>${esc(a.n)}</b><small>${AUG_R[a.r].n} · ×${k}</small></div>` : `<div class="cx locked" title="Not yet drafted"><span>?</span><b>???</b><small>${AUG_R[a.r].n}</small></div>`; };
+  const fus = f => { const got = C.f[f.id], A = AUG[f.a], B = AUG[f.b], ka = C.a[f.a], kb = C.a[f.b];
+    return `<div class="cf ${got ? '' : 'locked'}" style="--c:${f.c}"><b>${got ? esc(f.n) : '??? Fusion'}</b><span>${ka || got ? esc(A.n) : '???'} + ${kb || got ? esc(B.n) : '???'}</span><small>${got ? esc(f.d) : 'Draft both to discover'}</small></div>`; };
+  return `<div class="codex pan pop"><div class="cxh"><h2>Rift Codex</h2><span class="mut">${na}/${AUGS.length} augments · ${nf}/${AUG_FUS.length} fusions · ${C.leg || 0} Legendaries drafted</span></div>
+    <div class="cxg">${AUGS.slice().sort((a, b) => a.r - b.r).map(cell).join('')}</div><h3>Fusions</h3><div class="cfg">${AUG_FUS.map(fus).join('')}</div></div>`;
 }

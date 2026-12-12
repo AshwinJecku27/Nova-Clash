@@ -1067,6 +1067,18 @@ img.ico{object-fit:contain;-webkit-user-drag:none;user-select:none}
 .rbi.fus{font-family:"Russo One";font-size:11px;letter-spacing:.5px;color:#140628;background:var(--c);box-shadow:0 0 16px var(--c)}
 @media (min-width:701px) and (max-height:760px){#augd{bottom:84px;gap:6px}#augd .augc{width:162px;padding:8px 10px}#augd .augi{width:34px;height:34px}#augd .augi svg{width:28px;height:28px}#augd .augc b{font-size:13px;margin-top:2px}#augd .augc p{font-size:11px}#augd .augh{padding:3px 12px}}
 #augd .augc{opacity:.94}#augd .augc:hover{opacity:1}
+.codex{margin:10px 0 14px;padding:14px 16px;border-radius:18px;background:radial-gradient(120% 140% at 0% 0%,#3a1470cc,#120830ee 60%);box-shadow:inset 0 0 0 1px #b98aff55,0 0 24px #7a3aff33}
+.codex .cxh{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}.codex h2{margin:0;font:400 20px Bungee;color:#ffd6fb;text-shadow:0 0 12px #ff7af0,0 2px 0 #3a0a4a}
+.codex h3{margin:12px 0 6px;font:400 13px "Russo One";letter-spacing:2px;color:#b9a8ff}
+.cxg{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:7px;margin-top:10px}
+.cx{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 6px;border-radius:12px;text-align:center;background:color-mix(in srgb,var(--c) 14%,#140a2e);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 55%,transparent)}
+.cx svg{filter:drop-shadow(0 0 5px var(--c))}.cx b{font:400 11.5px "Russo One";color:#fff;line-height:1.1}.cx small{font-size:10px;color:#cfc6ff;opacity:.8}
+.cx.r3{background:linear-gradient(160deg,#4a124a,#24104a);box-shadow:inset 0 0 0 1.5px #ff7af0,0 0 14px #ff7af044}
+.cx.locked{--c:#6a5a9a;background:#0e0726;opacity:.7}.cx.locked span{font:400 22px Bungee;color:#6a5a9a;height:26px;line-height:26px}
+.cfg{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:7px}
+.cf{padding:8px 10px;border-radius:12px;background:color-mix(in srgb,var(--c) 16%,#140a2e);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 60%,transparent)}
+.cf b{display:block;font:400 13px "Russo One";color:var(--c)}.cf span{display:block;font:700 11.5px "Baloo 2";color:#fff}.cf small{font-size:11px;color:#cfc6ff}
+.cf.locked{--c:#6a5a9a;background:#0e0726}.cf.locked b{color:#8a7ab8}
 </style></head><body>
 <div id="boot"><div class="bplan"><i></i><b></b><s><u style="--a:0deg;--c:#ff8a2a"></u><u style="--a:51deg;--c:#8ae6ff"></u><u style="--a:103deg;--c:#fff06a"></u><u style="--a:154deg;--c:#b46aff"></u><u style="--a:206deg;--c:#ffe88a"></u><u style="--a:257deg;--c:#9dff4a"></u><u style="--a:309deg;--c:#e8ecff"></u></s></div><div class="blogo">NOVA<span>CLASH</span></div><div class="bbar"><i></i></div><div class="btip" id="btip">Warming up the arena…</div></div><script>(function(){var t=["Warming up the arena…","Charging 7 elements…","Teaching bots new tricks…","Polishing 62 pilots…","Raising the walls…","Calibrating the arena cam…"],i=0,e=document.getElementById("btip");var h=setInterval(function(){if(!document.getElementById("boot")){clearInterval(h);return}i=(i+1)%t.length;e.style.opacity=0;setTimeout(function(){e.textContent=t[i];e.style.opacity=.7},180)},900)})();</script>
 <canvas id="cv"></canvas><div id="ui"></div>
@@ -8441,6 +8453,7 @@ function augGive(e, id) {
     case 'od': e.hasOD = true; break;
   }
   augFx(e, a); augFusCheck(e);
+  if (e.local) { const C = augCodex(); const first = !C.a[id]; C.a[id] = (C.a[id] || 0) + 1; if (a.r === 3) C.leg = (C.leg || 0) + 1; SAVE.save(); if (first) (G.pops = G.pops || []).push({ txt: 'NEW IN YOUR CODEX', c: '#b98aff', t: 0, life: 1.2, size: 14, y: 0.33 }); }
   if (e.local && G.net && NET.publish) try { NET.publish(true); } catch (er) { }
 }
 function augFx(e, a) {
@@ -8586,7 +8599,7 @@ function augFusCheck(e) {
     if (!e.alive || !G.on) continue; const near = e.local || (G.me && dist2(e.x, e.y, G.me.x, G.me.y) < (9 * T) ** 2); if (!near) continue;
     for (let i = 0; i < 3; i++) ring(e.x, e.y - 20, i === 1 ? '#ffffff' : F.c, 90 + i * 50, 0.45 + i * 0.1, 7);
     if (typeof R3 !== 'undefined' && R3.fx3) { R3.fx3('dome', e.x, e.y, { r0: 0.4, r: 2.2, c: F.c, life: 0.55 }); R3.fx3('spk', e.x, e.y, { r: 1.1, h: 1, c: F.c, life: 0.8 }); R3.fx3('col', e.x, e.y, { r: 0.7, h: 9, c: F.c, life: 0.8 }); }
-    if (e.local) { AU.play('super'); G.fusBan = { t: 0, n: F.n, d: F.d, c: F.c }; hap([30, 40, 60]); }
+    if (e.local) { AU.play('super'); G.fusBan = { t: 0, n: F.n, d: F.d, c: F.c }; hap([30, 40, 60]); const C = augCodex(); C.f[F.id] = (C.f[F.id] || 0) + 1; SAVE.save(); }
     else addP({ k: 'text', x: e.x, y: e.y - 100, vx: 0, vy: -50, drag: 1.4, life: 1.4, txt: 'FUSION: ' + F.n, c: F.c, s: 18 }); }
 }
 // a fusion banner slides in under the timer
@@ -8604,6 +8617,16 @@ function augFusBanner(g, dt) {
 function augPlate(g, e, y) {
   if (!e.augL || !e.augL.length) return; const n = e.augL.length, s = 13, w = n * (s + 2) - 2; let x = -w / 2;
   for (const id of e.augL) { const a = AUG[id], im = augImg(a); g.fillStyle = 'rgba(11,4,32,0.85)'; g.beginPath(); g.arc(x + s / 2, y + s / 2, s / 2 + 1.5, 0, TAU); g.fill(); if (im.complete) g.drawImage(im, x + 1.5, y + 1.5, s - 3, s - 3); x += s + 2; }
+}
+// ---- Rift Codex: everything you've drafted, kept forever ----
+function augCodex() { const s = SAVE.d; s.codex = s.codex || {}; s.codex.a = s.codex.a || {}; s.codex.f = s.codex.f || {}; return s.codex; }
+function codexHtml() {
+  const C = augCodex(), na = AUGS.filter(a => C.a[a.id]).length, nf = AUG_FUS.filter(f => C.f[f.id]).length;
+  const cell = a => { const k = C.a[a.id] || 0; return k ? `<div class="cx r${a.r}" style="--c:${a.c}" title="${esc(a.n)}: ${esc(a.d)}">${augIco(a, 26)}<b>${esc(a.n)}</b><small>${AUG_R[a.r].n} · ×${k}</small></div>` : `<div class="cx locked" title="Not yet drafted"><span>?</span><b>???</b><small>${AUG_R[a.r].n}</small></div>`; };
+  const fus = f => { const got = C.f[f.id], A = AUG[f.a], B = AUG[f.b], ka = C.a[f.a], kb = C.a[f.b];
+    return `<div class="cf ${got ? '' : 'locked'}" style="--c:${f.c}"><b>${got ? esc(f.n) : '??? Fusion'}</b><span>${ka || got ? esc(A.n) : '???'} + ${kb || got ? esc(B.n) : '???'}</span><small>${got ? esc(f.d) : 'Draft both to discover'}</small></div>`; };
+  return `<div class="codex pan pop"><div class="cxh"><h2>Rift Codex</h2><span class="mut">${na}/${AUGS.length} augments · ${nf}/${AUG_FUS.length} fusions · ${C.leg || 0} Legendaries drafted</span></div>
+    <div class="cxg">${AUGS.slice().sort((a, b) => a.r - b.r).map(cell).join('')}</div><h3>Fusions</h3><div class="cfg">${AUG_FUS.map(fus).join('')}</div></div>`;
 }
 
 // ===================== WAR ZONE =====================
@@ -15247,6 +15270,11 @@ const maxLvl = () => Math.max(...Object.values(SAVE.d.p).map(p => p.lvl || 1));
 const maxMast = () => Math.max(0, ...Object.values(SAVE.d.p).map(p => mastTier(p.m)));
 const ownedN = () => BRAWLERS.filter(b => SAVE.own(b.id)).length;
 const TROPHIES = [
+  { id: 'cx10', n: 'Rift Scholar', d: 'Discover 10 Rift Augments', v: s => s.codex && s.codex.a ? Object.keys(s.codex.a).length : 0, g: 10, r: { k: 'prisms', v: 30 } },
+  { id: 'cxall', n: 'Rift Master', d: 'Discover every Rift Augment', v: s => s.codex && s.codex.a ? Object.keys(s.codex.a).length : 0, g: 21, r: { k: 'prisms', v: 120 } },
+  { id: 'fus3', n: 'Alchemist', d: 'Discover 3 Augment Fusions', v: s => s.codex && s.codex.f ? Object.keys(s.codex.f).length : 0, g: 3, r: { k: 'cores', v: 200 } },
+  { id: 'fusall', n: 'Grand Alchemist', d: 'Discover all 10 Augment Fusions', v: s => s.codex && s.codex.f ? Object.keys(s.codex.f).length : 0, g: 10, r: { k: 'prisms', v: 150 } },
+  { id: 'leg10', n: 'Legend Drafter', d: 'Draft 10 Legendary augments', v: s => (s.codex && s.codex.leg) || 0, g: 10, r: { k: 'flux', v: 3000 } },
   { id: 'duel5', n: 'Duelist', d: 'Win 5 Duels', v: s => s.duelW || 0, g: 5, r: { k: 'prisms', v: 25 } },
   { id: 'duel25', n: 'Undefeated', d: 'Win 25 Duels', v: s => s.duelW || 0, g: 25, r: { k: 'prisms', v: 80 } },
   { id: 'orbs20', n: 'Orb Hoarder', d: 'Grab 20 power orbs', v: s => s.orbsT || 0, g: 20, r: { k: 'cores', v: 150 } },
@@ -15299,6 +15327,7 @@ Object.assign(UI, {
       <div class="trbar pan pop"><div class="trsum">${[1, 2, 3].map(tr => { const L = st.filter(t => trophyTier(t.x) === tr); return `<span>${trophyIco(tr, 1)}<b>${L.filter(t => t.got).length}/${L.length}</b><small>${['Bronze', 'Silver', 'Gold'][tr - 1]}</small></span>`; }).join('')}</div>
         <div class="trp"><small>${got} unlocked · ${st.filter(t => t.done && !t.got).length} ready to claim</small><div class="mbar"><i style="width:${Math.round(got / TROPHIES.length * 100)}%"></i></div></div>
         ${st.some(t => t.done && !t.got) ? `<button class="btn gold" data-a="claimAchAll">Claim all (${st.filter(t => t.done && !t.got).length})</button>` : ''}</div>
+      ${codexHtml()}
       <div class="trgrid">${st.map((t, i) => { const tier = trophyTier(t.x), f = clamp(t.v / t.g, 0, 1); return `<div class="tro pan pop ${t.got ? 'got' : t.done ? 'ready' : ''}" style="--i:${i % 12}">${trophyIco(tier, t.got || t.done)}<div class="tri"><b>${t.x.n}</b><p>${t.x.d}</p>${t.got ? '<span class="chip">Unlocked</span>' : t.done ? `<button class="btn gold sm" data-a="claimAch" data-v="${t.x.id}">Claim ${rewChip(t.x.r)}</button>` : `<div class="mbar"><i style="width:${Math.round(f * 100)}%"></i></div><span class="mut">${fmt(Math.min(t.v, t.g))}/${fmt(t.g)} · ${rewChip(t.x.r)}</span>`}</div></div>`; }).join('')}</div></div>`, 'trophies');
   },
   claimAchAll() { const s = SAVE.d; s.ach = s.ach || {}; let n = 0; for (const x of TROPHIES) if (!s.ach[x.id] && x.v(s) >= trGoal(x)) { s.ach[x.id] = 1; give(x.r); n++; } if (!n) return; SAVE.save(); AU.play('upgrade'); AU.play('reveal', 2); this.toast(`${n} trophies unlocked`); this.trophies(); },

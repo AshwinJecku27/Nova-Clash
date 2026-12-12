@@ -185,6 +185,7 @@ Legendary augments: orbiting Star Halo, Thunderhead lightning, Phoenix Core rebi
 Augment Fusions: pair augments for named power spikes; read enemy builds on their nameplates
 Swarm Siege is now a roguelike: a Rift draft every wave, Legendaries on waves 4 and 7
 Polish pass on Rift drafts
+Rift Codex: collect all 21 augments and 10 fusions, with 5 new trophies
 - **Settings:** graphics quality (Auto, Low, Medium or High), screen shake, damage numbers, weather and an FPS counter.
 - **Presentation:** VS intros, KO-streak popups, hit-stop and slow-mo finishers, Super cast banners with camera punch, spawn beams, KO ghosts, level-up celebrations, a synthwave music sequencer and WebAudio SFX. Plays on desktop and touch.
 
