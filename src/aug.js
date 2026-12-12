@@ -49,13 +49,30 @@ const AUG_AT = [20, 52, 88], AUG_AT_P = [4, 14, 26], AUG_AT_R = [12, 37, 62, 87,
 function augLeg(n) { return G.mut === 'rift' ? n === 3 || n === 6 : n >= 3; }
 function augOn() { return (!(SAVE.d && SAVE.d.augOff) || !!(G.cfg && G.cfg.gaunt)) && G.mode !== 'raid' && !G.trial; }
 function augHas(e, id) { return !!(e && e.aug && e.aug[id]); }
+// augment schools: collect 3 of one school for a set bonus
+const AUG_SETS = {
+  off: { n: 'Onslaught', c: '#ff5a6a', ico: '⚔', d: '+12% damage', ids: ['twin', 'crit', 'glass', 'big', 'sniper', 'gamble', 'berserk', 'over', 'bounce', 'ammo'] },
+  def: { n: 'Bulwark', c: '#4dff9a', ico: '⛨', d: '+18% max health', ids: ['heart', 'guard', 'thorns', 'regen', 'ssh', 'chrono', 'colossus', 'vamp', 'pact'] },
+  mob: { n: 'Slipstream', c: '#7dffef', ico: '»', d: '+10% speed, Rift Dash recharges 25% faster', ids: ['fleet', 'hunt', 'ghost', 'dreload', 'dtrail', 'dcd', 'overclock'] },
+  ele: { n: 'Overload', c: '#ffb43a', ico: 'ϟ', d: '+20% damage to slowed, burning or stunned foes', ids: ['chain', 'frost', 'burn', 'storm', 'bounty', 'halo'] },
+  sup: { n: 'Overcharge', c: '#b98aff', ico: '★', d: '+25% Super charge', ids: ['siphon', 'echo', 'nova', 'od', 'hole', 'phoenix', 'martyr'] },
+};
+const AUG_SET_OF = {}; for (const k in AUG_SETS) for (const id of AUG_SETS[k].ids) AUG_SET_OF[id] = k;
+function augSetN(e, k) { return (e.augL || []).filter(id => AUG_SET_OF[id] === k).length; }
+function augSetCheck(e, quiet) {
+  e.setB = e.setB || {}; for (const k in AUG_SETS) { if (e.setB[k] || augSetN(e, k) < 3) continue; e.setB[k] = 1; const S = AUG_SETS[k];
+    if (e.auth) { if (k === 'off') e.dmgMul = (e.dmgMul || 1) * 1.12; else if (k === 'def') { e.maxHp = Math.round(e.maxHp * 1.18); e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.18); } else if (k === 'mob') e.spdK = (e.spdK || 1) * 1.1; else if (k === 'sup') e.supK = (e.supK || 1) * 1.25; }
+    if (quiet || !e.alive || !G.on) continue;
+    if (augNear(e)) { for (let i = 0; i < 2; i++) ring(e.x, e.y - 20, S.c, 110 + i * 60, 0.5, 6); if (typeof R3 !== 'undefined' && R3.fx3) R3.fx3('col', e.x, e.y, { r: 0.8, h: 8, c: S.c, life: 0.7 }); }
+    if (e.local) { G.fusBan = { t: 0, n: S.ico + ' ' + S.n.toUpperCase(), d: S.d, c: S.c, lab: 'SET BONUS · 3 ' + ({ off: 'OFFENSE', def: 'DEFENSE', mob: 'MOBILITY', ele: 'ELEMENTAL', sup: 'SUPER' })[k] + ' AUGMENTS' }; AU.play('super'); hap([20, 30, 40]); } else if (augNear(e)) addP({ k: 'text', x: e.x, y: e.y - 100, vx: 0, vy: -50, drag: 1.4, life: 1.4, txt: 'SET: ' + S.n, c: S.c, s: 18 }); }
+}
 const AUG_CH = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
 function augStr(e) { return e && e.augL ? e.augL.map(id => AUG_CH[AUG[id].idx]).join('') : ''; }
 // remote copies only need the ids (their owner applies stat changes and sends the results)
 function augSet(e, s) {
   if (typeof s !== 'string' || s === (e.augS || '')) return; e.augS = s; const L = [];
   for (const ch of s.slice(0, 16)) { const a = AUGS[AUG_CH.indexOf(ch)]; if (a && !L.includes(a.id)) L.push(a.id); }
-  const add = L.filter(id => !(e.augL || []).includes(id)); e.augL = L; e.aug = {}; for (const id of L) e.aug[id] = 1;
+  const add = L.filter(id => !(e.augL || []).includes(id)); e.augL = L; e.aug = {}; for (const id of L) e.aug[id] = 1; augSetCheck(e, true);
   for (const id of add) augFx(e, AUG[id]);
   augFusCheck(e);
 }
@@ -74,8 +91,8 @@ function augGive(e, id, quiet) {
     case 'sniper': e.rngMul *= 1.2; break;
     case 'colossus': e.maxHp = Math.round(e.maxHp * 1.4); e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.4); e.dmgMul *= 1.3; e.spdK = (e.spdK || 1) * 0.9; break;
   }
-  if (quiet) { e.fus = e.fus || {}; for (const F of AUG_FUS) if (augHas(e, F.a) && augHas(e, F.b)) e.fus[F.id] = 1; return; }
-  augFx(e, a); augFusCheck(e);
+  if (quiet) { e.fus = e.fus || {}; for (const F of AUG_FUS) if (augHas(e, F.a) && augHas(e, F.b)) e.fus[F.id] = 1; augSetCheck(e, true); return; }
+  augFx(e, a); augFusCheck(e); augSetCheck(e);
   if (e.local) { const C = augCodex(); const first = !C.a[id]; C.a[id] = (C.a[id] || 0) + 1; if (a.r === 3) C.leg = (C.leg || 0) + 1; SAVE.save(); if (first) (G.pops = G.pops || []).push({ txt: 'NEW IN YOUR CODEX', c: '#b98aff', t: 0, life: 1.2, size: 14, y: 0.33 }); }
   if (e.local && G.net && NET.publish) try { NET.publish(true); } catch (er) { }
 }
@@ -100,7 +117,7 @@ function augOffer(e, rnd01, leg) {
 function augBotPick(e, opts) {
   const sc = id => { let v = (AUG[id].r === 4 ? 1.8 : AUG[id].r * 1.2) + Math.random() * 1.5; const k = e.def.atk.k, role = e.def.role || '';
     if (id === 'heart' && e.def.hp > 4500) v += 1.4; if (id === 'glass' && e.def.hp < 3200) v += 1.2; if (id === 'bounce' && (k === 'bolt' || k === 'ricochet' || k === 'burst')) v += 1.3;
-    if (id === 'chain' && (k === 'spread' || k === 'flame')) v += 1; if (id === 'vamp' && (k === 'cone' || k === 'flame')) v += 1.5; if (id === 'echo') v += 0.8; if (/sup/i.test(role) && id === 'siphon') v += 1.2; if (AUG_FUS.some(f => (f.a === id && augHas(e, f.b)) || (f.b === id && augHas(e, f.a)))) v += 2.2; return v; };
+    if (id === 'chain' && (k === 'spread' || k === 'flame')) v += 1; if (id === 'vamp' && (k === 'cone' || k === 'flame')) v += 1.5; if (id === 'echo') v += 0.8; if (/sup/i.test(role) && id === 'siphon') v += 1.2; if (AUG_FUS.some(f => (f.a === id && augHas(e, f.b)) || (f.b === id && augHas(e, f.a)))) v += 2.2; const sk = AUG_SET_OF[id]; if (sk && !(e.setB && e.setB[sk])) v += augSetN(e, sk) * 0.6; return v; };
   return opts.slice().sort((a, b) => sc(b) - sc(a))[0];
 }
 function augReset() { G.shardDone = 0; G.augClk = 0; G.augN = 0; G.augW = 0; G.augRR = 1; G.draft = null; const d = document.getElementById('augd'); if (d) d.remove(); }
@@ -161,11 +178,12 @@ function augShow() {
   const D = G.draft; let el = document.getElementById('augd'); if (el) el.remove(); el = document.createElement('div'); el.id = 'augd';
   const touch = matchMedia('(pointer: coarse)').matches, CX = augCodex();
   el.innerHTML = `<div class="augh"><b>RIFT DRAFT</b><span>${D.lab || D.n + '/3'} · ${touch ? 'tap' : 'press 1 2 3 or click'} to pick</span></div><div class="augr">${D.opts.map((id, k) => { const a = AUG[id], R = AUG_R[a.r];
-    return `<button class="augc r${a.r}" data-k="${k}" style="--c:${a.c};--rc:${R.c};animation-delay:${k * 70}ms">${touch ? '' : `<i>${k + 1}</i>`}${CX.a[id] ? '' : '<span class="augnew">NEW</span>'}<div class="augi">${augIco(a, 34)}</div><b>${a.n}</b><em>${R.n}</em><p>${a.d}${a.x ? `<s>CURSE · ${a.x}</s>` : ''}</p>${augFusHint(G.me, id)}</button>`; }).join('')}</div><div class="augt"><div></div></div>${G.augRR > 0 ? `<button class="augrr">⟳ Reroll <small>${touch ? 'once' : 'R · once per match'}</small></button>` : ''}`;
+    return `<button class="augc r${a.r}" data-k="${k}" style="--c:${a.c};--rc:${R.c};animation-delay:${k * 70}ms">${touch ? '' : `<i>${k + 1}</i>`}${CX.a[id] ? '' : '<span class="augnew">NEW</span>'}<div class="augi">${augIco(a, 34)}</div><b>${a.n}</b><em>${R.n}</em><p>${a.d}${a.x ? `<s>CURSE · ${a.x}</s>` : ''}</p>${augSetTag(G.me, id)}${augFusHint(G.me, id)}</button>`; }).join('')}</div><div class="augt"><div></div></div>${G.augRR > 0 ? `<button class="augrr">⟳ Reroll <small>${touch ? 'once' : 'R · once per match'}</small></button>` : ''}`;
   el.addEventListener('pointerover', ev => { const b = ev.target.closest('.augc'); if (b && b !== el.hov) { el.hov = b; AU.play('click', 1.4); } });
   el.addEventListener('pointerdown', ev => { if (ev.target.closest('.augrr')) { ev.stopPropagation(); ev.preventDefault(); augReroll(); return; } const b = ev.target.closest('.augc'); if (b) { ev.stopPropagation(); ev.preventDefault(); augPick(+b.dataset.k); } });
   document.body.appendChild(el);
 }
+function augSetTag(e, id) { const k = AUG_SET_OF[id]; if (!k) return ''; const S = AUG_SETS[k], n = Math.min(3, augSetN(e, k) + 1), done = e.setB && e.setB[k]; return `<span class="augset${n >= 3 && !done ? ' go' : ''}" style="--sc:${S.c}" title="${S.n}: ${S.d}">${S.ico} ${S.n} ${done ? '✔' : n + '/3'}${n >= 3 && !done ? ' · SET!' : ''}</span>`; }
 function augFusHint(e, id) { const F = AUG_FUS.find(f => (f.a === id && augHas(e, f.b)) || (f.b === id && augHas(e, f.a))); return F ? `<u style="--fc:${F.c}">FUSION · ${F.n}</u>` : ''; }
 function augBar() { const D = G.draft, b = D && document.querySelector('#augd .augt div'); if (b) b.style.transform = `scaleX(${Math.max(0, 1 - D.t / D.life)})`; }
 // HUD: your augments as little glowing chips over the player card
@@ -269,7 +287,7 @@ function augFusBanner(g, dt) {
   g.save(); g.globalAlpha = a; g.translate(cx, cy); g.scale(s, s); g.textAlign = 'center'; g.textBaseline = 'middle';
   const w = 360, gr = g.createLinearGradient(-w / 2, 0, w / 2, 0); gr.addColorStop(0, hexA(B.c, 0)); gr.addColorStop(0.2, hexA(B.c, 0.45)); gr.addColorStop(0.8, hexA(B.c, 0.45)); gr.addColorStop(1, hexA(B.c, 0));
   g.fillStyle = gr; g.fillRect(-w / 2, -30, w, 60);
-  g.font = '800 11px "Russo One"'; g.fillStyle = '#ffffff'; g.fillText('AUGMENT FUSION', 0, -16);
+  g.font = '800 11px "Russo One"'; g.fillStyle = '#ffffff'; g.fillText(B.lab || 'AUGMENT FUSION', 0, -16);
   g.font = '400 24px Bungee'; g.lineWidth = 5; g.strokeStyle = '#140628'; g.strokeText(B.n.toUpperCase(), 0, 5); g.fillStyle = B.c; g.shadowColor = B.c; g.shadowBlur = 14; g.fillText(B.n.toUpperCase(), 0, 5); g.shadowBlur = 0;
   g.font = '700 12px "Baloo 2"'; g.fillStyle = '#f2ecff'; g.fillText(B.d, 0, 24); g.restore();
 }
@@ -286,7 +304,7 @@ function codexHtml() {
   const fus = f => { const got = C.f[f.id], A = AUG[f.a], B = AUG[f.b], ka = C.a[f.a], kb = C.a[f.b];
     return `<div class="cf ${got ? '' : 'locked'}" style="--c:${f.c}"><b>${got ? esc(f.n) : '??? Fusion'}</b><span>${ka || got ? esc(A.n) : '???'} + ${kb || got ? esc(B.n) : '???'}</span><small>${got ? esc(f.d) : 'Draft both to discover'}</small></div>`; };
   return `<div class="codex pan pop"><div class="cxh"><h2>Rift Codex</h2><span class="mut">${na}/${AUGS.length} augments · ${nf}/${AUG_FUS.length} fusions · ${C.leg || 0} Legendaries drafted</span></div>
-    <div class="cxg">${AUGS.slice().sort((a, b) => a.r - b.r).map(cell).join('')}</div><h3>Fusions</h3><div class="cfg">${AUG_FUS.map(fus).join('')}</div></div>`;
+    <div class="cxg">${AUGS.slice().sort((a, b) => a.r - b.r).map(cell).join('')}</div><h3>Fusions</h3><div class="cfg">${AUG_FUS.map(fus).join('')}</div><h3>Augment Sets</h3><div class="cfg">${Object.values(AUG_SETS).map(S => `<div class="cf" style="--c:${S.c}"><b>${S.ico} ${S.n}</b><span>Any 3 of: ${S.ids.map(id => AUG[id] && C.a[id] ? esc(AUG[id].n) : '???').join(', ')}</span><small>${esc(S.d)}</small></div>`).join('')}</div></div>`;
 }
 // ---- Rift Shards: a contested bonus draft that crashes into the middle of the arena ----
 const SHARD_AT = 70;

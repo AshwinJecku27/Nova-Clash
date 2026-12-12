@@ -1094,3 +1094,5 @@ img.ico{object-fit:contain;-webkit-user-drag:none;user-select:none}
 .rsplash h2{background:none!important;color:#ffd23a!important;-webkit-text-fill-color:#ffd23a;filter:none!important;text-shadow:0 3px 0 #0b0420,0 0 18px #ff7af0aa}
 .rsplash .rsi span{display:block;line-height:1.22!important}
 @media (max-height:520px){.rsplash>p.mut{display:none}.rsplash h2{font-size:22px;margin:0}.rsplash .rsk{font-size:10px}.rsplash .rsi span{font-size:10.5px}.rsplash .row{margin-top:2px}}
+#augd .augset{display:inline-block;margin-top:5px;font:800 10.5px "Baloo 2";color:var(--sc);border:1.5px solid color-mix(in srgb,var(--sc) 60%,transparent);border-radius:7px;padding:0 6px;background:color-mix(in srgb,var(--sc) 12%,transparent)}
+#augd .augset.go{color:#140628;background:var(--sc);box-shadow:0 0 12px var(--sc);animation:augPulse 1s ease-in-out infinite alternate;--fc:var(--sc)}

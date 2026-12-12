@@ -205,6 +205,7 @@ function hurt(t, amt, src, o = {}) {
     if (src.st && src.st.buff > 0) d *= 1.3;
     if (src.st && src.st.giant > 0) d *= 1.35;
     if (src.fus && src.fus.titan) d *= 1.1;
+    if (src.setB && src.setB.ele && t.st && (t.st.slow > 0 || t.st.burn > 0 || t.st.stun > 0)) d *= 1.2;
     if (src.aug) { if (src.aug.berserk && src.hp < src.maxHp * 0.5) d *= 1.5; if (src.aug.gamble && !o.dot && !o.aug) { const r = 0.3 + Math.random() * 2.1; d *= r; if (r > 2 && src.local) o.crit = true; if ((r > 1.9 || r < 0.5) && (src.local || t.local)) addP({ k: 'text', x: t.x + rnd(-14, 14), y: t.y - 96, vx: 0, vy: -70, drag: 1.6, life: 0.8, txt: r > 1.9 ? 'JACKPOT ×' + r.toFixed(1) : '×' + r.toFixed(1), c: r > 1.9 ? '#ffd23a' : '#9a8ab8', s: r > 1.9 ? 18 : 13 }); } }
     if (src.odT > 0) d *= 1.15;
     d *= 1 + (src.cells || 0) * 0.1;
@@ -869,7 +870,7 @@ function updPicks(dt) {
 // ===================== RIFT DASH =====================
 // every pilot can blink-dash a short hop with a sliver of invulnerability; 4.5s cooldown
 const RD_CD = 4.5;
-function rdCd(e) { return RD_CD * (e.aug && e.aug.fleet ? 0.75 : 1) * (e.aug && e.aug.dcd ? 0.6 : 1); }
+function rdCd(e) { return RD_CD * (e.aug && e.aug.fleet ? 0.75 : 1) * (e.aug && e.aug.dcd ? 0.6 : 1) * (e.setB && e.setB.mob ? 0.75 : 1); }
 function rDashReady(e) { return e && e.alive && !e.dash && !e.leap && !(e.st.stun > 0) && (e.rdT || 0) <= G.t && G.cd <= 0 && !G.over; }
 function rDash(e, ang) {
   if (!rDashReady(e)) return false;
