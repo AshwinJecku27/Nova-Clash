@@ -1173,3 +1173,8 @@ img.ico{object-fit:contain;-webkit-user-drag:none;user-select:none}
 @media (max-height:800px){.ghr:nth-of-type(n+4){display:none}.ghr{padding:1px 10px}.ghr b{font-size:17px}.results.gaunt:has(.ghall){gap:6px}.grt>div{padding:5px 4px 4px}.grecap{margin:2px auto}}
 .gquote.nem{font-style:normal;color:#ffb0c0}.gquote.nem b{color:#fff}
 .gtrack i.nm{color:#ff5a7a;border-color:#ff3d6e;box-shadow:0 0 10px #ff3d6e88;font-size:15px}
+.gheat{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:12px 0}
+.gh{display:flex;flex-direction:column;align-items:center;gap:4px;padding:14px 10px;border-radius:16px;cursor:pointer;color:#fff;border:2px solid color-mix(in srgb,var(--c) 70%,transparent);background:linear-gradient(180deg,color-mix(in srgb,var(--c) 26%,#1e0a44),#140a30);box-shadow:0 5px 0 #05010f,0 0 18px color-mix(in srgb,var(--c) 30%,transparent);transition:transform .15s cubic-bezier(.3,2,.5,1)}
+.gh:hover{transform:translateY(-3px) scale(1.03)}.gh i{font-style:normal;font-size:30px;color:var(--c);text-shadow:0 0 12px var(--c)}.gh b{font:20px "Lilita One","Russo One"}.gh span{font:700 12px "Baloo 2";color:#d9d2ff;text-align:center;line-height:1.2}.gh em{font:800 11px "Baloo 2";font-style:normal;color:var(--c)}
+.gh.off{filter:grayscale(.8) brightness(.6);cursor:not-allowed}
+@media (max-width:640px){.gheat{grid-template-columns:1fr}.gh{flex-direction:row;flex-wrap:wrap;justify-content:center;padding:8px}}

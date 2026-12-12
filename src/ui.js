@@ -206,9 +206,10 @@ const UI = {
       case 'mut': { s.mutOn = !s.mutOn; SAVE.save(); const mt = todayMut(); AU.play(s.mutOn ? 'reveal' : 'click', s.mutOn ? 2 : 1); this.toast(s.mutOn ? `Mutator ON: ${mt.n}. ${mt.d}` : 'Mutator off'); this.home(); break; }
       case 'mode': if (!SOC.isLeader()) { this.deny('The party leader picks the mode'); this.home(); break; } s.mode = v; SAVE.save(); NET.lobbyPresence(); this.home(); break;
       case 'play': this.play(); break;
-      case 'gaunt': gauntStart(); break;
+      case 'gaunt': gauntPick(); break;
+      case 'gHeat': this.closeModal(); gauntStart(+v); break;
       case 'riftOk': SAVE.d.seenRift = 1; SAVE.save(); this.closeModal(); break;
-      case 'riftGo': SAVE.d.seenRift = 1; SAVE.save(); this.closeModal(); gauntStart(); break;
+      case 'riftGo': SAVE.d.seenRift = 1; SAVE.save(); this.closeModal(); gauntPick(); break;
       case 'gauntD': gauntStartDaily(); break;
       case 'gNext': gauntLaunch(v); break;
       case 'gBuy': gauntBuy(v); break;
