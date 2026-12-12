@@ -8663,7 +8663,7 @@ function augStat(e, id) {
 function augEvolve(e, id, quiet) {
   const a = AUG[id]; e.aug[id] = 2; (e.evo = e.evo || []).push(id); if (e.auth) augStat(e, id); if (quiet || !e.alive || !G.on) return;
   if (augNear(e)) { for (let i = 0; i < 3; i++) ring(e.x, e.y - 20, i ? a.c : '#ffffff', 90 + i * 70, 0.55, 8); if (typeof R3 !== 'undefined' && R3.fx3) R3.fx3('col', e.x, e.y, { r: 0.9, h: 10, c: a.c, life: 0.8 }); }
-  if (e.local) { (G.pops = G.pops || []).push({ txt: a.n.toUpperCase() + ' II', sub: 'EVOLVED · ' + AUG_EVO[id], c: a.c, t: 0, life: 2, size: 34 }); AU.play('superReady'); AU.play('reveal', 1.4); G.shake = Math.max(G.shake || 0, 5); }
+  if (e.local) { SAVE.d.evoN = (SAVE.d.evoN || 0) + 1; SAVE.save(); (G.pops = G.pops || []).push({ txt: a.n.toUpperCase() + ' II', sub: 'EVOLVED · ' + AUG_EVO[id], c: a.c, t: 0, life: 2, size: 34 }); AU.play('superReady'); AU.play('reveal', 1.4); G.shake = Math.max(G.shake || 0, 5); }
 }
 function augNear(e) { return e.local || (G.me && dist2(e.x, e.y, G.me.x, G.me.y) < (10 * T) ** 2); }
 function augFx(e, a) {
@@ -8880,7 +8880,7 @@ function codexHtml() {
   const fus = f => { const got = C.f[f.id], A = AUG[f.a], B = AUG[f.b], ka = C.a[f.a], kb = C.a[f.b];
     return `<div class="cf ${got ? '' : 'locked'}" style="--c:${f.c}"><b>${got ? esc(f.n) : '??? Fusion'}</b><span>${ka || got ? esc(A.n) : '???'} + ${kb || got ? esc(B.n) : '???'}</span><small>${got ? esc(f.d) : 'Draft both to discover'}</small></div>`; };
   return `<div class="codex pan pop"><div class="cxh"><h2>Rift Codex</h2><span class="mut">${na}/${AUGS.length} augments · ${nf}/${AUG_FUS.length} fusions · ${C.leg || 0} Legendaries drafted</span></div>
-    <div class="cxg">${AUGS.slice().sort((a, b) => a.r - b.r).map(cell).join('')}</div><h3>Fusions</h3><div class="cfg">${AUG_FUS.map(fus).join('')}</div><h3>Augment Sets</h3><div class="cfg">${Object.values(AUG_SETS).map(S => `<div class="cf" style="--c:${S.c}"><b>${S.ico} ${S.n}</b><span>Any 3 of: ${S.ids.map(id => AUG[id] && C.a[id] ? esc(AUG[id].n) : '???').join(', ')}</span><small>${esc(S.d)}</small></div>`).join('')}</div></div>`;
+    <div class="cxg">${AUGS.slice().sort((a, b) => a.r - b.r).map(cell).join('')}</div><h3>Fusions</h3><div class="cfg">${AUG_FUS.map(fus).join('')}</div><h3>Augment Sets</h3><div class="cfg">${Object.values(AUG_SETS).map(S => `<div class="cf" style="--c:${S.c}"><b>${S.ico} ${S.n}</b><span>Any 3 of: ${S.ids.map(id => AUG[id] && C.a[id] ? esc(AUG[id].n) : '???').join(', ')}</span><small>${esc(S.d)}</small></div>`).join('')}</div><h3>Evolutions <small class="mut">· Rift Gauntlet only: draft one you own again</small></h3><div class="cfg">${Object.keys(AUG_EVO).map(id => `<div class="cf" style="--c:${AUG[id].c}"><b>${C.a[id] ? esc(AUG[id].n) : '???'} II</b><small>${esc(AUG_EVO[id])}</small></div>`).join('')}</div></div>`;
 }
 // ---- Rift Shards: a contested bonus draft that crashes into the middle of the arena ----
 const SHARD_AT = 70;
@@ -14171,7 +14171,7 @@ function drawPortrait(cv, def, skin, opt = {}) {
 function newsTicker() {
   const mt = todayMut(), tp = trialPilot();
   const W = typeof WAR_EV !== 'undefined' ? WAR_EV : [], ev = W.length ? W[Math.floor(Date.now() / 3.6e6) % W.length] : null;
-  const items = [`<button data-a="gaunt"><i style="--c:#ffd23a"></i>NEW MODE · RIFT GAUNTLET <b>a roguelike run of duels</b> · your best: ${SAVE.d.gBest || 0} rounds · tap to start a run</button>`, `<button data-a="trophies"><i style="--c:#ff7af0"></i>NEW · RIFT AUGMENTS <b>draft 3 upgrades every match</b> · 39 augments, 16 fusions, 6 Legendaries, 5 Cursed</button>`, `<button data-a="trophies"><i style="--c:#b98aff"></i>RIFT CODEX <b>${typeof augCodex === 'function' ? Object.keys(augCodex().a).length : 0}/39 discovered</b> · find every fusion</button>`, `<button data-a="pilots"><i style="--c:#ff7a2e"></i>ELEMENTS <b>7 elements · 28 reactions</b> · stack two on a foe to set them off</button>`,
+  const items = [`<button data-a="gaunt"><i style="--c:#ffd23a"></i>NEW MODE · RIFT GAUNTLET <b>a roguelike run of duels</b> · your best: ${SAVE.d.gBest || 0} rounds · tap to start a run</button>`, `<button data-a="gaunt"><i style="--c:#c9a2ff"></i>GAUNTLET · THE RIFT TITAN <b>a boss every 10th round</b> · evolve augments to tier II · spend Rift Shards at the Merchant</button>`, `<button data-a="trophies"><i style="--c:#ff7af0"></i>NEW · RIFT AUGMENTS <b>draft 3 upgrades every match</b> · 39 augments, 16 fusions, 6 Legendaries, 5 Cursed</button>`, `<button data-a="trophies"><i style="--c:#b98aff"></i>RIFT CODEX <b>${typeof augCodex === 'function' ? Object.keys(augCodex().a).length : 0}/39 discovered</b> · find every fusion</button>`, `<button data-a="pilots"><i style="--c:#ff7a2e"></i>ELEMENTS <b>7 elements · 28 reactions</b> · stack two on a foe to set them off</button>`,
     `<button data-a="mut"><i style="--c:${mt.c}"></i>TODAY'S MUTATOR <b>${mt.n}</b> · ${mt.d}</button>`,
     tp ? `<button data-a="pilots"><i style="--c:#ffd23a"></i>PILOT OF THE DAY <b>${tp.name}</b> · try free</button>` : '',
     `<button data-a="modes"><i style="--c:#ff3d6e"></i>WAR ZONE <b>arena events mid-match</b> · ${ev ? `${ev[0][0] + ev[0].slice(1).toLowerCase()} and more` : 'storms, quakes, barrages'} · cover regrows</button>`,
@@ -14396,8 +14396,8 @@ const UI = {
   },
   modal(html) { let m = document.getElementById('modal'); if (!m) { m = document.createElement('div'); m.id = 'modal'; this.el.appendChild(m); } m.innerHTML = `<div class="mbox pan">${html}</div>`; m.style.display = 'flex'; },
   riftSplash() {
-    const F = [['#ff7af0', 'RIFT AUGMENTS', 'Draft run-changing upgrades mid-match: 39 augments, 16 fusions, Legendaries and Cursed cards.'],
-      ['#ffd23a', 'RIFT GAUNTLET', 'New roguelike mode: chain duels, keep your build, beat boss Champions. Plus a Daily Rift Run.'],
+    const F = [['#ff7af0', 'RIFT AUGMENTS', 'Draft run-changing upgrades mid-match: 39 augments, 16 fusions, 5 sets, Legendaries and Cursed cards.'],
+      ['#ffd23a', 'RIFT GAUNTLET', 'New roguelike mode: chain duels, evolve your augments, shop with Rift Shards, topple Champions and the Rift Titan.'],
       ['#7dffef', 'RIFT DASH', 'Every pilot can dodge-hop through attacks. Shift on desktop, the » button on touch.'],
       ['#ff3d5a', 'ARENA EVENTS', 'Blood Moon, Hyperspeed, Meteor Showers and Rift Surges shake up every fight.']];
     this.modal(`<div class="rsplash"><div class="rsk">NEW SEASON</div><h2>THE RIFT IS OPEN</h2><p class="mut">Nova Clash just got a lot wilder.</p>
@@ -15824,6 +15824,7 @@ const TROPHIES = [
   { id: 'gnt5', n: 'Gauntlet Runner', d: 'Clear 5 rounds in one Rift Gauntlet run', v: s => s.gBest || 0, g: 5, r: { k: 'flux', v: 1500 } },
   { id: 'gnt10', n: 'Champion Slayer', d: 'Clear 10 rounds in one Rift Gauntlet run', v: s => s.gBest || 0, g: 10, r: { k: 'prisms', v: 60 } },
   { id: 'gnt20', n: 'Rift Unbroken', d: 'Clear 20 rounds in one Rift Gauntlet run', v: s => s.gBest || 0, g: 20, r: { k: 'prisms', v: 150 } },
+  { id: 'evo10', n: 'Evolutionist', d: 'Evolve 10 augments to tier II in the Rift Gauntlet', v: s => s.evoN || 0, g: 10, r: { k: 'prisms', v: 40 } },
   { id: 'gtitan', n: 'Titanfall', d: 'Slay the Rift Titan in a Rift Gauntlet run', v: s => s.gTitans || 0, g: 1, r: { k: 'prisms', v: 60 } },
   { id: 'duel5', n: 'Duelist', d: 'Win 5 Duels', v: s => s.duelW || 0, g: 5, r: { k: 'prisms', v: 25 } },
   { id: 'duel25', n: 'Undefeated', d: 'Win 25 Duels', v: s => s.duelW || 0, g: 25, r: { k: 'prisms', v: 80 } },

@@ -109,7 +109,7 @@ function augStat(e, id) {
 function augEvolve(e, id, quiet) {
   const a = AUG[id]; e.aug[id] = 2; (e.evo = e.evo || []).push(id); if (e.auth) augStat(e, id); if (quiet || !e.alive || !G.on) return;
   if (augNear(e)) { for (let i = 0; i < 3; i++) ring(e.x, e.y - 20, i ? a.c : '#ffffff', 90 + i * 70, 0.55, 8); if (typeof R3 !== 'undefined' && R3.fx3) R3.fx3('col', e.x, e.y, { r: 0.9, h: 10, c: a.c, life: 0.8 }); }
-  if (e.local) { (G.pops = G.pops || []).push({ txt: a.n.toUpperCase() + ' II', sub: 'EVOLVED · ' + AUG_EVO[id], c: a.c, t: 0, life: 2, size: 34 }); AU.play('superReady'); AU.play('reveal', 1.4); G.shake = Math.max(G.shake || 0, 5); }
+  if (e.local) { SAVE.d.evoN = (SAVE.d.evoN || 0) + 1; SAVE.save(); (G.pops = G.pops || []).push({ txt: a.n.toUpperCase() + ' II', sub: 'EVOLVED · ' + AUG_EVO[id], c: a.c, t: 0, life: 2, size: 34 }); AU.play('superReady'); AU.play('reveal', 1.4); G.shake = Math.max(G.shake || 0, 5); }
 }
 function augNear(e) { return e.local || (G.me && dist2(e.x, e.y, G.me.x, G.me.y) < (10 * T) ** 2); }
 function augFx(e, a) {
@@ -326,7 +326,7 @@ function codexHtml() {
   const fus = f => { const got = C.f[f.id], A = AUG[f.a], B = AUG[f.b], ka = C.a[f.a], kb = C.a[f.b];
     return `<div class="cf ${got ? '' : 'locked'}" style="--c:${f.c}"><b>${got ? esc(f.n) : '??? Fusion'}</b><span>${ka || got ? esc(A.n) : '???'} + ${kb || got ? esc(B.n) : '???'}</span><small>${got ? esc(f.d) : 'Draft both to discover'}</small></div>`; };
   return `<div class="codex pan pop"><div class="cxh"><h2>Rift Codex</h2><span class="mut">${na}/${AUGS.length} augments · ${nf}/${AUG_FUS.length} fusions · ${C.leg || 0} Legendaries drafted</span></div>
-    <div class="cxg">${AUGS.slice().sort((a, b) => a.r - b.r).map(cell).join('')}</div><h3>Fusions</h3><div class="cfg">${AUG_FUS.map(fus).join('')}</div><h3>Augment Sets</h3><div class="cfg">${Object.values(AUG_SETS).map(S => `<div class="cf" style="--c:${S.c}"><b>${S.ico} ${S.n}</b><span>Any 3 of: ${S.ids.map(id => AUG[id] && C.a[id] ? esc(AUG[id].n) : '???').join(', ')}</span><small>${esc(S.d)}</small></div>`).join('')}</div></div>`;
+    <div class="cxg">${AUGS.slice().sort((a, b) => a.r - b.r).map(cell).join('')}</div><h3>Fusions</h3><div class="cfg">${AUG_FUS.map(fus).join('')}</div><h3>Augment Sets</h3><div class="cfg">${Object.values(AUG_SETS).map(S => `<div class="cf" style="--c:${S.c}"><b>${S.ico} ${S.n}</b><span>Any 3 of: ${S.ids.map(id => AUG[id] && C.a[id] ? esc(AUG[id].n) : '???').join(', ')}</span><small>${esc(S.d)}</small></div>`).join('')}</div><h3>Evolutions <small class="mut">· Rift Gauntlet only: draft one you own again</small></h3><div class="cfg">${Object.keys(AUG_EVO).map(id => `<div class="cf" style="--c:${AUG[id].c}"><b>${C.a[id] ? esc(AUG[id].n) : '???'} II</b><small>${esc(AUG_EVO[id])}</small></div>`).join('')}</div></div>`;
 }
 // ---- Rift Shards: a contested bonus draft that crashes into the middle of the arena ----
 const SHARD_AT = 70;
