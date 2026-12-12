@@ -299,6 +299,25 @@ function augShardGet(e, p) {
 // a roguelike run: back-to-back duels against ever-stronger rivals. Your augments carry over,
 // you draft one more after every win, every 5th rival is a Rift Champion, and you have 3 lives.
 let GNT = null;
+// Rift Champion traits: each champion fights with a signature boss mechanic
+const GNT_TR = [
+  { id: 'storm', n: 'Stormcaller', c: '#9ad8ff', d: 'Calls lightning down on you. Keep moving!' },
+  { id: 'slam', n: 'Juggernaut', c: '#ff9a3c', d: 'Slams the ground when you get close.' },
+  { id: 'frenzy', n: 'Bloodfury', c: '#ff2a5a', d: 'Goes berserk and heals once below half health.' },
+];
+function gStrike(x, y, r, dmg, c, dur, owner) {
+  G.tele.push({ x, y, r, t: 0, dur, c, met: 1 });
+  warLater(dur, () => { explosion(x, y, c, r); if (typeof R3 !== 'undefined' && R3.fx3) R3.fx3('dome', x, y, { r0: 0.3, r: r / 64, c, life: 0.4 });
+    for (const e of G.ents) if (e.alive && e.type === 'b' && e.team !== owner.team && Math.hypot(e.x - x, e.y - y) < r + e.r * 0.5) hurt(e, dmg, owner, { noCrit: 1, aug: 1, kb: { x: (e.x - x) * 2, y: (e.y - y) * 2 } });
+    if (G.me && Math.hypot(G.me.x - x, G.me.y - y) < 6 * T) G.shake = Math.max(G.shake || 0, 7); });
+}
+function gChamp(rv, dt) {
+  const me = G.me, tr = rv.champ; if (!rv.alive || !me || !me.alive || G.over) return; rv.chT -= dt; const sc = 1 + (G.cfg.gaunt.round / 5 - 1) * 0.25;
+  if (tr.id === 'storm' && rv.chT <= 0) { rv.chT = 4.6 / sc; for (let i = 0; i < 3; i++) { const a = Math.random() * TAU, d = i ? rnd(60, 140) : 0; gStrike(me.x + Math.cos(a) * d + me.vx * 0.5, me.y + Math.sin(a) * d + me.vy * 0.5, 70, 600 * sc, tr.c, 1.15 + i * 0.25, rv); } addP({ k: 'beam', x: rv.x, y: rv.y - 40, x2: rv.x, y2: rv.y - 600, life: 0.3, c: tr.c, w: 14 }); }
+  if (tr.id === 'slam' && rv.chT <= 0 && Math.hypot(me.x - rv.x, me.y - rv.y) < 320) { rv.chT = 5.5 / sc; gStrike(rv.x, rv.y, 210, 900 * sc, tr.c, 0.95, rv); rv.st.stun = Math.max(rv.st.stun || 0, 0.9); }
+  if (tr.id === 'frenzy' && !rv.fz && rv.hp < rv.maxHp * 0.5) { rv.fz = 1; heal(rv, rv.maxHp * 0.25); rv.st.buff = 999; rv.st.haste = 999; ring(rv.x, rv.y - 20, tr.c, 160, 0.6, 8); (G.pops = G.pops || []).push({ txt: 'BLOODFURY!', c: tr.c, t: 0, life: 1.6, size: 34 }); AU.play('alarm'); G.shake = Math.max(G.shake || 0, 9); }
+  if (tr.id === 'frenzy' && rv.fz && Math.random() < dt * 16) addP({ k: 'spark', x: rv.x + rnd(-24, 24), y: rv.y - rnd(0, 50), vx: rnd(-30, 30), vy: rnd(-240, -120), life: 0.4, c: tr.c, s: 3, drag: 1 });
+}
 const GNT_PODS = { 3: 0, 5: 1, 8: 0, 10: 2, 15: 2, 20: 3 };
 function gauntStart() { GNT = { round: 1, lives: 3, augs: [], cleared: 0, flux: 0, pods: 0, draft: 0, owed: 0, path: 'norm', seed: (Math.random() * 1e6) | 0 }; AU.play('reveal', 1.3); gauntLaunch(); }
 function gauntChamp(r) { return r % 5 === 0; }
@@ -313,10 +332,10 @@ function gauntSetup(cfg) {
   const r = R.round, champ = gauntChamp(r);
   rv.bot.sk = Math.min(1, 0.42 + r * 0.055); rv.lvl = Math.min(11, Math.max(rv.lvl, 3 + r));
   const elite = R.path === 'elite', gold = R.path === 'gold';
-  const hk = (1 + Math.max(0, r - 1) * 0.07 + (champ ? 0.5 : 0)) * (elite ? 1.25 : 1); rv.maxHp = Math.round(rv.maxHp * hk); rv.hp = rv.maxHp; rv.dmgMul = (rv.dmgMul || 1) * (1 + Math.max(0, r - 1) * 0.04);
+  const hk = (1 + Math.max(0, r - 1) * 0.07 + (champ ? 0.3 : 0)) * (elite ? 1.25 : 1); rv.maxHp = Math.round(rv.maxHp * hk); rv.hp = rv.maxHp; rv.dmgMul = (rv.dmgMul || 1) * (1 + Math.max(0, r - 1) * 0.04);
   const n = Math.min(AUGS.length - 4, r - 1 + (champ ? 1 : 0) + (elite ? 2 : 0)), rnd = mulberry(R.seed + r * 101);
   for (let k = 0; k < n; k++) { const o = augOffer(rv, rnd, champ && k === n - 1); if (o.length) augGive(rv, augBotPick(rv, o), true); }
-  if (champ) { augGive(rv, 'colossus', true); rv.name = 'RIFT CHAMPION'; rv.champ = 1; }
+  if (champ) { augGive(rv, 'colossus', true); const tr = GNT_TR[(r / 5 - 1) % GNT_TR.length]; rv.name = tr.n.toUpperCase(); rv.champ = tr; rv.chT = 4; }
   else rv.name = rv.name.replace(' [BOT]', '');
   if (elite) rv.name = 'ELITE ' + rv.name;
   if (gold) { R.twist = R.twist || ['blood', 'fast', 'sup'][(R.seed + r) % 3]; if (R.twist === 'blood') G.warBlood = 1e9; else if (R.twist === 'fast') G.warFast = 1e9; else G.warSup = 1e9; }
@@ -326,7 +345,8 @@ function gauntTick(dt) {
   const R = G.cfg.gaunt;
   if (R.draft > 0 && G.augClk > (R.draft < R.owed ? 0.2 : 0.6) && !G.draft) { R.draft--; R.owed = Math.max(0, R.owed - 1); const opts = augOffer(G.me, Math.random, R.round % 3 === 0); if (opts.length) { G.draft = { opts, t: 0, life: AUG_LIFE + 4, n: 0, lab: `GAUNTLET · ROUND ${R.round}${R.round % 3 === 0 ? ' · LEGENDARY' : ''}` }; augShow(); AU.play('superReady'); } }
   const D = G.draft; if (D) { D.t += dt; augBar(); if (D.t >= D.life) augPick(0, true); }
-  if (G.augClk > 2.5 && G.augClk - dt <= 2.5 && G.me) { const rv = G.ents.find(e => e.type === 'b' && e.team === 1); if (rv && rv.champ) { (G.pops = G.pops || []).push({ txt: 'RIFT CHAMPION', c: '#ff9a3c', t: 0, life: 2.2, size: 40 }, { txt: `${rv.augL.length} augments · towering health`, c: '#ffffff', t: 0, life: 2.2, size: 16, y: 0.36, small: 1 }); AU.play('alarm'); G.shake = Math.max(G.shake || 0, 8); } }
+  if (G.augClk > 3) for (const e of G.ents) if (e.champ && e.auth) gChamp(e, dt);
+  if (G.augClk > 2.5 && G.augClk - dt <= 2.5 && G.me) { const rv = G.ents.find(e => e.type === 'b' && e.team === 1); if (rv && rv.champ) { (G.pops = G.pops || []).push({ txt: 'RIFT CHAMPION · ' + rv.champ.n.toUpperCase(), c: rv.champ.c, t: 0, life: 2.4, size: 36 }, { txt: rv.champ.d, c: '#ffffff', t: 0, life: 2.2, size: 16, y: 0.36, small: 1 }); AU.play('alarm'); G.shake = Math.max(G.shake || 0, 8); } }
 }
 function gauntLives(n) { return '<span class="glives">' + [0, 1, 2].map(i => `<i class="${i < n ? 'on' : ''}">♥</i>`).join('') + '</span>'; }
 function gauntBuild(ids) { return ids.length ? `<div class="rbuild pop"><small>RUN BUILD</small>${ids.map((id, i) => { const a = AUG[id]; return `<span class="rbi r${a.r}" style="--c:${a.c};--i:${i}">${augIco(a, 18)}${a.n}</span>`; }).join('')}</div>` : ''; }
