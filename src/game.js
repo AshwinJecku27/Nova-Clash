@@ -220,7 +220,7 @@ function hurt(t, amt, src, o = {}) {
     if (t.st.mark > 0) d *= 1.15;
     if (o.fx && o.fx.exec && t.hp < t.maxHp * 0.35) d *= 1 + o.fx.exec;
     if (t.st.shield > 0) d *= (1 - (t.st.shieldV || 0.6));
-    if (t.slipT > G.t) d *= 0.65;
+    if (t.slipT > G.t) d *= t.fus && t.fus.phantom ? 0.4 : 0.65;
     if (t.trait === 'stand' && t.hp < t.maxHp * 0.4) d *= 0.75;
     if (t.odT > 0) d *= 0.85;
     if (t.st.bubble > 0) { const ab = Math.min(t.st.bubble, d); t.st.bubble -= ab; d -= ab; if (t.st.bubble <= 0) t.st.bubbleT = 0; }
@@ -281,7 +281,7 @@ function healBy(src, a, v, k = 1) {
   if (src && src.type === 'b' && src.auth && src.alive && src !== a && a.team === src.team && miss > 0 && !G.over && G.cd <= 0) { const g = Math.min(v, miss); supGain(src, g / 4500 * k);
     if (src.local && G.t - (src.hcT || -9) > 0.9) { src.hcT = G.t; addP({ k: 'text', x: src.x + 22, y: src.y - 58, vx: 0, vy: -55, drag: 1.5, life: 0.9, txt: '+SUPER', c: '#4dff9a', s: 13, rx: '#ffd23a' }); } }
 }
-function heal(e, v) { if (!e.alive || e.type !== 'b') return; const was = e.hp; if (e.aug && e.aug.overheal && e.auth && was + v > e.maxHp) { const cap = e.maxHp * 0.3, ex = was + v - e.maxHp; e.st.bubble = Math.min(cap, (e.st.bubble || 0) + ex); e.st.bubbleT = Math.max(e.st.bubbleT || 0, 5); } e.hp = Math.min(e.maxHp, e.hp + v); if (e.hp - was > 30 && (e.local || !G.net) && Math.random() < 0.5) dmgText(e.x, e.y - 74, '+' + Math.round(e.hp - was), '#4dff9a'); }
+function heal(e, v) { if (!e.alive || e.type !== 'b') return; const was = e.hp; if (e.aug && e.aug.overheal && e.auth && was + v > e.maxHp) { const cap = e.maxHp * (e.fus && e.fus.aegis ? 0.5 : 0.3), ex = was + v - e.maxHp; e.st.bubble = Math.min(cap, (e.st.bubble || 0) + ex); e.st.bubbleT = Math.max(e.st.bubbleT || 0, 5); } e.hp = Math.min(e.maxHp, e.hp + v); if (e.hp - was > 30 && (e.local || !G.net) && Math.random() < 0.5) dmgText(e.x, e.y - 74, '+' + Math.round(e.hp - was), '#4dff9a'); }
 
 function kill(t, src) {
   if (t.type === 'boss') return bossDown(t, src);
@@ -842,7 +842,7 @@ function updEnt(e, dt) {
 function respawn(e) {
   e.alive = true; e.hp = e.maxHp; e.ammo = e.maxAmmo; e.x = e.spawn.x; e.y = e.spawn.y; e.st = { spawnProt: 2 }; e.dash = e.leap = null; e.z = 0; e.q = []; e.hist = [];
   flash(e.x, e.y - 30, '#7dffef', 120, 0.5); ring(e.x, e.y, '#7dffef', 100, 0.5, 6); spawnBeam(e); kitSpawn(e);
-  if (e.aug && e.aug.cap) e.sup = Math.max(e.sup || 0, 0.4);
+  if (e.aug && e.aug.cap) e.sup = Math.max(e.sup || 0, e.fus && e.fus.dynamo ? 0.7 : 0.4);
 }
 function updDeploy(e, dt) {
   if (!e.alive) return;

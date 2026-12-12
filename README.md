@@ -225,6 +225,7 @@ Augment Lab: in Practice Bay, press L or tap the Lab button to equip any of the 
 Rift Omens: from round 3, Gauntlet rounds can be warped by Glass Arena, Rift Storm, Lucky Stars, Ricochet Field or Rift Flux for +30% Flux
 Rift Hall: your five best Gauntlet runs with pilot and build; the active omen or twist now shows under the match clock
 Five new augments, one per set: Executioner, Overflow, Static Charge, Capacitor and Slip Guard (44 total)
+Five new Augment Fusions for the new augments: Reaper, Dynamo, Tempest, Aegis and Phantom Guard (21 total)
 - **Settings:** graphics quality (Auto, Low, Medium or High), screen shake, damage numbers, weather and an FPS counter.
 - **Presentation:** VS intros, KO-streak popups, hit-stop and slow-mo finishers, Super cast banners with camera punch, spawn beams, KO ghosts, level-up celebrations, a synthwave music sequencer and WebAudio SFX. Plays on desktop and touch.
 

@@ -91,7 +91,7 @@ function augGive(e, id, quiet) {
   if (e.auth) switch (id) {
     case 'od': e.hasOD = true; break;
     case 'martyr': e.maxHp = Math.round(e.maxHp * 0.8); e.hp = Math.min(e.hp, e.maxHp); break;
-    case 'cap': e.sup = Math.max(e.sup || 0, 0.4); break;
+    case 'cap': e.sup = Math.max(e.sup || 0, augFus(e, 'dynamo') || augHas(e, 'siphon') ? 0.7 : 0.4); break;
     default: augStat(e, id); break;
     case 'colossus': e.maxHp = Math.round(e.maxHp * 1.4); e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.4); e.dmgMul *= 1.3; e.spdK = (e.spdK || 1) * 0.9; break;
   }
@@ -243,16 +243,17 @@ function augHurt(t, d, src, o) {
   if (src.aug.pact && src.alive && src.hp < src.maxHp && d > 0 && !o.dot) heal(src, d * 0.32);
   if (src.aug.vamp && src.alive && src.hp < src.maxHp && d > 0) heal(src, d * (augFus(src, 'blood') ? 0.26 : 0.14) * (src.aug.vamp > 1 ? 1.7 : 1));
   if (src.aug.frost && t.type === 'b' && !o.dot && !o.reflect && d > 0) { if (augNear(t) && Math.random() < 0.6) for (let i = 0; i < 4; i++) addP({ k: 'spark', x: t.x + rnd(-10, 10), y: t.y - 26, vx: rnd(-260, 260), vy: rnd(-300, 40), life: 0.35, c: i % 2 ? '#ffffff' : '#9fe8ff', s: 2.4, drag: 2 }); const fz = src.aug.frost > 1; t.st.slow = Math.max(t.st.slow || 0, fz ? 1.6 : 1); t.st.slowV = Math.max(t.st.slowV || 0, fz ? 0.45 : 0.3); if (augFus(src, 'cryo') && !o.aug && Math.random() < 0.15) t.st.stun = Math.max(t.st.stun || 0, 0.4); }
-  if (src.aug.static && t.type === 'b' && !o.dot && !o.reflect && !o.aug && d > 0) { t.stc = (t.stc || 0) + 1; if (t.stc >= 4) { t.stc = 0; t.st.stun = Math.max(t.st.stun || 0, 0.5); if (augNear(t)) { for (let i = 0; i < 3; i++) addP({ k: 'zap', x: t.x + rnd(-30, 30), y: t.y - 60, x2: t.x + rnd(-14, 14), y2: t.y - 10, life: 0.16, c: '#bff4ff' }); dmgText(t.x, t.y - 80, 'STATIC!', '#bff4ff'); } } }
+  if (src.aug.static && t.type === 'b' && !o.dot && !o.reflect && (!o.aug || (o.arc && augFus(src, 'tempest'))) && d > 0) { t.stc = (t.stc || 0) + 1; if (t.stc >= (augFus(src, 'tempest') ? 3 : 4)) { t.stc = 0; t.st.stun = Math.max(t.st.stun || 0, 0.5); if (augNear(t)) { for (let i = 0; i < 3; i++) addP({ k: 'zap', x: t.x + rnd(-30, 30), y: t.y - 60, x2: t.x + rnd(-14, 14), y2: t.y - 10, life: 0.16, c: '#bff4ff' }); dmgText(t.x, t.y - 80, 'STATIC!', '#bff4ff'); } } }
   if (src.aug.burn && t.type === 'b' && !o.dot && !o.reflect && d > 0) { t.st.burn = src.aug.burn > 1 ? 3.5 : 2; t.st.burnBy = src; }
   if (o.crit && augFus(src, 'fortune')) supGain(src, 0.06 / Math.max(0.2, (src.supK || 1)));
   if (src.aug.chain && !o.aug && !o.dot && d > 0) { const N = augFus(src, 'super') ? 3 : 1, hit = [t]; let from = t;
     for (let j = 0; j < N; j++) { let best = null, bd = (3.2 * T) ** 2; for (const n of targetsOf(src.team)) { if (hit.includes(n) || !n.alive) continue; const q = dist2(n.x, n.y, from.x, from.y); if (q < bd) { bd = q; best = n; } }
-      if (!best) break; hit.push(best); addP({ k: 'zap', x: from.x, y: from.y - 30, x2: best.x, y2: best.y - 30, life: 0.18, c: '#fffbe0' }); hurt(best, d * (src.aug.chain > 1 ? 0.55 : 0.35), src, { aug: 1, noCrit: true }); from = best; } }
+      if (!best) break; hit.push(best); addP({ k: 'zap', x: from.x, y: from.y - 30, x2: best.x, y2: best.y - 30, life: 0.18, c: '#fffbe0' }); hurt(best, d * (src.aug.chain > 1 ? 0.55 : 0.35), src, { aug: 1, noCrit: true, arc: 1 }); from = best; } }
 }
 function augKill(t, src) {
   if (t.type !== 'b') return;
   if (src && src.aug && src.alive) {
+    if (augFus(src, 'reaper')) { src.rdT = 0; if (src.local) dmgText(src.x, src.y - 80, 'DASH READY', '#ff4a6a'); }
     if (src.aug.bounty) { const R = augFus(src, 'chainr') ? 208 : 130; explosion(t.x, t.y - 20, '#ff7a2a', R); for (const n of targetsOf(src.team)) if (n !== t && n.alive && dist2(n.x, n.y, t.x, t.y) < R * R) { hurt(n, augFus(src, 'chainr') ? 1300 : 1000, src, { aug: 1, noCrit: true, kb: { x: n.x - t.x, y: n.y - t.y } }); if (augFus(src, 'wild') && n.type === 'b') { n.st.burn = 3; n.st.burnBy = src; } } }
     if (src.aug.hunt) { src.ammo = src.maxAmmo; src.st.haste = Math.max(src.st.haste || 0, augFus(src, 'apex') ? 6 : 3); if (augFus(src, 'apex')) src.st.buff = Math.max(src.st.buff || 0, 3); if (src.local || !G.net) ring(src.x, src.y - 20, '#ff3d3d', 80, 0.35, 5); }
   }
@@ -314,6 +315,11 @@ const AUG_FUS = [
   { id: 'cryo', a: 'frost', b: 'chain', n: 'Cryo Arc', c: '#bff4ff', d: 'Chilling hits can freeze foes solid.' },
   { id: 'wild', a: 'burn', b: 'bounty', n: 'Wildfire', c: '#ff5a1a', d: 'Takedown blasts set everything ablaze.' },
   { id: 'titan', a: 'colossus', b: 'heart', n: 'Titanforge', c: '#ffb43a', d: 'Another +10% damage and a crushing presence.' },
+  { id: 'reaper', a: 'exec', b: 'hunt', n: 'Reaper', c: '#ff4a6a', d: 'Takedowns instantly recharge your Rift Dash.' },
+  { id: 'dynamo', a: 'cap', b: 'siphon', n: 'Dynamo', c: '#ffe14d', d: 'Every life starts with 70% Super charge.' },
+  { id: 'tempest', a: 'static', b: 'chain', n: 'Tempest', c: '#bff4ff', d: 'Arcs build Static Charge, which stuns every 3rd hit.' },
+  { id: 'aegis', a: 'overheal', b: 'vamp', n: 'Aegis', c: '#7dffc8', d: 'Overflow shields grow to 50% of your health.' },
+  { id: 'phantom', a: 'slipg', b: 'ghost', n: 'Phantom Guard', c: '#d6c8ff', d: 'Slip Guard blocks 60% of damage.' },
 ];
 function augFus(e, id) { return !!(e && e.fus && e.fus[id]); }
 function augFusCheck(e) {
