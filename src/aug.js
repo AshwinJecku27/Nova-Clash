@@ -52,7 +52,7 @@ const AUG_NOECHO = { dash: 1, leap: 1, blink: 1, hook: 1, cloak: 1, rewind: 1, d
 const AUG = {}; AUGS.forEach((a, i) => { a.idx = i; AUG[a.id] = a; });
 const AUG_AT = [20, 52, 88], AUG_AT_P = [4, 14, 26], AUG_AT_R = [12, 37, 62, 87, 112, 137], AUG_LIFE = 10;
 function augLeg(n) { return G.mut === 'rift' ? n === 3 || n === 6 : n >= 3; }
-function augOn() { return (!(SAVE.d && SAVE.d.augOff) || !!(G.cfg && G.cfg.gaunt)) && (G.mode !== 'raid' || !!(G.cfg && G.cfg.gaunt)) && !G.trial; }
+function augOn() { return (!(SAVE.d && SAVE.d.augOff) || !!(G.cfg && G.cfg.gaunt)) && !G.trial; }
 // Augment Evolution (Rift Gauntlet): drafting an augment you already own evolves it to tier II
 const AUG_EVO = { over: 'Reload 30% faster again.', heart: 'Another +35% max health.', fleet: 'Another +18% move speed.', siphon: 'Super charges 45% faster again.', glass: 'Another +38% damage and -18% health.', big: 'Another +10% damage.', ammo: 'Another ammo bar.', sniper: 'Another +20% range.',
   vamp: 'Heal for 24% of damage dealt.', crit: '30% chance to crit.', thorns: 'Reflect 38% of damage taken.', frost: 'Chill slows 45% for 1.6s.', burn: 'Burns last 75% longer.', chain: 'Arcs deal 55% damage.', twin: 'Every second attack fires a twin volley.' };
@@ -359,7 +359,7 @@ function codexHtml() {
 // ---- Rift Shards: a contested bonus draft that crashes into the middle of the arena ----
 const SHARD_AT = 70;
 function augShardTick(dt) {
-  if (G.net || G.shardDone || !augOn() || G.mode === 'practice' || G.mode === 'swarm' || G.mode === 'orbit' || (G.augClk || 0) < SHARD_AT) return;
+  if (G.net || G.shardDone || !augOn() || G.mode === 'practice' || G.mode === 'swarm' || G.mode === 'orbit' || G.mode === 'raid' || (G.augClk || 0) < SHARD_AT) return;
   const m = G.map; let px = m.W * T / 2, py = m.H * T / 2;
   for (let k = 0; k < 40; k++) { const x = Math.floor(m.W / 2 + rnd(-k * 0.15, k * 0.15)), y = Math.floor(m.H / 2 + rnd(-k * 0.15, k * 0.15)), tt = m.t[y * m.W + x]; if (!SOLID[tt] && tt !== 6) { px = x * T + T / 2; py = y * T + T / 2; break; } }
   G.shardDone = 1; G.picks.push({ k: 'shard', x: px, y: py, vx: 0, vy: 0, t: 0, id: G.uid++ });

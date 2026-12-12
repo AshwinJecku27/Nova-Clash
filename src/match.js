@@ -59,7 +59,7 @@ function startMatch(cfg) {
     for (let i = 0; i < 2; i++) { const d = allies[(Math.random() * allies.length) | 0]; const lv = clamp(cfg.lvl + ((Math.random() * 2) | 0), 1, 11); const b = mkBrawler(d, { team: 0, lvl: lv, lo: { tech: d.tech[0], trait: d.tr[0], mods: ['plating', 'coolant'], od: 1 }, x: sp[0][i * 2].x, y: sp[0][i * 2].y, name: names[i] }); b.bot = mkAI(b, 0.8); G.ents.push(b); }
     G.boss = mkTitan(m.W * T / 2, (m.H / 2 - 3) * T + 32, tier); G.ents.push(G.boss);
     G.mapName = TITANS[tier % TITANS.length].n + ' · ' + G.mapName;
-    if (cfg.gaunt) gauntSetupTitan(cfg);
+    if (cfg.gaunt) gauntSetupTitan(cfg); else if (!(SAVE.d && SAVE.d.augOff) && !cfg.net) { G.boss.maxHp = Math.round(G.boss.maxHp * 1.15); G.boss.hp = G.boss.maxHp; }
   } else if (mode === 'swarm') {
     G.me = mkBrawler(cfg.def, { team: 0, lvl: cfg.lvl, lo: cfg.lo, skin: cfg.skin, x: sp[0][1].x, y: sp[0][1].y, name: cfg.name, local: true }); G.ents.push(G.me);
     G.ents.push(mkBot(0, sp[0][0], 0), mkBot(0, sp[0][2], 1));
