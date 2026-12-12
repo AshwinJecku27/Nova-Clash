@@ -437,6 +437,7 @@ const UI = {
   },
   // ---------- HOME ----------
   home() {
+    { const bf = document.getElementById('brief'); if (bf) bf.remove(); } // never leave a match briefing over the menus
     if (false) { this.riftQ = 1; const tryShow = (n) => setTimeout(() => { if (this.scr !== 'home' || SAVE.d.seenRift) return; const m = document.getElementById('modal'); if (m && m.style.display !== 'none' && n < 40) return tryShow(n + 1); this.riftSplash(); }, 900); tryShow(0); }
     if (this.dailyLater) { this.dailyLater = 0; setTimeout(() => { if (this.scr === 'home') this.dailyCheck(); }, 600); }
     const s = SAVE.d, d = BY_ID[s.sel], p = SAVE.pilot(s.sel), md = MODES[s.mode], nPods = podCount();
@@ -1466,7 +1467,7 @@ function briefShow() {
   const mu = G.mut && typeof MUTATORS !== 'undefined' ? MUTATORS.find(m => m.id === G.mut) : null;
   const el = document.createElement('div'); el.id = 'brief'; el.style.setProperty('--mc', md.c);
   el.innerHTML = `<div class="bbg"><i class="bl"></i><i class="br"></i><i class="bscan"></i></div>
-    <div class="bhead"><span class="bmico">${modeIco(G.mode)}</span><div><b>${md.n}</b><small>${esc(G.mapName || '')}${G.tod === 1 ? ' · ☀ Golden hour' : G.tod === 2 ? ' · ☾ Neon night' : ''}</small></div><p>${G.cfg && G.cfg.gaunt ? (G.mode === 'raid' ? 'The Rift Titan has come for your run. Bring it down in three minutes!' : `Rift Gauntlet: first to 2 takedowns wins.${G.cfg.gaunt.path === 'elite' ? ' An Elite rival: tougher, with extra augments.' : ''}`) : md.d}</p>${mu ? `<span class="bmut" style="--c:${mu.c}">MUTATOR · <b>${mu.n}</b> · ${mu.d}</span>` : ''}</div>
+    <div class="bhead"><span class="bmico">${modeIco(G.mode)}</span><div><b>${md.n}</b><small>${esc(G.mapName || '')}${G.tod === 1 ? ' · ☀ Golden hour' : G.tod === 2 ? ' · ☾ Night' : ''}</small></div><p>${G.cfg && G.cfg.gaunt ? (G.mode === 'raid' ? 'The Rift Titan has come for your run. Bring it down in three minutes!' : `Rift Gauntlet: first to 2 takedowns wins.${G.cfg.gaunt.path === 'elite' ? ' An Elite rival: tougher, with extra augments.' : ''}`) : md.d}</p>${mu ? `<span class="bmut" style="--c:${mu.c}">MUTATOR · <b>${mu.n}</b> · ${mu.d}</span>` : ''}</div>
     <div class="bbody">${briefBody()}</div>
     ${typeof augOn === 'function' && augOn() ? `<div class="brift"><b>RIFT DRAFTS</b> ${G.cfg && G.cfg.gaunt ? 'your run build carries over · a new draft opens as the fight begins' : G.mode === 'swarm' ? 'every wave from wave 2 · Legendary on waves 4 & 7' : G.mode === 'practice' ? 'arrive fast in Practice' : (G.mut === 'rift' ? 'every 25s · six drafts · Legendaries on the 3rd and 6th' : '20s, 52s and 88s into the fight · the last one holds a Legendary')} <span>· pick with 1 2 3</span></div>` : ''}
     <div class="bfoot"><div class="bbar"><i></i></div><span class="bcd">${G.net ? 'Deploying in' : 'Battle in'} <b>${Math.ceil(G.briefLen || BRIEF_T)}</b></span><button class="bskip">Skip ▸ <small>Space</small></button></div>`;
@@ -1478,7 +1479,7 @@ function briefShow() {
 function briefSkip() { if (G.vs && G.cd > 3.2) { G.cd = 3.2; AU.play('click'); } briefTick(); }
 function briefTick() {
   const el = document.getElementById('brief'), live = G.on && G.vs && G.cd > 3.2 && !G.over;
-  if (!live) { if (el && !el.classList.contains('out')) { el.classList.add('out'); setTimeout(() => el.remove(), 420); } return; }
+  if (!live) { if (el && !el.classList.contains('out')) { el.classList.add('out'); setTimeout(() => el.remove(), 420); } if (G.briefOn) G.briefOn = 2; return; }
   if (!el) { if (!G.briefOn && UI.el && UI.el.className === 'scr-game' && G.me) { G.bwT0 = G.bwT0 || performance.now(); if (!G.me.pending || performance.now() - G.bwT0 > 2500) briefShow(); } return; }
   if (G.net) { const sg = briefSig(); if (sg !== G.briefSig) { G.briefSig = sg; const bb = el.querySelector('.bbody'); if (bb) { bb.classList.add('live'); bb.innerHTML = briefBody(); bb.querySelectorAll('canvas[data-bp]').forEach(cv => { try { drawPortrait(cv, BY_ID[cv.dataset.bp], +cv.dataset.bs); } catch (e) { } }); } } }
   const left = G.cd - 3.2, f = 1 - left / (G.briefLen || BRIEF_T), b = el.querySelector('.bbar i'), c = el.querySelector('.bcd b');

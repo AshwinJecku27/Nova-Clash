@@ -76,7 +76,7 @@ A neon sci-fi arena brawler, 3v3 and battle royale, playable in the browser. It'
 - **Living grass:** thousands of 3D grass tufts sway in the wind and part around pilots as they walk through (Medium and High quality).
 - **Super cinematics:** anime speed lines rush in on the caster and the pilot bursts out of the super banner.
 - **Impact frames:** landing a takedown flashes a split-second two-tone manga panel (off when screen shake is off).
-- **Living sky:** twinkling stars, a drifting nebula, a turning ringed planet and a little moon in orbit.
+- **Living sky:** a real sky over every arena, with drifting clouds, a sun matched to the shadows, golden-hour dusks and starry nights.
 - **Beat-synced neon:** the floor's neon, jump pads, crystals and bloom pulse on the music's kick drum.
 - **Spree flames:** a pilot on a takedown streak wears a crown of cartoon flame that grows with each takedown and turns pink-hot from four.
 - **Team rim light:** each pilot's edge glow leans toward their team colour, so friend and foe read at a glance.
@@ -153,7 +153,7 @@ A neon sci-fi arena brawler, 3v3 and battle royale, playable in the browser. It'
 - **Warp trick shots** — shots that fly into a Warp Gate come out of its twin.
 - **Comet Ball** — new 3v3 mode against bots: grab the comet, carry it or kick it into the enemy goal; first to 3 goals wins.
 - **Hit registration online:** the shooter's screen decides. When your shot, blast or Super lands on what you see, the hit goes straight to the player (or, for bots and the Titan, the host) who owns that target, and they apply it. Nothing is counted twice or lost to lag. The target's health bar drops on your screen right away, before their reply comes back. Hits are re-sent for a short while, so dropped packets don't lose them. A hit is only refused if the target was nowhere near where you saw it. New shots and hits go out as soon as the send-rate limit allows.
-- **Neon arenas:** every mode has its own neon palette (Neon Foundry, Plasma Core, Cryo Relay, Solar Furnace, Titan Forge, Void Rift, Crimson Arena, Bio Hive, Hyper Pitch, Sim Grid) with PBR materials, environment lighting, glowing circuit floors and armored walls.
+- **Real places:** every mode has its own grounded setting (Overgrown Plaza, Old Quarry, Frozen Relay, Desert Outpost, Steel Foundry, Dusk Fields, Stone Courtyard, Marsh Front, Stadium Turf, Training Ground).
 - **Combat VFX:** shots carry real light across the floor and walls, leave longer hot trails, light the ground on every hit and muzzle flash; pilots glow with a team light pool and rim light.
 - **Neon hangar UI:** the lobby is a mirror-dark hangar with a holo pedestal and halo gate; menus use smoked-glass panels, slanted glowing buttons and Orbitron type; the in-match HUD, VS intro and action buttons match.
 - **Look:** bright cartoon arenas with cinematic lighting, lens streaks, glowing projectiles and broadcast-style callouts.
@@ -180,60 +180,10 @@ A neon sci-fi arena brawler, 3v3 and battle royale, playable in the browser. It'
 - **Menus**: settings in section cards, Rank Road progress + Claim all, Trophies summary + Claim all, shop refresh timer, leaderboard duplicate fixed
 Online: delta-encoded relay, leaner bot sync and a live pre-match briefing
 3D energy layer: every shot has a solid glowing core, supers erupt with real 3D columns, rings, domes and crystals
-Rift Augments: every match you draft 3 of 18 run-changing upgrades — twin fire, chain sparks, super echoes, death novas and more
-Legendary augments: orbiting Star Halo, Thunderhead lightning, Phoenix Core rebirth
-Augment Fusions: pair augments for named power spikes; read enemy builds on their nameplates
-Swarm Siege is now a roguelike: a Rift draft every wave, Legendaries on waves 4 and 7
-Polish pass on Rift drafts
-Rift Codex: collect all 21 augments and 10 fusions, with 5 new trophies
-Rift onboarding in the briefing, news ticker and loading tips
-Legendary auras: see a Thunderhead cloud or Phoenix embers on a pilot
-New daily mutator: Rift Storm (six drafts a match)
-Rift drafts: one reroll per match
-Rift Shards: a contested bonus draft lands mid-arena
-- 8 new Rift Augments incl. the Colossus Legendary; 3 new fusions (Cryo Arc, Wildfire, Titanforge)
-- 4 new arena events (Blood Moon, Hyperspeed, Meteor Shower, Rift Surge) with live event timers and screen tint
-- 5 Cursed augments (Berserker, Overclock, Gambler, Blood Pact, Martyr): big power with a catch
-- NEW MODE Rift Gauntlet: a roguelike run of duels. Augments carry over, draft one per win, Rift Champions every 5th round, 3 lives, milestone pods, trophies
-- Rift Gauntlet routes after each win: Elite Rival (bonus draft), Safe Harbor (+1 life), Rift Cache (twist round, +Flux)
-- Clear visual feedback for every new augment (Gambler jackpot rolls, Thorns spikes, Frost shards, Berserker aura)
-- Leaderboard ★ Gauntlet tab: best Rift Gauntlet run per pilot
-- Draft cards show a NEW badge for augments missing from your Codex
-- Rift Champions now fight with boss mechanics: Stormcaller lightning, Juggernaut slams, Bloodfury rage
-- Rift Gauntlet screens fit phone landscape
-- Daily Rift Run: a seeded daily Gauntlet, same starting augment for everyone, Super Pod for 3 clears
-- 2 new Legendaries: Singularity (Super black holes) and Chrono Loop (health rewind) + fusions Event Horizon and Infinite Loop
-- Singularity black holes draw a swirling vortex on the arena floor
-- Picking a Cursed augment gets its own dramatic feedback
-- RIFT DASH: every pilot can dodge-hop (Shift / » button) with brief invulnerability; bots sidestep incoming shots
-- 3 Rift Dash augments (Quickdraw Step, Afterimage, Phase Runner) + Warp Drive fusion
-- Bots use Rift Dash tactically (escape when low, pounce on weak foes); Untouchable dodge trophies
-- One-time 'The Rift Is Open' season splash introducing augments, Gauntlet, Rift Dash and arena events
-- Results highlight the pilot with the most dodges
-- Augment Sets: collect 3 Offense/Defense/Mobility/Elemental/Super augments for a set bonus; draft cards show progress
-- HUD shows augment set progress
-Rift Merchant: earn shards in the Gauntlet and spend them on extra lives, bonus drafts or curse purges
-Rift Titan: every 10th Gauntlet round you and two augmented Rift Echoes face the Rift Titan, which tears singularity strikes at you
-Completed Augment Sets now glow around your pilot, and hype pop-ups stack neatly instead of overlapping
-Run Recap: ending a Gauntlet run shows your damage, takedowns, dodges, champions and titans slain, and the sets you completed
-Match briefing: Titan dossier with health, phases and attacks; every pilot card shows its augments; Gauntlet rules shown correctly
-Rival personalities: Gauntlet rivals taunt you in speech bubbles (cocky, stoic, hype or mystic) and leave a parting quote when beaten
-Home screen: a glowing Rift Gauntlet button starts a run in one tap and shows your daily run progress
-Augment Evolution: in the Rift Gauntlet, drafting an augment you already own evolves it to tier II (15 augments can evolve)
-Codex now lists every Evolution; new Evolutionist trophy; Rift splash and news ticker cover the Titan, Merchant and Evolution
-Augment Lab: in Practice Bay, press L or tap the Lab button to equip any of the 39 augments and test it
-Rift Omens: from round 3, Gauntlet rounds can be warped by Glass Arena, Rift Storm, Lucky Stars, Ricochet Field or Rift Flux for +30% Flux
-Rift Hall: your five best Gauntlet runs with pilot and build; the active omen or twist now shows under the match clock
-Five new augments, one per set: Executioner, Overflow, Static Charge, Capacitor and Slip Guard (44 total)
-Five new Augment Fusions for the new augments: Reaper, Dynamo, Tempest, Aegis and Phantom Guard (21 total)
-Nemesis: the rival who knocks you back returns two rounds later for a revenge match worth +2 shards; Gauntlet runs now open with a starter draft
-Rift Heat: reach round 5 to unlock Heated runs and round 10 for Inferno, with tougher rivals and up to 2x Flux
-Titan Raid now has Rift Drafts too: you and your allies draft augments mid-fight against a tougher Titan
-Titan Rush: a five-Titan boss gauntlet with drafts between fights
-Void Wraith: neutral mid-match boss in 3v3 modes with a team-wide Void Blessing
 Back to a clean arena shooter: Rift augments, dash, Wraith and Gauntlet modes removed
 - **Realism overhaul**: low arena camera, armoured PBR pilots, and a grounded world (sky, rolling hills, trees, boulders, perimeter walls, natural sunlight) replacing the space void
 - **Breakable walls**: every wall and crystal has HP; every shot and blast chips it, cracks spread across it as it weakens, and it shatters into tumbling rock fragments and dust
+- **Balance pass 2:** every pilot tuned against its role: higher rarity and difficulty get a small edge (about 10% from Core/Easy to Cosmic/Expert); early Rare tanks and supports toned down, Zero, Spectra, Vega, Bramble, Nimbus, Lynx, Prisma and the controllers raised, Artillery buffed, Spiked Hull now reflects 20%
 - **Settings:** graphics quality (Auto, Low, Medium or High), screen shake, damage numbers, weather and an FPS counter.
 - **Presentation:** VS intros, KO-streak popups, hit-stop and slow-mo finishers, Super cast banners with camera punch, spawn beams, KO ghosts, level-up celebrations, a synthwave music sequencer and WebAudio SFX. Plays on desktop and touch.
 

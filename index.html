@@ -5300,7 +5300,7 @@ const TECH = {
 };
 const TRAIT = {
   vamp:    { n: 'Siphon', d: 'Heals for 12% of damage dealt.' },
-  thorns:  { n: 'Spiked Hull', d: 'Reflects 15% of damage taken.' },
+  thorns:  { n: 'Spiked Hull', d: 'Reflects 20% of damage taken.' },
   swift:   { n: 'Ion Boots', d: '+10% movement speed.' },
   heavy:   { n: 'Heavy Rounds', d: '+12% damage.' },
   quick:   { n: 'Capacitor', d: '+25% Super charge rate.' },
@@ -5340,67 +5340,67 @@ function B(id, name, rar, diff, role, hp, spd, c1, c2, b, h, a, w, atk, sup, tec
 }
 const BRAWLERS = [
   B('nova','NOVA',0,1,'Striker',4000,1,'#30f0ff','#ff3df2','mech','visor','antenna','blaster',{k:'spread',dmg:320},{k:'barrage'},['heal','haste'],['heavy','swift'],'Rookie pilot who outflew her own training drone. Fires a wide photon scatter.'),
-  B('bolt9','BOLT-9',1,1,'Striker',3400,1.05,'#ffe23a','#2af4ff','slim','mono','jets','rifle',{k:'burst'},{k:'dash'},['reload','blink'],['crit','swift'],'A courier android that never misses a delivery window.'),
-  B('orbit','ORBIT',1,1,'Tank',6200,1,'#ff8a2a','#ffe08a','heavy','visor','fins','gauntlet',{k:'cone',dmg:1300},{k:'leap'},['shield','pulse'],['thorns','vamp'],'Ex-asteroid miner. Punches through rock and opponents alike.'),
+  B('bolt9','BOLT-9',1,1,'Striker',3250,1.05,'#ffe23a','#2af4ff','slim','mono','jets','rifle',{k:'burst',dmg:385},{k:'dash'},['reload','blink'],['crit','swift'],'A courier android that never misses a delivery window.'),
+  B('orbit','ORBIT',1,1,'Tank',5850,1,'#ff8a2a','#ffe08a','heavy','visor','fins','gauntlet',{k:'cone',dmg:1130},{k:'leap'},['shield','pulse'],['thorns','vamp'],'Ex-asteroid miner. Punches through rock and opponents alike.'),
   B('luma','LUMA',1,1,'Support',3300,1,'#b6ff5a','#ffffff','slim','dome','halo','staff',{k:'pierce',dmg:700},{k:'heal'},['heal','emp'],['regen','quick'],'Medic from the Lyra relay. Her prism lance cuts through crowds.'),
-  B('rivet','RIVET',1,2,'Artillery',3000,0.95,'#ff5a3d','#ffd23a','beast','twin','jets','launcher',{k:'lob'},{k:'turret'},['mine','barrier'],['burn','range'],'Junk-yard engineer who lobs homemade charges over walls.'),
+  B('rivet','RIVET',1,2,'Artillery',3000,0.95,'#ff5a3d','#ffd23a','beast','twin','jets','launcher',{k:'lob',dmg:1060},{k:'turret'},['mine','barrier'],['burn','range'],'Junk-yard engineer who lobs homemade charges over walls.'),
   B('kestrel','KESTREL',2,2,'Sniper',2800,1,'#3aa0ff','#ff3d6e','slim','hood','scarf','rifle',{k:'bolt',dmg:1250,rng:10},{k:'laser'},['blink','reload'],['crit','range'],'Long-range scout. Says one word per day, usually "gotcha".'),
-  B('magna','MAGNA',2,2,'Tank',6000,0.95,'#ff3d6e','#ff9d2e','heavy','horns','fins','cannon',{k:'flame'},{k:'blackhole'},['pulse','shield'],['burn','vamp'],'Magnetar-forged bruiser with a short temper and a shorter range.'),
+  B('magna','MAGNA',2,2,'Tank',6350,0.95,'#ff3d6e','#ff9d2e','heavy','horns','fins','cannon',{k:'flame',dmg:170},{k:'blackhole'},['pulse','shield'],['burn','vamp'],'Magnetar-forged bruiser with a short temper and a shorter range.'),
   B('zeph','ZEPH',2,3,'Assassin',3600,1.15,'#2affc8','#a64dff','slim','visor','scarf','blade',{k:'boom'},{k:'blink'},['haste','blink'],['swift','crit'],'Wind-rider of the Orion belt. Her glaive always comes back.'),
   B('cinder','CINDER',2,1,'Striker',4200,1,'#ff6a2a','#fff36a','mech','mono','jets','cannon',{k:'flame',dmg:170},{k:'nova'},['heal','haste'],['burn','heavy'],'Reactor technician who got a little too close to the core.'),
-  B('quasar','QUASAR',3,3,'Artillery',3100,0.95,'#c04dff','#3af0ff','drone','dome','shards','orb',{k:'lob',n:3,dmg:480,aoe:70},{k:'missile'},['mine','surge'],['range','burn'],'Floating AI that calculates trajectories for fun.'),
-  B('vega','VEGA',3,2,'Sniper',3000,1,'#4dffea','#ff4dc4','slim','twin','wings','rifle',{k:'ricochet',dmg:820},{k:'drones'},['reload','haste'],['crit','quick'],'Trick-shot champion of the Vega circuit. Loves bank shots.'),
+  B('quasar','QUASAR',3,3,'Artillery',2900,0.95,'#c04dff','#3af0ff','drone','dome','shards','orb',{k:'lob',n:3,dmg:435,aoe:70},{k:'missile'},['mine','surge'],['range','burn'],'Floating AI that calculates trajectories for fun.'),
+  B('vega','VEGA',3,2,'Sniper',3200,1,'#4dffea','#ff4dc4','slim','twin','wings','rifle',{k:'ricochet',dmg:965},{k:'drones'},['reload','haste'],['crit','quick'],'Trick-shot champion of the Vega circuit. Loves bank shots.'),
   B('titan','TITAN-X',3,1,'Tank',7000,0.95,'#7fa6ff','#ffe23a','heavy','crown','fins','cannon',{k:'spread',n:6,dmg:320,rng:4.6,sp:0.8},{k:'shield'},['pulse','heal'],['thorns','stand'],'A walking battleship. Slow to anger, impossible to stop.'),
-  B('echo','ECHO',3,3,'Controller',3600,1,'#9dfcff','#ff6af0','orb','mono','shards','orb',{k:'wave',dmg:900},{k:'decoy'},['blink','emp'],['slow','quick'],'A signal that learned to fight. Copies itself when cornered.'),
-  B('halcyon','HALCYON',3,2,'Support',3500,1,'#ffe8a0','#40c8ff','mech','dome','halo','staff',{k:'chain'},{k:'buff'},['heal','surge'],['regen','slow'],'Calm storm-caller who keeps the whole squad charged.'),
-  B('pulsar','PULSAR',3,2,'Striker',3700,1.05,'#ff4dc4','#4dffea','mech','twin','antenna','blaster',{k:'burst',n:4,dmg:335},{k:'stun'},['emp','reload'],['heavy','slow'],'Rhythm gunner whose weapon beats like a neutron star.'),
-  B('razor','RAZOR',4,3,'Assassin',4100,1.18,'#ff2a4d','#ffffff','beast','horns','tail','blade',{k:'cone',dmg:1150,rng:2.4},{k:'dash',dmg:1500},['blink','haste'],['vamp','crit'],'Vanta-cat hunter. You hear the hum, then nothing.'),
-  B('nyx','NYX',4,4,'Assassin',3300,1.15,'#8a4dff','#ff3df2','slim','hood','cape','orb',{k:'homing'},{k:'cloak'},['blink','emp'],['crit','swift'],'Shadow of the dark nebula. Her seekers never lose a scent.'),
+  B('echo','ECHO',3,3,'Controller',3750,1,'#9dfcff','#ff6af0','orb','mono','shards','orb',{k:'wave',dmg:1000},{k:'decoy'},['blink','emp'],['slow','quick'],'A signal that learned to fight. Copies itself when cornered.'),
+  B('halcyon','HALCYON',3,2,'Support',3200,1,'#ffe8a0','#40c8ff','mech','dome','halo','staff',{k:'chain',dmg:655},{k:'buff'},['heal','surge'],['regen','slow'],'Calm storm-caller who keeps the whole squad charged.'),
+  B('pulsar','PULSAR',3,2,'Striker',3450,1.05,'#ff4dc4','#4dffea','mech','twin','antenna','blaster',{k:'burst',n:4,dmg:285},{k:'stun'},['emp','reload'],['heavy','slow'],'Rhythm gunner whose weapon beats like a neutron star.'),
+  B('razor','RAZOR',4,3,'Assassin',3900,1.18,'#ff2a4d','#ffffff','beast','horns','tail','blade',{k:'cone',dmg:1030,rng:2.4},{k:'dash',dmg:1500},['blink','haste'],['vamp','crit'],'Vanta-cat hunter. You hear the hum, then nothing.'),
+  B('nyx','NYX',4,4,'Assassin',3150,1.15,'#8a4dff','#ff3df2','slim','hood','cape','orb',{k:'homing',dmg:470},{k:'cloak'},['blink','emp'],['crit','swift'],'Shadow of the dark nebula. Her seekers never lose a scent.'),
   B('atlas','ATLAS',4,2,'Tank',6800,0.95,'#3dff9a','#ffd23a','heavy','visor','jets','gauntlet',{k:'wave',dmg:950,rng:4.5},{k:'wall'},['barrier','shield'],['thorns','stand'],'Station builder. Brings his own cover to every fight.'),
-  B('flux','FLUX',4,3,'Controller',3300,1,'#3ad7ff','#ffffff','crystal','mono','shards','orb',{k:'split'},{k:'freeze'},['emp','surge'],['slow','quick'],'Living crystal from a frozen moon. Shatters on impact, on purpose.'),
-  B('glitch','GLITCH',4,4,'Striker',3500,1.08,'#4dff5a','#ff3df2','drone','twin','antenna','blaster',{k:'ricochet',n:2,sp:0.3,dmg:520},{k:'nova'},['blink','reload'],['crit','quick'],'A corrupted arcade bot. Teleports... occasionally on purpose.'),
-  B('sol','SOL',5,3,'Artillery',3300,0.95,'#ffb020','#ff4d2a','mech','crown','halo','staff',{k:'lob',dmg:1150,aoe:100},{k:'orbital'},['surge','shield'],['burn','range'],'Priest of a dying star. Calls fire down from orbit.'),
+  B('flux','FLUX',4,3,'Controller',3500,1,'#3ad7ff','#ffffff','crystal','mono','shards','orb',{k:'split',dmg:750,subDmg:300},{k:'freeze'},['emp','surge'],['slow','quick'],'Living crystal from a frozen moon. Shatters on impact, on purpose.'),
+  B('glitch','GLITCH',4,4,'Striker',3300,1.08,'#4dff5a','#ff3df2','drone','twin','antenna','blaster',{k:'ricochet',n:2,sp:0.3,dmg:455},{k:'nova'},['blink','reload'],['crit','quick'],'A corrupted arcade bot. Teleports... occasionally on purpose.'),
+  B('sol','SOL',5,3,'Artillery',3300,0.95,'#ffb020','#ff4d2a','mech','crown','halo','staff',{k:'lob',dmg:1220,aoe:100},{k:'orbital'},['surge','shield'],['burn','range'],'Priest of a dying star. Calls fire down from orbit.'),
   B('zenith','ZENITH',5,4,'Sniper',2900,1,'#ffffff','#3af0ff','slim','visor','wings','rifle',{k:'beam',dmg:1200,rng:10},{k:'laser',dmg:2600},['blink','reload'],['crit','range'],'Peak marksman. Has never needed a second shot.'),
-  B('voida','VOIDA',5,4,'Controller',3500,1,'#a64dff','#00ffd0','orb','hood','shards','orb',{k:'homing',n:3,dmg:420},{k:'blackhole'},['emp','blink'],['slow','vamp'],'Speaks only in gravitational waves. Everything falls toward her.'),
+  B('voida','VOIDA',5,4,'Controller',3350,1,'#a64dff','#00ffd0','orb','hood','shards','orb',{k:'homing',n:3,dmg:385},{k:'blackhole'},['emp','blink'],['slow','vamp'],'Speaks only in gravitational waves. Everything falls toward her.'),
   B('aegis','AEGIS',5,2,'Tank',6500,1,'#3ad7ff','#ffd23a','heavy','crown','cape','gauntlet',{k:'spread',n:4,dmg:420,rng:5,sp:0.45},{k:'bubble'},['shield','barrier'],['stand','regen'],'Royal guard of the Andromeda court. Protects, then punishes.'),
-  B('chrono','CHRONO',6,4,'Assassin',3800,1.12,'#ffffff','#ffd23a','mech','mono','halo','blade',{k:'burst',n:3,dmg:470,rng:6},{k:'rewind'},['haste','blink'],['vamp','crit'],'Was here yesterday. Will be here tomorrow. Already won.'),
-  B('sprocket','SPROCKET',1,1,'Artillery',3200,1,'#ffd23a','#3aa0ff','drone','twin','antenna','launcher',{k:'lob',dmg:950},{k:'turret'},['barrier','heal'],['range','heavy'],'Tiny repair drone that discovered explosives.'),
-  B('pixel','PIXEL',1,2,'Striker',3300,1.05,'#ff3df2','#30f0ff','mech','twin','antenna','blaster',{k:'burst',n:5,gap:0.05,dmg:260},{k:'barrage'},['reload','haste'],['heavy','ammo'],'Streamer bot with three million followers and zero chill.'),
+  B('chrono','CHRONO',6,4,'Assassin',3650,1.12,'#ffffff','#ffd23a','mech','mono','halo','blade',{k:'burst',n:3,dmg:425,rng:6},{k:'rewind'},['haste','blink'],['vamp','crit'],'Was here yesterday. Will be here tomorrow. Already won.'),
+  B('sprocket','SPROCKET',1,1,'Artillery',3200,1,'#ffd23a','#3aa0ff','drone','twin','antenna','launcher',{k:'lob',dmg:1005},{k:'turret'},['barrier','heal'],['range','heavy'],'Tiny repair drone that discovered explosives.'),
+  B('pixel','PIXEL',1,2,'Striker',3200,1.05,'#ff3df2','#30f0ff','mech','twin','antenna','blaster',{k:'burst',n:5,gap:0.05,dmg:240},{k:'barrage'},['reload','haste'],['heavy','ammo'],'Streamer bot with three million followers and zero chill.'),
   B('moth','MOTH',2,2,'Support',3200,1.05,'#ffe8a0','#c04dff','slim','dome','wings','orb',{k:'boom',dmg:620},{k:'heal'},['heal','haste'],['regen','vamp'],'Drawn to every bright explosion. Heals whoever survives it.'),
-  B('gravel','GRAVEL',2,1,'Tank',6400,1,'#b07a4d','#ffb020','beast','visor','fins','gauntlet',{k:'cone'},{k:'leap'},['pulse','shield'],['thorns','swift'],'Rock-skinned brute from the Kuiper quarries.'),
+  B('gravel','GRAVEL',2,1,'Tank',6100,1,'#b07a4d','#ffb020','beast','visor','fins','gauntlet',{k:'cone',dmg:1110},{k:'leap'},['pulse','shield'],['thorns','swift'],'Rock-skinned brute from the Kuiper quarries.'),
   B('iona','IONA',3,2,'Sniper',2900,1,'#40c8ff','#ffffff','slim','hood','scarf','rifle',{k:'pierce',dmg:900,rng:9.5},{k:'missile'},['reload','blink'],['range','crit'],'Ion-lance markswoman. Lines up enemies like beads.'),
   B('drift','DRIFT',3,3,'Assassin',4100,1.18,'#4dff9a','#ff3d6e','beast','twin','tail','blaster',{k:'spread',n:4,dmg:380,rng:4.6},{k:'dash'},['haste','blink'],['swift','vamp'],'Gravity-surfer who never stops moving.'),
   B('oberon','OBERON',4,2,'Tank',6900,0.95,'#ff9d2e','#ff3d6e','heavy','horns','cape','cannon',{k:'flame',dmg:165},{k:'nova',dmg:1700},['pulse','heal'],['burn','stand'],'Exiled warlord of the Red Rift. Wears his reactor on his chest.'),
-  B('spectra','SPECTRA',4,3,'Striker',3400,1.05,'#ff4dc4','#ffe23a','crystal','visor','shards','orb',{k:'beam',dmg:720,rng:7},{k:'drones'},['surge','haste'],['heavy','quick'],'Light-bender who splits her beam into every colour.'),
-  B('tempest','TEMPEST',5,3,'Controller',3600,1,'#9db4ff','#ffffff','mech','crown','antenna','staff',{k:'chain',dmg:880,jumps:3},{k:'storm'},['emp','surge'],['slow','quick'],'Storm-king of Jupiter\'s eye. Brings the weather with him.'),
+  B('spectra','SPECTRA',4,3,'Striker',3700,1.05,'#ff4dc4','#ffe23a','crystal','visor','shards','orb',{k:'beam',dmg:875,rng:7},{k:'drones'},['surge','haste'],['heavy','quick'],'Light-bender who splits her beam into every colour.'),
+  B('tempest','TEMPEST',5,3,'Controller',3250,1,'#9db4ff','#ffffff','mech','crown','antenna','staff',{k:'chain',dmg:700,jumps:3},{k:'storm'},['emp','surge'],['slow','quick'],'Storm-king of Jupiter\'s eye. Brings the weather with him.'),
   B('helix','HELIX',3,3,'Support',3300,1,'#4dffea','#ff8a2a','drone','dome','shards','orb',{k:'split',dmg:600},{k:'heal'},['heal','surge'],['regen','quick'],'Bio-engineer drone that mends with spiralling nanites.'),
   B('rook','ROOK',2,2,'Controller',4000,1,'#9d8bff','#ffe23a','mech','visor','jets','launcher',{k:'mine'},{k:'wall'},['mine','barrier'],['range','slow'],'Siege tactician. The battlefield is just a board to him.'),
   B('comet','COMET',1,2,'Assassin',3600,1.2,'#30f0ff','#ffffff','slim','mono','jets','blade',{k:'bolt',dmg:900,rng:5.5,v:2000},{k:'leap'},['haste','blink'],['swift','crit'],'Fastest pilot in the sector. Leaves a tail of ice.'),
-  B('nebula','NEBULA',4,4,'Artillery',3200,1,'#ff6af0','#7d4dff','orb','dome','cape','orb',{k:'lob',dmg:850,aoe:110},{k:'storm'},['surge','emp'],['slow','range'],'A sentient gas cloud wearing a borrowed suit.'),
+  B('nebula','NEBULA',4,4,'Artillery',3350,1,'#ff6af0','#7d4dff','orb','dome','cape','orb',{k:'lob',dmg:995,aoe:110},{k:'storm'},['surge','emp'],['slow','range'],'A sentient gas cloud wearing a borrowed suit.'),
   B('astra','ASTRA',6,4,'Sniper',3000,1.05,'#ffd23a','#30f0ff','crystal','crown','wings','rifle',{k:'ricochet',dmg:900,bounce:3},{k:'orbital'},['blink','surge'],['crit','range'],'Star-born oracle. Already knows where you will dodge.'),
   B('omega','OMEGA',6,4,'Tank',7200,0.95,'#ff2a4d','#a64dff','heavy','horns','shards','gauntlet',{k:'wave',dmg:980,rng:5},{k:'blackhole',dmg:1200},['pulse','emp'],['vamp','stand'],'The last thing at the end of the universe. Patient. Hungry.'),
   // --- wave 2: 20 more pilots ---
-  B('kip','KIP',1,1,'Striker',3600,1.05,'#7dff6a','#ffe23a','mech','twin','antenna','blaster',{k:'burst',dmg:400},{k:'turret'},['reload','haste'],['swift','ammo'],'Junkyard tinkerer who builds a sentry out of anything.'),
+  B('kip','KIP',1,1,'Striker',3450,1.05,'#7dff6a','#ffe23a','mech','twin','antenna','blaster',{k:'burst',dmg:360},{k:'turret'},['reload','haste'],['swift','ammo'],'Junkyard tinkerer who builds a sentry out of anything.'),
   B('brick','BRICK',1,1,'Tank',6600,0.95,'#ff9d5a','#7a3dff','heavy','visor','fins','gauntlet',{k:'cone',dmg:1200},{k:'shield'},['shield','pulse'],['thorns','regen'],'Cargo loader bot. Shrugs off meteor showers for fun.'),
-  B('pip','PIP',2,1,'Support',3400,1.05,'#ffb0f0','#30f0ff','drone','dome','halo','staff',{k:'homing',dmg:470},{k:'heal'},['heal','surge'],['regen','quick'],'A medical drone with an unshakeable smile.'),
-  B('lynx','LYNX',2,2,'Assassin',3300,1.12,'#ffd23a','#ff3d6e','beast','horns','tail','blade',{k:'cone',dmg:1150,rng:2.4},{k:'dash'},['blink','haste'],['crit','vamp'],'Space-feline bounty hunter who lands on all six feet.'),
-  B('quark','QUARK',2,2,'Controller',3500,1,'#7d8bff','#ff6af0','orb','mono','shards','orb',{k:'chain',dmg:780},{k:'freeze'},['emp','surge'],['slow','quick'],'A particle that achieved self-awareness and immediately got bossy.'),
-  B('marlin','MARLIN',3,2,'Tank',6000,1,'#3ad7ff','#ff8a2a','beast','visor','fins','cannon',{k:'spread',dmg:370,n:4,rng:5},{k:'leap'},['shield','mine'],['stand','thorns'],'Deep-space diver who mistook a black hole for a swimming pool.'),
+  B('pip','PIP',2,1,'Support',3200,1.05,'#ffb0f0','#30f0ff','drone','dome','halo','staff',{k:'homing',dmg:405},{k:'heal'},['heal','surge'],['regen','quick'],'A medical drone with an unshakeable smile.'),
+  B('lynx','LYNX',2,2,'Assassin',3450,1.12,'#ffd23a','#ff3d6e','beast','horns','tail','blade',{k:'cone',dmg:1285,rng:2.4},{k:'dash'},['blink','haste'],['crit','vamp'],'Space-feline bounty hunter who lands on all six feet.'),
+  B('quark','QUARK',2,2,'Controller',3350,1,'#7d8bff','#ff6af0','orb','mono','shards','orb',{k:'chain',dmg:700},{k:'freeze'},['emp','surge'],['slow','quick'],'A particle that achieved self-awareness and immediately got bossy.'),
+  B('marlin','MARLIN',3,2,'Tank',6250,1,'#3ad7ff','#ff8a2a','beast','visor','fins','cannon',{k:'spread',dmg:405,n:4,rng:5},{k:'leap'},['shield','mine'],['stand','thorns'],'Deep-space diver who mistook a black hole for a swimming pool.'),
   B('vesper','VESPER',3,3,'Sniper',3000,1.02,'#c0a8ff','#ffe23a','slim','hood','cape','rifle',{k:'pierce',dmg:900,rng:9.8},{k:'cloak'},['blink','reload'],['crit','range'],'Twilight marksman. Her shots arrive before the sound does.'),
   B('tango','TANGO',3,2,'Striker',3700,1.04,'#ff6a2a','#3dffb0','mech','twin','jets','blaster',{k:'ricochet',dmg:760},{k:'barrage'},['haste','reload'],['heavy','ammo'],'Twin-cannon showboat with a rocket-powered dance routine.'),
-  B('nimbus','NIMBUS',3,1,'Support',3800,1.02,'#bff0ff','#4dffb0','drone','dome','jets','staff',{k:'spread',dmg:285,n:4},{k:'buff'},['heal','haste'],['regen','swift'],'Weather drone who cheers so loud it buffs the whole squad.'),
-  B('krag','KRAG',4,3,'Tank',6800,0.95,'#8a7aa8','#4dff9a','heavy','crown','shards','gauntlet',{k:'wave',dmg:950,rng:4.5},{k:'wall'},['barrier','pulse'],['thorns','stand'],'An asteroid that grew legs and a grudge.'),
-  B('fizz','FIZZ',4,3,'Artillery',3300,1,'#4dff5a','#ff3df2','drone','dome','antenna','launcher',{k:'lob',dmg:950,aoe:96},{k:'drones'},['mine','surge'],['burn','quick'],'Bubbly chemist bot whose experiments always explode on schedule.'),
-  B('ion','ION',4,3,'Controller',3400,1,'#30f0ff','#ffe23a','crystal','visor','halo','staff',{k:'beam',dmg:900},{k:'stun'},['emp','shield'],['slow','range'],'Living ion storm in a polite little suit.'),
-  B('prisma','PRISMA',4,4,'Assassin',3200,1.1,'#ff6af0','#ffffff','crystal','mono','shards','blade',{k:'split',dmg:620},{k:'blink'},['blink','surge'],['crit','vamp'],'A walking kaleidoscope. Every reflection is a trap.'),
-  B('bramble','BRAMBLE',5,2,'Support',4200,0.98,'#7dff6a','#ff9de0','beast','dome','wings','staff',{k:'wave',dmg:700},{k:'bubble'},['heal','barrier'],['regen','stand'],'Garden-moon gardener. Grows shields like sunflowers.'),
-  B('havoc','HAVOC',5,4,'Striker',3600,1.06,'#ff2a4d','#ffd23a','mech','horns','jets','cannon',{k:'flame',dmg:170},{k:'nova'},['haste','pulse'],['burn','heavy'],'Reactor technician who treats "do not overheat" as a suggestion.'),
+  B('nimbus','NIMBUS',3,1,'Support',4050,1.02,'#bff0ff','#4dffb0','drone','dome','jets','staff',{k:'spread',dmg:330,n:4},{k:'buff'},['heal','haste'],['regen','swift'],'Weather drone who cheers so loud it buffs the whole squad.'),
+  B('krag','KRAG',4,3,'Tank',7050,0.95,'#8a7aa8','#4dff9a','heavy','crown','shards','gauntlet',{k:'wave',dmg:1040,rng:4.5},{k:'wall'},['barrier','pulse'],['thorns','stand'],'An asteroid that grew legs and a grudge.'),
+  B('fizz','FIZZ',4,3,'Artillery',3300,1,'#4dff5a','#ff3df2','drone','dome','antenna','launcher',{k:'lob',dmg:1005,aoe:96},{k:'drones'},['mine','surge'],['burn','quick'],'Bubbly chemist bot whose experiments always explode on schedule.'),
+  B('ion','ION',4,3,'Controller',3600,1,'#30f0ff','#ffe23a','crystal','visor','halo','staff',{k:'beam',dmg:1025},{k:'stun'},['emp','shield'],['slow','range'],'Living ion storm in a polite little suit.'),
+  B('prisma','PRISMA',4,4,'Assassin',3350,1.1,'#ff6af0','#ffffff','crystal','mono','shards','blade',{k:'split',dmg:700,subDmg:295},{k:'blink'},['blink','surge'],['crit','vamp'],'A walking kaleidoscope. Every reflection is a trap.'),
+  B('bramble','BRAMBLE',5,2,'Support',4450,0.98,'#7dff6a','#ff9de0','beast','dome','wings','staff',{k:'wave',dmg:805},{k:'bubble'},['heal','barrier'],['regen','stand'],'Garden-moon gardener. Grows shields like sunflowers.'),
+  B('havoc','HAVOC',5,4,'Striker',3800,1.06,'#ff2a4d','#ffd23a','mech','horns','jets','cannon',{k:'flame',dmg:195},{k:'nova'},['haste','pulse'],['burn','heavy'],'Reactor technician who treats "do not overheat" as a suggestion.'),
   B('lumen','LUMEN',5,3,'Sniper',2900,1,'#fff6a0','#7d4dff','slim','crown','halo','rifle',{k:'bolt',dmg:1250,rng:10},{k:'laser'},['reload','blink'],['range','crit'],'Lighthouse keeper of the outer rim. Never misses the shot.'),
   B('warden','WARDEN',5,3,'Tank',7000,0.94,'#4d7aff','#ffffff','heavy','visor','cape','gauntlet',{k:'cone',dmg:1350,arc:1.5},{k:'bubble'},['shield','barrier'],['stand','regen'],'Prison-station guardian. Nobody gets past. Nobody.'),
   B('glimmer','GLIMMER',6,4,'Controller',3300,1.02,'#ff9de0','#30f0ff','orb','twin','wings','orb',{k:'homing',n:3,dmg:420},{k:'rewind'},['blink','emp'],['quick','slow'],'A comet spirit that has been playing tag across centuries.'),
-  B('zero','ZERO',6,4,'Assassin',3100,1.14,'#4a4a8a','#ff3df2','slim','mono','scarf','blade',{k:'cone',dmg:1200,rng:2.5},{k:'cloak'},['blink','haste'],['crit','swift'],'The quietest pilot in the galaxy. Statistically, the deadliest.'),
-  B('orrery','ORRERY',6,4,'Artillery',3400,0.98,'#ffd23a','#c04dff','orb','crown','shards','launcher',{k:'lob',dmg:900,aoe:120},{k:'orbital'},['surge','mine'],['range','burn'],'A clockwork planetarium that calculates exactly where you will stand.'),
-  B('tesser','TESSER',4,3,'Controller',3500,1.06,'#2affc8','#b44dff','crystal','visor','shards','orb',{k:'ricochet',dmg:640},{k:'rift'},['blink','haste'],['swift','quick'],'Lives in four dimensions and keeps forgetting which one the fight is in. Opens doors nobody else can see.'),
+  B('zero','ZERO',6,4,'Assassin',3350,1.14,'#4a4a8a','#ff3df2','slim','mono','scarf','blade',{k:'cone',dmg:1415,rng:2.5},{k:'cloak'},['blink','haste'],['crit','swift'],'The quietest pilot in the galaxy. Statistically, the deadliest.'),
+  B('orrery','ORRERY',6,4,'Artillery',3550,0.98,'#ffd23a','#c04dff','orb','crown','shards','launcher',{k:'lob',dmg:1050,aoe:120},{k:'orbital'},['surge','mine'],['range','burn'],'A clockwork planetarium that calculates exactly where you will stand.'),
+  B('tesser','TESSER',4,3,'Controller',3700,1.06,'#2affc8','#b44dff','crystal','visor','shards','orb',{k:'ricochet',dmg:735},{k:'rift'},['blink','haste'],['swift','quick'],'Lives in four dimensions and keeps forgetting which one the fight is in. Opens doors nobody else can see.'),
   B('corsair','CORSAIR',3,2,'Assassin',4200,1.08,'#ff9d2e','#30f0ff','beast','horns','cape','blade',{k:'cone',dmg:1150,rng:2.4},{k:'hook'},['blink','shield'],['vamp','swift'],'Void pirate with a grapple forged from a captured comet tail. If it can reach you, it can reel you in.'),
 ];
 BRAWLERS.forEach((b, i) => { b.idx = i; b.sup.dmg = b.sup.dmg || 0; });
@@ -7055,7 +7055,7 @@ function hurt(t, amt, src, o = {}) {
   if (!t.auth) return; // remote-controlled: its owner applies damage
   t.hp -= d; t.regenT = 0; t.hurtT = 0; if (t.aug) augGuard(t, d, src, o);
   if (G.mut === 'vamp' && src && src.type === 'b' && src.alive && src !== t && src.hp < src.maxHp) heal(src, d * 0.3);
-  if (t.type === 'b' && t.trait === 'thorns' && src && src.alive && src !== t && !o.reflect) hurt(src, d * 0.15, t, { reflect: true, noCrit: true });
+  if (t.type === 'b' && t.trait === 'thorns' && src && src.alive && src !== t && !o.reflect) hurt(src, d * 0.2, t, { reflect: true, noCrit: true });
   if (t.hp <= 0) kill(t, src);
 }
 function koFx(k, x, y) {
@@ -8105,7 +8105,7 @@ function startMatch(cfg) {
   // cfg: {mode, mapIdx, def, lvl, skin, lo, name, glory, net:{...} }
   if (typeof DIR !== 'undefined') DIR.reset();
   if (typeof augReset === 'function') augReset();
-  Object.assign(G, { wrS: null, wr: null, wrBless: null, wrUp: 0, wrSt: 0, wrLab: 0, regrow: [], warN: null, warLast: -1, warEv: null, well: null, warSup: 0, warBlood: 0, warFast: 0, holes: [], omen: null, omT: 0, gTk: null, ot: 0, hitMk: null, broken: [], brokenK: '', surge: 0, surgeV: 0, oc: null, ocDone: 0, ocReq: 0, hooks: [], sbOpen: false, fp: [], pings: [], pingN: null, pingT: -9, sigils: [], dmgDirs: [], kick: null, ammoShk: 0, hitN: 0, orbT: null, mut: !cfg.net && cfg.mut && cfg.mode !== 'practice' && cfg.mode !== 'raid' ? cfg.mut : null, tip: cfg.tip != null ? cfg.tip : -1, tipT: 0, tele: [], metW: null, mid: Math.random(), boss: null, on: true, mode: cfg.mode, ents: [], projs: [], areas: [], picks: [], twalls: [], feed: [], t: 0, score: [0, 0], prog: [0, 0], over: false, result: null, shake: 0, cd: 3.2, coreT: 3, hold: null, ring: null, uid: 1, myKillFlash: 0, dmgFlash: 0, hitstop: 0, slowT: 0, pops: [], streak: 0, lastKo: -99, vs: cfg.mode !== 'orbit' && cfg.mode !== 'practice' && !cfg.trial && !(SAVE.d && SAVE.d.briefOff), briefLen: cfg.net ? 6 : BRIEF_T, briefOn: 0, killedBy: null, netDeath: 0, net: !!cfg.net, host: !cfg.net || cfg.host, stats: null, mapDirty: true, cfg });
+  Object.assign(G, { goT: -99, wrS: null, wr: null, wrBless: null, wrUp: 0, wrSt: 0, wrLab: 0, regrow: [], warN: null, warLast: -1, warEv: null, well: null, warSup: 0, warBlood: 0, warFast: 0, holes: [], omen: null, omT: 0, gTk: null, ot: 0, hitMk: null, broken: [], brokenK: '', surge: 0, surgeV: 0, oc: null, ocDone: 0, ocReq: 0, hooks: [], sbOpen: false, fp: [], pings: [], pingN: null, pingT: -9, sigils: [], dmgDirs: [], kick: null, ammoShk: 0, hitN: 0, orbT: null, mut: !cfg.net && cfg.mut && cfg.mode !== 'practice' && cfg.mode !== 'raid' ? cfg.mut : null, tip: cfg.tip != null ? cfg.tip : -1, tipT: 0, tele: [], metW: null, mid: Math.random(), boss: null, on: true, mode: cfg.mode, ents: [], projs: [], areas: [], picks: [], twalls: [], feed: [], t: 0, score: [0, 0], prog: [0, 0], over: false, result: null, shake: 0, cd: 3.2, coreT: 3, hold: null, ring: null, uid: 1, myKillFlash: 0, dmgFlash: 0, hitstop: 0, slowT: 0, pops: [], streak: 0, lastKo: -99, vs: cfg.mode !== 'orbit' && cfg.mode !== 'practice' && !cfg.trial && !(SAVE.d && SAVE.d.briefOff), briefLen: cfg.net ? 6 : BRIEF_T, briefOn: 0, killedBy: null, netDeath: 0, net: !!cfg.net, host: !cfg.net || cfg.host, stats: null, mapDirty: true, cfg });
   PARTS.length = 0;
   const mode = cfg.mode; const md = MODES[mode];
   const seed = cfg.seed != null ? cfg.seed : (cfg.mapIdx || 0) + 1 + Object.keys(MODES).indexOf(mode) * 10;
@@ -10343,7 +10343,7 @@ function drawHUD(g, dt) {
   drawPlayerCard(g, sc); augHud(g); augFusBanner(g, dt);
   drawButtons(g, sc);
   // ---- countdown ----
-  if (G.cd > 3.2 && G.vs) { briefTick(); cineBars(g); }
+  if (G.cd > 3.2 && G.vs) { briefTick(); cineBars(g); } else if (G.briefOn === 1) briefTick(); // keep ticking until the briefing card has gone
   else if (G.cd > 0) {
     const n = Math.ceil(G.cd), f = G.cd % 1; g.textAlign = 'center'; g.textBaseline = 'middle';
     const s = 1 + (1 - f) * 0.4; g.save(); g.translate(VW / 2, VH * 0.42); g.scale(s, s);
@@ -10351,8 +10351,8 @@ function drawHUD(g, dt) {
     g.font = '700 18px "Russo One"'; g.fillStyle = '#fff'; g.fillText(`${MODES[G.mode].n.toUpperCase()}  ·  ${G.mapName.toUpperCase()}`, VW / 2, VH * 0.42 + 80);
     g.font = '500 15px "Baloo 2"'; g.fillStyle = 'rgba(255,255,255,0.75)'; g.fillText(MODES[G.mode].d, VW / 2, VH * 0.42 + 108);
     drawRes(g, Math.min(1, (3.2 - G.cd) * 3));
-  } else if (G.t - G.goT < 0.9) { const f = (G.t - G.goT) / 0.9; g.save(); g.globalAlpha = 1 - Math.max(0, f - 0.6) / 0.4; g.translate(VW / 2, VH * 0.42); g.rotate(-0.05); g.scale(f < 0.12 ? 1.9 - f / 0.12 * 0.9 : 1, f < 0.12 ? 1.9 - f / 0.12 * 0.9 : 1); hype(g, 'FIGHT!', Math.min(100, VW * 0.09), '#ffd23a', f * 0.9); g.restore(); }
-  if (G.cd <= 0 && G.t - G.goT < 3.5) drawRes(g, 1 - Math.max(0, (G.t - G.goT) - 2.8) / 0.7, 1);
+  } else if (G.t >= G.goT && G.t - G.goT < 0.9) { const f = (G.t - G.goT) / 0.9; g.save(); g.globalAlpha = 1 - Math.max(0, f - 0.6) / 0.4; g.translate(VW / 2, VH * 0.42); g.rotate(-0.05); g.scale(f < 0.12 ? 1.9 - f / 0.12 * 0.9 : 1, f < 0.12 ? 1.9 - f / 0.12 * 0.9 : 1); hype(g, 'FIGHT!', Math.min(100, VW * 0.09), '#ffd23a', f * 0.9); g.restore(); }
+  if (G.cd <= 0 && G.t >= G.goT && G.t - G.goT < 3.5) drawRes(g, 1 - Math.max(0, (G.t - G.goT) - 2.8) / 0.7, 1);
   drawThreats(g); drawCamUI(g); drawOcArrow(g); drawWrArrow(g); drawBallArrow(g); drawPings(g); drawPops(g, dt); drawScoreboard(g);
   // practice bay: live damage-per-second readout (resets after 4s without hitting anything)
   if (G.mode === 'practice' && !G.over) { const L = G.dps || []; while (L.length && G.t - L[0][0] > 3) L.shift(); if (!L.length && G.dpsTot && G.t - (G.dpsLast || 0) > 4) G.dpsTot = 0; if (L.length) G.dpsLast = G.t;
@@ -15173,6 +15173,7 @@ const UI = {
   },
   // ---------- HOME ----------
   home() {
+    { const bf = document.getElementById('brief'); if (bf) bf.remove(); } // never leave a match briefing over the menus
     if (false) { this.riftQ = 1; const tryShow = (n) => setTimeout(() => { if (this.scr !== 'home' || SAVE.d.seenRift) return; const m = document.getElementById('modal'); if (m && m.style.display !== 'none' && n < 40) return tryShow(n + 1); this.riftSplash(); }, 900); tryShow(0); }
     if (this.dailyLater) { this.dailyLater = 0; setTimeout(() => { if (this.scr === 'home') this.dailyCheck(); }, 600); }
     const s = SAVE.d, d = BY_ID[s.sel], p = SAVE.pilot(s.sel), md = MODES[s.mode], nPods = podCount();
@@ -16202,7 +16203,7 @@ function briefShow() {
   const mu = G.mut && typeof MUTATORS !== 'undefined' ? MUTATORS.find(m => m.id === G.mut) : null;
   const el = document.createElement('div'); el.id = 'brief'; el.style.setProperty('--mc', md.c);
   el.innerHTML = `<div class="bbg"><i class="bl"></i><i class="br"></i><i class="bscan"></i></div>
-    <div class="bhead"><span class="bmico">${modeIco(G.mode)}</span><div><b>${md.n}</b><small>${esc(G.mapName || '')}${G.tod === 1 ? ' · ☀ Golden hour' : G.tod === 2 ? ' · ☾ Neon night' : ''}</small></div><p>${G.cfg && G.cfg.gaunt ? (G.mode === 'raid' ? 'The Rift Titan has come for your run. Bring it down in three minutes!' : `Rift Gauntlet: first to 2 takedowns wins.${G.cfg.gaunt.path === 'elite' ? ' An Elite rival: tougher, with extra augments.' : ''}`) : md.d}</p>${mu ? `<span class="bmut" style="--c:${mu.c}">MUTATOR · <b>${mu.n}</b> · ${mu.d}</span>` : ''}</div>
+    <div class="bhead"><span class="bmico">${modeIco(G.mode)}</span><div><b>${md.n}</b><small>${esc(G.mapName || '')}${G.tod === 1 ? ' · ☀ Golden hour' : G.tod === 2 ? ' · ☾ Night' : ''}</small></div><p>${G.cfg && G.cfg.gaunt ? (G.mode === 'raid' ? 'The Rift Titan has come for your run. Bring it down in three minutes!' : `Rift Gauntlet: first to 2 takedowns wins.${G.cfg.gaunt.path === 'elite' ? ' An Elite rival: tougher, with extra augments.' : ''}`) : md.d}</p>${mu ? `<span class="bmut" style="--c:${mu.c}">MUTATOR · <b>${mu.n}</b> · ${mu.d}</span>` : ''}</div>
     <div class="bbody">${briefBody()}</div>
     ${typeof augOn === 'function' && augOn() ? `<div class="brift"><b>RIFT DRAFTS</b> ${G.cfg && G.cfg.gaunt ? 'your run build carries over · a new draft opens as the fight begins' : G.mode === 'swarm' ? 'every wave from wave 2 · Legendary on waves 4 & 7' : G.mode === 'practice' ? 'arrive fast in Practice' : (G.mut === 'rift' ? 'every 25s · six drafts · Legendaries on the 3rd and 6th' : '20s, 52s and 88s into the fight · the last one holds a Legendary')} <span>· pick with 1 2 3</span></div>` : ''}
     <div class="bfoot"><div class="bbar"><i></i></div><span class="bcd">${G.net ? 'Deploying in' : 'Battle in'} <b>${Math.ceil(G.briefLen || BRIEF_T)}</b></span><button class="bskip">Skip ▸ <small>Space</small></button></div>`;
@@ -16214,7 +16215,7 @@ function briefShow() {
 function briefSkip() { if (G.vs && G.cd > 3.2) { G.cd = 3.2; AU.play('click'); } briefTick(); }
 function briefTick() {
   const el = document.getElementById('brief'), live = G.on && G.vs && G.cd > 3.2 && !G.over;
-  if (!live) { if (el && !el.classList.contains('out')) { el.classList.add('out'); setTimeout(() => el.remove(), 420); } return; }
+  if (!live) { if (el && !el.classList.contains('out')) { el.classList.add('out'); setTimeout(() => el.remove(), 420); } if (G.briefOn) G.briefOn = 2; return; }
   if (!el) { if (!G.briefOn && UI.el && UI.el.className === 'scr-game' && G.me) { G.bwT0 = G.bwT0 || performance.now(); if (!G.me.pending || performance.now() - G.bwT0 > 2500) briefShow(); } return; }
   if (G.net) { const sg = briefSig(); if (sg !== G.briefSig) { G.briefSig = sg; const bb = el.querySelector('.bbody'); if (bb) { bb.classList.add('live'); bb.innerHTML = briefBody(); bb.querySelectorAll('canvas[data-bp]').forEach(cv => { try { drawPortrait(cv, BY_ID[cv.dataset.bp], +cv.dataset.bs); } catch (e) { } }); } } }
   const left = G.cd - 3.2, f = 1 - left / (G.briefLen || BRIEF_T), b = el.querySelector('.bbar i'), c = el.querySelector('.bcd b');

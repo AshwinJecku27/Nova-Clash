@@ -708,7 +708,7 @@ function drawHUD(g, dt) {
   drawPlayerCard(g, sc); augHud(g); augFusBanner(g, dt);
   drawButtons(g, sc);
   // ---- countdown ----
-  if (G.cd > 3.2 && G.vs) { briefTick(); cineBars(g); }
+  if (G.cd > 3.2 && G.vs) { briefTick(); cineBars(g); } else if (G.briefOn === 1) briefTick(); // keep ticking until the briefing card has gone
   else if (G.cd > 0) {
     const n = Math.ceil(G.cd), f = G.cd % 1; g.textAlign = 'center'; g.textBaseline = 'middle';
     const s = 1 + (1 - f) * 0.4; g.save(); g.translate(VW / 2, VH * 0.42); g.scale(s, s);
@@ -716,8 +716,8 @@ function drawHUD(g, dt) {
     g.font = '700 18px "Russo One"'; g.fillStyle = '#fff'; g.fillText(`${MODES[G.mode].n.toUpperCase()}  ·  ${G.mapName.toUpperCase()}`, VW / 2, VH * 0.42 + 80);
     g.font = '500 15px "Baloo 2"'; g.fillStyle = 'rgba(255,255,255,0.75)'; g.fillText(MODES[G.mode].d, VW / 2, VH * 0.42 + 108);
     drawRes(g, Math.min(1, (3.2 - G.cd) * 3));
-  } else if (G.t - G.goT < 0.9) { const f = (G.t - G.goT) / 0.9; g.save(); g.globalAlpha = 1 - Math.max(0, f - 0.6) / 0.4; g.translate(VW / 2, VH * 0.42); g.rotate(-0.05); g.scale(f < 0.12 ? 1.9 - f / 0.12 * 0.9 : 1, f < 0.12 ? 1.9 - f / 0.12 * 0.9 : 1); hype(g, 'FIGHT!', Math.min(100, VW * 0.09), '#ffd23a', f * 0.9); g.restore(); }
-  if (G.cd <= 0 && G.t - G.goT < 3.5) drawRes(g, 1 - Math.max(0, (G.t - G.goT) - 2.8) / 0.7, 1);
+  } else if (G.t >= G.goT && G.t - G.goT < 0.9) { const f = (G.t - G.goT) / 0.9; g.save(); g.globalAlpha = 1 - Math.max(0, f - 0.6) / 0.4; g.translate(VW / 2, VH * 0.42); g.rotate(-0.05); g.scale(f < 0.12 ? 1.9 - f / 0.12 * 0.9 : 1, f < 0.12 ? 1.9 - f / 0.12 * 0.9 : 1); hype(g, 'FIGHT!', Math.min(100, VW * 0.09), '#ffd23a', f * 0.9); g.restore(); }
+  if (G.cd <= 0 && G.t >= G.goT && G.t - G.goT < 3.5) drawRes(g, 1 - Math.max(0, (G.t - G.goT) - 2.8) / 0.7, 1);
   drawThreats(g); drawCamUI(g); drawOcArrow(g); drawWrArrow(g); drawBallArrow(g); drawPings(g); drawPops(g, dt); drawScoreboard(g);
   // practice bay: live damage-per-second readout (resets after 4s without hitting anything)
   if (G.mode === 'practice' && !G.over) { const L = G.dps || []; while (L.length && G.t - L[0][0] > 3) L.shift(); if (!L.length && G.dpsTot && G.t - (G.dpsLast || 0) > 4) G.dpsTot = 0; if (L.length) G.dpsLast = G.t;

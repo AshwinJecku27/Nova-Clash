@@ -260,7 +260,7 @@ function hurt(t, amt, src, o = {}) {
   if (!t.auth) return; // remote-controlled: its owner applies damage
   t.hp -= d; t.regenT = 0; t.hurtT = 0; if (t.aug) augGuard(t, d, src, o);
   if (G.mut === 'vamp' && src && src.type === 'b' && src.alive && src !== t && src.hp < src.maxHp) heal(src, d * 0.3);
-  if (t.type === 'b' && t.trait === 'thorns' && src && src.alive && src !== t && !o.reflect) hurt(src, d * 0.15, t, { reflect: true, noCrit: true });
+  if (t.type === 'b' && t.trait === 'thorns' && src && src.alive && src !== t && !o.reflect) hurt(src, d * 0.2, t, { reflect: true, noCrit: true });
   if (t.hp <= 0) kill(t, src);
 }
 function koFx(k, x, y) {
