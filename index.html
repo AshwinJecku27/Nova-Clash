@@ -6889,7 +6889,7 @@ function visibleTo(e, team) {
 function netCtl(x) { if (!x) return ''; const o = (x.type === 'd' || x.decoy) && x.owner ? x.owner : x; return o.local ? 'me' : o.remote ? 'rem' : ''; }
 function hurt(t, amt, src, o = {}) {
   if (!t.alive || G.over) return;
-  if (t.type === 'b' && t.st.spawnProt > 0) return;
+  if (t.type === 'b' && (t.st.spawnProt > 0 || t.dodgeT > G.t)) { if (t.dodgeT > G.t && !o.dot && (t.local || src === G.me) && Math.random() < 0.5) addP({ k: 'text', x: t.x, y: t.y - 90, vx: 0, vy: -70, drag: 1.6, life: 0.6, txt: 'DODGE', c: '#7dffef', s: 14 }); return; }
   const tb = t.type === 'b' || t.type === 'boss';
   if (G.net && !o.net && !o.dot && tb && t.auth && !t.decoy && netCtl(src) === 'rem') return;
   if (t.bot && src && src.type === 'b' && src.team !== t.team) { t.bot.hitBy = src; t.bot.hitT = G.t; }
@@ -7500,7 +7500,7 @@ function updEnt(e, dt) {
   if (e.dash) {
     const D = e.dash; e.x += D.vx * dt; e.y += D.vy * dt; const ox = e.x, oy = e.y; collideEnt(e); D.t -= dt;
     if (Math.abs(ox - e.x) + Math.abs(oy - e.y) > 2) D.t = Math.min(D.t, 0.02);
-    for (const t of targetsOf(e.team)) if (!D.hit.has(t) && dist2(t.x, t.y, e.x, e.y) < (t.r + 40) ** 2) { D.hit.add(t); hurt(t, D.dmg, e, { kb: { x: D.vx * 0.3, y: D.vy * 0.3 }, fx: D.fx }); burst(t.x, t.y - 24, palOf(e.def, e.skin).c2, 14, 400, 0.4); }
+    if (!D.dodge) for (const t of targetsOf(e.team)) if (!D.hit.has(t) && dist2(t.x, t.y, e.x, e.y) < (t.r + 40) ** 2) { D.hit.add(t); hurt(t, D.dmg, e, { kb: { x: D.vx * 0.3, y: D.vy * 0.3 }, fx: D.fx }); burst(t.x, t.y - 24, palOf(e.def, e.skin).c2, 14, 400, 0.4); }
     if (Math.random() < 0.9) addP({ k: 'trail', x: e.x, y: e.y - 24, life: 0.35, c: palOf(e.def, e.skin).c2, s: 40 });
     if (D.zap) { D.zt = (D.zt || 0) - dt; if (D.zt <= 0) { D.zt = 0.07; G.areas.push({ k: 'zapline', x: e.x, y: e.y, r: 48, life: 1.4, t: 0, team: e.team, owner: e, v: 120 * e.dmgMul, col: '#fffbe0', hit: new Set() }); } }
     breakCrystal(e.x, e.y, 40, D.wb || (D.wb = { w: 4 }));
@@ -7561,6 +7561,32 @@ function updPicks(dt) {
       if (e.local || (!G.net && e === G.me)) AU.play('pickup'); burst(p.x, p.y, p.k === 'core' ? '#d06bff' : p.k === 'orb' ? ORBS[p.pw].c : '#4dff9a', 10, 200, 0.4);
       G.picks.splice(i, 1); break;
     }
+  }
+}
+
+// ===================== RIFT DASH =====================
+// every pilot can blink-dash a short hop with a sliver of invulnerability; 4.5s cooldown
+const RD_CD = 4.5;
+function rDashReady(e) { return e && e.alive && !e.dash && !e.leap && !(e.st.stun > 0) && (e.rdT || 0) <= G.t && G.cd <= 0 && !G.over; }
+function rDash(e, ang) {
+  if (!rDashReady(e)) return false;
+  e.rdT = G.t + RD_CD * (e.aug && e.aug.fleet ? 0.75 : 1); e.dodgeT = G.t + 0.24;
+  e.dash = { vx: Math.cos(ang) * 1150, vy: Math.sin(ang) * 1150, t: 0.15, dmg: 0, dodge: 1, hit: new Set() };
+  const c = palOf(e.def, e.skin).c2; ring(e.x, e.y - 10, c, 60, 0.3, 4); for (let i = 0; i < 8; i++) addP({ k: 'spark', x: e.x, y: e.y - 20, vx: -Math.cos(ang) * rnd(200, 420) + rnd(-90, 90), vy: -Math.sin(ang) * rnd(200, 420) + rnd(-90, 90), life: 0.3, c, s: 2.5, drag: 2 });
+  if (typeof R3 !== 'undefined' && R3.fx3 && (e.local || (G.me && dist2(e.x, e.y, G.me.x, G.me.y) < (10 * T) ** 2))) R3.fx3('tor', e.x, e.y, { r0: 0.4, r: 1.3, c, life: 0.3 });
+  AU.play('pad', 1.6, e.local ? 0.8 : 0.3 * soundFalloff(e)); if (e.local) { hap(10); G.rdN = (G.rdN || 0) + 1; }
+  return true;
+}
+function rDashMe() { const me = G.me; if (!me) return; const a = Math.hypot(INP.mx, INP.my) > 0.15 ? Math.atan2(INP.my, INP.mx) : (INP.aimAng != null ? INP.aimAng : me.aim || 0); rDash(me, a); }
+// bots sidestep incoming shots
+function rdTick(dt) {
+  if (!G.on || G.cd > 0 || G.over) return;
+  for (const e of G.ents) { if (!e.bot || !e.auth || !e.alive || e.type !== 'b' || e.dummy || (e.rdT || 0) > G.t) continue;
+    e.rdChk = (e.rdChk || 0) - dt; if (e.rdChk > 0) continue; e.rdChk = 0.12;
+    const sk = e.bot.sk || 0.5;
+    for (const p of G.projs) { if (p.team === e.team || p.life <= 0 || !p.vx && !p.vy) continue; const dx = e.x - p.x, dy = e.y - p.y, d2 = dx * dx + dy * dy; if (d2 > 170 * 170) continue;
+      const sp = Math.hypot(p.vx, p.vy) || 1, dot = (dx * p.vx + dy * p.vy) / sp; if (dot < 20) continue; const perp = Math.abs(dx * p.vy - dy * p.vx) / sp; if (perp > (e.r || 24) + (p.r || 8) + 10) continue;
+      if (Math.random() < 0.35 + sk * 0.45) { const side = (dx * p.vy - dy * p.vx) > 0 ? 1 : -1, a = Math.atan2(p.vy, p.vx) + side * Math.PI / 2; const nx = e.x + Math.cos(a) * 170, ny = e.y + Math.sin(a) * 170; rDash(e, solidAt(nx, ny) ? a + Math.PI : a); } else e.rdT = G.t + 0.8; break; }
   }
 }
 
@@ -9700,8 +9726,8 @@ function koPopup(big) {
   G.pops.push({ txt, c: ['#ffd23a', '#30f0ff', '#ff3df2', '#ff8a1f', '#ff3d6e'][Math.min(4, G.streak - 1)], t: 0, life: 1.6, size: 64 + Math.min(4, G.streak - 1) * 8 });
   if (G.streak > 1) AU.play('reveal', G.streak);
 }
-const TIPS = ['WASD to move · mouse to aim · click to fire · SPACE auto-aims at the nearest foe', 'Hits charge your SUPER: press E or right-click to unleash it', 'Duck into bushes to vanish from sight, and use walls as cover', 'Upgrade pilots to Power 7 to unlock Tech gadgets (press Q)'];
-const TIPS_T = ['Left stick moves · drag the right stick to aim · tap it to auto-fire', 'Hits charge your SUPER: drag the gold button to aim it, tap to auto-cast', 'Duck into bushes to vanish from sight, and use walls as cover', 'Upgrade pilots to Power 7 to unlock a Tech gadget button'];
+const TIPS = ['WASD to move · mouse to aim · click to fire · SPACE auto-aims at the nearest foe', 'Hits charge your SUPER: press E or right-click to unleash it', 'Press SHIFT to Rift Dash: a quick hop that dodges every hit', 'Duck into bushes to vanish from sight, and use walls as cover', 'Upgrade pilots to Power 7 to unlock Tech gadgets (press Q)'];
+const TIPS_T = ['Left stick moves · drag the right stick to aim · tap it to auto-fire', 'Hits charge your SUPER: drag the gold button to aim it, tap to auto-cast', 'Tap the » button to Rift Dash: a quick hop that dodges every hit', 'Duck into bushes to vanish from sight, and use walls as cover', 'Upgrade pilots to Power 7 to unlock a Tech gadget button'];
 function drawSupCine(g, dt) {
   const c = G.supCine; if (!c) return; if (G.over) { G.supCine = null; return; } c.t += dt; const L = 1.05; if (c.t > L) { G.supCine = null; return; }
   const inn = Math.min(1, c.t / 0.16), out = c.t > L - 0.22 ? (c.t - (L - 0.22)) / 0.22 : 0, e = 1 - Math.pow(1 - inn, 3), h = Math.min(70, VH * 0.1);
@@ -10196,8 +10222,12 @@ function drawButtons(g, sc) {
     BTN.od = { cx: ox, cy: oy, r: orr };
     actBtn(g, ox, oy, orr, '#ff3df2', me.odT > 0 ? me.odT / 5.5 : me.od, me.od >= 1 || me.odT > 0, (x, y) => { g.font = '900 11px "Russo One"'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.fillText('OVR', x, y + 1); }, touch ? '' : 'F');
   } else BTN.od = null;
+  // rift dash
+  { const dx = touch ? (port ? bx + 40 : bx + 30) : VW - 150, dy = touch ? (port ? by - 215 : by - 122) : VH - 140, dr = touch ? 28 : 22, left = Math.max(0, (me.rdT || 0) - G.t), cd = RD_CD * (me.aug && me.aug.fleet ? 0.75 : 1);
+    BTN.dash = { cx: dx, cy: dy, r: dr };
+    actBtn(g, dx, dy, dr, '#7dffef', left > 0 ? 1 - left / cd : 1, left <= 0, (x, y) => { g.strokeStyle = '#fff'; g.lineWidth = 2.5; g.lineCap = 'round'; g.beginPath(); g.moveTo(x - 9, y - 6); g.lineTo(x - 2, y); g.lineTo(x - 9, y + 6); g.moveTo(x - 1, y - 6); g.lineTo(x + 6, y); g.lineTo(x - 1, y + 6); g.stroke(); }, touch ? '' : 'SHIFT'); }
   g.textBaseline = 'alphabetic';
-  if (!touch && G.t < 25) { g.globalAlpha = clamp((25 - G.t) / 3, 0, 1) * 0.7; g.font = '600 12px "Baloo 2"'; g.textAlign = 'center'; g.fillStyle = '#fff'; g.fillText('WASD move · Mouse aim · Click attack · Space auto-aim · Wheel zoom · 1-6 quick chat · G ping · Two-finger swipe or middle-drag to orbit · Tab scores', VW / 2, VH - 14); g.globalAlpha = 1; }
+  if (!touch && G.t < 25) { g.globalAlpha = clamp((25 - G.t) / 3, 0, 1) * 0.7; g.font = '600 12px "Baloo 2"'; g.textAlign = 'center'; g.fillStyle = '#fff'; g.fillText('WASD move · Mouse aim · Click attack · Shift dash · Space auto-aim · Wheel zoom · 1-6 quick chat · G ping · Two-finger swipe or middle-drag to orbit · Tab scores', VW / 2, VH - 14); g.globalAlpha = 1; }
   // quick chat
   const cx = VW - 36, cy = port ? 170 : 160; BTN.chat = { cx, cy, r: 22 };
   actBtn(g, cx, cy, 20, '#7dffef', 0, INP.chatOpen, (x, y) => { g.fillStyle = '#ffffff'; rr(g, x - 10, y - 8, 20, 14, 5); g.fill(); g.beginPath(); g.moveTo(x - 4, y + 5); g.lineTo(x - 7, y + 10); g.lineTo(x + 2, y + 5); g.fill(); });
@@ -10231,6 +10261,7 @@ function setupInput() {
       if (k === ' ') { autoFire(false); e.preventDefault(); }
       if (k === 'q') doTech(G.me, INP.aimAng);
       if (k === 'f') doOD(G.me);
+      if (k === 'shift') rDashMe();
       if (k === 'e') INP.aimMode = 'super';
       if (k === 'escape') UI.confirmExit();
       if (G.draft && k === 'r') augReroll();
@@ -10257,6 +10288,7 @@ function setupInput() {
       if (hitBtn(BTN.rec, x, y)) { INP.camU = Math.round((INP.camU || 0) / TAU) * TAU; INP.camP = 0; return; }
       if (y < VH * 0.2 && y > 70) { INP.touch.cam = { id: e.pointerId, lx: x, ly: y }; return; }
       if (hitBtn(BTN.sup, x, y)) { INP.touch.sup = { id: e.pointerId, ox: BTN.sup.cx, oy: BTN.sup.cy, dx: 0, dy: 0 }; INP.aimMode = 'super'; return; }
+      if (hitBtn(BTN.dash, x, y)) { rDashMe(); return; }
       if (hitBtn(BTN.tech, x, y)) { doTech(G.me, G.me.aim); return; }
       if (hitBtn(BTN.od, x, y)) { doOD(G.me); return; }
       if (x > VW * 0.5) { INP.touch.atk = { id: e.pointerId, ox: x, oy: y, dx: 0, dy: 0, t: performance.now() }; INP.aimMode = 'atk'; }
@@ -10265,6 +10297,7 @@ function setupInput() {
     }
     INP.hasMouse = true; INP.touchOn = false;
     if (hitBtn(BTN.rec, x, y)) { INP.camU = Math.round((INP.camU || 0) / TAU) * TAU; INP.camP = 0; AU.play('click'); return; }
+    if (hitBtn(BTN.dash, x, y)) { rDashMe(); return; }
     if (hitBtn(BTN.sup, x, y)) { INP.aimMode = 'super'; INP.btnSup = true; return; }
     if (hitBtn(BTN.tech, x, y)) { doTech(G.me, INP.aimAng); return; }
     if (hitBtn(BTN.od, x, y)) { doOD(G.me); return; }
@@ -10387,7 +10420,7 @@ function frame(now, bg) {
         for (let i = G.ents.length - 1; i >= 0; i--) { const e = G.ents[i]; updEnt(e, dt); if (!e.alive && (e.type === 'd' || e.decoy || e.minion)) G.ents.splice(i, 1); }
         updTele(dt);
         for (let i = G.ents.length - 1; i >= 0; i--) if (G.ents[i].type === 'crate' && !G.ents[i].alive) G.ents.splice(i, 1);
-        updProjs(dt); updAreas(dt); updPicks(dt); updMode(dt); augTick(dt); matchAudio(dt); surgeTick(dt); cacheTick(dt);
+        updProjs(dt); updAreas(dt); updPicks(dt); updMode(dt); augTick(dt); rdTick(dt); matchAudio(dt); surgeTick(dt); cacheTick(dt);
       } else { for (const e of G.ents) if (e.type === 'b') { e.st.spawnProt = Math.max(e.st.spawnProt || 0, 0.5); } }
       if (G.net) NET.tick(dt);
     }
@@ -13966,7 +13999,7 @@ const SEARCH_IC = '<svg class="ico" viewBox="0 0 24 24"><circle cx="10.5" cy="10
 const ROLES = ['Striker', 'Tank', 'Sniper', 'Assassin', 'Support', 'Controller', 'Artillery'];
 const ROLE_IC = { Striker: '✦', Tank: '⛨', Sniper: '◎', Assassin: '⚔', Support: '✚', Controller: '❄', Artillery: '☄' };
 // match loading: a deploy card with the arena, your pilot, its element and quirk, the objective and a tip
-const LOAD_TIPS = ['Rift drafts arrive three times a match. Pair the right augments to unlock a Fusion!', 'The last Rift draft always holds a Legendary: Star Halo, Thunderhead or Phoenix Core.', 'Read a foe\'s build from the little icons under their name.', 'Land a second element on a foe to set off a reaction: 28 of them, each with its own effect.', 'Your team\'s elements form a Resonance with its own name and bonuses. Mix them up!', 'Broken cover grows back after about 25 seconds. Plan your routes around it.', 'Supers smash the cover where they land. Use them to open a path.', 'Battlefield events hit every match: watch for strike circles and rising walls.', 'Four hits of the same element trigger an Overload reaction.', 'Every pilot has a rival: you deal 6% more damage to them.', 'Your signature reaction hits 30% harder. Check it on your pilot page.', 'Bushes hide you until you shoot or an enemy steps close.', 'Hold a Supercharge event to fill your Super twice as fast.', 'Two-finger swipe or middle-drag to orbit the camera. Double-click the middle button to reset it.', 'Gravity Wells pull everyone to the center. Brace and fight it out.'];
+const LOAD_TIPS = ['Every pilot can Rift Dash (Shift or the » button): time it to dodge a Super.', 'Rift drafts arrive three times a match. Pair the right augments to unlock a Fusion!', 'The last Rift draft always holds a Legendary: Star Halo, Thunderhead or Phoenix Core.', 'Read a foe\'s build from the little icons under their name.', 'Land a second element on a foe to set off a reaction: 28 of them, each with its own effect.', 'Your team\'s elements form a Resonance with its own name and bonuses. Mix them up!', 'Broken cover grows back after about 25 seconds. Plan your routes around it.', 'Supers smash the cover where they land. Use them to open a path.', 'Battlefield events hit every match: watch for strike circles and rising walls.', 'Four hits of the same element trigger an Overload reaction.', 'Every pilot has a rival: you deal 6% more damage to them.', 'Your signature reaction hits 30% harder. Check it on your pilot page.', 'Bushes hide you until you shoot or an enemy steps close.', 'Hold a Supercharge event to fill your Super twice as fast.', 'Two-finger swipe or middle-drag to orbit the camera. Double-click the middle button to reset it.', 'Gravity Wells pull everyone to the center. Brace and fight it out.'];
 function loadCard(cfg, pv) {
   const md = MODES[cfg.mode], d = cfg.def, K = d && typeof kitOf === 'function' ? kitOf(d) : null, E = K && EL[K.el], tip = (K && Math.random() < 0.4) ? K.tip : LOAD_TIPS[(Math.random() * LOAD_TIPS.length) | 0];
   const mapN = pv ? MAP_NAMES[cfg.mode][(cfg.mapIdx || 0) % MAP_NAMES[cfg.mode].length] : (cfg.net ? 'Online arena' : 'Random arena');

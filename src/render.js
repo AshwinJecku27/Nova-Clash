@@ -452,8 +452,8 @@ function koPopup(big) {
   G.pops.push({ txt, c: ['#ffd23a', '#30f0ff', '#ff3df2', '#ff8a1f', '#ff3d6e'][Math.min(4, G.streak - 1)], t: 0, life: 1.6, size: 64 + Math.min(4, G.streak - 1) * 8 });
   if (G.streak > 1) AU.play('reveal', G.streak);
 }
-const TIPS = ['WASD to move · mouse to aim · click to fire · SPACE auto-aims at the nearest foe', 'Hits charge your SUPER: press E or right-click to unleash it', 'Duck into bushes to vanish from sight, and use walls as cover', 'Upgrade pilots to Power 7 to unlock Tech gadgets (press Q)'];
-const TIPS_T = ['Left stick moves · drag the right stick to aim · tap it to auto-fire', 'Hits charge your SUPER: drag the gold button to aim it, tap to auto-cast', 'Duck into bushes to vanish from sight, and use walls as cover', 'Upgrade pilots to Power 7 to unlock a Tech gadget button'];
+const TIPS = ['WASD to move · mouse to aim · click to fire · SPACE auto-aims at the nearest foe', 'Hits charge your SUPER: press E or right-click to unleash it', 'Press SHIFT to Rift Dash: a quick hop that dodges every hit', 'Duck into bushes to vanish from sight, and use walls as cover', 'Upgrade pilots to Power 7 to unlock Tech gadgets (press Q)'];
+const TIPS_T = ['Left stick moves · drag the right stick to aim · tap it to auto-fire', 'Hits charge your SUPER: drag the gold button to aim it, tap to auto-cast', 'Tap the » button to Rift Dash: a quick hop that dodges every hit', 'Duck into bushes to vanish from sight, and use walls as cover', 'Upgrade pilots to Power 7 to unlock a Tech gadget button'];
 function drawSupCine(g, dt) {
   const c = G.supCine; if (!c) return; if (G.over) { G.supCine = null; return; } c.t += dt; const L = 1.05; if (c.t > L) { G.supCine = null; return; }
   const inn = Math.min(1, c.t / 0.16), out = c.t > L - 0.22 ? (c.t - (L - 0.22)) / 0.22 : 0, e = 1 - Math.pow(1 - inn, 3), h = Math.min(70, VH * 0.1);
@@ -948,8 +948,12 @@ function drawButtons(g, sc) {
     BTN.od = { cx: ox, cy: oy, r: orr };
     actBtn(g, ox, oy, orr, '#ff3df2', me.odT > 0 ? me.odT / 5.5 : me.od, me.od >= 1 || me.odT > 0, (x, y) => { g.font = '900 11px "Russo One"'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.fillText('OVR', x, y + 1); }, touch ? '' : 'F');
   } else BTN.od = null;
+  // rift dash
+  { const dx = touch ? (port ? bx + 40 : bx + 30) : VW - 150, dy = touch ? (port ? by - 215 : by - 122) : VH - 140, dr = touch ? 28 : 22, left = Math.max(0, (me.rdT || 0) - G.t), cd = RD_CD * (me.aug && me.aug.fleet ? 0.75 : 1);
+    BTN.dash = { cx: dx, cy: dy, r: dr };
+    actBtn(g, dx, dy, dr, '#7dffef', left > 0 ? 1 - left / cd : 1, left <= 0, (x, y) => { g.strokeStyle = '#fff'; g.lineWidth = 2.5; g.lineCap = 'round'; g.beginPath(); g.moveTo(x - 9, y - 6); g.lineTo(x - 2, y); g.lineTo(x - 9, y + 6); g.moveTo(x - 1, y - 6); g.lineTo(x + 6, y); g.lineTo(x - 1, y + 6); g.stroke(); }, touch ? '' : 'SHIFT'); }
   g.textBaseline = 'alphabetic';
-  if (!touch && G.t < 25) { g.globalAlpha = clamp((25 - G.t) / 3, 0, 1) * 0.7; g.font = '600 12px "Baloo 2"'; g.textAlign = 'center'; g.fillStyle = '#fff'; g.fillText('WASD move · Mouse aim · Click attack · Space auto-aim · Wheel zoom · 1-6 quick chat · G ping · Two-finger swipe or middle-drag to orbit · Tab scores', VW / 2, VH - 14); g.globalAlpha = 1; }
+  if (!touch && G.t < 25) { g.globalAlpha = clamp((25 - G.t) / 3, 0, 1) * 0.7; g.font = '600 12px "Baloo 2"'; g.textAlign = 'center'; g.fillStyle = '#fff'; g.fillText('WASD move · Mouse aim · Click attack · Shift dash · Space auto-aim · Wheel zoom · 1-6 quick chat · G ping · Two-finger swipe or middle-drag to orbit · Tab scores', VW / 2, VH - 14); g.globalAlpha = 1; }
   // quick chat
   const cx = VW - 36, cy = port ? 170 : 160; BTN.chat = { cx, cy, r: 22 };
   actBtn(g, cx, cy, 20, '#7dffef', 0, INP.chatOpen, (x, y) => { g.fillStyle = '#ffffff'; rr(g, x - 10, y - 8, 20, 14, 5); g.fill(); g.beginPath(); g.moveTo(x - 4, y + 5); g.lineTo(x - 7, y + 10); g.lineTo(x + 2, y + 5); g.fill(); });
@@ -983,6 +987,7 @@ function setupInput() {
       if (k === ' ') { autoFire(false); e.preventDefault(); }
       if (k === 'q') doTech(G.me, INP.aimAng);
       if (k === 'f') doOD(G.me);
+      if (k === 'shift') rDashMe();
       if (k === 'e') INP.aimMode = 'super';
       if (k === 'escape') UI.confirmExit();
       if (G.draft && k === 'r') augReroll();
@@ -1009,6 +1014,7 @@ function setupInput() {
       if (hitBtn(BTN.rec, x, y)) { INP.camU = Math.round((INP.camU || 0) / TAU) * TAU; INP.camP = 0; return; }
       if (y < VH * 0.2 && y > 70) { INP.touch.cam = { id: e.pointerId, lx: x, ly: y }; return; }
       if (hitBtn(BTN.sup, x, y)) { INP.touch.sup = { id: e.pointerId, ox: BTN.sup.cx, oy: BTN.sup.cy, dx: 0, dy: 0 }; INP.aimMode = 'super'; return; }
+      if (hitBtn(BTN.dash, x, y)) { rDashMe(); return; }
       if (hitBtn(BTN.tech, x, y)) { doTech(G.me, G.me.aim); return; }
       if (hitBtn(BTN.od, x, y)) { doOD(G.me); return; }
       if (x > VW * 0.5) { INP.touch.atk = { id: e.pointerId, ox: x, oy: y, dx: 0, dy: 0, t: performance.now() }; INP.aimMode = 'atk'; }
@@ -1017,6 +1023,7 @@ function setupInput() {
     }
     INP.hasMouse = true; INP.touchOn = false;
     if (hitBtn(BTN.rec, x, y)) { INP.camU = Math.round((INP.camU || 0) / TAU) * TAU; INP.camP = 0; AU.play('click'); return; }
+    if (hitBtn(BTN.dash, x, y)) { rDashMe(); return; }
     if (hitBtn(BTN.sup, x, y)) { INP.aimMode = 'super'; INP.btnSup = true; return; }
     if (hitBtn(BTN.tech, x, y)) { doTech(G.me, INP.aimAng); return; }
     if (hitBtn(BTN.od, x, y)) { doOD(G.me); return; }
@@ -1139,7 +1146,7 @@ function frame(now, bg) {
         for (let i = G.ents.length - 1; i >= 0; i--) { const e = G.ents[i]; updEnt(e, dt); if (!e.alive && (e.type === 'd' || e.decoy || e.minion)) G.ents.splice(i, 1); }
         updTele(dt);
         for (let i = G.ents.length - 1; i >= 0; i--) if (G.ents[i].type === 'crate' && !G.ents[i].alive) G.ents.splice(i, 1);
-        updProjs(dt); updAreas(dt); updPicks(dt); updMode(dt); augTick(dt); matchAudio(dt); surgeTick(dt); cacheTick(dt);
+        updProjs(dt); updAreas(dt); updPicks(dt); updMode(dt); augTick(dt); rdTick(dt); matchAudio(dt); surgeTick(dt); cacheTick(dt);
       } else { for (const e of G.ents) if (e.type === 'b') { e.st.spawnProt = Math.max(e.st.spawnProt || 0, 0.5); } }
       if (G.net) NET.tick(dt);
     }

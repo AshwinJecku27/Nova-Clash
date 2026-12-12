@@ -191,7 +191,7 @@ function visibleTo(e, team) {
 function netCtl(x) { if (!x) return ''; const o = (x.type === 'd' || x.decoy) && x.owner ? x.owner : x; return o.local ? 'me' : o.remote ? 'rem' : ''; }
 function hurt(t, amt, src, o = {}) {
   if (!t.alive || G.over) return;
-  if (t.type === 'b' && t.st.spawnProt > 0) return;
+  if (t.type === 'b' && (t.st.spawnProt > 0 || t.dodgeT > G.t)) { if (t.dodgeT > G.t && !o.dot && (t.local || src === G.me) && Math.random() < 0.5) addP({ k: 'text', x: t.x, y: t.y - 90, vx: 0, vy: -70, drag: 1.6, life: 0.6, txt: 'DODGE', c: '#7dffef', s: 14 }); return; }
   const tb = t.type === 'b' || t.type === 'boss';
   if (G.net && !o.net && !o.dot && tb && t.auth && !t.decoy && netCtl(src) === 'rem') return;
   if (t.bot && src && src.type === 'b' && src.team !== t.team) { t.bot.hitBy = src; t.bot.hitT = G.t; }
@@ -802,7 +802,7 @@ function updEnt(e, dt) {
   if (e.dash) {
     const D = e.dash; e.x += D.vx * dt; e.y += D.vy * dt; const ox = e.x, oy = e.y; collideEnt(e); D.t -= dt;
     if (Math.abs(ox - e.x) + Math.abs(oy - e.y) > 2) D.t = Math.min(D.t, 0.02);
-    for (const t of targetsOf(e.team)) if (!D.hit.has(t) && dist2(t.x, t.y, e.x, e.y) < (t.r + 40) ** 2) { D.hit.add(t); hurt(t, D.dmg, e, { kb: { x: D.vx * 0.3, y: D.vy * 0.3 }, fx: D.fx }); burst(t.x, t.y - 24, palOf(e.def, e.skin).c2, 14, 400, 0.4); }
+    if (!D.dodge) for (const t of targetsOf(e.team)) if (!D.hit.has(t) && dist2(t.x, t.y, e.x, e.y) < (t.r + 40) ** 2) { D.hit.add(t); hurt(t, D.dmg, e, { kb: { x: D.vx * 0.3, y: D.vy * 0.3 }, fx: D.fx }); burst(t.x, t.y - 24, palOf(e.def, e.skin).c2, 14, 400, 0.4); }
     if (Math.random() < 0.9) addP({ k: 'trail', x: e.x, y: e.y - 24, life: 0.35, c: palOf(e.def, e.skin).c2, s: 40 });
     if (D.zap) { D.zt = (D.zt || 0) - dt; if (D.zt <= 0) { D.zt = 0.07; G.areas.push({ k: 'zapline', x: e.x, y: e.y, r: 48, life: 1.4, t: 0, team: e.team, owner: e, v: 120 * e.dmgMul, col: '#fffbe0', hit: new Set() }); } }
     breakCrystal(e.x, e.y, 40, D.wb || (D.wb = { w: 4 }));
@@ -863,5 +863,31 @@ function updPicks(dt) {
       if (e.local || (!G.net && e === G.me)) AU.play('pickup'); burst(p.x, p.y, p.k === 'core' ? '#d06bff' : p.k === 'orb' ? ORBS[p.pw].c : '#4dff9a', 10, 200, 0.4);
       G.picks.splice(i, 1); break;
     }
+  }
+}
+
+// ===================== RIFT DASH =====================
+// every pilot can blink-dash a short hop with a sliver of invulnerability; 4.5s cooldown
+const RD_CD = 4.5;
+function rDashReady(e) { return e && e.alive && !e.dash && !e.leap && !(e.st.stun > 0) && (e.rdT || 0) <= G.t && G.cd <= 0 && !G.over; }
+function rDash(e, ang) {
+  if (!rDashReady(e)) return false;
+  e.rdT = G.t + RD_CD * (e.aug && e.aug.fleet ? 0.75 : 1); e.dodgeT = G.t + 0.24;
+  e.dash = { vx: Math.cos(ang) * 1150, vy: Math.sin(ang) * 1150, t: 0.15, dmg: 0, dodge: 1, hit: new Set() };
+  const c = palOf(e.def, e.skin).c2; ring(e.x, e.y - 10, c, 60, 0.3, 4); for (let i = 0; i < 8; i++) addP({ k: 'spark', x: e.x, y: e.y - 20, vx: -Math.cos(ang) * rnd(200, 420) + rnd(-90, 90), vy: -Math.sin(ang) * rnd(200, 420) + rnd(-90, 90), life: 0.3, c, s: 2.5, drag: 2 });
+  if (typeof R3 !== 'undefined' && R3.fx3 && (e.local || (G.me && dist2(e.x, e.y, G.me.x, G.me.y) < (10 * T) ** 2))) R3.fx3('tor', e.x, e.y, { r0: 0.4, r: 1.3, c, life: 0.3 });
+  AU.play('pad', 1.6, e.local ? 0.8 : 0.3 * soundFalloff(e)); if (e.local) { hap(10); G.rdN = (G.rdN || 0) + 1; }
+  return true;
+}
+function rDashMe() { const me = G.me; if (!me) return; const a = Math.hypot(INP.mx, INP.my) > 0.15 ? Math.atan2(INP.my, INP.mx) : (INP.aimAng != null ? INP.aimAng : me.aim || 0); rDash(me, a); }
+// bots sidestep incoming shots
+function rdTick(dt) {
+  if (!G.on || G.cd > 0 || G.over) return;
+  for (const e of G.ents) { if (!e.bot || !e.auth || !e.alive || e.type !== 'b' || e.dummy || (e.rdT || 0) > G.t) continue;
+    e.rdChk = (e.rdChk || 0) - dt; if (e.rdChk > 0) continue; e.rdChk = 0.12;
+    const sk = e.bot.sk || 0.5;
+    for (const p of G.projs) { if (p.team === e.team || p.life <= 0 || !p.vx && !p.vy) continue; const dx = e.x - p.x, dy = e.y - p.y, d2 = dx * dx + dy * dy; if (d2 > 170 * 170) continue;
+      const sp = Math.hypot(p.vx, p.vy) || 1, dot = (dx * p.vx + dy * p.vy) / sp; if (dot < 20) continue; const perp = Math.abs(dx * p.vy - dy * p.vx) / sp; if (perp > (e.r || 24) + (p.r || 8) + 10) continue;
+      if (Math.random() < 0.35 + sk * 0.45) { const side = (dx * p.vy - dy * p.vx) > 0 ? 1 : -1, a = Math.atan2(p.vy, p.vx) + side * Math.PI / 2; const nx = e.x + Math.cos(a) * 170, ny = e.y + Math.sin(a) * 170; rDash(e, solidAt(nx, ny) ? a + Math.PI : a); } else e.rdT = G.t + 0.8; break; }
   }
 }
