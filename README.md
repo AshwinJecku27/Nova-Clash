@@ -189,6 +189,7 @@ Back to a clean arena shooter: Rift augments, dash, Wraith and Gauntlet modes re
 - **Painted-realism graphics:** every surface now has hand-painted colour variation, with moss, snow or sand settling on rock and wall tops. The ground is one continuous painted field with worn trails and a round flagstone plaza instead of a tile grid. Grass is lusher with sun-warmed tips (frosted on snow). Light is a warm sun against cool sky shade, nights are moonlit, and the home island matches.
 - **Cartoon look:** cel-shaded pilots and scenery with bold ink outlines, chunkier pilots (big heads, thick limbs, oversized weapons) and bright, saturated arenas. Walls stand about 1.7× taller. Team Resonance (element-mix team bonuses) is gone. The camera lock now always works: if the browser blocks mouse capture (for example in an embedded page), a soft lock hides the cursor, turns the view with the mouse, and keeps turning while the cursor rests at a screen edge. Esc or C releases it.
 - **Camera:** tilted top-down tactical view with a free cursor; press C for optional mouse-look.
+- **Pilots:** glossy collector-toy heroes with big helmets and bright two-tone armour, built to read clearly from the arena camera.
 - **Settings:** graphics quality (Auto, Low, Medium or High), screen shake, damage numbers, weather and an FPS counter.
 - **Presentation:** VS intros, KO-streak popups, hit-stop and slow-mo finishers, Super cast banners with camera punch, spawn beams, KO ghosts, level-up celebrations, a synthwave music sequencer and WebAudio SFX. Plays on desktop and touch.
 

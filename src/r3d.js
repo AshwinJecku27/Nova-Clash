@@ -86,7 +86,7 @@ function bake(P, grp) {
     BAKE.delete(ck); BAKE.set(ck, hit);
     for (const o of list) grp.remove(o);
     const mesh = new TH3.Mesh(hit, P.mat); mesh.castShadow = true; grp.add(mesh);
-    { const ink = new TH3.Mesh(hit, P.ink); ink.userData.ink = 1; grp.add(ink); }
+    if (!P.noInk) { const ink = new TH3.Mesh(hit, P.ink); ink.userData.ink = 1; grp.add(ink); }
     P.baked.push(mesh); return;
   }
   const geos = []; let ws = 1; for (let q = grp; q && q !== P.root; q = q.parent) ws *= q.scale.x; const kk = 1 / ws; // even ink width on scaled limbs
@@ -99,10 +99,12 @@ function bake(P, grp) {
     g.setAttribute('color', new TH3.BufferAttribute(col, 3)); g.setAttribute('aE', new TH3.BufferAttribute(em, 1)); g.setAttribute('aK', new TH3.BufferAttribute(ik, 1)); g.setAttribute('aM', new TH3.BufferAttribute(am, 1)); g.setAttribute('aR', new TH3.BufferAttribute(ar, 1));
     geos.push(g); grp.remove(o);
   }
-  const mg = BGU.mergeGeometries(geos); for (const g of geos) g.dispose();
+  let mg = BGU.mergeGeometries(geos); for (const g of geos) g.dispose();
+  if (P.facet) { const ng = mg.toNonIndexed(); mg.dispose(); mg = ng; const c = mg.attributes.color.array, e = mg.attributes.aE.array; // paper-craft: every face a slightly different shade
+    for (let t = 0; t < c.length / 9; t++) { if (e[t * 3]) continue; const k = 1 - P.facet + hash3(t, t * 0.37, 3.1) * P.facet * 2; for (let v = 0; v < 9; v++) c[t * 9 + v] *= k; } }
   if (ck) { BAKE.set(ck, mg); if (BAKE.size > 900) { const k0 = BAKE.keys().next().value; BAKE.get(k0).dispose(); BAKE.delete(k0); } }
   const mesh = new TH3.Mesh(mg, P.mat); mesh.castShadow = true; mesh.userData.own = ck ? 0 : 1; grp.add(mesh);
-  { const ink = new TH3.Mesh(mg, P.ink); ink.userData.ink = 1; grp.add(ink); }
+  if (!P.noInk) { const ink = new TH3.Mesh(mg, P.ink); ink.userData.ink = 1; grp.add(ink); }
   P.baked.push(mesh);
 }
 function limbGroup(parent, x, y, z) { const g = new TH3.Group(); g.position.set(x, y, z); parent.add(g); return g; }
