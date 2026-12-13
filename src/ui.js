@@ -5,8 +5,8 @@ const COMP_FN = {}; // extra claim actions for compensation entries (filled by t
 const SAVE = {
   key: 'novaclash.save.v1', d: null,
   fresh() {
-    const p = {}; p.nova = { lvl: 1, g: 0, own: 1, skins: [0], skin: 0, tech: null, trait: null, mods: [], techs: [], traits: [], modsOwn: [], od: 0 };
-    return { name: 'Pilot-' + (1000 + Math.random() * 9000 | 0), flux: 600, cores: 100, signal: 150, prisms: 80, sel: 'nova', p, xp: 0, tier: 0, prem: 0, claimF: [], claimP: [], road: [], pods: [2, 1, 1], podQ: [], streak: 0, streakDay: '', lastDrop: 0, kos: 0, dmgT: 0, best: 0, winStreak: 0, firstWinDay: '', wins: 0, games: 0, mode: 'hunt', mapI: {}, day: '', daily: 0, shopBought: [], first: 1, vol: { sfx: 0.8, mus: 0.6 }, volV: 2 };
+    const p = {}; p.nova = { lvl: 1, g: 0, own: 1, skins: [0], skin: 0, tech: null, trait: null, techs: [], traits: [], od: 0 };
+    return { name: 'Pilot-' + (1000 + Math.random() * 9000 | 0), flux: 1100, prisms: 80, sel: 'nova', p, xp: 0, tier: 0, prem: 0, claimF: [], claimP: [], pods: [2, 1, 1], podQ: [], streak: 0, streakDay: '', kos: 0, dmgT: 0, best: 0, winStreak: 0, firstWinDay: '', wins: 0, games: 0, mode: 'hunt', mapI: {}, day: '', daily: 0, shopBought: [], first: 1, vol: { sfx: 0.8, mus: 0.6 }, volV: 2 };
   },
   load() { try { const s = localStorage.getItem(this.key); this.d = s ? Object.assign(this.fresh(), JSON.parse(s)) : this.fresh(); } catch (e) { this.d = this.fresh(); } if (!this.d.p[this.d.sel]) this.d.sel = 'nova'; this.fixup(); },
   // one-time migrations. Retired cosmetics (trails, takedown effects) are refunded in full, in the currency they cost
@@ -25,6 +25,24 @@ const SAVE = {
       if (names.length) { s.gloryB = (s.gloryB || 0) + gl;
         (s.comp = s.comp || []).push(Object.assign({ id: 'ret1', t: 'Roster streamlined: ' + names.length + ' pilot' + (names.length > 1 ? 's' : '') + ' retired',
           d: names.join(', ') + (names.length > 1 ? ' were' : ' was') + ' too similar to other pilots. Refunded in full: decode cost, every Power level, skins, gear and Overdrive.' + (gl ? ' Their ' + gl + ' glory stays on your profile.' : '') + (back.xp ? ' Their mastery became Starpath XP.' : '') }, back)); } }
+    // Power Cores and Signal folded into Flux: every Core and every point of Signal is paid out as 2 Flux
+    if (!s.curV1) { s.curV1 = 1; const c = s.cores || 0, g = s.signal || 0;
+      for (const e of s.comp || []) { e.flux = (e.flux || 0) + 2 * ((e.cores || 0) + (e.signal || 0)); delete e.cores; delete e.signal; }
+      if (c + g > 0) (s.comp = s.comp || []).push({ id: 'cur1', t: 'Power Cores and Signal are now Flux', d: 'One currency for everything: upgrades and decoding both cost Flux now. Your ' + (c ? c + ' Cores' : '') + (c && g ? ' and ' : '') + (g ? g + ' Signal' : '') + ' became Flux at 2 each, and prices were converted at the same rate.', flux: 2 * (c + g) });
+      s.cores = 0; s.signal = 0; }
+    // Rank Road retired (the Starpath is the one reward track): every milestone reached but never claimed is paid out
+    if (!s.roadV1) { s.roadV1 = 1; const got = new Set(s.road || []), g = this.glory(), c = { flux: 0, prisms: 0, pods: {} }; let n = 0;
+      for (let i = 1; i <= 40; i++) { if (got.has(i - 1) || g < i * 100) continue; n++;
+        if (i % 5 === 0) { const r = Math.min(5, 2 + Math.floor(i / 10)); c.pods[r] = (c.pods[r] || 0) + 1; } else if (i % 4 === 0) c.prisms += 20; else c.flux += i % 3 === 0 ? 400 : i % 2 ? 250 : 240; }
+      if (n) (s.comp = s.comp || []).push({ id: 'road1', t: 'Rank Road merged into the Starpath', d: 'One reward track instead of two. You had ' + n + ' Rank Road reward' + (n > 1 ? 's' : '') + ' waiting, so here ' + (n > 1 ? 'they are' : 'it is') + '. Glory still ranks you on the leaderboards.', flux: c.flux, prisms: c.prisms, pods: c.pods });
+      delete s.road; }
+    // Mods retired (Traits already cover passive bonuses): every Mod bought is refunded in Flux
+    if (!s.modV1) { s.modV1 = 1; let n = 0; for (const k in s.p) { const p = s.p[k]; n += (p.modsOwn || []).length; delete p.mods; delete p.modsOwn; }
+      if (n) (s.comp = s.comp || []).push({ id: 'mod1', t: 'Mods retired', d: 'Mods overlapped with Traits, so pilots now use Tech, a Trait and Overdrive. All ' + n + ' Mod' + (n > 1 ? 's' : '') + ' you bought ' + (n > 1 ? 'are' : 'is') + ' refunded in full.', flux: n * MOD_COST }); }
+    // shop list changed today (free gift, Core cache and Signal booster gone): keep today's purchases on the right items
+    if (!s.shopV1) { s.shopV1 = 1; const M = { 1: 0, 3: 1, 5: 2, 6: 3 }; s.shopBought = (s.shopBought || []).filter(i => M[i] != null).map(i => M[i]); delete s.lastDrop; }
+    if (!MODES[s.mode]) s.mode = 'hunt'; // Starfall Skirmish and Swarm Siege were retired
+    if (s.mapI) for (const k in s.mapI) if (!MODES[k]) delete s.mapI[k];
     if (!s.pathV) { s.pathV = 1; s.premB = s.premB || []; if (s.prem && !s.premB.includes(0)) s.premB.push(0); const over = Math.max(0, (s.xp || 0) - pathSum(29)), n = Math.max(0, pathTiers(s.xp || 0) - 30);
       if (over > 0 && n > 0) (s.comp = s.comp || []).push({ id: 'path1', t: 'Starpath is now endless', d: over + ' XP you earned after the old tier-30 cap was kept. It unlocks ' + n + ' new tier' + (n > 1 ? 's' : '') + ' ready to claim on the Starpath.', tiers: n }); }
     if (s.rfTrail) return; s.rfTrail = 1; const back = { flux: 0, prisms: 0 };
@@ -37,7 +55,7 @@ const SAVE = {
   loadGuest() { this.load(); },
   pilot(id) { return this.d.p[id]; },
   own(id) { return !!(this.d.p[id] && this.d.p[id].own); },
-  unlock(id) { if (!this.d.p[id]) this.d.p[id] = { lvl: 1, g: 0, own: 1, skins: [0], skin: 0, tech: null, trait: null, mods: [], techs: [], traits: [], modsOwn: [], od: 0 }; else this.d.p[id].own = 1; },
+  unlock(id) { if (!this.d.p[id]) this.d.p[id] = { lvl: 1, g: 0, own: 1, skins: [0], skin: 0, tech: null, trait: null, techs: [], traits: [], od: 0 }; else this.d.p[id].own = 1; },
   glory() { let g = this.d.gloryB || 0; for (const k in this.d.p) g += this.d.p[k].g || 0; return g; },
   today() { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; },
 };
@@ -72,7 +90,7 @@ function drawPortrait(cv, def, skin, opt = {}) {
 function newsTicker() {
   const mt = todayMut(), tp = trialPilot();
   const W = typeof WAR_EV !== 'undefined' ? WAR_EV : [], ev = W.length ? W[Math.floor(Date.now() / 3.6e6) % W.length] : null;
-  const items = [`<button data-a="pilots"><i style="--c:#ff7a2e"></i>ELEMENTS <b>7 elements · 28 reactions</b> · stack two on a foe to set them off</button>`,
+  const items = [`<button data-a="pilots"><i style="--c:#ff7a2e"></i>ELEMENTS <b>3 elements · 6 reactions</b> · stack two on a foe to set them off</button>`,
     `<button data-a="mut"><i style="--c:${mt.c}"></i>TODAY'S MUTATOR <b>${mt.n}</b> · ${mt.d}</button>`,
     tp ? `<button data-a="pilots"><i style="--c:#ffd23a"></i>PILOT OF THE DAY <b>${tp.name}</b> · try free</button>` : '',
     `<button data-a="modes"><i style="--c:#ff3d6e"></i>WAR ZONE <b>arena events mid-match</b> · ${ev ? `${ev[0][0] + ev[0].slice(1).toLowerCase()} and more` : 'storms, quakes, barrages'} · cover regrows</button>`,
@@ -205,30 +223,19 @@ const UI = {
       case 'fav': { const s2 = SAVE.d, fv = s2.fav || (s2.fav = []), i = fv.indexOf(v); if (i < 0) fv.push(v); else fv.splice(i, 1); SAVE.save(); AU.play(i < 0 ? 'pickup' : 'back'); hap(12); b.classList.toggle('on', i < 0); if (this.pf().own === 'fav') this.pilotGrid(); break; }
       case 'tab': this.tab = v; this.pilot(this.sel); break;
       case 'select': s.sel = v; SAVE.save(); NET.lobbyPresence(); this.home(); break;
-      case 'unlockP': { const d = BY_ID[v], c = RARITIES[d.rar].cost; if (s.signal >= c) { s.signal -= c; SAVE.unlock(v); SAVE.save(); AU.play('reveal', 3); this.pilot(v); this.celebrate(v, 'New pilot!', `${d.name} joins your crew`); } else this.deny('Not enough Signal'); break; }
-      case 'upgrade': { const p = SAVE.pilot(v), c = UPG[p.lvl - 1]; if (!c) return; if (s.cores >= c[0] && s.flux >= c[1]) { s.cores -= c[0]; s.flux -= c[1]; p.lvl++; SAVE.save(); AU.play('upgrade'); this.pilot(v); this.celebrate(v, `Power ${p.lvl}!`, p.lvl === TECH_LVL ? 'Tech gadgets unlocked' : p.lvl === MOD_LVL ? 'Mods unlocked' : p.lvl === TRAIT_LVL ? 'Traits unlocked' : p.lvl === OD_LVL ? 'Overdrive unlocked' : `${BY_ID[v].name} hits harder and lasts longer`); } else this.deny('Need more Cores or Flux'); break; }
+      case 'unlockP': { const d = BY_ID[v], c = decodeCost(d); if (s.flux >= c) { s.flux -= c; SAVE.unlock(v); SAVE.save(); AU.play('reveal', 3); this.pilot(v); this.celebrate(v, 'New pilot!', `${d.name} joins your crew`); } else this.deny('Not enough Signal'); break; }
+      case 'upgrade': { const p = SAVE.pilot(v), c = upCost(p.lvl); if (!c) return; if (s.flux >= c) { s.flux -= c; p.lvl++; SAVE.save(); AU.play('upgrade'); this.pilot(v); this.celebrate(v, `Power ${p.lvl}!`, p.lvl === TECH_LVL ? 'Tech gadgets unlocked' : p.lvl === TRAIT_LVL ? 'Traits unlocked' : p.lvl === OD_LVL ? 'Overdrive unlocked' : `${BY_ID[v].name} hits harder and lasts longer`); } else this.deny('Need more Cores or Flux'); break; }
       case 'buyTech': this.buyItem('tech', v, TECH_LVL, TECH_COST); break;
       case 'buyTrait': this.buyItem('trait', v, TRAIT_LVL, TRAIT_COST); break;
-      case 'buyMod': this.buyItem('mod', v, MOD_LVL, MOD_COST); break;
       case 'buyOD': { const p = SAVE.pilot(this.sel); if (p.lvl < OD_LVL) return this.deny(`Reach Power ${OD_LVL} first`); if (s.flux < OD_COST) return this.deny('Not enough Flux'); s.flux -= OD_COST; p.od = 1; SAVE.save(); AU.play('od'); this.toast('Overdrive installed!'); this.pilot(this.sel); break; }
       case 'skin': { const p = SAVE.pilot(this.sel), i = +v; if (p.skins.includes(i)) { p.skin = i; SAVE.save(); this.pilot(this.sel); } else { const c = SKINS[i].p; if (s.prisms >= c) { s.prisms -= c; p.skins.push(i); p.skin = i; SAVE.save(); AU.play('reveal', 2); this.toast(`${SKINS[i].n} ${BY_ID[this.sel].name} unlocked`); this.pilot(this.sel); } else this.deny('Not enough Prisms'); } break; }
       case 'modes': this.modes(); break;
       case 'trial': { const d = BY_ID[v]; if (!d || SAVE.own(v)) break; if (SOC.members().length > 1) { this.deny('Leave the party to try a pilot'); break; }
-        const cfg = Object.assign(this.cfgFor(), { def: d, lvl: 7, skin: 0, lo: { tech: d.tech[0], trait: d.tr[0], mods: ['plating', 'coolant'], od: 1 }, mode: s.mode, mapIdx: s.mapI[s.mode] || 0, trial: 1 });
+        const cfg = Object.assign(this.cfgFor(), { def: d, lvl: 7, skin: 0, lo: { tech: d.tech[0], trait: d.tr[0], od: 1 }, mode: s.mode, mapIdx: s.mapI[s.mode] || 0, trial: 1 });
         this.toast(`Trying ${d.name} at Power 7. Glory and mastery stay with your pilots.`); this.launch(cfg); break; }
       case 'mut': { s.mutOn = !s.mutOn; SAVE.save(); const mt = todayMut(); AU.play(s.mutOn ? 'reveal' : 'click', s.mutOn ? 2 : 1); this.toast(s.mutOn ? `Mutator ON: ${mt.n}. ${mt.d}` : 'Mutator off'); this.home(); break; }
       case 'mode': if (!SOC.isLeader()) { this.deny('The party leader picks the mode'); this.home(); break; } s.mode = v; SAVE.save(); NET.lobbyPresence(); this.home(); break;
       case 'play': this.play(); break;
-      case 'gaunt': gauntPick(); break;
-      case 'gHeat': this.closeModal(); gauntStart(+v); break;
-      case 'riftOk': SAVE.d.seenRift = 1; SAVE.save(); this.closeModal(); break;
-      case 'riftGo': SAVE.d.seenRift = 1; SAVE.save(); this.closeModal(); gauntPick(); break;
-      case 'gauntD': gauntStartDaily(); break;
-      case 'gauntR': gauntStartRush(); break;
-      case 'gNext': gauntLaunch(v); break;
-      case 'gBuy': gauntBuy(v); break;
-      case 'gEnd': { const R = GNT; GNT = null; if (!R) { this.home(); break; } SAVE.d.gRuns = (SAVE.d.gRuns || 0) + 1; SAVE.save(); AU.play('reveal', 1.1);
-        this.set(`<div class="results gaunt win" style="--c:#ffd23a"><div class="gtag">${R.daily ? 'DAILY RIFT RUN · ' + R.daily : 'RIFT GAUNTLET'}</div><h1 class="rt">Run banked</h1><p class="gsub">${R.cleared} ${R.cleared === 1 ? 'round' : 'rounds'} cleared · best ${SAVE.d.gBest || 0} · +${R.flux} Flux total</p><div class="grow">${gauntTrack(R)}</div>${gauntBuild(R.augs, R.evo)}${gauntRecap(R)}${gauntHall(R)}<div class="row"><button class="btn ghost" data-a="home">Base</button><button class="btn play sm2" data-a="${R.daily ? 'gauntD' : 'gaunt'}">${R.daily ? 'Retry daily' : 'New run'}</button></div></div>`, 'results'); break; }
       case 'online': this.online(); break;
       case 'joinArena': if (SOC.members().length > 1) SOC.launch(v); else this.joinOnline(v); break;
       // ----- social -----
@@ -263,8 +270,6 @@ const UI = {
       case 'claimAll': this.claimAllPath(); break;
       case 'unlockPrem': { const b = Math.max(0, +v || 0), c = PATH_COST(b); if (premOwn(b)) break; if (s.prisms >= c) { s.prisms -= c; (s.premB = s.premB || []).push(b); SAVE.save(); AU.play('reveal', 4); this.path(b); } else this.deny('Need ' + c + ' Prisms'); break; }
       case 'pathB': this.path(+v); break;
-      case 'road': this.road(); break;
-      case 'claimRoad': this.claimRoad(+v); break;
       case 'pods': this.openPods(); break;
       case 'podSkip': if (POD_FX.state === 'reveal') this.podSkipFlips(); else POD_FX.skip(); break;
       case 'settings': this.settings(); break;
@@ -275,18 +280,16 @@ const UI = {
       case 'closeModal': this.closeModal(); break;
       case 'exitMatch': this.closeModal(); this.leaveMatch(true); break;
       case 'again': if (G.cfg && G.cfg.custom && FORGE.lastCfg) this.launch(Object.assign({}, FORGE.lastCfg)); else this.play(); break;
-      case 'tryP': { const d = BY_ID[v], p = SAVE.pilot(v); this.launch({ def: d, lvl: p ? p.lvl : 1, skin: p ? p.skin : 0, lo: p ? { tech: p.tech, trait: p.trait, mods: p.mods, od: p.od } : {}, name: s.name, glory: 0, mode: 'practice', mapIdx: 0 }); break; }
+      case 'tryP': { const d = BY_ID[v], p = SAVE.pilot(v); this.launch({ def: d, lvl: p ? p.lvl : 1, skin: p ? p.skin : 0, lo: p ? { tech: p.tech, trait: p.trait, od: p.od } : {}, name: s.name, glory: 0, mode: 'practice', mapIdx: 0 }); break; }
       case 'acctTab': this.atab = v; this.title(); break;
       case 'login': case 'register': this.doAcct(a); break;
       case 'logout': ACCT.logout(); this.atab = 'login'; AU.music(null); this.title(); break;
       case 'toAcct': this.atab = 'register'; this.title(); break;
       case 'board': this.board(); break;
       case 'trophies': this.trophies(); break;
-      case 'claimRoadAll': this.claimRoadAll(); break;
       case 'claimAchAll': this.claimAchAll(); break;
       case 'claimAch': this.claimAch(v); break;
       case 'claimStreak': this.claimStreak(); break;
-      case 'drop': this.claimDrop(); break;
       case 'celebOk': { const c = document.getElementById('celeb'); if (c) c.remove(); const cb = this.celebCb; this.celebCb = null; if (cb) cb(); break; }
       case 'noop': break;
     }
@@ -297,23 +300,13 @@ const UI = {
     t.textContent = m; t.className = 'show' + (bad ? ' bad' : ''); clearTimeout(this.toastT); this.toastT = setTimeout(() => t.className = '', 2200);
   },
   modal(html) { let m = document.getElementById('modal'); if (!m) { m = document.createElement('div'); m.id = 'modal'; this.el.appendChild(m); } m.innerHTML = `<div class="mbox pan">${html}</div>`; m.style.display = 'flex'; },
-  riftSplash() {
-    const F = [['#ff7af0', 'RIFT AUGMENTS', `Draft run-changing upgrades mid-match: ${AUGS.length} augments, ${AUG_FUS.length} fusions, 5 sets, Legendaries and Cursed cards.`],
-      ['#ffd23a', 'RIFT GAUNTLET', 'New roguelike mode: chain duels, evolve your augments, shop with Rift Shards, topple Champions and the Rift Titan.'],
-      ['#7dffef', 'RIFT DASH', 'Every pilot can dodge-hop through attacks. Shift on desktop, the » button on touch.'],
-      ['#ff3d5a', 'ARENA EVENTS', 'Blood Moon, Hyperspeed, Meteor Showers and Rift Surges shake up every fight.']];
-    this.modal(`<div class="rsplash"><div class="rsk">NEW SEASON</div><h2>THE RIFT IS OPEN</h2><p class="mut">Nova Clash just got a lot wilder.</p>
-      <div class="rsf">${F.map(([c, t, d], i) => `<div class="rsi" style="--c:${c};--i:${i}"><b>${t}</b><span>${d}</span></div>`).join('')}</div>
-      <div class="row"><button class="btn ghost" data-a="riftOk">Got it</button><button class="btn play sm2" data-a="riftGo">Try the Gauntlet</button></div></div>`);
-    AU.play('reveal', 1.2);
-  },
   closeModal() { const m = document.getElementById('modal'); if (m) m.style.display = 'none'; },
   set(html, scr) {
     if (this.scr === 'pod' && scr !== 'pod' && POD_FX.owed) { POD_FX.owed = 0; const rw = podRewards(POD_FX.r); this.toast('Pod rewards: ' + rw.map(x => x.t).join(' · ')); }
     if (scr !== this.scr && scr !== 'loading' && this.scr !== 'title') AU.play('whoosh');
     { const bf = document.getElementById('brief'); if (bf) bf.remove(); } if (scr !== 'game') for (const k of ['alabb', 'alab']) { const x = document.getElementById(k); if (x) x.remove(); } this.scr = scr; this.el.innerHTML = html; this.el.className = 'scr-' + scr; this.paintPortraits(); this.showT = 0; navI = 0; SOC.ui();
     const s = SAVE.d, prev = this.prevCur || {};
-    for (const k of ['flux', 'cores', 'signal', 'prisms']) { if (prev[k] != null && prev[k] !== s[k]) { const el = document.getElementById('cur-' + k); if (el) { el.classList.add('bump'); AU.play('coin', 1 + Math.random() * 0.2); } } prev[k] = s[k]; }
+    for (const k of ['flux', 'prisms']) { if (prev[k] != null && prev[k] !== s[k]) { const el = document.getElementById('cur-' + k); if (el) { el.classList.add('bump'); AU.play('coin', 1 + Math.random() * 0.2); } } prev[k] = s[k]; }
     this.prevCur = prev;
     const big = this.el.querySelector('canvas.big'); if (big) big.addEventListener('pointerdown', () => { const d = BY_ID[big.dataset.p]; AU.play('super'); big.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.15) rotate(-6deg) translateY(-20px)' }, { transform: 'scale(.95,1.05)' }, { transform: 'scale(1)' }], { duration: 500, easing: 'cubic-bezier(.2,1.6,.4,1)' }); this.say(LINES[d.role][Math.random() * 3 | 0], big); });
   },
@@ -337,11 +330,9 @@ const UI = {
   bar() {
     const s = SAVE.d, gl = SAVE.glory(), rk = rankOf(gl / 10);
     return `<div class="topbar">
-      <div class="prof pan slideD" data-a="settings"><div class="avatar"><canvas data-p="${s.sel}" data-s="${SAVE.pilot(s.sel).skin}" width="56" height="56"></canvas></div><div><b>${esc(s.name)}</b><span class="glory">◆ ${fmt(gl)} Glory</span><div class="gbar" title="Progress to next Rank Road reward"><i style="width:${roadPct()}%"></i></div></div></div>
+      <div class="prof pan slideD" data-a="settings"><div class="avatar"><canvas data-p="${s.sel}" data-s="${SAVE.pilot(s.sel).skin}" width="56" height="56"></canvas></div><div><b>${esc(s.name)}</b><span class="glory">◆ ${fmt(gl)} Glory</span></div></div>
       <div class="cur slideD">
         <span class="c flux" id="cur-flux" title="Flux — upgrades and items">${ico('flux')}${fmt(s.flux)}</span>
-        <span class="c cores" id="cur-cores" title="Power Cores — level up pilots">${ico('cores')}${fmt(s.cores)}</span>
-        <span class="c signal" id="cur-signal" title="Signal — decode new pilots">${ico('signal')}${fmt(s.signal)}</span>
         <span class="c prisms" id="cur-prisms" title="Prisms — skins and the Prism track">${ico('prisms')}${fmt(s.prisms)}</span>
       </div></div>`;
   },
@@ -382,13 +373,13 @@ const UI = {
   },
   // compensation for changed or removed features: shown up front on load, claimed with one tap
   compModal() {
-    const s = SAVE.d, L = s.comp || []; if (!L.length) return; const tot = {}; for (const c of L) for (const k of ['flux', 'cores', 'signal', 'prisms', 'xp']) if (c[k]) tot[k] = (tot[k] || 0) + c[k];
+    const s = SAVE.d, L = s.comp || []; if (!L.length) return; const tot = {}; for (const c of L) for (const k of ['flux', 'prisms', 'xp']) if (c[k]) tot[k] = (tot[k] || 0) + c[k];
     this.modal(`<div class="compm"><div class="comph"><span class="bigico">${ico('gift')}</span><div><h2>Compensation waiting</h2><p class="mut">Some things changed in this update. You get back 100% of what you put into them.</p></div></div>
-      <div class="compl">${L.map(c => `<div class="compi"><b>${esc(c.t)}</b><small class="mut">${esc(c.d || '')}</small><span class="compv">${['flux', 'cores', 'signal', 'prisms', 'xp'].filter(k => c[k]).map(k => `${ico(k)} ${fmt(c[k])}`).join(' ')}${c.tiers ? ` ${ico('path')} ${c.tiers} tiers` : ''}</span></div>`).join('')}</div>
+      <div class="compl">${L.map(c => `<div class="compi"><b>${esc(c.t)}</b><small class="mut">${esc(c.d || '')}</small><span class="compv">${['flux', 'prisms', 'xp'].filter(k => c[k]).map(k => `${ico(k)} ${fmt(c[k])}`).join(' ')}${c.tiers ? ` ${ico('path')} ${c.tiers} tiers` : ''}${Object.entries(c.pods || {}).map(([r, n]) => ` ${ico('pod')} ${n > 1 ? n + '× ' : ''}${POD[r].n} Pod`).join('')}</span></div>`).join('')}</div>
       <div class="compt">${Object.entries(tot).map(([k, v]) => `<span>${ico(k)}<b>+${fmt(v)}</b></span>`).join('')}</div>
       <button class="btn big green" data-a="claimComp">Claim all</button></div>`);
   },
-  claimComp() { const s = SAVE.d, L = s.comp || []; for (const c of L) { for (const k of ['flux', 'cores', 'signal', 'prisms', 'xp']) if (c[k]) s[k] = (s[k] || 0) + c[k]; if (c.fn && COMP_FN[c.fn]) COMP_FN[c.fn](c); }
+  claimComp() { const s = SAVE.d, L = s.comp || []; for (const c of L) { for (const k of ['flux', 'prisms', 'xp']) if (c[k]) s[k] = (s[k] || 0) + c[k]; for (const r in c.pods || {}) s.pods[r] = (s.pods[r] || 0) + c.pods[r]; if (c.fn && COMP_FN[c.fn]) COMP_FN[c.fn](c); }
     s.comp = []; SAVE.save(); AU.play('coin'); AU.play('reveal', 3); this.closeModal(); this.toast('Compensation claimed'); if (this.scr === 'home') this.home(); const ds = s.streakDay !== SAVE.today(); if (ds) setTimeout(() => { if (this.scr === 'home') this.streakModal(); }, 700); },
   streakModal() {
     const s = SAVE.d, y = new Date(Date.now() - 864e5), yd = `${y.getFullYear()}-${y.getMonth() + 1}-${y.getDate()}`;
@@ -400,10 +391,6 @@ const UI = {
     const y = new Date(Date.now() - 864e5), yd = `${y.getFullYear()}-${y.getMonth() + 1}-${y.getDate()}`;
     s.streak = s.streakDay === yd ? (s.streak || 0) + 1 : 1; s.streakDay = t; const r = STREAK[(s.streak - 1) % 7];
     grant(r); SAVE.save(); this.closeModal(); if (this.scr === 'home') this.home();
-  },
-  claimDrop() {
-    const s = SAVE.d; if (Date.now() - (s.lastDrop || 0) < DROP_MS) return this.deny('Supply drop is recharging');
-    s.lastDrop = Date.now(); s.pods[0] = (s.pods[0] || 0) + 1; s.flux += 60; SAVE.save(); AU.play('reveal', 3); this.toast('Supply drop: Nova Pod + 60 Flux'); this.home();
   },
   celebrate(id, txt, sub, cb) {
     const d = BY_ID[id], old = document.getElementById('celeb'); if (old) old.remove(); this.celebCb = cb || null;
@@ -451,20 +438,19 @@ const UI = {
   // ---------- HOME ----------
   home() {
     { const bf = document.getElementById('brief'); if (bf) bf.remove(); } // never leave a match briefing over the menus
-    if (false) { this.riftQ = 1; const tryShow = (n) => setTimeout(() => { if (this.scr !== 'home' || SAVE.d.seenRift) return; const m = document.getElementById('modal'); if (m && m.style.display !== 'none' && n < 40) return tryShow(n + 1); this.riftSplash(); }, 900); tryShow(0); }
     if (this.dailyLater) { this.dailyLater = 0; setTimeout(() => { if (this.scr === 'home') this.dailyCheck(); }, 600); }
     const s = SAVE.d, d = BY_ID[s.sel], p = SAVE.pilot(s.sel), md = MODES[s.mode], nPods = podCount();
-    const pathPend = pathClaimable(), roadPend = roadClaimable();
+    const pathPend = pathClaimable();
     this.set(`${this.bar()}
       <div class="side">
-        ${navBtn('pilots', 'Pilots', 'pilots', 0)}${navBtn('shop', 'Shop', 'shop', s.shopBought.includes(0) ? 0 : 1)}${navBtn('path', 'Starpath', 'path', pathPend)}${navBtn('road', 'Rank Road', 'road', roadPend)}${navBtn('online', 'Online', 'online', 0)}${navBtn('trophies', 'Trophies', 'trophy', trophyPend())}${navBtn('board', 'Leaderboard', 'board', 0)}
+        ${navBtn('pilots', 'Pilots', 'pilots', 0)}${navBtn('shop', 'Shop', 'shop', 0)}${navBtn('path', 'Starpath', 'path', pathPend)}${navBtn('online', 'Online', 'online', 0)}${navBtn('trophies', 'Trophies', 'trophy', trophyPend())}${navBtn('board', 'Leaderboard', 'board', 0)}
       </div>
       <div class="showcase-info slideR">${showInfo()}</div>
       <div class="bottom">
         <button class="pods pan slideU ${nPods ? 'has' : ''}" data-a="pods">${ico('pod')}<span><b>${nPods}</b> Nova Pods${pityLeft() && pityLeft() <= 3 ? `<small class="pity">New pilot in ≤${pityLeft()}</small>` : ''}</span></button>
         <div class="playbox slideU" style="--i:2">${playBox()}</div>
       </div>
-      <div class="netrow">${netRow()}</div><div id="mates">${matesHtml()}</div>${dropPill()}${questPanel()}<div class="taphint">Tap your pilot!</div>${newsTicker()}<div id="bubwrap"></div>`, 'home');
+      <div class="netrow">${netRow()}</div><div id="mates">${matesHtml()}</div>${questPanel()}<div class="taphint">Tap your pilot!</div>${newsTicker()}<div id="bubwrap"></div>`, 'home');
     this.hpSig = this.partySig(); NET.lobbyPresence();
     AU.music('menu'); AU.ambient(null);
     warmPortraits();
@@ -523,7 +509,7 @@ const UI = {
   pf() { const s = SAVE.d; return s.pf || (s.pf = { own: 'all', role: '', rar: -1, el: '', sort: 'rar', dir: 1, grp: 'none' }); },
   pilotList() {
     const s = SAVE.d, f = this.pf(), q = (this.pq || '').trim().toLowerCase(), fav = s.fav || [];
-    const canUp = b => { const p = SAVE.own(b.id) && SAVE.pilot(b.id), c = p && UPG[p.lvl - 1]; return !!(c && s.cores >= c[0] && s.flux >= c[1]); };
+    const canUp = b => { const p = SAVE.own(b.id) && SAVE.pilot(b.id), c = p && upCost(p.lvl); return !!(c && s.flux >= c); };
     const L = BRAWLERS.filter(b => {
       const own = SAVE.own(b.id);
       if (f.own === 'own' && !own || f.own === 'lock' && own || f.own === 'up' && !canUp(b) || f.own === 'fav' && !fav.includes(b.id)) return false;
@@ -542,7 +528,7 @@ const UI = {
         <canvas data-p="${b.id}" data-s="${own ? p.skin : 0}" data-l="${own || tr ? 0 : 1}" width="150" height="150"></canvas>
         <span class="fav${fv ? ' on' : ''}" data-a="fav" data-v="${b.id}" title="Favourite">★</span>${up ? '<span class="upb" title="Upgrade ready">▲</span>' : ''}<span class="rolei" title="${b.role}">${ROLE_IC[b.role]}</span>
         <div class="cn">${b.name}</div>
-        <div class="cm">${own ? `<span class="lv">P${p.lvl}</span><span>◆ ${p.g}</span><span class="skc" title="Skins collected">✦${p.skins.length}</span>` : `<span>${ico('signal')}${RARITIES[b.rar].cost}</span>`}</div>
+        <div class="cm">${own ? `<span class="lv">P${p.lvl}</span><span>◆ ${p.g}</span><span class="skc" title="Skins collected">✦${p.skins.length}</span>` : `<span>${ico('flux')}${fmt(decodeCost(b))}</span>`}</div>
         <div class="dpip" style="--c:${DIFF_C[b.diff]}">${'●'.repeat(b.diff)}${'○'.repeat(4 - b.diff)}</div>
       </button>`; };
     const gk = { rar: b => b.rar, role: b => b.role, el: b => elemOf(b), diff: b => b.diff, own: b => SAVE.own(b.id) ? 0 : 1 }[f.grp];
@@ -572,7 +558,7 @@ const UI = {
     document.getElementById('pcount').innerHTML = `Showing <b>${L.length}</b> of ${BRAWLERS.length}${act ? ` · <button class="lnk" data-a="pfclear">Clear ${act} filter${act > 1 ? 's' : ''}</button>` : ''}`;
   },
   pilot(id) {
-    this.sel = id; const s = SAVE.d, d = BY_ID[id], own = SAVE.own(id), p = SAVE.pilot(id) || { lvl: 1, g: 0, skins: [0], skin: 0, techs: [], traits: [], modsOwn: [], mods: [] };
+    this.sel = id; const s = SAVE.d, d = BY_ID[id], own = SAVE.own(id), p = SAVE.pilot(id) || { lvl: 1, g: 0, skins: [0], skin: 0, techs: [], traits: [] };
     const A = d.atk, lv = p.lvl, m = 1 + 0.1 * (lv - 1);
     const dmgTxt = A.k === 'spread' ? `${Math.round(A.dmg * m)} × ${A.n}` : A.k === 'burst' || A.k === 'homing' || A.k === 'flame' ? `${Math.round(A.dmg * m)} × ${A.n}` : `${Math.round(A.dmg * m)}`;
     const stats = [['Health', Math.round(d.hp * m), d.hp / 7200], ['Damage', dmgTxt, Math.min(1, A.dmg * A.n / 2000)], ['Range', A.rng.toFixed(1) + ' tiles', A.rng / 10.5], ['Speed', d.spd >= 1.15 ? 'Very fast' : d.spd > 1 ? 'Fast' : d.spd < 1 ? 'Slow' : 'Normal', d.spd / 1.25]];
@@ -586,14 +572,13 @@ const UI = {
         <p class="bio">${esc(d.bio)}</p>`;
     } else if (this.tab === 'gear') {
       const itemRow = (kind, list, lvlReq, costV, owned, eq) => list.map(k => {
-        const info = kind === 'tech' ? TECH[k] : kind === 'trait' ? TRAIT[k] : MODS[k]; const have = owned.includes(k); const on = kind === 'mod' ? eq.includes(k) : eq === k;
+        const info = kind === 'tech' ? TECH[k] : TRAIT[k]; const have = owned.includes(k); const on = eq === k;
         const locked = lv < lvlReq;
-        return `<button class="item pan pop ${on ? 'on' : ''} ${locked ? 'lock' : ''}" data-a="${kind === 'tech' ? 'buyTech' : kind === 'trait' ? 'buyTrait' : 'buyMod'}" data-v="${k}" ${own ? '' : 'disabled'}>
+        return `<button class="item pan pop ${on ? 'on' : ''} ${locked ? 'lock' : ''}" data-a="${kind === 'tech' ? 'buyTech' : 'buyTrait'}" data-v="${k}" ${own ? '' : 'disabled'}>
           <b>${info.n}</b><p>${info.d}</p><span class="ip">${locked ? `Power ${lvlReq}` : have ? (on ? 'Equipped' : 'Equip') : `${ico('flux')}${costV}`}</span></button>`;
       }).join('');
       tabC = `<h3>Tech <span class="mut">active · 3 uses · unlock at Power ${TECH_LVL}</span></h3><div class="items">${itemRow('tech', d.tech, TECH_LVL, TECH_COST, p.techs, p.tech)}</div>
         <h3>Traits <span class="mut">passive · Power ${TRAIT_LVL}</span></h3><div class="items">${itemRow('trait', d.tr, TRAIT_LVL, TRAIT_COST, p.traits, p.trait)}</div>
-        <h3>Mods <span class="mut">2 slots · Power ${MOD_LVL}</span></h3><div class="items mods">${itemRow('mod', Object.keys(MODS), MOD_LVL, MOD_COST, p.modsOwn, p.mods)}</div>
         <h3>Overdrive <span class="mut">Power ${OD_LVL}</span></h3><div class="items"><button class="item pan od ${p.od ? 'on' : ''} ${lv < OD_LVL ? 'lock' : ''}" data-a="buyOD" ${own && !p.od ? '' : 'disabled'}><b>Overdrive Core</b><p>Charge it by dealing damage. When unleashed: +22% speed, +15% damage, 15% damage resistance, and your next Super is amplified.</p><span class="ip">${p.od ? 'Installed' : lv < OD_LVL ? `Power ${OD_LVL}` : `${ico('flux')}${OD_COST}`}</span></button></div>`;
     } else {
       const ord = SKINS.map((sk, i) => i).sort((a, c) => SKINS[a].p - SKINS[c].p || a - c), mine = ord.filter(i => own && p.skins.includes(i)), more = ord.filter(i => !(own && p.skins.includes(i))), pick = this.skinPick; this.skinPick = null;
@@ -610,13 +595,13 @@ const UI = {
           <h1 class="dname">${d.name}</h1>
           <div class="pmeta"><span class="rar" style="--c:${RARITIES[d.rar].c}">${RARITIES[d.rar].n}</span><span class="diff" style="--c:${DIFF_C[d.diff]}">${DIFFS[d.diff]}</span><span>${d.role}</span>${typeof EL !== 'undefined' ? `<span class="elp" style="--c:${EL[elemOf(d)].c}">${EL[elemOf(d)].n}</span>` : ''}</div>
           ${own ? `<div class="lvlbox"><div class="lvl">Power <b>${lv}</b>/11<div class="pips">${Array.from({ length: 11 }, (_, i) => `<i class="${i < lv ? 'on' : ''}"></i>`).join('')}</div></div>
-            ${cost ? `<button class="btn gold upg" data-a="upgrade" data-v="${id}">Upgrade <span>${ico('cores')}${cost[0]} ${ico('flux')}${cost[1]}</span></button>` : '<span class="mut">Max power</span>'}</div>
+            ${cost ? `<button class="btn gold upg" data-a="upgrade" data-v="${id}">Upgrade <span>${ico('flux')}${fmt(upCost(p.lvl))}</span></button>` : '<span class="mut">Max power</span>'}</div>
             ${mastBox(p, d)}
             <div class="row"><span class="mut">◆ ${p.g} · ${rankOf(p.g)[1]}</span>${s.sel === id ? '<span class="chip">Selected</span>' : `<button class="btn green" data-a="select" data-v="${id}">Select pilot</button>`}</div><button class="btn ghost sm" data-a="tryP" data-v="${id}">Test drive</button>`
-          : `<button class="btn big" data-a="unlockP" data-v="${id}">Decode · ${ico('signal')}${RARITIES[d.rar].cost}</button><p class="mut small">Earn Signal from Nova Pods, the Starpath and Rank Road.</p>`}
+          : `<button class="btn big" data-a="unlockP" data-v="${id}">Decode · ${ico('flux')}${fmt(decodeCost(d))}</button><p class="mut small">Earn Flux from every match, Nova Pods, missions and the Starpath.</p>`}
         </div>
         <div class="dright">
-          <div class="tabs">${[['stats', 'Overview'], ['gear', 'Tech & Mods'], ['skins', 'Skins']].map(([k, n]) => `<button class="${this.tab === k ? 'on' : ''}" data-a="tab" data-v="${k}">${n}</button>`).join('')}</div>
+          <div class="tabs">${[['stats', 'Overview'], ['gear', 'Gear'], ['skins', 'Skins']].map(([k, n]) => `<button class="${this.tab === k ? 'on' : ''}" data-a="tab" data-v="${k}">${n}</button>`).join('')}</div>
           <div class="tabc">${tabC}</div>
         </div>
       </div></div>`, 'pilot');
@@ -624,17 +609,16 @@ const UI = {
   buyItem(kind, k, lvlReq, cost) {
     const s = SAVE.d, p = SAVE.pilot(this.sel); if (!p) return;
     if (p.lvl < lvlReq) return this.deny(`Reach Power ${lvlReq} first`);
-    const own = kind === 'tech' ? p.techs : kind === 'trait' ? p.traits : p.modsOwn;
+    const own = kind === 'tech' ? p.techs : p.traits;
     if (!own.includes(k)) { if (s.flux < cost) return this.deny('Not enough Flux'); s.flux -= cost; own.push(k); AU.play('upgrade'); }
-    if (kind === 'tech') p.tech = k; else if (kind === 'trait') p.trait = k;
-    else { if (p.mods.includes(k)) p.mods = p.mods.filter(x => x !== k); else { p.mods.push(k); if (p.mods.length > 2) p.mods.shift(); } }
+    if (kind === 'tech') p.tech = k; else p.trait = k;
     SAVE.save(); this.pilot(this.sel);
   },
   // ---------- MODES ----------
   modes() {
     const s = SAVE.d;
     this.set(`${this.bar()}<div class="page"><div class="phead"><button class="btn ghost sm" data-a="home">← Back</button><h1>Choose a mode</h1></div>
-      <div class="modes">${Object.entries(MODES).map(([k, m], mi) => `<button class="mode pan pop tilt ${s.mode === k ? 'on' : ''}" data-a="mode" data-v="${k}" style="--c:${m.c};--i:${mi}"><span class="mico big">${modeIco(k)}</span><span class="mprev"><img src="${mapPreview(k, s.mapI[k] || 0)}" alt=""></span><b>${m.n}</b><p>${m.d}</p><small>${k === 'orbit' ? 'Solo · 10 pilots' : k === 'practice' ? 'Training' : k === 'raid' ? `Co-op · Titan Mk.${(s.raidTier || 0) + 1}` : k === 'duel' ? '1 vs 1 · bots only' : k === 'swarm' ? `Co-op · ${SWARM_WAVES} waves` : k === 'ball' ? '3 vs 3 · bots only' : '3 vs 3'} · ${MAP_NAMES[k][(s.mapI[k] || 0) % MAP_NAMES[k].length]}</small></button>`).join('')}
+      <div class="modes">${Object.entries(MODES).map(([k, m], mi) => `<button class="mode pan pop tilt ${s.mode === k ? 'on' : ''}" data-a="mode" data-v="${k}" style="--c:${m.c};--i:${mi}"><span class="mico big">${modeIco(k)}</span><span class="mprev"><img src="${mapPreview(k, s.mapI[k] || 0)}" alt=""></span><b>${m.n}</b><p>${m.d}</p><small>${k === 'orbit' ? 'Solo · 10 pilots' : k === 'practice' ? 'Training' : k === 'raid' ? `Co-op · Titan Mk.${(s.raidTier || 0) + 1}` : k === 'duel' ? '1 vs 1 · bots only' : k === 'ball' ? '3 vs 3 · bots only' : '3 vs 3'} · ${MAP_NAMES[k][(s.mapI[k] || 0) % MAP_NAMES[k].length]}</small></button>`).join('')}
       <button class="mode pan pop tilt forgecard" data-a="f:open" style="--c:#ffb43a;--i:${Object.keys(MODES).length}"><span class="mico big"><svg viewBox="0 0 24 24" class="svg"><path d="M3 21l8-8M13 3l8 8-3 3-8-8zM9 7l8 8"/></svg></span><b>Arena Forge</b><p>Paint your own arena (mirrored for fairness), save it, share the code, and battle bots on it.</p><small>Creative · Friendly</small></button>
       </div>
       <p class="mut center">Want real players? Open <a href="#" data-a="online">Online arenas</a> for live 3v3 with friends (bots fill empty seats).</p></div>`, 'modes');
@@ -642,7 +626,7 @@ const UI = {
   // ---------- PLAY ----------
   cfgFor() {
     const s = SAVE.d, d = BY_ID[s.sel], p = SAVE.pilot(s.sel);
-    return { def: d, lvl: p.lvl, skin: p.skin, lo: { tech: p.tech, trait: p.trait, mods: p.mods, od: p.od }, name: s.name, glory: p.g, tier: s.raidTier || 0, botDiff: BOT_DIFF[s.botD || 0].v, mut: s.mutOn ? todayMut().id : null, tip: s.games < 4 ? s.games : -1 };
+    return { def: d, lvl: p.lvl, skin: p.skin, lo: { tech: p.tech, trait: p.trait, od: p.od }, name: s.name, glory: p.g, tier: s.raidTier || 0, botDiff: BOT_DIFF[s.botD || 0].v, mut: s.mutOn ? todayMut().id : null, tip: s.games < 4 ? s.games : -1 };
   },
   play() {
     if (SOC.launch()) return;
@@ -678,7 +662,6 @@ const UI = {
   // ---------- RESULTS ----------
   results() {
     if (this.scr === 'results') return;
-    if (G.cfg && G.cfg.gaunt) return gauntRes(this);
     const s = SAVE.d, me = G.me, r = G.result || { res: 'lose' }, trial = !!(G.cfg && G.cfg.trial), p = (!trial && SAVE.pilot(me.def.id)) || { g: 0, m: 0, lvl: 1 }, mode = G.mode;
     G.on = false; if (G.net) NET.leave(); else NET.lobbyPresence();
     let dg = 0, flux = 0, xp = 0, pods = 0; this.mx = null;
@@ -694,7 +677,6 @@ const UI = {
       flux = (won ? 80 : r.res === 'draw' ? 50 : 35) + me.kills * 8 + Math.round(me.dmgDone / 1500);
       xp = (won ? 160 : 90) + me.kills * 12;
       if (cb) flux += 40;
-      if (mode === 'swarm') { flux += (G.wave || 0) * 12; xp += (G.wave || 0) * 15; }
       if (G.mut) { flux = Math.round(flux * 1.3); xp = Math.round(xp * 1.15); }
       if (!G.net && G.cfg && G.cfg.botDiff) flux = Math.round(flux * (BOT_DIFF.find(d => d.v === G.cfg.botDiff) || { f: 1 }).f);
       if (mode === 'raid') { const tier = s.raidTier || 0, pct = G.boss ? 1 - G.boss.hp / G.boss.maxHp : 0; flux += won ? 120 + tier * 25 : Math.round(pct * 80); if (won) { s.raidTier = tier + 1; s.raidWins = (s.raidWins || 0) + 1; } s.raidBest = Math.max(s.raidBest || 0, Math.round(pct * 100)); }
@@ -721,7 +703,7 @@ const UI = {
     const col = r.res === 'win' ? '#ffd23a' : r.res === 'lose' ? '#ff3d6e' : '#7dffef';
     const title = mode === 'orbit' ? `Rank #${r.place || 10}` : mode === 'practice' ? 'Session over' : mode === 'raid' ? (r.res === 'win' ? 'Titan Down!' : 'Titan Escaped') : r.res === 'win' ? 'Victory' : r.res === 'lose' ? 'Defeat' : 'Draw';
     const topD = Math.max(1, ...all.map(e => e.dmgDone));
-    const teams = mode === 'orbit' || mode === 'practice' ? '' : (mode === 'raid' || mode === 'swarm' ? [me.team] : [me.team, 1 - me.team]).map(t => `<div class="tcol pan pop ${t === me.team ? 'mine' : 'foe'}">${all.filter(e => e.team === t).map(e => `<div class="trow ${e === me ? 'me' : ''}"><canvas data-p="${e.def.id}" data-s="${e.skin}" width="44" height="44"></canvas><b>${esc(e.name)}</b>${e === mvp ? '<span class="mvp">★ MVP</span>' : ''}<span>${e.kills} KO</span><em class="dbar" style="--w:${Math.round(100 * e.dmgDone / topD)}%;--d:${0.5 + all.indexOf(e) * 0.08}s"><i></i><small>${fmt(e.dmgDone)}</small></em></div>`).join('')}</div>`).join('');
+    const teams = mode === 'orbit' || mode === 'practice' ? '' : (mode === 'raid' ? [me.team] : [me.team, 1 - me.team]).map(t => `<div class="tcol pan pop ${t === me.team ? 'mine' : 'foe'}">${all.filter(e => e.team === t).map(e => `<div class="trow ${e === me ? 'me' : ''}"><canvas data-p="${e.def.id}" data-s="${e.skin}" width="44" height="44"></canvas><b>${esc(e.name)}</b>${e === mvp ? '<span class="mvp">★ MVP</span>' : ''}<span>${e.kills} KO</span><em class="dbar" style="--w:${Math.round(100 * e.dmgDone / topD)}%;--d:${0.5 + all.indexOf(e) * 0.08}s"><i></i><small>${fmt(e.dmgDone)}</small></em></div>`).join('')}</div>`).join('');
     // highlights strip: who did the most of what this match
     const by = f => all.slice().sort((a, b) => f(b) - f(a))[0], hD = by(e => e.dmgDone), hK = by(e => e.kills), hS = by(e => e.supN || 0), hO = by(e => e.dodN || 0);
     const hl = mode === 'practice' ? '' : `<div class="hls">${[['💥', 'Most damage', hD, fmt(hD.dmgDone)], ['🎯', 'Most takedowns', hK, hK.kills + ' KO'], ['⚡', 'Most supers', hS, (hS.supN || 0) + ''], ['🌀', 'Most dodges', hO, (hO.dodN || 0) + ' dodged']].filter(x => x[2] && (x[3] !== '0' && x[3] !== '0 KO' && x[3] !== '0 dodged')).map((x, i) => `<span class="hl pop${x[2] === me ? ' me' : ''}" style="--i:${i}">${x[0]} <small>${x[1]}</small><b>${esc(x[2].name)}</b><em>${x[3]}</em></span>`).join('')}</div>`;
@@ -729,7 +711,7 @@ const UI = {
       <div class="rgrid"><div class="rme"><canvas data-p="${me.def.id}" data-s="${me.skin}" width="220" height="220"></canvas><b>${esc(me.name)}</b><span class="mut">${me.kills} takedowns · ${fmt(me.dmgDone)} damage</span>${r.res === 'win' && typeof kitOf === 'function' ? `<em class="rwl">“${esc(kitOf(me.def).wl)}”</em>` : ''}</div>
       <div class="rteams">${teams}</div></div>
       ${hl}
-      ${me.augL && me.augL.length ? `<div class="rbuild pop"><small>YOUR BUILD</small>${me.augL.map((id, i) => { const a = AUG[id]; return `<span class="rbi r${a.r}" style="--c:${a.c};--i:${i}">${augIco(a, 18)}${a.n}</span>`; }).join('')}${Object.keys(me.fus || {}).map(f => { const F = AUG_FUS.find(x => x.id === f); return F ? `<span class="rbi fus" style="--c:${F.c}">⚡ ${F.n}</span>` : ''; }).join('')}${Object.keys(me.setB || {}).map(k => { const S = AUG_SETS[k]; return S ? `<span class="rbi fus" style="--c:${S.c}">${S.ico} ${S.n}</span>` : ''; }).join('')}</div>` : ''}
+      
       ${mode !== 'practice' ? `<div class="rew"><span class="pan ${dg >= 0 ? 'up' : 'down'}" style="--i:0">◆ ${dg >= 0 ? '+' : '−'}<b data-n="${dg}">0</b>&nbsp;Glory</span><span class="pan" style="--i:1">${ico('flux')} +<b data-n="${flux}">0</b></span><span class="pan" style="--i:2">${ico('xp')} +<b data-n="${xp}">0</b> XP</span>${pods ? `<span class="pan podr" style="--i:3">${ico('pod')} +${pods} Nova Pod</span>` : ''}${this.rx && this.rx.bonusPod >= 0 ? `<span class="pan podr" style="--i:4">${ico('pod')} First win of the day!</span>` : ''}</div>
       <div class="rxtra">${this.rx && this.rx.mut ? `<span class="streak pop" style="--c:${(MUTATORS.find(m => m.id === this.rx.mut) || {}).c}">🌀 ${(MUTATORS.find(m => m.id === this.rx.mut) || {}).n} · +30% Flux</span>` : ''}${this.rx && this.rx.cb ? `<span class="streak pop" style="--c:#7dffef">🛡 Comeback shield · no Glory lost · +40 Flux</span>` : ''}${this.rx && this.rx.streak > 1 ? `<span class="streak pop">🔥 ${this.rx.streak} win streak${this.rx.stB ? ` · +${this.rx.stB} bonus Glory` : ''}</span>` : ''}${this.rx ? `<span class="meter pop" title="Win 2 matches to earn a Nova Pod">Pod meter <i class="${this.rx.meter >= 1 ? 'on' : ''}"></i><i></i></span>` : ''}</div>` : ''}
       ${mode !== 'practice' && this.mx ? mastResult(this.mx) : ''}
@@ -807,11 +789,9 @@ const UI = {
   // ---------- SHOP ----------
   shopItems() {
     const s = SAVE.d, R = mulberry(s.day.split('-').reduce((a, b) => a * 31 + +b, 7));
-    const items = [{ k: 'gift', n: 'Daily supply drop', d: 'Free Flux and Cores', cost: 0, cur: 'free', give: { flux: 150, cores: 60 } }];
+    const items = [];
     items.push({ k: 'pod', n: 'Epic Nova Pod', d: 'Guaranteed Epic or better', cost: 40, cur: 'prisms', give: { pod: 2 } });
-    items.push({ k: 'cores', n: 'Core cache', d: '+300 Power Cores', cost: 250, cur: 'flux', give: { cores: 300 } });
     items.push({ k: 'flux', n: 'Flux reserve', d: '+600 Flux', cost: 30, cur: 'prisms', give: { flux: 600 } });
-    items.push({ k: 'signal', n: 'Signal booster', d: '+300 Signal', cost: 300, cur: 'flux', give: { signal: 300 } });
     const owned = BRAWLERS.filter(b => SAVE.own(b.id)); const b = owned[(R() * owned.length) | 0]; const sk = 1 + ((R() * (SKINS.length - 1)) | 0);
     items.push({ k: 'skin', n: `${SKINS[sk].n} ${b.name}`, d: 'Featured skin', cost: Math.round(SKINS[sk].p * 0.7), cur: 'prisms', give: { skin: [b.id, sk] }, b: b.id, sk });
     items.push({ k: 'pod', n: 'Mythic Nova Pod', d: 'Guaranteed Mythic or better', cost: 90, cur: 'prisms', give: { pod: 3 } });
@@ -821,15 +801,15 @@ const UI = {
     const s = SAVE.d, items = this.shopItems();
     this.set(`${this.bar()}<div class="page"><div class="phead"><button class="btn ghost sm" data-a="home">← Back</button><h1>Shop <span class="mut">${(() => { const n = new Date(), m = new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1) - n, h = Math.floor(m / 3.6e6); return `new deals in ${h}h ${Math.floor(m / 6e4) % 60}m`; })()}</span></h1></div>
       ${''}<div class="shop">${items.map((it, i) => { const bought = s.shopBought.includes(i); const ownSkin = it.k === 'skin' && SAVE.pilot(it.b).skins.includes(it.sk);
-        return `<button class="offer pan pop tilt ${bought || ownSkin ? 'sold' : ''} ${it.cur === 'free' ? 'free' : ''}" style="--i:${i}" data-a="buy" data-v="${i}" ${bought || ownSkin ? 'disabled' : ''}>
-        <div class="oi">${it.k === 'skin' ? `<canvas data-p="${it.b}" data-s="${it.sk}" width="110" height="110"></canvas>` : `<span class="bigico">${ico(it.k === 'gift' ? 'gift' : it.k === 'pod' ? 'pod' : it.k)}</span>`}</div>
-        <b>${esc(it.n)}</b><p>${it.d}</p><span class="price">${bought || ownSkin ? 'Claimed' : it.cur === 'free' ? 'Free' : ico(it.cur) + it.cost}</span></button>`; }).join('')}</div>
+        return `<button class="offer pan pop tilt ${bought || ownSkin ? 'sold' : ''}" style="--i:${i}" data-a="buy" data-v="${i}" ${bought || ownSkin ? 'disabled' : ''}>
+        <div class="oi">${it.k === 'skin' ? `<canvas data-p="${it.b}" data-s="${it.sk}" width="110" height="110"></canvas>` : `<span class="bigico">${ico(it.k)}</span>`}</div>
+        <b>${esc(it.n)}</b><p>${it.d}</p><span class="price">${bought || ownSkin ? 'Claimed' : ico(it.cur) + it.cost}</span></button>`; }).join('')}</div>
 </div>`, 'shop');
   },
   buyShop(i) {
     const s = SAVE.d, it = this.shopItems()[i]; if (!it || s.shopBought.includes(i)) return;
-    if (it.cur !== 'free') { if (s[it.cur] < it.cost) return this.deny('Not enough ' + (it.cur === 'prisms' ? 'Prisms' : 'Flux')); s[it.cur] -= it.cost; }
-    const g = it.give; for (const k of ['flux', 'cores', 'signal', 'prisms']) if (g[k]) s[k] += g[k];
+    if (s[it.cur] < it.cost) return this.deny('Not enough ' + (it.cur === 'prisms' ? 'Prisms' : 'Flux')); s[it.cur] -= it.cost;
+    const g = it.give; for (const k of ['flux', 'prisms']) if (g[k]) s[k] += g[k];
     if (g.pod != null) s.pods[g.pod] = (s.pods[g.pod] || 0) + 1;
     if (g.skin) { const p = SAVE.pilot(g.skin[0]); if (!p.skins.includes(g.skin[1])) p.skins.push(g.skin[1]); }
     s.shopBought.push(i); SAVE.save(); AU.play('coin'); AU.play('reveal', 2); this.toast(`${it.n} acquired`); this.shop();
@@ -859,25 +839,13 @@ const UI = {
     SAVE.save(); AU.play('coin'); AU.play('reveal', 3); hap([20, 30, 40]); this.path();
     // every reward lands as its own card, staggered, then the totals count up
     const cards = Object.entries(tot).map(([k, v], i) => { const pod = k.startsWith('pod'), r = pod ? +k.slice(3) : -1;
-      return `<div class="ca pan" style="--i:${i};--c:${pod ? POD[r].c : { flux: '#ffd23a', cores: '#4dff9a', signal: '#30f0ff', prisms: '#ff5ab4' }[k]}"><span class="bigico">${ico(pod ? 'pod' : k)}</span><b data-n="${v}">${pod ? '×' : '+'}0</b><span>${pod ? POD[r].n + ' Pod' + (v > 1 ? 's' : '') : { flux: 'Flux', cores: 'Power Cores', signal: 'Signal', prisms: 'Prisms' }[k]}</span></div>`; }).join('');
+      return `<div class="ca pan" style="--i:${i};--c:${pod ? POD[r].c : { flux: '#ffd23a', prisms: '#ff5ab4' }[k]}"><span class="bigico">${ico(pod ? 'pod' : k)}</span><b data-n="${v}">${pod ? '×' : '+'}0</b><span>${pod ? POD[r].n + ' Pod' + (v > 1 ? 's' : '') : { flux: 'Flux', cores: 'Power Cores', signal: 'Signal', prisms: 'Prisms' }[k]}</span></div>`; }).join('');
     this.modal(`<div class="cahead"><h2>Starpath rewards</h2><span class="mut">${got.length} reward${got.length > 1 ? 's' : ''} claimed</span></div><div class="carow">${cards}</div><div class="cabtns">${Object.keys(tot).some(k => k.startsWith('pod')) ? '<button class="btn gold" data-a="pods">Open pods</button>' : ''}<button class="btn" data-a="closeModal">Awesome!</button></div>`);
     const m = document.getElementById('modal'); if (m) { m.querySelector('.mbox').classList.add('camodal');
       m.querySelectorAll('.ca b').forEach((b, i) => { const n = +b.dataset.n, pre = b.textContent[0], t0 = performance.now() + 250 + i * 140; const step = () => { const f = clamp((performance.now() - t0) / 700, 0, 1); b.textContent = pre + Math.round(n * (1 - Math.pow(1 - f, 3))); if (f < 1 && document.body.contains(b)) requestAnimationFrame(step); else if (f >= 1) AU.play('coin', 1 + i * 0.1); }; requestAnimationFrame(step); });
       for (let i = 0; i < 40; i++) addP({ k: 'conf', x: Math.random() * VW, y: -20 - Math.random() * 200, vx: rnd(-60, 60), vy: rnd(120, 260), life: rnd(2.5, 4), c: ['#30f0ff', '#ff3df2', '#ffd23a', '#4dff9a', '#ffffff'][i % 5], s: rnd(6, 12), rot: rnd(0, 6), vr: rnd(-8, 8) }); }
   },
   claimPath(kind, i) { const s = SAVE.d, list = kind === 'claimF' ? s.claimF : s.claimP; if (list.includes(i)) return; list.push(i); grant(kind === 'claimF' ? pathAt(i).f : pathAt(i).p); SAVE.save(); this.path(); },
-  road() {
-    const s = SAVE.d, g = SAVE.glory();
-    const can = ROAD.map((r, i) => i).filter(i => g >= ROAD[i].g && !s.road.includes(i)), nx = ROAD.findIndex(r => g < r.g), prev = nx > 0 ? ROAD[nx - 1].g : 0, rk = rankOf(g / 10);
-    const head = `<div class="roadhd pan pop"><div class="rdh1"><small>Total Glory</small><b>◆ ${fmt(g)}</b><span class="rkc" style="--c:${rk[2]}">${rk[1]}</span></div>
-      <div class="rdh2">${nx >= 0 ? `<small>Next reward at ◆ ${ROAD[nx].g} · ${rewTxt(ROAD[nx].r)}</small><div class="mbar"><i style="width:${Math.round((g - prev) / Math.max(1, ROAD[nx].g - prev) * 100)}%"></i></div><span class="mut">${ROAD[nx].g - g} Glory to go · win matches with any pilot</span>` : '<small>Road complete!</small><div class="mbar"><i style="width:100%"></i></div>'}</div>
-      ${can.length ? `<button class="btn gold" data-a="claimRoadAll">Claim all (${can.length})</button>` : ''}</div>`;
-    this.set(`${this.bar()}<div class="page"><div class="phead"><button class="btn ghost sm" data-a="home">← Back</button><h1>Rank Road <span class="mut">${s.road.length}/${ROAD.length} claimed</span></h1></div>${head}
-      <div class="road">${ROAD.map((r, i) => { const reached = g >= r.g, got = s.road.includes(i); return `<div class="rn ${reached ? 'reach' : ''} ${i === nx ? 'next' : ''}"><div class="rg">◆ ${r.g}</div><button class="pc pan ${got ? 'got' : ''} ${reached && !got ? 'can' : ''}" data-a="${reached && !got ? 'claimRoad' : 'noop'}" data-v="${i}">${rewIco(r.r)}<span>${rewTxt(r.r)}</span>${got ? '<i>✓</i>' : ''}</button></div>`; }).join('')}</div>
-      <p class="mut small">Glory is earned per pilot by winning. Total Glory unlocks rewards along the road.</p></div>`, 'road');
-  },
-  claimRoad(i) { const s = SAVE.d; if (s.road.includes(i)) return; s.road.push(i); grant(ROAD[i].r); SAVE.save(); this.road(); },
-  claimRoadAll() { const s = SAVE.d, g = SAVE.glory(); let n = 0; ROAD.forEach((r, i) => { if (g >= r.g && !s.road.includes(i)) { s.road.push(i); grant(r.r); n++; } }); if (!n) return; SAVE.save(); AU.play('coin'); AU.play('reveal', 2); this.toast(`Claimed ${n} Rank Road rewards`); this.road(); },
   settings() {
     const s = SAVE.d;
     this.set(`${this.bar()}<div class="page setpg"><div class="phead"><button class="btn ghost sm" data-a="home">← Back</button><h1>Settings</h1><div class="statsum"><span class="pan">Matches <b>${s.games}</b></span><span class="pan">Wins <b>${s.wins}</b></span><span class="pan">Pilots <b>${BRAWLERS.filter(b => SAVE.own(b.id)).length}/${BRAWLERS.length}</b></span></div></div>
@@ -936,7 +904,7 @@ const UI = {
   podReveal(r) {
     const rew = podRewards(r).reverse(), box = document.getElementById('podrew'); if (!box) return; // best reward flips last
     const h = document.getElementById('podh'); if (h) h.textContent = 'Tap to reveal faster';
-    const CUR = { flux: ['#ffd23a', 'Flux'], cores: ['#4dff9a', 'Power Cores'], signal: ['#30f0ff', 'Signal'], prisms: ['#ff5fd2', 'Prisms'] };
+    const CUR = { flux: ['#ffd23a', 'Flux'], prisms: ['#ff5fd2', 'Prisms'] };
     box.innerHTML = rew.map((x, i) => { const d = x.p && BY_ID[x.p], c = x.nw ? RARITIES[d.rar].c : x.p ? '#ff3df2' : CUR[x.k][0];
       const face = x.p ? `${x.nw ? '<em class="rnew">NEW!</em>' : '<em class="rnew sk">SKIN</em>'}<canvas data-p="${x.p}" data-s="${x.s || 0}" data-nb="1" width="180" height="180"></canvas><b>${esc(d.name)}</b><small>${esc(x.nw ? RARITIES[d.rar].n + ' pilot' : SKINS[x.s].n + ' skin')}</small>`
         : `<span class="bigico">${ico(x.k)}</span><b data-v="${x.v}">+0</b><small>${CUR[x.k][1]}</small>`;
@@ -1074,7 +1042,6 @@ const LINES = {
   Support: ['Stay together, team!', 'Patched you up!', 'Nobody falls today.'], Assassin: ['Blink and you miss me.', 'Silent... and fast.', 'Gotcha!'],
   Controller: ['Your move.', 'Everything bends to me.', 'Checkmate, cadet.'],
 };
-function roadPct() { const g = SAVE.glory(); const nx = ROAD.find(r => r.g > g); let a = 0; for (const r of ROAD) if (r.g <= g) a = r.g; const b = nx ? nx.g : a + 1; return Math.round(clamp((g - a) / (b - a), 0, 1) * 100); }
 const AMB = { rocks: [], ships: [], t: 0 };
 function drawAmbient(g, dt, t) {
   if (!AMB.rocks.length) for (let i = 0; i < 9; i++) AMB.rocks.push({ x: Math.random() * 1.2, y: Math.random(), r: rnd(10, 46), v: rnd(0.004, 0.02), rot: rnd(0, 6), vr: rnd(-0.4, 0.4), seed: Math.random() * 1000, z: rnd(0.4, 1) });
@@ -1098,10 +1065,8 @@ function drawAmbient(g, dt, t) {
     g.fillStyle = sh.c; g.beginPath(); g.ellipse(6, -1, 6, 3, 0, 0, TAU); g.fill(); g.restore();
   }
 }
-const STREAK = [{ k: 'flux', v: 120 }, { k: 'cores', v: 80 }, { k: 'pod', r: 0 }, { k: 'signal', v: 200 }, { k: 'flux', v: 300 }, { k: 'cores', v: 200 }, { k: 'pod', r: 2 }];
-const DROP_MS = 4 * 3600e3;
-function dropPill() { const left = DROP_MS - (Date.now() - (SAVE.d.lastDrop || 0)); if (left <= 0) return `<button class="drop pan ready" data-a="drop">${ico('gift')}<span><b>Free supply drop!</b><small>Tap to claim</small></span></button>`;
-  const h = Math.floor(left / 3600e3), m = Math.ceil(left % 3600e3 / 60e3); return `<div class="drop pan">${ico('gift')}<span><b>Supply drop</b><small>Ready in ${h ? h + 'h ' : ''}${m}m</small></span></div>`; }
+// one daily freebie: the login streak (it absorbed the old 4-hour supply drop and the shop's free gift, so it pays more)
+const STREAK = [{ k: 'flux', v: 300 }, { k: 'pod', r: 0 }, { k: 'flux', v: 500 }, { k: 'pod', r: 1 }, { k: 'flux', v: 800 }, { k: 'prisms', v: 30 }, { k: 'pod', r: 3 }];
 const PITY_MAX = 10;
 function pityLeft() { return BRAWLERS.some(b => !SAVE.own(b.id)) ? PITY_MAX - (SAVE.d.podPity || 0) : 0; }
 function podCount() { return SAVE.d.pods.reduce((a, b) => a + (b || 0), 0); }
@@ -1117,8 +1082,7 @@ function podRewards(r) {
   } else {
     if (locked.length) s.podPity = pity + 1;
     const roll = Math.random();
-    if (roll < 0.38) { const v = [90, 180, 340, 650, 1200, 2400][r]; s.cores += v; out.push({ k: 'cores', v, t: `+${v} Power Cores` }); }
-    else if (roll < 0.66) { const v = [100, 200, 380, 700, 1300, 2600][r]; s.signal += v; out.push({ k: 'signal', v, t: `+${v} Signal` }); }
+    if (roll < 0.66) { const v = [190, 380, 720, 1350, 2500, 5000][r]; s.flux += v; out.push({ k: 'flux', v, t: `+${v} Flux` }); } // was Cores or Signal, now the same value in Flux
     else if (roll < 0.8 && r >= 1) { const v = [0, 10, 20, 40, 80, 150][r]; s.prisms += v; out.push({ k: 'prisms', v, t: `+${v} Prisms` }); }
     else { const owned = BRAWLERS.filter(b => SAVE.own(b.id)); const b = owned[(Math.random() * owned.length) | 0]; const p = SAVE.pilot(b.id); const free = SKINS.map((_, i) => i).slice(1).filter(i => !p.skins.includes(i));
       if (free.length && r >= 2) { const sk = free[(Math.random() * free.length) | 0]; p.skins.push(sk); out.push({ p: b.id, s: sk, t: `${SKINS[sk].n} ${b.name} skin` }); }
@@ -1132,13 +1096,12 @@ function countTo(el, v, d) { const t0 = performance.now(); const f = () => { con
 function grant(r) {
   const s = SAVE.d;
   if (r.k === 'pod') { s.pods[r.r] = (s.pods[r.r] || 0) + 1; UI.toast(`${POD[r.r].n} Nova Pod added`); }
-  else { s[r.k] += r.v; UI.toast(`+${r.v} ${{ flux: 'Flux', cores: 'Power Cores', signal: 'Signal', prisms: 'Prisms' }[r.k]}`); }
+  else { s[r.k] += r.v; UI.toast(`+${r.v} ${{ flux: 'Flux', prisms: 'Prisms' }[r.k]}`); }
   AU.play('coin'); AU.play('reveal', 2);
 }
 function premOwn(b) { const s = SAVE.d; return !!((s.premB || []).includes(b)); }
 function pathClaimable() { const s = SAVE.d, cur = pathTiers(s.xp), F = new Set(s.claimF), Pp = new Set(s.claimP); let n = 0; for (let i = 0; i < cur; i++) { if (!F.has(i)) n++; if (premOwn(Math.floor(i / PATH_N)) && !Pp.has(i)) n++; } return n; }
-function roadClaimable() { const s = SAVE.d, g = SAVE.glory(); return ROAD.filter((r, i) => g >= r.g && !s.road.includes(i)).length; }
-function rewTxt(r) { return r.k === 'pod' ? `${POD[r.r].n} Pod` : `${r.v} ${{ flux: 'Flux', cores: 'Cores', signal: 'Signal', prisms: 'Prisms' }[r.k]}`; }
+function rewTxt(r) { return r.k === 'pod' ? `${POD[r.r].n} Pod` : `${r.v} ${{ flux: 'Flux', prisms: 'Prisms' }[r.k]}`; }
 function rewIco(r) { return `<span class="ri" style="--c:${r.k === 'pod' ? POD[r.r].c : ''}">${ico(r.k)}</span>`; }
 let navI = 0; function navBtn(a, n, ic, badge) { return `<button class="nav pan slideL" style="--i:${navI++ % 5}" data-a="${a}"><span class="icw">${ico(ic)}</span><span>${n}</span>${badge ? `<i class="badge">${badge}</i>` : ''}</button>`; }
 // home showcase text: name with prev/next arrows, rarity/difficulty/role, element + quirk, power and mastery title
@@ -1170,8 +1133,6 @@ function playBox() {
   else btn = `<button class="btn play green${SOC.ready ? ' rdy' : ''}" data-a="play">${SOC.ready ? 'READY ✔' : 'READY'}<small>${SOC.ready ? 'Tap to cancel' : 'Leader starts'}</small></button>`;
   const mt = todayMut(), mOn = !!s.mutOn && mode !== 'practice' && mode !== 'raid';
   const mchip = inP ? '' : `<button class="mutchip${mOn ? ' on' : ''}" data-a="mut" style="--c:${mt.c}" title="${mt.d}"><i></i><span><small>Daily Mutator · ${mOn ? 'ON +30% Flux' : s.mutOn ? 'not in this mode' : 'tap to enable'}</small><b>${mt.n}</b></span></button>`;
-  const gd = typeof gauntDaily === 'function' ? gauntDaily() : null, gDB = gd && s.gDay && s.gDay.d === gd.day ? s.gDay : { b: 0, rw: 0 };
-  const rchip = inP ? '' : `<button class="riftchip${gDB.rw ? '' : ' hot'}" data-a="gaunt"><i></i><span><small>${gDB.rw ? 'Best run · ' + (s.gBest || 0) + ' rounds' : 'Daily Rift Run · ' + Math.min(3, gDB.b) + '/3'}</small><b>Rift Gauntlet</b></span></button>`;
   return mchip + `<button class="modebtn pan" data-a="modes" style="--c:${md.c}"><span class="mico">${modeIco(mode)}</span><span><small>${inP && !lead ? 'Leader picks' : 'Mode'}</small><b>${md.n}</b><em class="mmap">${MAP_NAMES[mode] ? MAP_NAMES[mode][(s.mapI[mode] || 0) % MAP_NAMES[mode].length] : ''}</em></span></button>${btn}${s.firstWinDay !== SAVE.today() && !inP ? '<span class="fwin" title="Your first win today drops a bonus Rare Pod">★ First win: bonus pod</span>' : ''}`;
 }
 function netPill() { const st = NET.status; const n = NET.lobbyPeers.length; return st === 'online' ? `<i class="dot on"></i>${n} online` : st === 'connecting' ? '<i class="dot"></i>Bots ready · linking online' : '<i class="dot off"></i>Offline play'; }
@@ -1215,14 +1176,11 @@ function ico(k) {
 }
 const ICO_G = {
   flux: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="6.2" opacity=".45"/><path d="M12 7.8v8.4M10 9.8h3a1.8 1.8 0 010 3.6h-3"/>',
-  cores: '<path d="M12 2.6l8 4.6v9.6l-8 4.6-8-4.6V7.2z"/><path d="M4 7.2l8 4.6 8-4.6M12 11.8v9.6"/>',
-  signal: '<path d="M2.8 9a13 13 0 0118.4 0M5.8 12.2a8.6 8.6 0 0112.4 0M8.8 15.4a4.2 4.2 0 016.4 0"/><circle cx="12" cy="19" r="1.2"/>',
   prisms: '<path d="M7 3.4h10l4 5.4-9 12.2L3 8.8z"/><path d="M3 8.8h18M9.4 3.4L8 8.8l4 12.2 4-12.2-1.4-5.4"/>',
   pod: '<path d="M12 3c4.6 0 7.6 3.8 7.6 8.6S16.6 21 12 21s-7.6-4.6-7.6-9.4S7.4 3 12 3z"/><path d="M4.6 11.6h14.8"/><circle cx="12" cy="11.6" r="2.2"/><path d="M9 6.4l1.4-1"/>',
   pilots: '<circle cx="12" cy="9" r="5.4"/><path d="M8.6 9.2h6.8M4 21c.8-4 3.8-6.2 8-6.2s7.2 2.2 8 6.2M12 3.6V1.8"/>',
   shop: '<path d="M4.6 8.4h14.8l-1.4 12.4H6z"/><path d="M8.6 10.6V7a3.4 3.4 0 016.8 0v3.6"/><path d="M12 13.2l.9 1.8 2 .3-1.4 1.4.3 2-1.8-.9-1.8.9.3-2-1.4-1.4 2-.3z"/>',
   path: '<path d="M3.2 20.6c3.6-1.4 3-6 7.2-6.6s3.6-5.6 7-7" stroke-dasharray="2.2 2.4"/><path d="M18 2l1.3 2.7 3 .4-2.2 2 .6 3-2.7-1.5-2.7 1.5.6-3-2.2-2 3-.4z"/><circle cx="3.4" cy="20.6" r="1.2"/>',
-  road: '<path d="M4.4 22c1.6-5 9.6-4 10.2-8.8S8 8.6 10.6 4"/><path d="M10.6 4V1.4l5 1.4-5 1.6" /><circle cx="4.4" cy="22" r=".4"/>',
   online: '<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3.4 9h17.2M3.4 15h17.2"/>',
   atk: '<path d="M4 20L18.4 5.6"/><path d="M11.6 4.6h7.8v7.8"/><path d="M4 15.4v4.6h4.6M7.4 12.4v4.2h4.2" opacity=".65"/>',
   star: '<path d="M12 2.4l2.9 6 6.6.8-4.8 4.6 1.2 6.6L12 17.2l-5.9 3.2 1.2-6.6-4.8-4.6 6.6-.8z"/>',
@@ -1234,7 +1192,7 @@ const ICO_G = {
 };
 function icoSvg(k, col, w) { return `<g fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${ICO_G[k]}</g>`; }
 const ICO_IMG = {};
-const ICO_GLOW = { flux: '#ffc23a', cores: '#3dffa0', signal: '#3ad7ff', prisms: '#ff5ad0', pod: '#b86aff', pilots: '#30f0ff', shop: '#ff5ad0', path: '#c76aff', road: '#ffd23a', online: '#4da6ff', atk: '#ff8a3a', star: '#ffd23a', xp: '#7dffef', trophy: '#ffd23a', board: '#ffd23a', party: '#30f0ff', gift: '#ff5ad0' };
+const ICO_GLOW = { flux: '#ffc23a', prisms: '#ff5ad0', pod: '#b86aff', pilots: '#30f0ff', shop: '#ff5ad0', path: '#c76aff', online: '#4da6ff', atk: '#ff8a3a', star: '#ffd23a', xp: '#7dffef', trophy: '#ffd23a', board: '#ffd23a', party: '#30f0ff', gift: '#ff5ad0' };
 // bake: a wide soft glow, a tight bright glow, the coloured stroke, then a thin white-hot core down the middle
 function icoPrep(done) {
   const keys = Object.keys(ICO_G); let left = keys.length;
@@ -1436,7 +1394,7 @@ const POD_FX = {
 };
 
 // ===================== MATCH BRIEFING =====================
-// ~8 s before every bot match: both line-ups with each pilot's element, quirk and power, each team's Resonance
+// ~8 s before every bot match: both line-ups with each pilot's element, quirk and power
 // and the reactions its elements can set off together. Click / Space / Enter skips to the countdown.
 const BRIEF_T = 8;
 function briefCard(e, side, i) {
@@ -1445,7 +1403,7 @@ function briefCard(e, side, i) {
     <div class="bport"><canvas width="150" height="150" data-bp="${d.id}" data-bs="${e.skin || 0}"></canvas>${me ? '<span class="btag">YOU</span>' : ''}<span class="bpow">P${e.lvl}</span></div>
     <div class="binfo"><b class="bpn">${esc(d.name)}</b><small class="bplr">${esc(String(e.name).slice(0, 16))}</small>
       <div class="bchips"><span class="bel"><i></i>${E.n}</span><span class="brole">${d.role}</span></div>
-      ${K ? `<div class="bq"><b>${esc(K.qn)}</b><span>${esc(K.qd)}</span></div>` : ''}${e.augL && e.augL.length && typeof AUG !== 'undefined' ? `<div class="baug">${e.augL.slice(0, 10).map(id => AUG[id] ? `<i class="r${AUG[id].r}" style="--c:${AUG[id].c}" title="${esc(AUG[id].n)}">${augIco(AUG[id], 13)}</i>` : '').join('')}${e.augL.length > 10 ? `<small>+${e.augL.length - 10}</small>` : ''}</div>` : ''}</div></div>`;
+      ${K ? `<div class="bq"><b>${esc(K.qn)}</b><span>${esc(K.qd)}</span></div>` : ''}</div></div>`;
 }
 function briefCombos(team) {
   const els = team.map(e => elemOf(e.def)), u = [...new Set(els)], out = [];
@@ -1453,7 +1411,7 @@ function briefCombos(team) {
   for (const k of u) { const X = RX[rxKey(k, k)]; if (X && out.length < 3) out.push([X, k, k]); }
   return out.slice(0, 3).map(([X, a, b]) => `<li style="--a:${X[2]};--b:${X[3]}"><i style="--o:${EL[a].c}"></i>${a === b ? '' : `<i style="--o:${EL[b].c}"></i>`}<b>${X[0]}</b><span>${a === b ? `4 ${EL[a].n} hits` : `${EL[a].n} + ${EL[b].n}`} · ${X[4]}</span></li>`).join('');
 }
-function briefTeam(team, side, R) {
+function briefTeam(team, side) {
   const tc = side ? '#ff3d6e' : '#3aa0ff', label = side ? (G.mode === 'duel' ? 'RIVAL' : 'ENEMY TEAM') : (G.mode === 'duel' ? 'YOU' : 'YOUR TEAM');
   const res = '';
   const cmb = briefCombos(team);
@@ -1461,27 +1419,24 @@ function briefTeam(team, side, R) {
 }
 function briefFoe() {
   const md = MODES[G.mode];
-  if (G.mode === 'raid') { const B = G.boss, gt = G.cfg && G.cfg.gaunt, AT = { ring: 'Nova Ring', fan: 'Scatter Fan', slam: 'Ground Slam', laser: 'Sweep Laser', spiral: 'Spiral Storm', summon: 'Drone Swarm', rain: 'Meteor Rain' };
-    const ph = ['Phase I · Awakened', 'Phase II · Overclocked (66%)', 'Phase III · Enraged (33%)'], atk = B ? [...new Set(RAID_PAT.flat())].map(k => `<span>${AT[k] || k}</span>`).join('') + (gt ? '<span class="rift">Rift Strikes</span>' : '') : '';
-    return `<div class="bteam s1 bfoe" style="--tc:${gt ? '#b98aff' : '#ff8a2a'}"><h3>${gt ? 'RIFT TITAN' : 'TARGET'}</h3><div class="bbig titan" style="--b1:${B ? B.c1 : '#ff8a2a'};--b2:${B ? B.c2 : '#ffd23a'}">${modeIco('raid')}<b>${B ? esc(B.name.replace('RIFT TITAN · ', '')) : 'THE TITAN'}</b>
+  if (G.mode === 'raid') { const B = G.boss, AT = { ring: 'Nova Ring', fan: 'Scatter Fan', slam: 'Ground Slam', laser: 'Sweep Laser', spiral: 'Spiral Storm', summon: 'Drone Swarm', rain: 'Meteor Rain' };
+    const ph = ['Phase I · Awakened', 'Phase II · Overclocked (66%)', 'Phase III · Enraged (33%)'], atk = B ? [...new Set(RAID_PAT.flat())].map(k => `<span>${AT[k] || k}</span>`).join('') : '';
+    return `<div class="bteam s1 bfoe" style="--tc:#ff8a2a"><h3>TARGET</h3><div class="bbig titan" style="--b1:${B ? B.c1 : '#ff8a2a'};--b2:${B ? B.c2 : '#ffd23a'}">${modeIco('raid')}<b>${B ? esc(B.name) : 'THE TITAN'}</b>
       <div class="bthp"><i></i><em>${B ? (B.maxHp / 1000).toFixed(1) + 'K' : ''} HP</em></div><div class="btph">${ph.map((t, i) => `<span style="--i:${i}">${t}</span>`).join('')}</div><div class="btatk">${atk}</div>
-      <p>${gt ? 'The Rift itself fights for it. You and two augmented Rift Echoes have three minutes.' : 'A colossal war machine. Dodge its slams, shoot its glowing weak points, revive each other.'}</p></div></div>`; }
-  if (G.mode === 'swarm') return `<div class="bteam s1 bfoe" style="--tc:#9dff3d"><h3>INCOMING</h3><div class="bbig">${modeIco('swarm')}<b>${typeof SWARM_WAVES !== 'undefined' ? SWARM_WAVES : 8} WAVES</b><p>Invaders pour in from the far side. Your team shares its lives: hold the line together.</p></div></div>`;
+      <p>A colossal war machine. Dodge its slams, shoot its glowing weak points, revive each other.</p></div></div>`; }
   return '';
 }
-// the line-ups as they stand (online, players keep arriving while you read); Resonance from the actual teams
+// the line-ups as they stand (online, players keep arriving while you read)
 function briefTeams() { const me = G.me, mt = me.team || 0; return [G.ents.filter(e => e.type === 'b' && e.team === mt && !e.minion && !e.decoy).sort((a, b) => (b === me) - (a === me)), G.ents.filter(e => e.type === 'b' && e.team !== mt && !e.minion && !e.decoy)]; }
-function briefRes(team) { return null && G.mode === 'duel' || G.mode === 'orbit' || team.length < 2 || typeof resonanceOf !== 'function' ? null : resonanceOf(team.slice(0, 3).map(e => elemOf(e.def))); }
-function briefBody() { const [T0, T1] = briefTeams(); return `${briefTeam(T0, 0, briefRes(T0))}<div class="bvs"><span>VS</span></div>${T1.length ? briefTeam(T1, 1, briefRes(T1)) : briefFoe()}`; }
+function briefBody() { const [T0, T1] = briefTeams(); return `${briefTeam(T0, 0)}<div class="bvs"><span>VS</span></div>${T1.length ? briefTeam(T1, 1) : briefFoe()}`; }
 function briefSig() { const [T0, T1] = briefTeams(); return T0.concat(T1).map(e => e.id + ':' + e.def.id).join(','); }
 function briefShow() {
   const me = G.me; if (!me) return; const md = MODES[G.mode];
   const mu = G.mut && typeof MUTATORS !== 'undefined' ? MUTATORS.find(m => m.id === G.mut) : null;
   const el = document.createElement('div'); el.id = 'brief'; el.style.setProperty('--mc', md.c);
   el.innerHTML = `<div class="bbg"><i class="bl"></i><i class="br"></i><i class="bscan"></i></div>
-    <div class="bhead"><span class="bmico">${modeIco(G.mode)}</span><div><b>${md.n}</b><small>${esc(G.mapName || '')}${G.tod === 1 ? ' · ☀ Golden hour' : G.tod === 2 ? ' · ☾ Night' : ''}</small></div><p>${G.cfg && G.cfg.gaunt ? (G.mode === 'raid' ? 'The Rift Titan has come for your run. Bring it down in three minutes!' : `Rift Gauntlet: first to 2 takedowns wins.${G.cfg.gaunt.path === 'elite' ? ' An Elite rival: tougher, with extra augments.' : ''}`) : md.d}</p>${mu ? `<span class="bmut" style="--c:${mu.c}">MUTATOR · <b>${mu.n}</b> · ${mu.d}</span>` : ''}</div>
+    <div class="bhead"><span class="bmico">${modeIco(G.mode)}</span><div><b>${md.n}</b><small>${esc(G.mapName || '')}${G.tod === 1 ? ' · ☀ Golden hour' : G.tod === 2 ? ' · ☾ Night' : ''}</small></div><p>${md.d}</p>${mu ? `<span class="bmut" style="--c:${mu.c}">MUTATOR · <b>${mu.n}</b> · ${mu.d}</span>` : ''}</div>
     <div class="bbody">${briefBody()}</div>
-    ${typeof augOn === 'function' && augOn() ? `<div class="brift"><b>RIFT DRAFTS</b> ${G.cfg && G.cfg.gaunt ? 'your run build carries over · a new draft opens as the fight begins' : G.mode === 'swarm' ? 'every wave from wave 2 · Legendary on waves 4 & 7' : G.mode === 'practice' ? 'arrive fast in Practice' : (G.mut === 'rift' ? 'every 25s · six drafts · Legendaries on the 3rd and 6th' : '20s, 52s and 88s into the fight · the last one holds a Legendary')} <span>· pick with 1 2 3</span></div>` : ''}
     <div class="bfoot"><div class="bbar"><i></i></div><span class="bcd">${G.net ? 'Deploying in' : 'Battle in'} <b>${Math.ceil(G.briefLen || BRIEF_T)}</b></span><button class="bskip">Skip ▸ <small>Space</small></button></div>`;
   document.body.appendChild(el); G.briefOn = 1; G.briefT0 = performance.now(); G.briefSig = briefSig();
   el.addEventListener('pointerdown', ev => { ev.stopPropagation(); briefSkip(); });

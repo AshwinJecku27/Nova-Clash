@@ -33,10 +33,9 @@ function astar(sx, sy, gx, gy) {
   const path = []; let c = tgt; while (c >= 0 && c !== idx(sx, sy)) { path.push({ x: (c % W) * T + T / 2, y: ((c / W) | 0) * T + T / 2 }); c = from[c]; }
   return path.reverse();
 }
-function botTeamSpawn(e) { return e.spawn; }
 // a stable left/right preference per bot (ids are numbers offline and strings like 'b:3:17' online)
 function botPar(e) { const s = String(e.id); let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return h & 1 ? 1 : -1; }
-const AMBUSH = { hunt: 1, skirmish: 1, duel: 1, orbit: 1 };
+const AMBUSH = { hunt: 1, duel: 1, orbit: 1 };
 function nearestFog(e, awayX, awayY) {
   const m = G.map; let best = null, bs = -1e9;
   const ex = Math.floor(e.x / T), ey = Math.floor(e.y / T);
@@ -49,7 +48,6 @@ function nearestFog(e, awayX, awayY) {
 }
 function botUpdate(e, dt) {
   const ai = e.bot; ai.th -= dt; ai.fireT -= dt; ai.strafeT -= dt; ai.pathT -= dt;
-  if (e.wraith) { if (ai.strafeT <= 0) { ai.strafe *= -1; ai.strafeT = rnd(0.6, 1.4); } return wraithAI(e, ai, dt); }
   if (e.dummy) { ai.mx = Math.sin(G.t * 0.7 + e.x) * 0.4; ai.my = 0; return; }
   // jukes: skilled bots change strafe direction more often and less predictably
   if (ai.strafeT <= 0) { if (Math.random() < 0.8) ai.strafe *= -1; ai.strafeT = rnd(0.25, 1.3) * lerp(1.3, 0.7, ai.sk); }
@@ -175,7 +173,6 @@ function botDecide(e, ai) {
     if (hunt) s += 9 + o.cores * 0.6 + (d > 13 * T ? d / T - 13 : 0); // carriers win the game for them: they come first, even across the map
     if (o.type === 'b') { s += (1 - o.hp / o.maxHp) * 4; if (o.decoy) s -= 3 * sk; if (o.cores) s += o.cores * (G.mode === 'rush' && teamCores(1 - e.team) > teamCores(e.team) ? 1.2 : 0.6); if (G.mode === 'hunt') s += o.bounty * 0.3; }
     else if (o.type === 'boss') s += 1.5; else s -= 2;
-    if (o.wraith) s += -2.5 + (1 - o.hp / o.maxHp) * 5 + (o.hp < o.maxHp * 0.3 ? 3 * sk : 0) + (ai.hitBy === o && G.t - ai.hitT < 2.5 ? 2 : 0);
     if (o === ai.tgt) s += 1.5;
     if (!vis) s -= 2;
     if (o.type === 'b') {
@@ -296,11 +293,6 @@ function botObjective(e, ai) {
     ai.crate = cr && cd < 8 * T ? cr : null;
     if (ai.crate) { const a = Math.atan2(e.y - cr.y, e.x - cr.x); return { x: cr.x + Math.cos(a) * atkRange(e) * 0.6, y: cr.y + Math.sin(a) * atkRange(e) * 0.6 }; }
     if (G.ring) return { x: lerp(e.x, G.ring.x, 0.5), y: lerp(e.y, G.ring.y, 0.5) };
-  }
-  if (G.mode === 'swarm') {
-    if (e.team === 1) { let tg = null, td = 1e9; for (const o of G.ents) if (o.alive && o.type === 'b' && o.team === 0) { const d = Math.hypot(o.x - e.x, o.y - e.y); if (d < td) { td = d; tg = o; } }
-      return tg ? { x: tg.x, y: tg.y } : { x: cx, y: m.H * T * 0.85 }; }
-    return { x: cx + (e.spawn.x - cx) * 0.6, y: m.H * T * 0.6, hold: 1 };
   }
   if (G.mode === 'ball' && G.ball) { const b = G.ball, g = ballGoalPt(e.team), own = ballGoalPt(1 - e.team);
     if (b.gone) return { x: e.spawn.x, y: e.spawn.y };

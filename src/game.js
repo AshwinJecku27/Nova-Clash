@@ -76,7 +76,7 @@ function findPads(W, H, tl, seed, mode) {
 }
 // Warp Gates: one linked pair per arena (on most maps), point-mirrored so both teams get the same shortcut.
 // One sits on the left flank around midfield and its twin on the right flank; step in to come out of the other.
-const WARP_MODES = { hunt: 1, rush: 1, uplink: 1, skirmish: 1, duel: 1, orbit: 1 };
+const WARP_MODES = { hunt: 1, rush: 1, uplink: 1, duel: 1, orbit: 1 };
 function findWarps(m, mode) {
   if (!m || !WARP_MODES[mode]) return []; const R = mulberry(m.seed * 733 + 17), W = m.W, H = m.H, at = (x, y) => x < 0 || y < 0 || x >= W || y >= H ? 1 : m.t[y * W + x];
   if (R() > 0.7 && !(typeof window !== 'undefined' && window.NC_WARP)) return [];
@@ -137,16 +137,15 @@ function collideEnt(e) {
 // ---------- entities ----------
 function mkBrawler(def, o) {
   const lvl = o.lvl || 1, lo = o.lo || {};
-  const mods = lo.mods || [];
   const e = {
     type: 'b', id: o.id || ('e' + G.uid++), def, team: o.team, lvl, skin: o.skin || 0, name: o.name || def.name,
     x: o.x, y: o.y, vx: 0, vy: 0, r: 24, aim: o.team === 1 ? Math.PI / 2 : -Math.PI / 2, mv: 0,
-    tech: lvl >= TECH_LVL ? lo.tech : null, trait: lvl >= TRAIT_LVL ? lo.trait : null, mods: lvl >= MOD_LVL ? mods : [], hasOD: lvl >= OD_LVL && !!lo.od,
+    tech: lvl >= TECH_LVL ? lo.tech : null, trait: lvl >= TRAIT_LVL ? lo.trait : null, hasOD: lvl >= OD_LVL && !!lo.od,
     bot: null, auth: o.auth !== false, local: !!o.local, remote: !!o.remote, peer: o.peer || null,
     kills: 0, deaths: 0, dmgDone: 0, bounty: 2, cores: 0, cells: 0, score: 0,
     q: [], hist: [], st: {}, fire: 0, hurtT: 0, flashT: 0, revealT: 0, spawn: { x: o.x, y: o.y }, place: 0,
   };
-  const hpMul = (1 + 0.1 * (lvl - 1)) * (e.mods.includes('plating') ? 1.1 : 1);
+  const hpMul = 1 + 0.1 * (lvl - 1);
   e.maxHp = Math.round(def.hp * hpMul); e.hp = e.maxHp;
   e.dmgMul = (1 + 0.1 * (lvl - 1)) * (e.trait === 'heavy' ? 1.12 : 1);
   e.maxAmmo = e.trait === 'ammo' ? 4 : 3; e.ammo = e.maxAmmo; e.rl = 0; e.cd = 0;
@@ -157,7 +156,7 @@ function mkBrawler(def, o) {
   else if (G.mut === 'long') e.rngMul *= 1.35;
   return e;
 }
-function reloadTime(e) { return 1 / (e.rlK || 1) * (e.def.atk.rl || (e.def.atk.k === 'flame' ? 0.9 : e.def.atk.k === 'cone' ? 1.1 : 1.45)) / (e.mods.includes('coolant') ? 1.12 : 1) / (e.odT > 0 ? 1.2 : 1) / (G.mut === 'ammo' ? 2 : 1) / (warFastOn() ? 1.35 : 1) / (e.aug && e.aug.overclock ? 1.55 : 1); }
+function reloadTime(e) { return 1 / (e.rlK || 1) * (e.def.atk.rl || (e.def.atk.k === 'flame' ? 0.9 : e.def.atk.k === 'cone' ? 1.1 : 1.45)) / (e.odT > 0 ? 1.2 : 1) / (G.mut === 'ammo' ? 2 : 1) / (warFastOn() ? 1.35 : 1); }
 function spdOf(e) {
   let s = 300 * e.def.spd; const st = e.st;
   if (e.trait === 'swift') s *= 1.1;
@@ -167,10 +166,8 @@ function spdOf(e) {
   if (st.haste > 0) s *= 1.4; if (st.buff > 0) s *= 1.25; if (st.cloak > 0) s *= 1.3; if (e.odT > 0) s *= 1.22; s *= kitSpd(e);
   if (st.slow > 0) s *= (1 - (st.slowV || 0.3));
   s *= e.spdK || 1; if (warFastOn()) s *= 1.3;
-  if (e.mods.includes('thruster') && tileAt(e.x, e.y) === 2) s *= 1.15;
   return s;
 }
-function enemyOf(a, b) { return a.team !== b.team; }
 function inFog(e) { return tileAt(e.x, e.y) === 2; }
 function visibleTo(e, team) {
   if (e.type === 'boss') return e.alive;
@@ -180,7 +177,7 @@ function visibleTo(e, team) {
   if (e.revealT > 0 || !inFog(e)) return true;
   for (const o of G.ents) if (o.alive && o.team === team && o.type === 'b') {
     const d = dist2(o.x, o.y, e.x, e.y);
-    if (d < (T * 2.2) ** 2 || (o.mods.includes('scanner') && d < (T * 4) ** 2)) return true;
+    if (d < (T * 2.2) ** 2) return true;
   }
   return false;
 }
@@ -192,7 +189,7 @@ function visibleTo(e, team) {
 function netCtl(x) { if (!x) return ''; const o = (x.type === 'd' || x.decoy) && x.owner ? x.owner : x; return o.local ? 'me' : o.remote ? 'rem' : ''; }
 function hurt(t, amt, src, o = {}) {
   if (!t.alive || G.over) return;
-  if (t.type === 'b' && (t.st.spawnProt > 0 || t.dodgeT > G.t)) { if (t.dodgeT > G.t && !o.dot) { t.dodN = (t.dodN || 0) + 1; if (t.local && SAVE.d) SAVE.d.dodges = (SAVE.d.dodges || 0) + 1; } if (t.dodgeT > G.t && !o.dot && (t.local || src === G.me) && Math.random() < 0.5) addP({ k: 'text', x: t.x, y: t.y - 90, vx: 0, vy: -70, drag: 1.6, life: 0.6, txt: 'DODGE', c: '#7dffef', s: 14 }); return; }
+  if (t.type === 'b' && t.st.spawnProt > 0) { return; }
   const tb = t.type === 'b' || t.type === 'boss';
   if (G.net && !o.net && !o.dot && tb && t.auth && !t.decoy && netCtl(src) === 'rem') return;
   if (t.bot && src && src.type === 'b' && src.team !== t.team) { t.bot.hitBy = src; t.bot.hitT = G.t; }
@@ -200,28 +197,18 @@ function hurt(t, amt, src, o = {}) {
   if (src && src.type === 'b' && !o.net) {
     if (src.trait === 'crit' && !o.noCrit && Math.random() < 0.15) { d *= 2; o.crit = true; }
     if (!o.noCrit && !o.crit && !o.dot && Math.random() < kitSharp(src)) { d *= 2; o.crit = true; }
-    if (src.aug && src.aug.crit && !o.noCrit && !o.crit && !o.dot && Math.random() < (src.aug.crit > 1 ? 0.3 : 0.18)) { d *= 2; o.crit = true; }
-    if (G.omen === 'crit' && !o.noCrit && !o.crit && !o.dot && Math.random() < 0.25) { d *= 2; o.crit = true; }
-    if (G.omen === 'glass') d *= 1.4;
-    if (src.aug && src.aug.exec && t.maxHp && t.hp < t.maxHp * 0.25) d *= 1.6;
     if (!o.dot) d = kitOut(src, t, d);
-    if (src.mods && src.mods.includes('amp') && src.hp < src.maxHp * 0.5) d *= 1.15;
     if (src.st && src.st.buff > 0) d *= 1.3;
     if (src.st && src.st.giant > 0) d *= 1.35;
-    if (src.fus && src.fus.titan) d *= 1.1;
-    if (src.setB && src.setB.ele && t.st && (t.st.slow > 0 || t.st.burn > 0 || t.st.stun > 0)) d *= 1.2;
-    if (src.aug) { if (src.aug.berserk && src.hp < src.maxHp * 0.5) d *= 1.5; if (src.aug.gamble && !o.dot && !o.aug) { const r = 0.3 + Math.random() * 2.1; d *= r; if (r > 2 && src.local) o.crit = true; if ((r > 1.9 || r < 0.5) && (src.local || t.local)) addP({ k: 'text', x: t.x + rnd(-14, 14), y: t.y - 96, vx: 0, vy: -70, drag: 1.6, life: 0.8, txt: r > 1.9 ? 'JACKPOT ×' + r.toFixed(1) : '×' + r.toFixed(1), c: r > 1.9 ? '#ffd23a' : '#9a8ab8', s: r > 1.9 ? 18 : 13 }); } }
     if (src.odT > 0) d *= 1.15;
     d *= 1 + (src.cells || 0) * 0.1;
   }
-  if (t.aug && t.aug.overclock) d *= 1.18;
   if (G.net && !o.net && !o.dot && tb && !t.auth && !t.decoy && netCtl(src) === 'me') { NET.hit(t, Math.round(d), src, o); if (G.mut === 'vamp' && src.type === 'b' && src.alive && src.hp < src.maxHp) heal(src, d * 0.3); }
   if (t.type === 'b') {
     if (t.auth && !o.dot) { const kd = kitIn(t, d); if (kd < 0) { if (t.local || (src && src.local) || !G.net) addP({ k: 'text', x: t.x, y: t.y - 60, vx: 0, vy: -90, drag: 2, life: 0.7, txt: 'DODGE', c: '#ffffff', s: 18 }); return; } d = kd; }
     if (t.st.mark > 0) d *= 1.15;
     if (o.fx && o.fx.exec && t.hp < t.maxHp * 0.35) d *= 1 + o.fx.exec;
     if (t.st.shield > 0) d *= (1 - (t.st.shieldV || 0.6));
-    if (t.slipT > G.t) d *= t.fus && t.fus.phantom ? 0.4 : 0.65;
     if (t.trait === 'stand' && t.hp < t.maxHp * 0.4) d *= 0.75;
     if (t.odT > 0) d *= 0.85;
     if (t.st.bubble > 0) { const ab = Math.min(t.st.bubble, d); t.st.bubble -= ab; d -= ab; if (t.st.bubble <= 0) t.st.bubbleT = 0; }
@@ -243,11 +230,10 @@ function hurt(t, amt, src, o = {}) {
   // super / overdrive charge for attacker that this machine controls
   if (src && src.type === 'b' && src.auth && src !== t) {
     if (o.ch) supGain(src, o.ch);
-    if (src.hasOD && src.odT <= 0) src.od = Math.min(1, src.od + d / 16000 * (src.aug && src.aug.od ? 1.7 : 1));
+    if (src.hasOD && src.odT <= 0) src.od = Math.min(1, src.od + d / 16000);
     src.dmgDone += d;
     if (src.trait === 'vamp' && d > 0) heal(src, d * 0.12);
     if (!o.dot && !o.reflect) kitDealt(src, d);
-    if (src.aug) augHurt(t, d, src, o);
     if (warBloodOn() && !o.dot && !o.reflect && d > 0 && src.alive) heal(src, d * 0.2);
   }
   if (src && src.type === 'b' && src !== t && (src.auth || o.net)) {
@@ -259,22 +245,13 @@ function hurt(t, amt, src, o = {}) {
   if (o.stun && t.type === 'b') t.st.stun = Math.max(t.st.stun || 0, o.stun);
   if (o.kb && t.type === 'b' && t.auth) { t.kbx = (t.kbx || 0) + o.kb.x; t.kby = (t.kby || 0) + o.kb.y; }
   if (!t.auth) return; // remote-controlled: its owner applies damage
-  t.hp -= d; t.regenT = 0; t.hurtT = 0; if (t.aug) augGuard(t, d, src, o);
+  t.hp -= d; t.regenT = 0; t.hurtT = 0;
   if (G.mut === 'vamp' && src && src.type === 'b' && src.alive && src !== t && src.hp < src.maxHp) heal(src, d * 0.3);
   if (t.type === 'b' && t.trait === 'thorns' && src && src.alive && src !== t && !o.reflect) hurt(src, d * 0.2, t, { reflect: true, noCrit: true });
   if (t.hp <= 0) kill(t, src);
 }
-function koFx(k, x, y) {
-  if (k === 'party') { R3.confetti && R3.confetti(x, y); for (const c of ['#ffd23a', '#ff3df2', '#30f0ff']) ring(x, y, c, 120 + Math.random() * 80, 0.5, 5); burst(x, y - 30, '#ffffff', 20, 420, 0.6, 4); AU.play('emote', 1.2, 0.7); }
-  else if (k === 'bolt') { for (let i = 0; i < 3; i++) addP({ k: 'pillar', x: x + rnd(-20, 20), y, life: 0.35 + i * 0.1, c: i ? '#7ad8ff' : '#ffffff', r: 26 - i * 6 }); flash(x, y - 40, '#ffffff', 160, 0.2); ring(x, y, '#7ad8ff', 200, 0.4, 8); burst(x, y, '#bff8ff', 26, 520, 0.4, 3); R3.flash && R3.flash(x, y, '#9fe8ff', 200, 1.6); G.shake = Math.max(G.shake || 0, 10); AU.play('tech', 1.6, 0.8); }
-  else if (k === 'gems') { R3.chunks && R3.chunks(x, y, 0.8, ['#7dffef', '#4dff9a', '#30f0ff', '#ff3df2', '#ffd23a'], 26, 2.4, 0.26, 1); ring(x, y, '#7dffef', 150, 0.45, 6); burst(x, y - 20, '#7dffef', 16, 300, 0.5, 4); AU.play('pickup', 0.8); }
-  else if (k === 'hole') { for (let i = 0; i < 28; i++) { const a = Math.random() * TAU, r = 120 + Math.random() * 90; addP({ k: 'spark', x: x + Math.cos(a) * r, y: y + Math.sin(a) * r, vx: -Math.cos(a) * r * 2.4, vy: -Math.sin(a) * r * 2.4, life: 0.42, c: i % 2 ? '#8a3aff' : '#ff3df2', s: 4 }); }
-    for (let i = 0; i < 3; i++) ring(x, y, i ? '#8a3aff' : '#000000', 60 + i * 50, 0.5 + i * 0.1, 10 - i * 3); R3.flash && R3.flash(x, y, '#8a3aff', 180, 1.4); AU.play('explode', 0.6, 0.6); }
-  else if (k === 'nova') { for (const [c, r, l] of [['#ffffff', 90, 0.3], ['#ffd23a', 170, 0.45], ['#ff7a2a', 250, 0.6], ['#ff3d6e', 320, 0.75]]) ring(x, y, c, r, l, 12); flash(x, y - 30, '#ffffff', 220, 0.25); burst(x, y - 20, '#ffd23a', 36, 640, 0.7, 5);
-    R3.chunks && R3.chunks(x, y, 0.6, ['#ffd23a', '#ff7a2a', '#ffffff'], 18, 3, 0.18, 0); R3.flash && R3.flash(x, y, '#ffb43a', 260, 2.2); G.shake = Math.max(G.shake || 0, 14); G.impact = 1; AU.play('explode', 1.3, 0.9); }
-}
-// Super charge with every modifier (trait, mods, mutators, surge, war events); announces SUPER READY for your own pilot
-function supGain(src, ch) { const c = ch * (src.supK || 1) * (src.trait === 'quick' ? 1.25 : 1) * (src.mods.includes('capacitor') ? 1.12 : 1) * (G.mut === 'super' ? 2.5 : G.mut === 'tank' ? 1.5 : 1) * (G.surge ? 1.5 : 1) * (src.odT > 0 ? 1.5 : 1) * warSupK(); const was = src.sup; src.sup = Math.min(1, src.sup + c); if (was < 1 && src.sup >= 1 && src.local) { AU.play('superReady'); (G.pops = G.pops || []).push({ txt: 'SUPER READY!', c: '#ffd23a', t: 0, life: 1.2, size: 30, small: 1 }); } }
+// Super charge with every modifier (trait, mutators, surge, war events); announces SUPER READY for your own pilot
+function supGain(src, ch) { const c = ch * (src.supK || 1) * (src.trait === 'quick' ? 1.25 : 1) * (G.mut === 'super' ? 2.5 : G.mut === 'tank' ? 1.5 : 1) * (G.surge ? 1.5 : 1) * (src.odT > 0 ? 1.5 : 1) * warSupK(); const was = src.sup; src.sup = Math.min(1, src.sup + c); if (was < 1 && src.sup >= 1 && src.local) { AU.play('superReady'); (G.pops = G.pops || []).push({ txt: 'SUPER READY!', c: '#ffd23a', t: 0, life: 1.2, size: 30, small: 1 }); } }
 // healing a teammate charges the healer's Super (counted on the machine that controls the healer, from what was actually missing).
 // k scales it: Super-driven heals (zones, bursts) count at 35% so one Super can't refill the next on its own
 function healBy(src, a, v, k = 1) {
@@ -282,12 +259,11 @@ function healBy(src, a, v, k = 1) {
   if (src && src.type === 'b' && src.auth && src.alive && src !== a && a.team === src.team && miss > 0 && !G.over && G.cd <= 0) { const g = Math.min(v, miss); supGain(src, g / 4500 * k);
     if (src.local && G.t - (src.hcT || -9) > 0.9) { src.hcT = G.t; addP({ k: 'text', x: src.x + 22, y: src.y - 58, vx: 0, vy: -55, drag: 1.5, life: 0.9, txt: '+SUPER', c: '#4dff9a', s: 13, rx: '#ffd23a' }); } }
 }
-function heal(e, v) { if (!e.alive || e.type !== 'b') return; const was = e.hp; if (e.aug && e.aug.overheal && e.auth && was + v > e.maxHp) { const cap = e.maxHp * (e.fus && e.fus.aegis ? 0.5 : 0.3), ex = was + v - e.maxHp; e.st.bubble = Math.min(cap, (e.st.bubble || 0) + ex); e.st.bubbleT = Math.max(e.st.bubbleT || 0, 5); } e.hp = Math.min(e.maxHp, e.hp + v); if (e.hp - was > 30 && (e.local || !G.net) && Math.random() < 0.5) dmgText(e.x, e.y - 74, '+' + Math.round(e.hp - was), '#4dff9a'); }
+function heal(e, v) { if (!e.alive || e.type !== 'b') return; const was = e.hp; e.hp = Math.min(e.maxHp, e.hp + v); if (e.hp - was > 30 && (e.local || !G.net) && Math.random() < 0.5) dmgText(e.x, e.y - 74, '+' + Math.round(e.hp - was), '#4dff9a'); }
 
 function kill(t, src) {
   if (t.type === 'boss') return bossDown(t, src);
-  if (t.type === 'b' && t.aug && typeof augPhoenix === 'function' && augPhoenix(t)) return;
-  t.alive = false; t.hp = 0; if (typeof augKill === 'function') augKill(t, src);
+  t.alive = false; t.hp = 0;
   if (t.type === 'b') { if (t.local) hap([60, 40, 90]); else if (src && (src.local || (src.owner && src.owner.local))) hap([18, 30, 28]); }
   const col = t.type === 'b' ? palOf(t.def, t.skin).c1 : '#ffb020';
   if (t.type === 'b' && R3.scar) R3.scar(t.x, t.y, 30, 'ko', col);
@@ -316,10 +292,10 @@ function kill(t, src) {
   MODE_HOOK.onKill && MODE_HOOK.onKill(t, killer);
 }
 function pushFeed(k, v) { G.feed.unshift({ k: k ? k.name : 'The Void', kc: k ? teamCol(k) : '#ff3d6e', v: v.name, vc: teamCol(v), t: 4, kd: k && k.def ? k.def : null, ks: k ? k.skin || 0 : 0, vd: v.def || null, vs: v.skin || 0, me: k === G.me || v === G.me }); G.feed.length = Math.min(G.feed.length, 5); }
-function teamCol(e) { if (e && e.wraith) return '#b46aff'; if (!G.me) return '#fff'; if (e === G.me) return '#7dffef'; return e.team === G.me.team ? '#3aa0ff' : '#ff3d6e'; }
+function teamCol(e) { if (!G.me) return '#fff'; if (e === G.me) return '#7dffef'; return e.team === G.me.team ? '#3aa0ff' : '#ff3d6e'; }
 
 // ---------- projectiles ----------
-function addProj(o) { const ow = o.owner; if (ow && ow.aug) { if (ow.aug.big) o.r = (o.r || 8) * 1.45; if (ow.aug.bounce && (!o.kind || o.kind === 'bolt')) o.bounce = (o.bounce || 0) + (ow.fus && ow.fus.ricoshock ? 3 : 1); } if (G.omen === 'bounce' && ow && ow.type === 'b' && (!o.kind || o.kind === 'bolt' || o.kind === 'orb')) o.bounce = (o.bounce || 0) + 1; o.hit = o.hit || new Set(); o.t = 0; G.projs.push(o); return o; }
+function addProj(o) { o.hit = o.hit || new Set(); o.t = 0; G.projs.push(o); return o; }
 function atkRange(e) { return e.def.atk.rng * T * e.rngMul; }
 function canAttack(e) { return e.alive && e.ammo >= 1 && e.cd <= 0 && !(e.st.stun > 0); }
 
@@ -369,7 +345,6 @@ function fireAtk(e, ang, dist, seed, echo) {
   if (odA) { ring(mx, my, OD_COL, 34, 0.18, 3); addP({ k: 'mflash', x: mx, y: my, a: ang, life: 0.1, c: OD_COL, s: 26 + (A.r || 8) }); }
   if (emp) { ring(e.x, e.y - 24, col, 70, 0.3, 5); if (e.local) G.shake = Math.max(G.shake, 4); }
   if (M.echo && !echo) e.q.push({ at: G.t + 0.24, fn: () => fireAtk(e, ang, dist, seed + 7, M.echo) });
-  if (e.aug && e.aug.twin && !echo && seed % (e.aug.twin > 1 ? 2 : 3) === 1) e.q.push({ at: G.t + 0.14, fn: () => { if (e.alive) fireAtk(e, ang + 0.05, dist, seed + 11, e.fus && e.fus.mirror ? 1 : 0.5); } });
   const v = A.v * (emp ? 1.25 : 1), r0 = A.r * (emp ? 1.5 : 1);
   const straight = (a, extra) => {
     let life = rng / v; if (M.accel) life = (Math.sqrt(1 + 2 * M.accel * rng / v) - 1) / M.accel;
@@ -584,9 +559,6 @@ function castSuper(e, ang, dist, seed, od, echo) {
   AU.play('super'); AU.sk = k; AU.play('supk', 1, e.local ? 1 : 0.4 * soundFalloff(e)); ring(e.x, e.y - 20, col, 90, 0.4, 5);
   { const sg = G.sigils || (G.sigils = []); if (sg.length > 8) sg.shift(); sg.push({ k, x: e.x, y: e.y, tx, ty, a: ang, c: col, c1, t: 0, life: 1.25 }); }
   if (R3.wave) R3.wave(e.x, e.y, e.local ? 1 : 0.55, e.local ? 0.55 : 0.4, e.local ? 0.8 : 0.6);
-  if (e.aug && e.aug.ssh && !echo) { if (e.auth) { e.st.bubble = Math.max(e.st.bubble || 0, Math.round(e.maxHp * 0.3)); e.st.bubbleT = Math.max(e.st.bubbleT || 0, 4); } ring(e.x, e.y - 20, '#7ad8ff', 80, 0.4, 5); if (typeof R3 !== 'undefined' && R3.fx3) R3.fx3('dome', e.x, e.y, { r0: 0.6, r: 1.6, c: '#7ad8ff', life: 0.45 }); }
-  if (e.aug && e.aug.hole && !echo) { const hd = Math.min(dist || 200, 520); augHole(e, e.x + Math.cos(ang) * hd, e.y + Math.sin(ang) * hd); }
-  if (e.aug && e.aug.echo && !echo && !AUG_NOECHO[k]) e.q.push({ at: G.t + 0.8, fn: () => { if (e.alive) { castSuper(e, ang, dist, seed + 101, false, true); if (e.local || !G.net) addP({ k: 'text', x: e.x, y: e.y - 90, vx: 0, vy: -70, drag: 1.5, life: 1, txt: 'ECHO!', c: '#ff3df2', s: 22 }); } } });
   if (e.local && !echo) { if (typeof DIR !== 'undefined') DIR.onSuper(e); G.shake = Math.max(G.shake, 6); e.supN = (e.supN || 0) + 1; G.supCine = { t: 0, n: supName(e.def), p: e.def.name, c: col, c1, d: e.def, sk: e.skin }; G.zoomP = 0.14; G.hitstop = Math.max(G.hitstop || 0, 0.06); for (let i = 0; i < 2; i++) ring(e.x, e.y - 20, i ? c1 : '#ffffff', 160 + i * 60, 0.45, 8); }
   e.supT = G.t; if (R3.super3) R3.super3(e, col, c1, od, k, tx, ty, ang); R3.flash(e.x, e.y, col, 130, 0.9); elemSuper(e.x, e.y, elemOf(e.def), col);
   const X = sigOf(e.def).x || {}, Q = (dt2, fn) => e.q.push({ at: G.t + dt2, fn });
@@ -795,8 +767,8 @@ function updEnt(e, dt) {
   // reload
   if (e.ammo < e.maxAmmo) { e.rl += dt / reloadTime(e); if (e.rl >= 1) { e.rl = 0; e.ammo++; } } else e.rl = 0;
   // regen
-  e.regenT += dt; const rgDelay = (e.trait === 'regen' ? 1.5 : 3) - (e.aug && e.aug.regen ? 1 : 0);
-  if (e.regenT > rgDelay && G.t - (e.lastAtk || -9) > rgDelay && e.hp < e.maxHp && e.auth && !(e.aug && e.aug.berserk)) heal(e, e.maxHp * 0.13 * dt * (e.regK || 1) * (e.aug && e.aug.regen ? 2 : 1) * (e.trait === 'regen' ? 1.4 : 1) * (e.mods.includes('nano') ? 1.5 : 1));
+  e.regenT += dt; const rgDelay = (e.trait === 'regen' ? 1.5 : 3);
+  if (e.regenT > rgDelay && G.t - (e.lastAtk || -9) > rgDelay && e.hp < e.maxHp && e.auth) heal(e, e.maxHp * 0.13 * dt * (e.regK || 1) * (e.trait === 'regen' ? 1.4 : 1));
   // history for rewind
   e.histT = (e.histT || 0) - dt; if (e.histT <= 0) { e.histT = 0.2; e.hist.push({ x: e.x, y: e.y, hp: e.hp }); if (e.hist.length > 15) e.hist.shift(); }
   if (!e.auth) return; // remote entities are moved by net interpolation
@@ -844,7 +816,6 @@ function updEnt(e, dt) {
 function respawn(e) {
   e.alive = true; e.hp = e.maxHp; e.ammo = e.maxAmmo; e.x = e.spawn.x; e.y = e.spawn.y; e.st = { spawnProt: 2 }; e.dash = e.leap = null; e.z = 0; e.q = []; e.hist = [];
   flash(e.x, e.y - 30, '#7dffef', 120, 0.5); ring(e.x, e.y, '#7dffef', 100, 0.5, 6); spawnBeam(e); kitSpawn(e);
-  if (e.aug && e.aug.cap) e.sup = Math.max(e.sup || 0, e.fus && e.fus.dynamo ? 0.7 : 0.4);
 }
 function updDeploy(e, dt) {
   if (!e.alive) return;
@@ -862,8 +833,7 @@ function updPicks(dt) {
     const p = G.picks[i]; p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= Math.exp(-4 * dt); p.vy *= Math.exp(-4 * dt);
     if (solidAt(p.x, p.y)) { p.x -= p.vx * dt * 2; p.y -= p.vy * dt * 2; p.vx = p.vy = 0; }
     if (p.t < 0.4 || (G.net && !G.host)) continue;
-    for (const e of G.ents) if (e.alive && e.type === 'b' && !e.decoy && !e.wraith && dist2(e.x, e.y, p.x, p.y) < 48 * 48) {
-      if (p.k === 'shard') { augShardGet(e, p); G.picks.splice(i, 1); break; }
+    for (const e of G.ents) if (e.alive && e.type === 'b' && !e.decoy && dist2(e.x, e.y, p.x, p.y) < 48 * 48) {
       if (p.k === 'core') e.cores++; else if (p.k === 'cell') { e.cells++; e.maxHp = Math.round(e.maxHp * 1.08); heal(e, e.maxHp * 0.1); }
       else if (p.k === 'orb') { const O = ORBS[p.pw]; e.orbs = (e.orbs || 0) + 1;
         if (p.pw === 'heal') heal(e, e.maxHp * 0.45); else if (p.pw === 'sup') e.sup = Math.min(1, e.sup + 0.5); else if (p.pw === 'speed') e.st.haste = Math.max(e.st.haste || 0, 5); else if (p.pw === 'titan') { e.st.giant = 8; heal(e, e.maxHp * 0.4); G.shake = Math.max(G.shake || 0, 10); ring(p.x, p.y, '#ffb43a', 220, 0.6, 12); } else e.st.buff = Math.max(e.st.buff || 0, 5);
@@ -874,38 +844,3 @@ function updPicks(dt) {
   }
 }
 
-// ===================== RIFT DASH =====================
-// every pilot can blink-dash a short hop with a sliver of invulnerability; 4.5s cooldown
-const RD_CD = 4.5;
-function rdCd(e) { return RD_CD * (e.aug && e.aug.fleet ? 0.75 : 1) * (e.aug && e.aug.dcd ? 0.6 : 1) * (e.setB && e.setB.mob ? 0.75 : 1); }
-function rDashReady(e) { return e && e.alive && !e.dash && !e.leap && !(e.st.stun > 0) && (e.rdT || 0) <= G.t && G.cd <= 0 && !G.over; }
-function rDash(e, ang) { return; // Rift Dash retired
-
-  if (!rDashReady(e)) return false;
-  e.rdT = G.t + rdCd(e); e.dodgeT = G.t + 0.24; if (e.aug && e.aug.slipg) e.slipT = G.t + 1.5;
-  if (e.aug) { if (e.aug.dreload && e.auth) e.ammo = Math.min(e.maxAmmo, e.ammo + 1); if (e.aug.dcd) e.st.haste = Math.max(e.st.haste || 0, 1.2);
-    if (e.aug.dtrail) { const x0 = e.x, y0 = e.y, x1 = e.x + Math.cos(ang) * 172, y1 = e.y + Math.sin(ang) * 172, wp = augFus(e, 'warp'); addP({ k: 'beam', x: x0, y: y0 - 20, x2: x1, y2: y1 - 20, life: 0.35, c: '#ff7af0', w: 22 }); for (let i = 0; i <= 4; i++) burst(x0 + (x1 - x0) * i / 4, y0 + (y1 - y0) * i / 4 - 16, '#ff7af0', 5, 220, 0.35, 3);
-      if (e.auth) for (const t of targetsOf(e.team)) { if (!t.alive) continue; const L = 172, u = clamp(((t.x - x0) * (x1 - x0) + (t.y - y0) * (y1 - y0)) / (L * L), 0, 1), px = x0 + (x1 - x0) * u, py = y0 + (y1 - y0) * u; if (dist2(px, py, t.x, t.y) < ((t.r || 24) + 36) ** 2) hurt(t, 600 * (wp ? 2 : 1) * (e.dmgMul || 1), e, { aug: 1, noCrit: true, stun: wp ? 0.4 : 0 }); } } }
-  e.dash = { vx: Math.cos(ang) * 1150, vy: Math.sin(ang) * 1150, t: 0.15, dmg: 0, dodge: 1, hit: new Set() };
-  const c = palOf(e.def, e.skin).c2; ring(e.x, e.y - 10, c, 60, 0.3, 4); for (let i = 0; i < 8; i++) addP({ k: 'spark', x: e.x, y: e.y - 20, vx: -Math.cos(ang) * rnd(200, 420) + rnd(-90, 90), vy: -Math.sin(ang) * rnd(200, 420) + rnd(-90, 90), life: 0.3, c, s: 2.5, drag: 2 });
-  if (typeof R3 !== 'undefined' && R3.fx3 && (e.local || (G.me && dist2(e.x, e.y, G.me.x, G.me.y) < (10 * T) ** 2))) R3.fx3('tor', e.x, e.y, { r0: 0.4, r: 1.3, c, life: 0.3 });
-  AU.play('pad', 1.6, e.local ? 0.5 : 0.2 * soundFalloff(e)); if (e.local) { AU.play('whoosh'); hap(10); G.rdN = (G.rdN || 0) + 1; }
-  return true;
-}
-function rDashMe() { const me = G.me; if (!me) return; const a = Math.hypot(INP.mx, INP.my) > 0.15 ? Math.atan2(INP.my, INP.mx) : (INP.aimAng != null ? INP.aimAng : me.aim || 0); rDash(me, a); }
-// bots sidestep incoming shots
-function rdTick(dt) { return;
-
-  if (!G.on || G.cd > 0 || G.over) return;
-  for (const e of G.ents) { if (!e.bot || !e.auth || !e.alive || e.type !== 'b' || e.dummy || (e.rdT || 0) > G.t) continue;
-    e.rdChk = (e.rdChk || 0) - dt; if (e.rdChk > 0) continue; e.rdChk = 0.12;
-    const sk = e.bot.sk || 0.5, tg = e.bot.tgt;
-    // escape when nearly dead, pounce on a fleeing low-health target
-    if (tg && tg.alive && sk > 0.4) { const d = Math.hypot(tg.x - e.x, tg.y - e.y), a = Math.atan2(tg.y - e.y, tg.x - e.x);
-      if (e.hp < e.maxHp * 0.28 && d < 230 && Math.random() < sk * 0.5) { const b = a + Math.PI + rnd(-0.5, 0.5); if (!solidAt(e.x + Math.cos(b) * 170, e.y + Math.sin(b) * 170)) { rDash(e, b); continue; } }
-      if (tg.hp < tg.maxHp * 0.25 && d > 190 && d < 360 && e.ammo >= 1 && Math.random() < sk * 0.35) { if (!solidAt(e.x + Math.cos(a) * 170, e.y + Math.sin(a) * 170)) { rDash(e, a); continue; } } }
-    for (const p of G.projs) { if (p.team === e.team || p.life <= 0 || !p.vx && !p.vy) continue; const dx = e.x - p.x, dy = e.y - p.y, d2 = dx * dx + dy * dy; if (d2 > 170 * 170) continue;
-      const sp = Math.hypot(p.vx, p.vy) || 1, dot = (dx * p.vx + dy * p.vy) / sp; if (dot < 20) continue; const perp = Math.abs(dx * p.vy - dy * p.vx) / sp; if (perp > (e.r || 24) + (p.r || 8) + 10) continue;
-      if (Math.random() < 0.35 + sk * 0.45) { const side = (dx * p.vy - dy * p.vx) > 0 ? 1 : -1, a = Math.atan2(p.vy, p.vx) + side * Math.PI / 2; const nx = e.x + Math.cos(a) * 170, ny = e.y + Math.sin(a) * 170; rDash(e, solidAt(nx, ny) ? a + Math.PI : a); } else e.rdT = G.t + 0.8; break; }
-  }
-}

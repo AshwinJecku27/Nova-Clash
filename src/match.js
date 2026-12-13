@@ -22,12 +22,11 @@ function botSkill(glory, diff) { return clamp(0.35 + (+glory || 0) / 900 + (+dif
 function startMatch(cfg) {
   // cfg: {mode, mapIdx, def, lvl, skin, lo, name, glory, net:{...} }
   if (typeof DIR !== 'undefined') DIR.reset();
-  if (typeof augReset === 'function') augReset();
-  Object.assign(G, { goT: -99, wrS: null, wr: null, wrBless: null, wrUp: 0, wrSt: 0, wrLab: 0, regrow: [], warN: null, warLast: -1, warEv: null, well: null, warSup: 0, warBlood: 0, warFast: 0, holes: [], omen: null, omT: 0, gTk: null, ot: 0, hitMk: null, broken: [], brokenK: '', surge: 0, surgeV: 0, oc: null, ocDone: 0, ocReq: 0, hooks: [], sbOpen: false, fp: [], pings: [], pingN: null, pingT: -9, sigils: [], dmgDirs: [], kick: null, ammoShk: 0, hitN: 0, orbT: null, mut: !cfg.net && cfg.mut && cfg.mode !== 'practice' && cfg.mode !== 'raid' ? cfg.mut : null, tip: cfg.tip != null ? cfg.tip : -1, tipT: 0, tele: [], metW: null, mid: Math.random(), boss: null, on: true, mode: cfg.mode, ents: [], projs: [], areas: [], picks: [], twalls: [], feed: [], t: 0, score: [0, 0], prog: [0, 0], over: false, result: null, shake: 0, cd: 3.2, coreT: 3, hold: null, ring: null, uid: 1, myKillFlash: 0, dmgFlash: 0, hitstop: 0, slowT: 0, pops: [], streak: 0, lastKo: -99, vs: cfg.mode !== 'orbit' && cfg.mode !== 'practice' && !cfg.trial && !(SAVE.d && SAVE.d.briefOff), briefLen: cfg.net ? 6 : BRIEF_T, briefOn: 0, killedBy: null, netDeath: 0, net: !!cfg.net, host: !cfg.net || cfg.host, stats: null, mapDirty: true, cfg });
+  Object.assign(G, { goT: -99, regrow: [], warN: null, warLast: -1, warEv: null, well: null, warSup: 0, warBlood: 0, warFast: 0, holes: [], omen: null, omT: 0, gTk: null, ot: 0, hitMk: null, broken: [], brokenK: '', surge: 0, surgeV: 0, oc: null, ocDone: 0, ocReq: 0, hooks: [], sbOpen: false, fp: [], pings: [], pingN: null, pingT: -9, sigils: [], dmgDirs: [], kick: null, ammoShk: 0, hitN: 0, orbT: null, mut: !cfg.net && cfg.mut && cfg.mode !== 'practice' && cfg.mode !== 'raid' ? cfg.mut : null, tip: cfg.tip != null ? cfg.tip : -1, tipT: 0, tele: [], metW: null, mid: Math.random(), boss: null, on: true, mode: cfg.mode, ents: [], projs: [], areas: [], picks: [], twalls: [], feed: [], t: 0, score: [0, 0], prog: [0, 0], over: false, result: null, shake: 0, cd: 3.2, coreT: 3, hold: null, ring: null, uid: 1, myKillFlash: 0, dmgFlash: 0, hitstop: 0, slowT: 0, pops: [], streak: 0, lastKo: -99, vs: cfg.mode !== 'orbit' && cfg.mode !== 'practice' && !cfg.trial && !(SAVE.d && SAVE.d.briefOff), briefLen: cfg.net ? 6 : BRIEF_T, briefOn: 0, killedBy: null, netDeath: 0, net: !!cfg.net, host: !cfg.net || cfg.host, stats: null, mapDirty: true, cfg });
   PARTS.length = 0;
-  const mode = cfg.mode; const md = MODES[mode];
+  const mode = MODES[cfg.mode] ? cfg.mode : (cfg.mode = 'hunt'); const md = MODES[mode];
   const seed = cfg.seed != null ? cfg.seed : (cfg.mapIdx || 0) + 1 + Object.keys(MODES).indexOf(mode) * 10;
-  G.map = cfg.custom && Array.isArray(cfg.custom.t) && cfg.custom.t.length === FW * FH ? forgeMap(mode, cfg.custom.t) : genMap(mode, seed); G.map.warps = findWarps(G.map, mode); G.tod = mode === 'practice' || mode === 'raid' || mode === 'swarm' ? 0 : [0, 0, 1, 2, 0, 1, 2][Math.floor((Math.abs(Math.sin((+seed || 0) * 12.9898 + 4.1) * 43758.5453) % 1) * 7) % 7]; G.mapName = cfg.custom ? String(cfg.custom.n || 'Custom Arena').slice(0, 20) : MAP_NAMES[mode][(cfg.mapIdx || 0) % MAP_NAMES[mode].length];
+  G.map = cfg.custom && Array.isArray(cfg.custom.t) && cfg.custom.t.length === FW * FH ? forgeMap(mode, cfg.custom.t) : genMap(mode, seed); G.map.warps = findWarps(G.map, mode); G.tod = mode === 'practice' || mode === 'raid' ? 0 : [0, 0, 1, 2, 0, 1, 2][Math.floor((Math.abs(Math.sin((+seed || 0) * 12.9898 + 4.1) * 43758.5453) % 1) * 7) % 7]; G.mapName = cfg.custom ? String(cfg.custom.n || 'Custom Arena').slice(0, 20) : MAP_NAMES[mode][(cfg.mapIdx || 0) % MAP_NAMES[mode].length];
   G.time = md.t; buildMapGfx();
   const sp = spawnPts(mode);
   const glory = cfg.glory || 0;
@@ -35,7 +34,7 @@ function startMatch(cfg) {
   const names = BOT_NAMES.slice().sort(() => Math.random() - 0.5);
   const mkBot = (team, pt, i) => {
     const d = pool[(Math.random() * pool.length) | 0]; const lvl = clamp(botLevelFor(glory) + ((Math.random() * 3) | 0) - 1, 1, 11);
-    const lo = { tech: d.tech[(Math.random() * 2) | 0], trait: d.tr[(Math.random() * 2) | 0], mods: ['plating', 'coolant'], od: 1 };
+    const lo = { tech: d.tech[(Math.random() * 2) | 0], trait: d.tr[(Math.random() * 2) | 0], od: 1 };
     const b = mkBrawler(d, { team, lvl, lo, x: pt.x, y: pt.y, name: names[i % names.length], skin: Math.random() < 0.25 ? 1 + ((Math.random() * 4) | 0) : 0 });
     b.bot = mkAI(b, botSkill(glory, cfg.botDiff)); return b;
   };
@@ -56,18 +55,12 @@ function startMatch(cfg) {
     const m = G.map, tier = cfg.tier || 0;
     G.me = mkBrawler(cfg.def, { team: 0, lvl: cfg.lvl, lo: cfg.lo, skin: cfg.skin, x: sp[0][1].x, y: sp[0][1].y, name: cfg.name, local: true }); G.ents.push(G.me);
     const allies = BRAWLERS.filter(b => b.id !== cfg.def.id && (b.role === 'Support' || b.role === 'Tank' || b.role === 'Sniper' || b.role === 'Striker'));
-    for (let i = 0; i < 2; i++) { const d = allies[(Math.random() * allies.length) | 0]; const lv = clamp(cfg.lvl + ((Math.random() * 2) | 0), 1, 11); const b = mkBrawler(d, { team: 0, lvl: lv, lo: { tech: d.tech[0], trait: d.tr[0], mods: ['plating', 'coolant'], od: 1 }, x: sp[0][i * 2].x, y: sp[0][i * 2].y, name: names[i] }); b.bot = mkAI(b, 0.8); G.ents.push(b); }
+    for (let i = 0; i < 2; i++) { const d = allies[(Math.random() * allies.length) | 0]; const lv = clamp(cfg.lvl + ((Math.random() * 2) | 0), 1, 11); const b = mkBrawler(d, { team: 0, lvl: lv, lo: { tech: d.tech[0], trait: d.tr[0], od: 1 }, x: sp[0][i * 2].x, y: sp[0][i * 2].y, name: names[i] }); b.bot = mkAI(b, 0.8); G.ents.push(b); }
     G.boss = mkTitan(m.W * T / 2, (m.H / 2 - 3) * T + 32, tier); G.ents.push(G.boss);
     G.mapName = TITANS[tier % TITANS.length].n + ' · ' + G.mapName;
-    
-  } else if (mode === 'swarm') {
-    G.me = mkBrawler(cfg.def, { team: 0, lvl: cfg.lvl, lo: cfg.lo, skin: cfg.skin, x: sp[0][1].x, y: sp[0][1].y, name: cfg.name, local: true }); G.ents.push(G.me);
-    G.ents.push(mkBot(0, sp[0][0], 0), mkBot(0, sp[0][2], 1));
-    G.wave = 0; G.lives = 8; G.waveT = 2; G.swarmGlory = glory;
   } else if (mode === 'duel') {
     G.me = mkBrawler(cfg.def, { team: 0, lvl: cfg.lvl, lo: cfg.lo, skin: cfg.skin, x: sp[0][1].x, y: sp[0][1].y, name: cfg.name, local: true }); G.ents.push(G.me);
     const rv = mkBot(1, sp[1][1], 0); rv.bot.sk = Math.min(1, rv.bot.sk + 0.08); G.ents.push(rv);
-    if (cfg.gaunt) gauntSetup(cfg);
   } else if (mode === 'practice') {
     G.me = mkBrawler(cfg.def, { team: 0, lvl: cfg.lvl, lo: cfg.lo, skin: cfg.skin, x: sp[0][1].x, y: sp[0][1].y, name: cfg.name, local: true }); G.ents.push(G.me);
     const m = G.map;
@@ -84,37 +77,18 @@ function startMatch(cfg) {
   { const R = mulberry(seed * 5 + 3), W = G.map.W * T, H = G.map.H * T; G.rocks = [];
     for (let i = 0; i < 34; i++) { const side = i % 4, r = 18 + R() * 50, o = 110 + R() * 380; const x = side === 0 ? -o : side === 1 ? W + o : R() * W, y = side === 2 ? -o : side === 3 ? H + o + 60 : R() * H;
       G.rocks.push({ x, y, r, s: R() * 10, rot: R() * 6, vr: (R() - 0.5) * 0.3, sh: Array.from({ length: 8 }, () => 0.75 + R() * 0.3), col: mixHex('#4a3a7a', '#1a0f3a', R()) }); } }
-  G.res = [null, null]; // team Resonance removed: no element-mix team bonuses
   for (const e of G.ents) if (e.type === 'b') kitSpawn(e);
   for (const e of G.ents) if (e.type === 'b') e.st.spawnProt = G.cd;
   CAM.x = G.me ? G.me.x : G.map.W * T / 2; CAM.y = G.me ? G.me.y : G.map.H * T / 2;
   MODE_HOOK.onKill = onKillMode; G.ball = mode === 'ball' ? { x: G.map.W * T / 2, y: G.map.H * T / 2, vx: 0, vy: 0, z: 0, zv: 0, h: null, cdE: null, cdT: 0, gone: 0 } : null; G.ballP = 0; G.ballEnd = null; G.ballTip = 0;
-  AU.music('battle', { hunt: 0, rush: 2, uplink: -3, orbit: -5, raid: -7, skirmish: 3, duel: 4, swarm: 1, ball: 6, practice: 5 }[mode] || 0, G.tod === 1 ? 3 : G.tod === 2 ? 4 : { rush: 1, skirmish: 1, swarm: 1, ball: 1, uplink: 2, orbit: 2, duel: 2 }[mode] || 0); AU.play('beep'); AU.ambient(mode); G.aud = { step: 0, heart: 0, sec: 99, bush: 0 };
-}
-// Swarm Siege: waves pour in from the far edge; every 4th wave brings a Champion
-const SWARM_WAVES = 8;
-function swarmWave(n) {
-  G.wave = n; G.waveT = 3.5; G.waveClr = 0; const m = G.map, boss = n % 4 === 0;
-  const cnt = Math.min(3 + n * 2, 16), sk = clamp(botSkill(G.swarmGlory || 0, (G.cfg && G.cfg.botDiff) || 0) - 0.15 + n * 0.04, 0.25, 1);
-  const pool = BRAWLERS.filter(d => d.role !== 'Support'), names = ['Drone', 'Raider', 'Spore', 'Husk', 'Stinger', 'Grub'];
-  for (let i = 0; i < cnt + (boss ? 1 : 0); i++) {
-    const champ = boss && i === cnt; let x = 0, y = 0;
-    for (let k = 0; k < 40; k++) { x = (2 + Math.random() * (m.W - 4)) * T; y = (1 + Math.random() * 5) * T; if (!solidAt(x, y)) break; }
-    const d = pool[(Math.random() * pool.length) | 0], lv = clamp(1 + Math.floor(n * 1.2), 1, 11);
-    const e = mkBrawler(d, { team: 1, lvl: lv, x, y, name: champ ? 'CHAMPION ' + d.name.toUpperCase() : names[i % names.length] + ' ' + (i + 1), skin: champ ? 3 : 0 });
-    e.maxHp = e.hp = Math.round(e.maxHp * (champ ? 2.6 + n * 0.2 : 0.32 + n * 0.05)); e.dmgMul *= champ ? 0.9 : 0.45 + n * 0.04; e.minion = true; e.bot = mkAI(e, champ ? Math.min(1, sk + 0.15) : sk); e.st.spawnProt = 0.8; e.sup = champ ? 0.6 : 0;
-    G.ents.push(e); if (typeof spawnBeam === 'function') spawnBeam(e);
-  }
-  (G.pops = G.pops || []).push({ txt: boss ? `WAVE ${n} · CHAMPION INCOMING` : `WAVE ${n}`, c: boss ? '#ff3d6e' : '#9dff3d', t: 0, life: 1.8, size: boss ? 38 : 46 }); AU.play(boss ? 'go' : 'beep', boss ? 1 : 1.3); G.shake = Math.max(G.shake || 0, boss ? 10 : 4);
+  AU.music('battle', { hunt: 0, rush: 2, uplink: -3, orbit: -5, raid: -7, duel: 4, ball: 6, practice: 5 }[mode] || 0, G.tod === 1 ? 3 : G.tod === 2 ? 4 : { rush: 1, ball: 1, uplink: 2, orbit: 2, duel: 2 }[mode] || 0); AU.play('beep'); AU.ambient(mode); G.aud = { step: 0, heart: 0, sec: 99, bush: 0 };
 }
 function onKillMode(t, killer) {
-  if (t.wraith) { if (typeof wraithDown === 'function') wraithDown(t, killer); return; }
   if (G.mode === 'hunt' && t.type === 'b') {
-    if (killer && killer.team !== t.team && G.host && !killer.wraith) { G.score[killer.team] += t.bounty; if (!killer.remote) killer.bounty = Math.min(7, killer.bounty + 1); }
+    if (killer && killer.team !== t.team && G.host) { G.score[killer.team] += t.bounty; if (!killer.remote) killer.bounty = Math.min(7, killer.bounty + 1); }
     if (t.auth) t.bounty = 2;
   }
-  if (G.mode === 'swarm' && t.type === 'b' && t.team === 0 && !t.decoy) { G.lives = Math.max(0, (G.lives || 0) - 1); if (G.lives <= 2 && G.lives > 0) (G.pops = G.pops || []).push({ txt: G.lives === 1 ? 'LAST LIFE!' : '2 LIVES LEFT', c: '#ff3d6e', t: 0, life: 1.4, size: 30, small: 1 }); }
-  if ((G.mode === 'skirmish' || G.mode === 'duel') && t.type === 'b' && !t.decoy && !t.wraith && killer && killer.team !== t.team && !killer.wraith && G.host) G.score[killer.team]++;
+  if (G.mode === 'duel' && t.type === 'b' && !t.decoy && killer && killer.team !== t.team && G.host) G.score[killer.team]++;
   if (G.mode === 'rush' && t.cores > 0 && (!G.net || G.host)) {
     for (let i = 0; i < t.cores; i++) { const a = Math.random() * TAU; G.picks.push({ k: 'core', x: t.x, y: t.y, vx: Math.cos(a) * rnd(100, 260), vy: Math.sin(a) * rnd(100, 260), t: 0, id: G.uid++ }); }
     t.cores = 0;
@@ -177,11 +151,10 @@ function updBall(dt) {
 function updMode(dt) {
   if (G.over) return;
   const m = G.map, cx = m.W * T / 2, cy = m.H * T / 2;
-  if (G.mode === 'skirmish') starfall(dt);
   warTick(dt);
   if (G.net && !G.host) return; // host-authoritative objective
   // power orbs: offline team modes drop one every ~13s on open ground near the middle (two at most)
-  if (!G.net && (G.mode === 'hunt' || G.mode === 'rush' || G.mode === 'uplink' || G.mode === 'skirmish' || G.mode === 'duel' || G.mode === 'swarm') && G.cd <= 0) {
+  if (!G.net && (G.mode === 'hunt' || G.mode === 'rush' || G.mode === 'uplink' || G.mode === 'duel') && G.cd <= 0) {
     G.orbT = (G.orbT == null ? 9 : G.orbT) - dt;
     if (G.orbT <= 0) { G.orbT = rnd(11, 15);
       if (G.picks.filter(p => p.k === 'orb').length < 2) for (let k = 0; k < 30; k++) {
@@ -204,27 +177,11 @@ function updMode(dt) {
     else G.hold = null;
     G.score = [a, b];
     if (G.time <= 0) return endMatch(a > b ? 0 : b > a ? 1 : -1);
-  } else if (G.mode === 'skirmish') {
-    if (G.ot && G.score[0] !== G.score[1]) return endMatch(G.score[0] > G.score[1] ? 0 : 1);
-    if (G.time <= 0 && !G.net && !G.ot && G.score[0] === G.score[1]) { G.ot = 1; G.time = 30; (G.pops = G.pops || []).push({ txt: 'OVERTIME · NEXT TAKEDOWN WINS', c: '#ff8a2a', t: 0, life: 2.4, size: 40 }); AU.play('go'); G.shake = Math.max(G.shake || 0, 8); }
-    if (G.score[0] >= SKIRM_GOAL || G.score[1] >= SKIRM_GOAL) return endMatch(G.score[0] > G.score[1] ? 0 : 1);
-    if (G.time <= 0) return endMatch(G.score[0] > G.score[1] ? 0 : G.score[1] > G.score[0] ? 1 : -1);
   } else if (G.mode === 'ball') {
     const r = updBall(dt); if (G.over) return r;
     if (G.time <= 0 && !(G.ballP > 0)) return endMatch(G.score[0] > G.score[1] ? 0 : G.score[1] > G.score[0] ? 1 : -1);
-  } else if (G.mode === 'swarm') {
-    if (G.lives <= 0) return endMatch(1);
-    const foes = G.ents.filter(e => e.alive && e.minion && e.team === 1).length;
-    if (!foes) {
-      if (G.wave >= SWARM_WAVES) return endMatch(0);
-      if ((G.waveT -= dt) <= 0) swarmWave(G.wave + 1);
-      else if (G.wave > 0 && !G.waveClr) { G.waveClr = 1; (G.pops = G.pops || []).push({ txt: `WAVE ${G.wave} CLEARED`, c: '#9dff3d', t: 0, life: 1.6, size: 34 }); AU.play('reveal', 2);
-        for (const e of G.ents) if (e.type === 'b' && e.team === 0 && e.alive) heal(e, e.maxHp * 0.35); }
-    }
-    G.score = [G.wave, G.lives];
-    if (G.time <= 0) return endMatch(1);
   } else if (G.mode === 'duel') {
-    const dk = G.cfg && G.cfg.gaunt ? 2 : 3; if (G.score[0] >= dk || G.score[1] >= dk) return endMatch(G.score[0] > G.score[1] ? 0 : 1);
+    const dk = 3; if (G.score[0] >= dk || G.score[1] >= dk) return endMatch(G.score[0] > G.score[1] ? 0 : 1);
     if (G.ot && G.score[0] !== G.score[1]) return endMatch(G.score[0] > G.score[1] ? 0 : 1);
     if (G.time <= 0 && !G.ot && G.score[0] === G.score[1]) { G.ot = 1; G.time = 30; (G.pops = G.pops || []).push({ txt: 'OVERTIME · NEXT TAKEDOWN WINS', c: '#ff8a2a', t: 0, life: 2.4, size: 40 }); AU.play('go'); G.shake = Math.max(G.shake || 0, 8); }
     if (G.time <= 0) return endMatch(G.score[0] > G.score[1] ? 0 : G.score[1] > G.score[0] ? 1 : -1);
@@ -251,35 +208,6 @@ function updMode(dt) {
     if (alive.length <= 1) { G.me.place = 1; return endMatch(0); }
   }
 }
-// ---------- Starfall Skirmish: meteor showers ----------
-// Waves fire on a fixed timetable; strike points come from the map seed and the wave number, so every
-// client (host or not) drops the same meteors at the same moment. Each client only applies damage to the
-// pilots it owns (hurt() is authority-gated), so this stays consistent online.
-const SKIRM_GOAL = 12;
-function starfall(dt) {
-  if (G.over || G.cd > 0) return;
-  const el = MODES.skirmish.t - G.time, n = Math.floor((el - 14) / 11);
-  if (G.metEl != null && el < G.metEl - 5) G.metW = null; G.metEl = el; // a new online round restarted the clock
-  if (n < 0 || n <= (G.metW == null ? -1 : G.metW)) return;
-  G.metW = n; if (el - (14 + n * 11) > 1.5) return; // joined late: skip waves already gone
-  const m = G.map, R = mulberry(m.seed * 977 + n * 131 + 7), cnt = Math.min(10, 5 + n), pts = [];
-  for (let k = 0, tries = 0; k < cnt && tries < 200; tries++) {
-    const x = (1 + R() * (m.W - 2)) * T, y = (3 + R() * (m.H - 6)) * T;
-    if (solidAt(x, y) || pts.some(p => Math.hypot(p.x - x, p.y - y) < 150)) continue; pts.push({ x, y }); k++;
-  }
-  (G.pops = G.pops || []).push({ txt: 'STARFALL INCOMING', c: '#b4a8ff', t: 0, life: 1.4, size: 26, small: 1 }); AU.play('alarm');
-  const mid = G.mid;
-  pts.forEach((p, i) => {
-    const dur = 1.6 + i * 0.14, r = 100;
-    G.tele.push({ x: p.x, y: p.y, r, t: 0, dur, c: '#ff4f8a', met: 1 });
-    setTimeout(() => { if (!G.on || G.over || G.mid !== mid) return;
-      explosion(p.x, p.y, '#b4a8ff', r); explosion(p.x, p.y, '#ffd23a', r * 0.6); addP({ k: 'beam', x: p.x, y: p.y - 900, x2: p.x, y2: p.y, life: 0.28, c: '#d8d0ff', w: 46 });
-      for (const e of G.ents) if (e.alive && e.type === 'b' && Math.hypot(e.x - p.x, e.y - p.y) < r + e.r * 0.5) hurt(e, 1300, null, { noCrit: 1, kb: { x: (e.x - p.x) * 3, y: (e.y - p.y) * 3 } });
-      breakCrystal(p.x, p.y, r, { w: Math.random() < 0.5 ? 1 : 0 }); AU.play('meteor', 1, soundFalloff(p)); if (G.me && Math.hypot(G.me.x - p.x, G.me.y - p.y) < 6 * T) G.shake = Math.max(G.shake, 12);
-      for (let j = 0; j < 5; j++) addP({ k: 'dot', x: p.x + rnd(-30, 30), y: p.y - rnd(0, 20), vx: rnd(-60, 60), vy: -rnd(60, 160), life: rnd(0.6, 1.1), c: j % 2 ? '#ffd23a' : '#b4a8ff', s: rnd(6, 10) });
-    }, dur * 1000);
-  });
-}
 function endMatch(win) {
   if (G.over) return; G.over = true; G.overT = 0; G.slowT = 1.4; if (typeof DIR !== 'undefined') DIR.final();
   const me = G.me;
@@ -304,9 +232,7 @@ const THEMES = {
   uplink:  { n: 'Frozen Relay', a: '#eaf4fb', b: '#dceaf5', line: '#b6cde0', top: '#ffffff', front: '#9fb6cc', side: '#6680a0', neon: '#58c8e8', edge: '#9aa6b2', bush: ['#3f6458', '#28443c', '#71988a'], spore: '#e8f0f0', crys: '#8fe8ff', dirt: ['#6e7884', '#363c45'] },
   orbit:   { n: 'Desert Outpost', a: '#e8cc96', b: '#dec28a', line: '#c4a46e', top: '#f4dcb0', front: '#d2b490', side: '#9c7c58', neon: '#d8603f', edge: '#a0825a', bush: ['#7a8a3e', '#566228', '#a8b45c'], spore: '#e8d8a8', crys: '#d8a0b8', dirt: ['#a07a50', '#5a4028'] },
   raid:    { n: 'Steel Foundry', a: '#5c5c5e', b: '#555658', line: '#3f4246', top: '#7a7d82', front: '#6c6a68', side: '#3a3c40', neon: '#e8792f', edge: '#45484c', bush: ['#4a5236', '#333a24', '#6a744c'], spore: '#e0c890', crys: '#e89048', dirt: ['#45474b', '#1f2023'], glow: '#ff6a2a' },
-  skirmish:{ n: 'Dusk Fields', a: '#86a852', b: '#7c9e4c', line: '#668840', top: '#8e8a72', front: '#aaa69a', side: '#7a7568', neon: '#d89a4a', edge: '#55603c', bush: ['#5a7a36', '#3a5424', '#8cac58'], spore: '#e0d8b0', crys: '#e0c070', dirt: ['#6a5a46', '#342c24'] },
   duel:    { n: 'Stone Courtyard', a: '#c8bca6', b: '#bcb09a', line: '#827c70', top: '#c2bbac', front: '#8f877a', side: '#625c52', neon: '#c8a050', edge: '#7c766a', bush: ['#4f7a3e', '#33552a', '#82a862'], spore: '#e8e0c0', crys: '#a8d0d8', dirt: ['#7a7064', '#3a352e'] },
-  swarm:   { n: 'Marsh Front', a: '#7a9a46', b: '#709040', line: '#48552e', top: '#7a7a58', front: '#a09c8c', side: '#726e60', neon: '#a8c840', edge: '#4a5634', bush: ['#4a6a30', '#30481f', '#78964c'], spore: '#d8e0a0', crys: '#b8a0c8', dirt: ['#5a5038', '#2a251a'] },
   ball:    { n: 'Stadium Turf', a: '#5cb84e', b: '#54ae48', line: '#449a3c', top: '#b5b0a5', front: '#b8b4aa', side: '#86827a', neon: '#e0b040', edge: '#3a6034', bush: ['#3e6a32', '#2a4a22', '#6a9a50'], spore: '#ffffff', crys: '#e0c060', dirt: ['#6a5a48', '#35302a'] },
   practice:{ n: 'Training Ground', a: '#80a85a', b: '#78a052', line: '#526040', top: '#9a9a8a', front: '#b0aca2', side: '#7e7a70', neon: '#7ac85a', edge: '#55603f', bush: ['#527a3a', '#365628', '#80a454'], spore: '#ffffff', crys: '#a0d0e0', dirt: ['#6a5c4a', '#35302a'] },
 };
@@ -454,7 +380,7 @@ function wallStrips(flip) {
 // with a full Super, a big heal, and 10 s of extra damage and speed. The host (or the solo game) decides where it lands
 // and who claims it; guests ask for it through their presence and apply the reward to themselves.
 const OC_FALL = 4.2, OC_LIFE = 24, OC_R = 60, OC_BLAST = 1.9 * T;
-function ocOn() { return G.mode === 'hunt' || G.mode === 'rush' || G.mode === 'uplink' || G.mode === 'skirmish' || G.mode === 'duel'; }
+function ocOn() { return G.mode === 'hunt' || G.mode === 'rush' || G.mode === 'uplink' || G.mode === 'duel'; }
 function ocSpot() {
   const m = G.map; let best = null, bs = -1;
   for (let k = 0; k < 60; k++) {

@@ -8,9 +8,7 @@ const SKYS = {
   uplink:   { z: '#5c8ccc', h: '#eaf2f8', g: '#d6dde4', s: '#ffffff', e: 0.45, c: 0.75 },
   orbit:    { z: '#3c78c6', h: '#ecdcc0', g: '#cdb48c', s: '#fff4dc', e: 0.72, c: 0.15 },
   raid:     { z: '#4d4a4c', h: '#b88e6c', g: '#5a5048', s: '#ffb070', e: 0.35, c: 0.85, smoke: 1 },
-  skirmish: { z: '#33426e', h: '#f2a466', g: '#6a5a48', s: '#ffb46a', e: 0.16, c: 0.45 },
   duel:     { z: '#4a7ac0', h: '#dcd8cc', g: '#a39d90', s: '#fff2d6', e: 0.55, c: 0.4 },
-  swarm:    { z: '#6e7c86', h: '#c0c6c0', g: '#6c7258', s: '#f4f0e0', e: 0.5, c: 0.9 },
   ball:     { z: '#3576cc', h: '#d6e6f0', g: '#70a066', s: '#fff4dc', e: 0.66, c: 0.3 },
   practice: { z: '#3e7ccc', h: '#d8e6ee', g: '#82a070', s: '#fff2d6', e: 0.6, c: 0.4 },
   gold:     { z: '#3a4a8a', h: '#ffbe86', g: '#6a5a68', s: '#ffbc7a', e: 0.14, c: 0.4 },
@@ -76,7 +74,7 @@ function noiseTex() {
   const t = noiseTex.t = new TH3.CanvasTexture(c); t.wrapS = t.wrapT = TH3.RepeatWrapping; t.colorSpace = TH3.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 function worldR(W, m, th, R) {
-  const mode = G.mode, green = /hunt|skirmish|swarm|ball|practice/.test(mode), snow = mode === 'uplink', sand = mode === 'orbit', steel = mode === 'raid';
+  const mode = G.mode, green = /hunt|ball|practice/.test(mode), snow = mode === 'uplink', sand = mode === 'orbit', steel = mode === 'raid';
   const cx = m.W / 2, cz = m.H / 2, hd = Math.hypot(m.W, m.H) / 2, R0 = hd + 1.5;
   const gA = sand ? '#c4a374' : snow ? '#dfe5ea' : steel ? '#4a4846' : mode === 'rush' || mode === 'duel' ? mixHex(th.a, th.dirt[0], 0.35) : mixHex(th.a, '#4f6a38', 0.3);
   const gB = sand ? '#a8875c' : snow ? '#b9c3cc' : steel ? '#2e2b29' : mixHex(th.dirt[0], th.b, 0.4);
@@ -118,14 +116,14 @@ function worldR(W, m, th, R) {
   const rockC = snow ? '#8a939c' : sand ? '#a8875e' : steel ? '#3c3a38' : mixHex(th.dirt[0], '#7d786e', 0.5);
   inst(rockG, stylize(mToon(rockC, { map: nt, flatShading: true }), 'rk', { cover: styCover(mode, th)[0], coverK: styCover(mode, th)[1], ao: 0.35, macro: 0.8, rim: 0.4, base: -0.1, scale: 0.9 }), ring(steel ? 26 : 34, R0 - 0.5, R0 + 30), ([x, z, s, r]) => { q.setFromAxisAngle(up, r); mx.compose(V.set(x, -0.1, z), q, Sv.set(s * 0.9, s * 0.8, s * 0.9)); });
   if (green || snow) {
-    const pts = ring(green ? 90 : 70, R0 + 1.5, R0 + 46), pine = snow || mode === 'swarm';
+    const pts = ring(green ? 90 : 70, R0 + 1.5, R0 + 46), pine = snow;
     const trunkG = new TH3.CylinderGeometry(0.09, 0.15, 1, 6).translate(0, 0.5, 0);
     inst(trunkG, stylize(mToon('#5a4432'), 'tr', { macro: 0.6, ao: 0.4, rim: 0.3, scale: 2 }), pts, ([x, z, s]) => { mx.compose(V.set(x, -0.05, z), q.identity(), Sv.set(s * 1.4, s * (pine ? 1.6 : 2.0), s * 1.4)); });
     let cg;
     if (pine) { const parts = [0, 1, 2].map(i => new TH3.ConeGeometry(0.9 - i * 0.22, 1.3, 8).translate(0, 1.2 + i * 0.7, 0)); cg = TH3.BufferGeometryUtils.mergeGeometries(parts); }
     else { const parts = [[0, 2.1, 0, 1], [0.45, 1.75, 0.2, 0.72], [-0.4, 1.8, -0.25, 0.76], [0.1, 2.6, -0.1, 0.7]].map(([x, y, z, r]) => { const g = new TH3.IcosahedronGeometry(r, 1); const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const k = 0.85 + hash3(p.getX(i) * 5, p.getY(i) * 5, p.getZ(i) * 5) * 0.3; p.setXYZ(i, p.getX(i) * k + x, p.getY(i) * k * 0.85 + y, p.getZ(i) * k + z); } return g; }); cg = TH3.BufferGeometryUtils.mergeGeometries(parts); }
     cg.computeVertexNormals();
-    const leaf = snow ? '#3e5446' : mode === 'skirmish' ? '#5a6a34' : mode === 'swarm' ? '#3e4c2c' : '#3f6430';
+    const leaf = snow ? '#3e5446' : '#3f6430';
     const cm = inst(cg, stylize(mToon(leaf, { flatShading: true }), 'lf', { cover: snow ? '#f4f8fc' : mixHex(leaf, '#e8e870', 0.45), coverK: snow ? 0.9 : 0.6, ao: 0.3, macro: 0.7, rim: 0.6, scale: 0.8 }), pts, ([x, z, s, r]) => { q.setFromAxisAngle(up, r); mx.compose(V.set(x, -0.05, z), q, Sv.set(s, s * (pine ? 1.25 : 1), s)); });
     pts.forEach(([x, z], k) => cm.setColorAt(k, new TH3.Color(snow ? '#ffffff' : '#ffffff').multiplyScalar(0.75 + hash3(x, z, 7) * 0.4)));
     if (snow) { const caps = TH3.BufferGeometryUtils.mergeGeometries([0, 1, 2].map(i => new TH3.ConeGeometry(0.62 - i * 0.16, 0.5, 8).translate(0, 1.62 + i * 0.7, 0)));

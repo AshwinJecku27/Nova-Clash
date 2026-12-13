@@ -7,7 +7,6 @@ function resize() {
   CV.width = VW * DPR; CV.height = VH * DPR; CV.style.width = VW + 'px'; CV.style.height = VH + 'px';
 }
 function viewZoom() { const portrait = VH > VW, k = G.mode === 'raid' ? 0.84 : 1; return k * (portrait ? VW / (T * 9.2) : Math.min(VW / (T * 16), VH / (T * 10))); }
-function w2s(x, y) { return { x: (x - CAM.x) * CAM.z + VW / 2, y: (y - CAM.y) * CAM.z + VH / 2 }; }
 function s2w(x, y) { return { x: (x - VW / 2) / CAM.z + CAM.x, y: (y - VH / 2) / CAM.z + CAM.y }; }
 
 function renderGame(g, dt) {
@@ -452,8 +451,8 @@ function koPopup(big) {
   G.pops.push({ txt, c: ['#ffd23a', '#30f0ff', '#ff3df2', '#ff8a1f', '#ff3d6e'][Math.min(4, G.streak - 1)], t: 0, life: 1.6, size: 64 + Math.min(4, G.streak - 1) * 8 });
   if (G.streak > 1) AU.play('reveal', G.streak);
 }
-const TIPS = ['WASD to move · mouse to aim · click to fire · SPACE auto-aims at the nearest foe', 'Hits charge your SUPER: press E or right-click to unleash it', 'Press SHIFT to Rift Dash: a quick hop that dodges every hit', 'Duck into bushes to vanish from sight, and use walls as cover', 'Upgrade pilots to Power 7 to unlock Tech gadgets (press Q)'];
-const TIPS_T = ['Left stick moves · drag the right stick to aim · tap it to auto-fire', 'Hits charge your SUPER: drag the gold button to aim it, tap to auto-cast', 'Tap the » button to Rift Dash: a quick hop that dodges every hit', 'Duck into bushes to vanish from sight, and use walls as cover', 'Upgrade pilots to Power 7 to unlock a Tech gadget button'];
+const TIPS = ['WASD to move · mouse to aim · click to fire · SPACE auto-aims at the nearest foe', 'Hits charge your SUPER: press E or right-click to unleash it', 'Duck into bushes to vanish from sight, and use walls as cover', 'Upgrade pilots to Power 7 to unlock Tech gadgets (press Q)'];
+const TIPS_T = ['Left stick moves · drag the right stick to aim · tap it to auto-fire', 'Hits charge your SUPER: drag the gold button to aim it, tap to auto-cast', 'Duck into bushes to vanish from sight, and use walls as cover', 'Upgrade pilots to Power 7 to unlock a Tech gadget button'];
 function drawSupCine(g, dt) {
   const c = G.supCine; if (!c) return; if (G.over) { G.supCine = null; return; } c.t += dt; const L = 1.05; if (c.t > L) { G.supCine = null; return; }
   const inn = Math.min(1, c.t / 0.16), out = c.t > L - 0.22 ? (c.t - (L - 0.22)) / 0.22 : 0, e = 1 - Math.pow(1 - inn, 3), h = Math.min(70, VH * 0.1);
@@ -530,36 +529,8 @@ function drawOcArrow(g) {
   g.rotate(a); g.beginPath(); g.moveTo(31, 0); g.lineTo(23, -7); g.lineTo(23, 7); g.closePath(); g.fill(); g.restore();
   g.font = '800 10px "Russo One"'; g.textAlign = 'center'; g.fillStyle = '#ffe9a8'; g.fillText(Math.round(Math.hypot(c.x - me.x, c.y - me.y) / T) + 'm', x, y + 14);
 }
-// Void Wraith: a purple edge arrow toward the neutral giant (or where it is about to rise) while it's off screen
-function drawWrArrow(g) {
-  const W = G.wr && G.wr.alive ? G.wr : null, q = W || (G.wrS && !G.wrBless && G.t < (G.wrSt || 0) + 9 ? G.wrS : null), me = G.me; if (!q || !me || !me.alive || !R3.ok) return; const p = R3.proj(q.x, 0.8, q.y); if (!p) return;
-  const m = 46, inside = p.ok && p.x > m && p.x < VW - m && p.y > 90 && p.y < VH - 70; if (inside) return;
-  const cx = VW / 2, cy = VH / 2; let dx = p.x - cx, dy = p.y - cy; if (!p.ok) { dx = -dx; dy = -dy; } const L = Math.hypot(dx, dy) || 1; dx /= L; dy /= L;
-  const k = Math.min((VW / 2 - m) / Math.max(1e-3, Math.abs(dx)), (VH / 2 - 80) / Math.max(1e-3, Math.abs(dy))), x = cx + dx * k, y = cy + dy * k, a = Math.atan2(dy, dx), pu = 1 + Math.sin(G.t * 6) * 0.07;
-  g.save(); g.translate(x, y); g.scale(pu, pu); g.fillStyle = 'rgba(11,4,32,0.8)'; g.beginPath(); g.arc(0, 0, 21, 0, TAU); g.fill(); g.strokeStyle = '#b46aff'; g.lineWidth = 2.5; g.stroke();
-  g.fillStyle = '#d8b4ff'; g.beginPath(); g.moveTo(-9, 7); g.lineTo(-6, -6); g.quadraticCurveTo(0, -12, 6, -6); g.lineTo(9, 7); g.lineTo(4, 3); g.lineTo(0, 8); g.lineTo(-4, 3); g.closePath(); g.fill(); g.fillStyle = '#2a0a4a'; g.fillRect(-4, -4, 2.5, 3); g.fillRect(1.5, -4, 2.5, 3);
-  g.fillStyle = '#b46aff'; g.rotate(a); g.beginPath(); g.moveTo(31, 0); g.lineTo(23, -7); g.lineTo(23, 7); g.closePath(); g.fill(); g.restore();
-  if (W) { g.fillStyle = 'rgba(11,4,32,0.8)'; g.fillRect(x - 18, y + 24, 36, 4); g.fillStyle = '#b46aff'; g.fillRect(x - 18, y + 24, 36 * W.hp / W.maxHp, 4); }
-}
 // ping labels over the arena (and a chevron on the screen edge when the spot is out of view)
 // scoreboard: hold Tab (or tap the score bar on touch) for every pilot's takedowns, deaths, damage and Super
-// team resonance card: the elemental bond of each team, shown through the countdown and into the fight
-function drawRes(g, a, mini) {
-  const R = G.res && G.me && G.res[G.me.team]; if (!R || a <= 0) return; const E = G.res[1 - (G.me.team || 0)];
-  g.save(); g.globalAlpha = Math.max(0, Math.min(1, a)); g.textAlign = 'center'; g.textBaseline = 'middle';
-  const cx = VW / 2, cy = mini ? VH * 0.7 : VH * 0.42 + 158, w = Math.min(VW - 24, mini ? 360 : 460), h = mini ? 54 : 46 + R.lines.length * 19 + (E ? 22 : 0);
-  const c1 = EL[R.els[0]].c, c2 = EL[R.els[R.els.length - 1]].c, gr = g.createLinearGradient(cx - w / 2, 0, cx + w / 2, 0);
-  gr.addColorStop(0, c1 + '55'); gr.addColorStop(0.5, 'rgba(14,6,34,0.86)'); gr.addColorStop(1, c2 + '55');
-  g.fillStyle = gr; g.beginPath(); g.roundRect(cx - w / 2, cy - 24, w, h, 14); g.fill(); g.strokeStyle = c1 + 'aa'; g.lineWidth = 1.5; g.stroke();
-  // element orbs
-  const n = R.els.length; for (let i = 0; i < n; i++) { const el = EL[R.els[i]], ox = cx - w / 2 + 26 + i * 18, oy = cy; const rg = g.createRadialGradient(ox - 3, oy - 3, 1, ox, oy, 10); rg.addColorStop(0, el.c2); rg.addColorStop(1, el.c); g.fillStyle = rg; g.beginPath(); g.arc(ox, oy, 8, 0, 6.283); g.fill(); g.strokeStyle = '#0008'; g.lineWidth = 1; g.stroke(); }
-  g.font = '700 11px "Russo One"'; g.fillStyle = 'rgba(255,255,255,0.65)'; g.fillText(mini ? 'RESONANCE ACTIVE' : 'TEAM RESONANCE', cx, cy - 11);
-  const tg = g.createLinearGradient(cx - 120, 0, cx + 120, 0); tg.addColorStop(0, EL[R.els[0]].c2); tg.addColorStop(1, c2);
-  g.font = `700 ${(mini ? 17 : 19) * (R.name.length > 20 ? 0.74 : 1)}px "Russo One"`; g.fillStyle = tg; g.shadowColor = c1; g.shadowBlur = 10; g.fillText(R.name.toUpperCase(), cx, cy + 8, w - 90); g.shadowBlur = 0;
-  if (!mini) { g.font = '600 13px "Baloo 2"'; g.fillStyle = '#e8e4ff'; R.lines.forEach((l, i) => g.fillText(l, cx, cy + 30 + i * 19, w - 30));
-    if (E) { g.font = '600 12px "Baloo 2"'; g.fillStyle = '#ff9ab0'; g.fillText(`Enemy bond: ${E.name}`, cx, cy + 30 + R.lines.length * 19 + 4, w - 30); } }
-  g.restore();
-}
 function drawScoreboard(g) {
   const me = G.me; if (!me || G.over || !(INP.keys.tab || G.sbOpen)) return;
   const pl = G.ents.filter(e => e.type === 'b' && !e.decoy && !e.minion && !e.dummy), solo = G.mode === 'orbit';
@@ -579,7 +550,6 @@ function drawScoreboard(g) {
       g.textAlign = 'left'; g.font = `400 ${solo ? 13 : 15}px Bungee`; g.fillStyle = e === me ? '#7dffef' : '#fff'; g.fillText(String(e.name).replace(' [BOT]', '').slice(0, 14), x + 20 + ps, solo ? cy : cy - 8);
       if (!solo) { g.font = '700 11px "Baloo 2"'; g.fillStyle = pal.c2; g.fillText(e.def.name + (e.alive ? '' : e.rsp > 0 ? ` · back in ${Math.ceil(e.rsp)}` : ' · down'), x + 20 + ps, cy + 10); }
       if (e.sup >= 1 && e.alive && (mine || solo)) drawStar(g, x + cw - 186, cy, 8, '#ffd23a');
-      if (e.augL && e.augL.length && !solo) { g.save(); g.translate(x + cw - 228 - (e.augL.length - 1) * 7.5, cy + 3); augPlate(g, e, -6); g.restore(); }
       g.textAlign = 'center'; g.font = '800 15px "Russo One"'; g.fillStyle = '#fff'; g.fillText(String(e.kills || 0), cK, cy); g.fillStyle = '#ff8aa8'; g.fillText(String(e.deaths || 0), cD, cy); g.fillStyle = '#ffd23a'; g.fillText(kf(e.dmgDone || 0), cG, cy);
       g.globalAlpha = 1; }); });
   g.textAlign = 'center'; g.font = '700 12px "Baloo 2"'; g.fillStyle = '#b9a8ff'; g.fillText(INP.touchOn ? 'Tap anywhere to close' : 'Release Tab to close', VW / 2, y0 + H + 16);
@@ -623,44 +593,6 @@ function figGrey(d, skin) {
 // bake every pilot in the match while the loading card is still up, so the first takedown never stalls a frame
 function warmFigs() { for (const e of G.ents) if (e.type === 'b' && e.def && !e.minion) { figSnap(e.def, e.skin || 0, 1, 1); figGrey(e.def, e.skin || 0); if (e === G.me || e.team === (G.me && G.me.team)) figSnap(e.def, e.skin || 0, 2, 1); } }
 function cineBars(g) { if (!(G.barK > 0.004)) return; const h = Math.round(Math.min(VH * 0.09, 72) * G.barK); g.fillStyle = '#07021a'; g.fillRect(0, 0, VW, h); g.fillRect(0, VH - h, VW, h); g.fillStyle = 'rgba(255,210,58,0.4)'; g.fillRect(0, h, VW, 2); g.fillRect(0, VH - h - 2, VW, 2); }
-function drawVS(g) {
-  const me = G.me, el = 5.4 - G.cd, inF = clamp(el / 0.45, 0, 1), ease = 1 - Math.pow(1 - inF, 3), out = clamp((3.5 - G.cd) / 0.3, 0, 1);
-  g.save(); g.globalAlpha = 1 - out;
-  g.fillStyle = 'rgba(3,0,12,0.16)'; g.fillRect(0, 0, VW, VH);
-  const teams = [me.team, 1 - me.team].map(t => G.ents.filter(e => e.type === 'b' && e.team === t));
-  const cols = [['#3aa0ff', '#0a2a7a'], ['#ff3d6e', '#7a0a2a']];
-  for (let side = 0; side < 2; side++) {
-    const dir = side ? 1 : -1, off = (1 - ease) * VW * 0.7 * dir;
-    g.save(); g.translate(off, 0);
-    const gr = g.createLinearGradient(side ? VW : 0, 0, VW / 2, 0); gr.addColorStop(0, cols[side][1]); gr.addColorStop(1, cols[side][0]);
-    g.fillStyle = gr; g.beginPath();
-    if (!side) { g.moveTo(0, 0); g.lineTo(VW * 0.4, 0); g.lineTo(VW * 0.28, VH); g.lineTo(0, VH); } else { g.moveTo(VW, 0); g.lineTo(VW * 0.72, 0); g.lineTo(VW * 0.6, VH); g.lineTo(VW, VH); }
-    g.closePath(); g.fill(); g.strokeStyle = '#0b0420'; g.lineWidth = 8; g.stroke();
-    g.save(); g.clip(); g.globalAlpha = 0.12; g.fillStyle = '#fff'; for (let i = -20; i < 40; i++) { g.fillRect(i * 40 + (G.t * 60 % 40), 0, 14, VH); } g.restore();
-    const list = teams[side], n = list.length, sz = Math.min(VH * 0.0042, VW * 0.0022) * 0.78;
-    list.forEach((e, i) => {
-      const x = side ? VW * (0.735 + i * 0.1) : VW * (0.265 - i * 0.1), y = VH * 0.62 + (i === 1 ? -VH * 0.05 : 0) + Math.sin(G.t * 3 + i) * 4;
-      g.save(); g.translate(x, y); g.scale(sz * 1.4, sz * 1.4);
-      g.fillStyle = 'rgba(0,0,0,0.35)'; g.beginPath(); g.ellipse(0, 2, 30, 9, 0, 0, TAU); g.fill();
-      g.scale(side ? -1 : 1, 1); g.drawImage(figSnap(e.def, e.skin), -66, -122); g.restore();
-      g.font = `${Math.round(15 + sz * 4)}px "Russo One"`; g.textAlign = 'center'; g.lineWidth = 5; g.lineJoin = 'round'; g.strokeStyle = '#0b0420';
-      g.strokeText(e.name, x, y + 34); g.fillStyle = e === me ? '#7dffef' : '#fff'; g.fillText(e.name, x, y + 34);
-      g.font = '13px "Russo One"'; g.lineWidth = 4; g.strokeText(e.def.name + ' · P' + e.lvl, x, y + 54); g.fillStyle = palOf(e.def, e.skin).c1; g.fillText(e.def.name + ' · P' + e.lvl, x, y + 54);
-    });
-    g.restore();
-  }
-  // VS emblem
-  const vs = clamp((el - 0.35) / 0.25, 0, 1), sc = vs < 1 ? 2.5 - vs * 1.5 : 1 + Math.sin(G.t * 10) * 0.03;
-  if (vs > 0) {
-    g.save(); g.translate(VW / 2 + (Math.random() - 0.5) * (1 - vs) * 20, VH * 0.42); g.scale(sc, sc); g.rotate(-0.08);
-    g.globalCompositeOperation = 'lighter'; drawGlow(g, '#ffd23a', 0, 0, 160, 0.8); g.globalCompositeOperation = 'source-over';
-    g.fillStyle = '#ffd23a'; g.strokeStyle = '#0b0420'; g.lineWidth = 6; g.beginPath(); g.moveTo(-20, -120); g.lineTo(30, -20); g.lineTo(0, -14); g.lineTo(26, 110); g.lineTo(-30, 0); g.lineTo(0, -6); g.closePath(); g.stroke(); g.fill();
-    otext(g, 'VS', 0, 0, 110, '#ffffff', 16); g.restore();
-  }
-  cineBars(g); const bh = Math.min(VH * 0.09, 72);
-  otext(g, `${MODES[G.mode].n.toUpperCase()} · ${G.mapName.toUpperCase()}`, VW / 2, bh / 2 + (1 - ease) * -80, Math.min(26, bh * 0.4), MODES[G.mode].c, 6); if (G.tod) otext(g, G.tod === 1 ? '☀ GOLDEN HOUR' : '☾ NEON NIGHT', VW / 2, VH - bh / 2, 16, G.tod === 1 ? '#ffb07a' : '#9ab0ff', 5);
-  g.restore();
-}
 const BTN = {}; // screen-space button rects for touch/click
 function drawHUD(g, dt) {
   const me = G.me; g.setTransform(DPR, 0, 0, DPR, 0, 0);
@@ -705,7 +637,7 @@ function drawHUD(g, dt) {
   // ---- exit ----
   BTN.exit = { x: 14, y: 14, w: 42, h: 42 };
   glass(g, 14, 14, 42, 42, 13); g.strokeStyle = '#fff'; g.lineWidth = 3; g.lineCap = 'round'; g.beginPath(); g.moveTo(28, 28); g.lineTo(42, 42); g.moveTo(42, 28); g.lineTo(28, 42); g.stroke(); g.lineCap = 'butt';
-  drawPlayerCard(g, sc); augHud(g); augFusBanner(g, dt);
+  drawPlayerCard(g, sc);
   drawButtons(g, sc);
   // ---- countdown ----
   if (G.cd > 3.2 && G.vs) { briefTick(); cineBars(g); } else if (G.briefOn === 1) briefTick(); // keep ticking until the briefing card has gone
@@ -715,9 +647,8 @@ function drawHUD(g, dt) {
     if (n <= 3) otext(g, String(n), 0, 0, 120, ['#ff3d6e', '#ffd23a', '#4dff9a'][n - 1] || '#fff', 14); g.restore();
     g.font = '700 18px "Russo One"'; g.fillStyle = '#fff'; g.fillText(`${MODES[G.mode].n.toUpperCase()}  ·  ${G.mapName.toUpperCase()}`, VW / 2, VH * 0.42 + 80);
     g.font = '500 15px "Baloo 2"'; g.fillStyle = 'rgba(255,255,255,0.75)'; g.fillText(MODES[G.mode].d, VW / 2, VH * 0.42 + 108);
-    void drawRes;
   } else if (G.t >= G.goT && G.t - G.goT < 0.9) { const f = (G.t - G.goT) / 0.9; g.save(); g.globalAlpha = 1 - Math.max(0, f - 0.6) / 0.4; g.translate(VW / 2, VH * 0.42); g.rotate(-0.05); g.scale(f < 0.12 ? 1.9 - f / 0.12 * 0.9 : 1, f < 0.12 ? 1.9 - f / 0.12 * 0.9 : 1); hype(g, 'FIGHT!', Math.min(100, VW * 0.09), '#ffd23a', f * 0.9); g.restore(); }
-  drawThreats(g); drawCamUI(g); drawOcArrow(g); drawWrArrow(g); drawBallArrow(g); drawPings(g); drawPops(g, dt); drawScoreboard(g);
+  drawThreats(g); drawCamUI(g); drawOcArrow(g); drawBallArrow(g); drawPings(g); drawPops(g, dt); drawScoreboard(g);
   // practice bay: live damage-per-second readout (resets after 4s without hitting anything)
   if (G.mode === 'practice' && !G.over) { const L = G.dps || []; while (L.length && G.t - L[0][0] > 3) L.shift(); if (!L.length && G.dpsTot && G.t - (G.dpsLast || 0) > 4) G.dpsTot = 0; if (L.length) G.dpsLast = G.t;
     const dps = L.reduce((a, x) => a + x[1], 0) / 3; g.save(); g.textAlign = 'center'; g.fillStyle = 'rgba(8,3,24,0.72)'; rr(g, VW / 2 - 110, 92, 220, 44, 12); g.fill();
@@ -737,7 +668,7 @@ function drawHUD(g, dt) {
     g.font = '400 24px Bungee'; g.fillStyle = mt.c; g.fillText(mt.n.toUpperCase(), VW / 2, y + 9);
     g.font = '700 13px "Baloo 2"'; g.fillStyle = '#e8e0ff'; g.fillText(mt.d, VW / 2, y + 28); g.restore(); } }
   drawSupCine(g, dt);
-  if (G.tip >= 0 && G.cd <= 0 && !G.over && !G.draft && !(R3.dcK > 0.2) && !(INP.keys.tab || G.sbOpen)) { G.tipT += dt; const T2 = INP.touchOn ? TIPS_T : TIPS; const L = 8; if (G.tipT > L) G.tip = -1; else { const a = Math.min(1, G.tipT * 3, (L - G.tipT) * 2), txt = T2[G.tip % T2.length], sm = INP.touchOn && VH < 520, fnt = sm ? '700 13px "Baloo 2"' : '700 16px "Baloo 2"'; g.save(); g.globalAlpha = a; g.font = fnt; const w = Math.min(INP.touchOn && VH < 520 ? VW - 330 : VW - 40, g.measureText(txt).width + 70), x = VW / 2 - w / 2, y = (INP.touchOn && VH < 520 ? 84 : VH - (INP.touchOn ? 260 : 150)) - (1 - a) * 20; g.fillStyle = '#0b0420'; rr(g, x - 3, y - 3, w + 6, 46, 16); g.fill(); g.fillStyle = '#2a1878'; rr(g, x, y, w, 40, 14); g.fill(); g.fillStyle = '#ffd23a'; g.beginPath(); g.arc(x + 22, y + 20, 11, 0, TAU); g.fill(); g.fillStyle = '#0b0420'; g.font = '900 15px "Russo One"'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('!', x + 22, y + 21); g.fillStyle = '#fff'; g.font = fnt; g.textAlign = 'left'; g.fillText(txt, x + 42, y + 21, w - 52); g.restore(); } }
+  if (G.tip >= 0 && G.cd <= 0 && !G.over && !(R3.dcK > 0.2) && !(INP.keys.tab || G.sbOpen)) { G.tipT += dt; const T2 = INP.touchOn ? TIPS_T : TIPS; const L = 8; if (G.tipT > L) G.tip = -1; else { const a = Math.min(1, G.tipT * 3, (L - G.tipT) * 2), txt = T2[G.tip % T2.length], sm = INP.touchOn && VH < 520, fnt = sm ? '700 13px "Baloo 2"' : '700 16px "Baloo 2"'; g.save(); g.globalAlpha = a; g.font = fnt; const w = Math.min(INP.touchOn && VH < 520 ? VW - 330 : VW - 40, g.measureText(txt).width + 70), x = VW / 2 - w / 2, y = (INP.touchOn && VH < 520 ? 84 : VH - (INP.touchOn ? 260 : 150)) - (1 - a) * 20; g.fillStyle = '#0b0420'; rr(g, x - 3, y - 3, w + 6, 46, 16); g.fill(); g.fillStyle = '#2a1878'; rr(g, x, y, w, 40, 14); g.fill(); g.fillStyle = '#ffd23a'; g.beginPath(); g.arc(x + 22, y + 20, 11, 0, TAU); g.fill(); g.fillStyle = '#0b0420'; g.font = '900 15px "Russo One"'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('!', x + 22, y + 21); g.fillStyle = '#fff'; g.font = fnt; g.textAlign = 'left'; g.fillText(txt, x + 42, y + 21, w - 52); g.restore(); } }
   if (G.net && me.pending) { g.textAlign = 'center'; g.fillStyle = 'rgba(8,3,24,0.8)'; rr(g, VW / 2 - 200, VH * 0.45 - 34, 400, 64, 14); g.fill(); g.font = '800 18px "Russo One"'; g.fillStyle = '#7dffef'; g.fillText(NET.hostCache && NET.hostCache.ph === 'end' ? 'Round ending, next one soon…' : 'Syncing with arena…', VW / 2, VH * 0.45); return; }
   DIR.draw(g, dt);
   // dead banner
@@ -829,7 +760,7 @@ function drawTopBar(g, sc) {
   // centre: clock + mode
   glass(g, cx - pw / 2, y, pw, ph, 16, mode.c);
   if (G.mode === 'orbit') { const alive = G.ents.filter(e => e.type === 'b' && e.alive && !e.decoy).length; otext(g, String(alive), cx, y + ph * 0.42, 24 * sc, '#ff3d6e', 5); g.font = `800 ${9.5 * sc}px "Russo One"`; g.fillStyle = 'rgba(255,255,255,0.8)'; g.fillText('PILOTS LEFT', cx, y + ph * 0.8); }
-  else { const hurry = G.time < 20 && G.mode !== 'practice'; const pulse = hurry ? 1 + Math.max(0, Math.sin(G.t * 8)) * 0.08 : 1; g.save(); g.translate(cx, y + ph * 0.4); g.scale(pulse, pulse); otext(g, timeTxt, 0, 0, 22 * sc, hurry ? '#ff3d6e' : '#ffffff', 5); g.restore(); g.font = `800 ${9.5 * sc}px "Russo One"`; g.fillStyle = hexA(mode.c, 0.95); if (G.surge && !G.over) g.fillStyle = `hsl(${20 + Math.sin(G.t * 6) * 12},100%,62%)`; g.fillText(G.surge && !G.over ? (G.ot ? 'OVERTIME SURGE' : 'FINAL SURGE') : (G.mode === 'practice' ? 'PRACTICE BAY' : G.cfg && G.cfg.gaunt ? 'GAUNTLET · R' + G.cfg.gaunt.round : mode.n).toUpperCase(), cx, y + ph * 0.8); }
+  else { const hurry = G.time < 20 && G.mode !== 'practice'; const pulse = hurry ? 1 + Math.max(0, Math.sin(G.t * 8)) * 0.08 : 1; g.save(); g.translate(cx, y + ph * 0.4); g.scale(pulse, pulse); otext(g, timeTxt, 0, 0, 22 * sc, hurry ? '#ff3d6e' : '#ffffff', 5); g.restore(); g.font = `800 ${9.5 * sc}px "Russo One"`; g.fillStyle = hexA(mode.c, 0.95); if (G.surge && !G.over) g.fillStyle = `hsl(${20 + Math.sin(G.t * 6) * 12},100%,62%)`; g.fillText(G.surge && !G.over ? (G.ot ? 'OVERTIME SURGE' : 'FINAL SURGE') : (G.mode === 'practice' ? 'PRACTICE BAY' : mode.n).toUpperCase(), cx, y + ph * 0.8); }
   // scores + rosters
   const roster = t => G.ents.filter(e => e.type === 'b' && e.team === t && !e.decoy && !e.minion && !e.pending).slice(0, 5);
   const wide = VW >= 620, R = 13 * sc;
@@ -846,8 +777,7 @@ function drawTopBar(g, sc) {
       if (wide || G.mode === 'raid') { const list = roster(t), x0 = G.mode === 'raid' ? cx - pw / 2 - 10 - R : s < 0 ? bx - 10 - R : bx + bw + 10 + R; list.forEach((e, i) => rosterDot(g, e, x0 + s * i * (R * 2 + 7), y + ph / 2, R)); }
     }
     if (G.mode === 'uplink') { const bw = pw - 24, sA = G.score[myT] | 0, sB = G.score[1 - myT] | 0, by = y + ph + 6; g.fillStyle = 'rgba(8,3,24,0.75)'; rr(g, cx - bw / 2 - 2, by - 2, bw + 4, 9, 4); g.fill(); g.fillStyle = '#3aa0ff'; rr(g, cx - bw / 2, by, bw / 2 * sA / 100, 5, 2.5); g.fill(); g.fillStyle = '#ff3d6e'; rr(g, cx + bw / 2 - bw / 2 * sB / 100, by, bw / 2 * sB / 100, 5, 2.5); g.fill(); }
-    if (G.mode === 'swarm') { g.font = `800 ${10 * sc}px "Russo One"`; g.fillStyle = 'rgba(214,255,200,0.9)'; g.fillText(`WAVE ${G.wave || 0}/${SWARM_WAVES}  ·  ${G.lives} LIVES`, cx, y + ph + 12 * sc); }
-    if (G.mode === 'skirmish' || G.mode === 'duel' || G.mode === 'ball') { g.font = `800 ${10 * sc}px "Russo One"`; g.fillStyle = 'rgba(214,206,255,0.9)'; g.fillText(`FIRST TO ${G.mode === 'duel' ? (G.cfg && G.cfg.gaunt ? 2 : 3) : G.mode === 'ball' ? BALL_GOALS + ' GOALS' : SKIRM_GOAL}`, cx, y + ph + 12 * sc); }
+    if (G.mode === 'duel' || G.mode === 'ball') { g.font = `800 ${10 * sc}px "Russo One"`; g.fillStyle = 'rgba(214,206,255,0.9)'; g.fillText(`FIRST TO ${G.mode === 'duel' ? 3 : BALL_GOALS + ' GOALS'}`, cx, y + ph + 12 * sc); }
     if (G.mode === 'rush' && G.hold) { const mine = G.hold.team === myT; otext(g, `${mine ? 'HOLD ON' : 'STOP THEM'}  ${Math.ceil(G.hold.t)}`, cx, y + ph + 22 * sc, 19 * sc, mine ? '#3aa0ff' : '#ff3d6e', 5); }
   }
   g.textBaseline = 'alphabetic';
@@ -909,7 +839,6 @@ function drawMinimap(g, sc) {
   if (G.oc && G.oc.ph <= 1) { const c = G.oc, ox = x0 + c.x / T * s, oy = y0 + c.y / T * s, pu = 5 + Math.sin(G.t * 7) * 2; g.fillStyle = hexA('#ffd23a', c.ph ? 0.4 : 0.2); g.beginPath(); g.arc(ox, oy, pu + 4, 0, TAU); g.fill(); g.fillStyle = '#ffd23a'; g.strokeStyle = '#0b0420'; g.lineWidth = 1.5; g.beginPath(); for (let k = 0; k < 8; k++) { const a = k / 8 * TAU - Math.PI / 2, r = k % 2 ? 2.4 : 5.5; g.lineTo(ox + Math.cos(a) * r, oy + Math.sin(a) * r); } g.closePath(); g.fill(); g.stroke(); }
   if (G.pings) for (const p of G.pings) { const f = (G.t - p.t) / PING_LIFE; if (f >= 1 || p.team !== G.me.team) continue; const px = x0 + p.x / T * s, py = y0 + p.y / T * s, col = PING_K[p.k][0]; g.strokeStyle = col; g.lineWidth = 2; g.globalAlpha = 1 - f; g.beginPath(); g.arc(px, py, 3 + ((G.t - p.t) * 14) % 9, 0, TAU); g.stroke(); g.fillStyle = col; g.beginPath(); g.arc(px, py, 2.5, 0, TAU); g.fill(); g.globalAlpha = 1; }
   if (G.boss && G.boss.alive) { g.fillStyle = G.boss.c1; g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.beginPath(); g.arc(x0 + G.boss.x / T * s, y0 + G.boss.y / T * s, 6, 0, TAU); g.fill(); g.stroke(); }
-  { const W = G.wr && G.wr.alive ? G.wr : null, S = !W && G.wrS && !G.wrBless && G.t < (G.wrSt || 0) + 9 ? G.wrS : null; if (W || S) { const q = W || S, wx = x0 + q.x / T * s, wy = y0 + q.y / T * s, pu = 5 + Math.sin(G.t * 6) * 1.5; g.fillStyle = hexA('#b46aff', 0.35); g.beginPath(); g.arc(wx, wy, pu + 4, 0, TAU); g.fill(); g.fillStyle = W ? '#b46aff' : '#2a0a4a'; g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.beginPath(); g.arc(wx, wy, 4.5, 0, TAU); g.fill(); g.stroke(); } }
   if (G.ring) { g.strokeStyle = '#ff3d6e'; g.lineWidth = 1.5; g.beginPath(); g.arc(x0 + G.ring.x / T * s, y0 + G.ring.y / T * s, G.ring.r / T * s, 0, TAU); g.stroke(); }
   if (G.me.alive) { const mx = x0 + G.me.x / T * s, my = y0 + G.me.y / T * s; g.fillStyle = hexA('#7dffef', 0.3); g.beginPath(); g.arc(mx, my, 5 + Math.sin(G.t * 5) * 1.5, 0, TAU); g.fill(); g.save(); g.translate(mx, my); g.rotate(G.me.aim); g.fillStyle = '#7dffef'; g.strokeStyle = '#0b0420'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(5, 0); g.lineTo(-3.5, 3.5); g.lineTo(-2, 0); g.lineTo(-3.5, -3.5); g.closePath(); g.fill(); g.stroke(); g.restore(); }
   g.restore();
@@ -961,10 +890,6 @@ function drawButtons(g, sc) {
     BTN.od = { cx: ox, cy: oy, r: orr };
     actBtn(g, ox, oy, orr, '#ff3df2', me.odT > 0 ? me.odT / 5.5 : me.od, me.od >= 1 || me.odT > 0, (x, y) => { g.font = '900 11px "Russo One"'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.fillText('OVR', x, y + 1); }, touch ? '' : 'F');
   } else BTN.od = null;
-  BTN.dash = null;
-  if (0) { const dx = touch ? (port ? bx + 40 : bx + 30) : VW - 150, dy = touch ? (port ? by - 215 : by - 122) : VH - 140, dr = touch ? 28 : 22, left = Math.max(0, (me.rdT || 0) - G.t), cd = rdCd(me);
-    BTN.dash = { cx: dx, cy: dy, r: dr };
-    actBtn(g, dx, dy, dr, '#7dffef', left > 0 ? 1 - left / cd : 1, left <= 0, (x, y) => { g.strokeStyle = '#fff'; g.lineWidth = 2.5; g.lineCap = 'round'; g.beginPath(); g.moveTo(x - 9, y - 6); g.lineTo(x - 2, y); g.lineTo(x - 9, y + 6); g.moveTo(x - 1, y - 6); g.lineTo(x + 6, y); g.lineTo(x - 1, y + 6); g.stroke(); }, touch ? '' : 'SHIFT'); }
   g.textBaseline = 'alphabetic';
   if (!touch && lookWant() && !INP.look && G.cd <= 0 && !G.over && G.me && G.me.alive) { const pu = 0.75 + Math.sin(G.t * 4) * 0.25; g.save(); g.globalAlpha = pu; g.textAlign = 'center'; g.font = '700 15px "Russo One"'; g.fillStyle = 'rgba(8,12,24,0.7)'; const tw = 330; g.beginPath(); g.roundRect(VW / 2 - tw / 2, VH * 0.6 - 18, tw, 34, 10); g.fill(); g.fillStyle = '#9dfcff'; g.fillText('CLICK TO LOCK CAMERA · C TO TOGGLE', VW / 2, VH * 0.6 + 5); g.restore(); }
   if (!touch && G.t < 25) { g.globalAlpha = clamp((25 - G.t) / 3, 0, 1) * 0.7; g.font = '600 12px "Baloo 2"'; g.textAlign = 'center'; g.fillStyle = '#fff'; g.fillText((INP.look ? 'Mouse turns view · C free cursor · ' : '') + 'WASD move · Mouse aim · Click attack · Space auto-aim · Wheel zoom · 1-6 quick chat · G ping · Two-finger swipe or middle-drag to orbit · Tab scores', VW / 2, VH - 14); g.globalAlpha = 1; }
@@ -1001,13 +926,10 @@ function setupInput() {
       if (k === ' ') { autoFire(false); e.preventDefault(); }
       if (k === 'q') doTech(G.me, INP.aimAng);
       if (k === 'f') doOD(G.me);
-      if (k === 'shift') rDashMe();
       if (k === 'e') INP.aimMode = 'super';
       if (k === 'escape') { if (INP.soft) lookRelease(); else UI.confirmExit(); }
-      if (G.draft && k === 'r') augReroll();
-      if (G.draft && k >= '1' && k <= '3') augPick(+k - 1); else if (k >= '1' && k <= '6' && G.cd <= 0) quickChat(G.me, +k - 1);
+      if (k >= '1' && k <= '6' && G.cd <= 0) quickChat(G.me, +k - 1);
       if (k === 'g' && G.cd <= 0 && G.me && G.me.alive) doPing(INP.mouse.wx, INP.mouse.wy, G.me);
-      if (k === 'l' && G.mode === 'practice') augLab();
       if (k === 'c') lookToggle();
       if (k === 'v') { INP.camU = 0; INP.camP = 0; G.pops.push({ txt: 'CAMERA RESET', c: '#9dfcff', t: 0, life: 0.9, size: 20, y: 0.3 }); }
     }
@@ -1032,7 +954,6 @@ function setupInput() {
       if (hitBtn(BTN.rec, x, y)) { INP.camU = Math.round((INP.camU || 0) / TAU) * TAU; INP.camP = 0; return; }
       if (y < VH * 0.2 && y > 70) { INP.touch.cam = { id: e.pointerId, lx: x, ly: y }; return; }
       if (hitBtn(BTN.sup, x, y)) { INP.touch.sup = { id: e.pointerId, ox: BTN.sup.cx, oy: BTN.sup.cy, dx: 0, dy: 0 }; INP.aimMode = 'super'; return; }
-      if (hitBtn(BTN.dash, x, y)) { rDashMe(); return; }
       if (hitBtn(BTN.tech, x, y)) { doTech(G.me, G.me.aim); return; }
       if (hitBtn(BTN.od, x, y)) { doOD(G.me); return; }
       if (x > VW * 0.5) { INP.touch.atk = { id: e.pointerId, ox: x, oy: y, dx: 0, dy: 0, t: performance.now() }; INP.aimMode = 'atk'; }
@@ -1041,7 +962,6 @@ function setupInput() {
     }
     INP.hasMouse = true; INP.touchOn = false;
     if (hitBtn(BTN.rec, x, y)) { INP.camU = Math.round((INP.camU || 0) / TAU) * TAU; INP.camP = 0; AU.play('click'); return; }
-    if (hitBtn(BTN.dash, x, y)) { rDashMe(); return; }
     if (hitBtn(BTN.sup, x, y)) { INP.aimMode = 'super'; INP.btnSup = true; return; }
     if (hitBtn(BTN.tech, x, y)) { doTech(G.me, INP.aimAng); return; }
     if (hitBtn(BTN.od, x, y)) { doOD(G.me); return; }
@@ -1115,7 +1035,6 @@ function matchAudio(dt) {
   const me = G.me, A = G.aud; if (!me || !A || !AU.on) return; AU.ambTick(dt);
   let hot = 0;
   if (G.mode !== 'practice' && G.mode !== 'orbit' && G.time < 30) hot = 1;
-  if (G.mode === 'skirmish' && Math.max(G.score[0], G.score[1]) >= SKIRM_GOAL - 3) hot = 1;
   if (G.mode === 'hunt' && Math.abs(G.score[0] - G.score[1]) <= 2 && G.time < 60) hot = 1;
   if (G.mode === 'duel' && Math.max(G.score[0], G.score[1]) >= 2) hot = 1;
   if (G.mode === 'uplink' && Math.max(G.prog[0], G.prog[1]) > 75) hot = 1;
@@ -1132,7 +1051,7 @@ function matchAudio(dt) {
 }
 // FINAL SURGE: the last 30 seconds of a timed match. The light turns to sunset fire, embers rise off the turf, the
 // edges of the screen pulse with the kick drum, and every pilot's Super charges 50% faster to force a big finish
-function surgeOn() { return G.mode !== 'practice' && G.mode !== 'orbit' && G.mode !== 'raid' && G.mode !== 'swarm'; }
+function surgeOn() { return G.mode !== 'practice' && G.mode !== 'orbit' && G.mode !== 'raid'; }
 function surgeTick(dt) {
   if (!G.surge && surgeOn() && !G.over && G.time > 0 && G.time <= 30.05 && (MODES[G.mode] ? MODES[G.mode].t : 0) >= 60) {
     G.surge = 1; if (G.ot) return; (G.pops = G.pops || []).push({ txt: 'FINAL SURGE', sub: 'Supers charge 50% faster', c: '#ff8a2a', t: 0, life: 2.6, size: 46 });
@@ -1173,7 +1092,7 @@ function frame(now, bg) {
         for (let i = G.ents.length - 1; i >= 0; i--) { const e = G.ents[i]; updEnt(e, dt); if (!e.alive && (e.type === 'd' || e.decoy || e.minion)) G.ents.splice(i, 1); }
         updTele(dt);
         for (let i = G.ents.length - 1; i >= 0; i--) if (G.ents[i].type === 'crate' && !G.ents[i].alive) G.ents.splice(i, 1);
-        updProjs(dt); updAreas(dt); updPicks(dt); updMode(dt); augTick(dt); rdTick(dt); matchAudio(dt); surgeTick(dt); cacheTick(dt);
+        updProjs(dt); updAreas(dt); updPicks(dt); updMode(dt); matchAudio(dt); surgeTick(dt); cacheTick(dt);
       } else { for (const e of G.ents) if (e.type === 'b') { e.st.spawnProt = Math.max(e.st.spawnProt || 0, 0.5); } }
       if (G.net) NET.tick(dt);
     }

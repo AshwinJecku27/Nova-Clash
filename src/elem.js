@@ -1,15 +1,12 @@
 // ===================== ELEMENTS =====================
 // Every pilot fights with one of three elements (Fire, Frost, Shock). Hits leave that element on the target as a visible status;
-// a second element landing on top sets off a REACTION (28 of them: every pair, same-element overloads included).
-// Teams also RESONATE: every possible mix of 2 or 3 elements (28 duos + 84 trios) is its own named bond with its own stats and aura.
+// a second element landing on top sets off a REACTION (6 of them: every pair, same-element overloads included).
 const EL = {
   fire:  { n: 'Fire',    c: '#ff8a2a', c2: '#ffd23a', d: '#5a1400', A: 'Blazing',   N: 'Ember',   T: 'Inferno Trinity',   cell: 4,  st: 'Burning',    stat: 'dmg',   v: 0.06, sd: 'damage' },
   ice:   { n: 'Frost',   c: '#8ae6ff', c2: '#e8fbff', d: '#0a3050', A: 'Frozen',    N: 'Glacier', T: 'Eternal Winter',    cell: 12, st: 'Chilled',    stat: 'hp',    v: 0.08, sd: 'health' },
   shock: { n: 'Shock',   c: '#fff06a', c2: '#9ad8ff', d: '#3a3000', A: 'Crackling', N: 'Storm',   T: 'Thunder Covenant',  cell: 2,  st: 'Shocked',    stat: 'rl',    v: 0.08, sd: 'reload speed' },
 };
 const EL_K = Object.keys(EL);
-// pure trios unlock a team-wide signature on top of their stats
-const EL_PURE = { fire: 'Every hit sets foes burning.', ice: 'Every hit chills foes.', shock: 'Every 4th hit stuns for a moment.', void: 'Takedowns collapse into a pulling vortex.', light: 'Takedowns heal the whole team.', toxic: 'Poison spreads to foes nearby.', kin: 'Hits knock foes back.' };
 
 // ---- reactions: [name, style, colour, colour2, blurb] ----
 const RX = {
@@ -22,38 +19,10 @@ const RX = {
 };
 function rxKey(a, b) { const i = EL_K.indexOf(a), j = EL_K.indexOf(b); return i <= j ? a + '+' + b : b + '+' + a; }
 
-// ---- team resonance: every multiset of 2-3 elements gets a unique name and stat blend ----
-function resonanceOf(els) {
-  const L = els.filter(Boolean).slice().sort((a, b) => EL_K.indexOf(a) - EL_K.indexOf(b)); if (L.length < 2) return null;
-  const cnt = {}; for (const e of L) cnt[e] = (cnt[e] || 0) + 1; const ks = Object.keys(cnt);
-  let name;
-  if (L.length === 2) name = ks.length === 1 ? `Twin ${EL[ks[0]].N}` : `${EL[L[0]].A} ${EL[L[1]].N}`;
-  else if (ks.length === 1) name = EL[ks[0]].T;
-  else if (ks.length === 2) { const dbl = ks.find(k => cnt[k] === 2), one = ks.find(k => cnt[k] === 1); name = `Twin-${EL[dbl].N} ${EL[one].N}`; }
-  else name = `${EL[L[0]].A} ${EL[L[1]].N} ${['Accord', 'Pact', 'Covenant', 'Concord', 'Union'][(EL_K.indexOf(L[0]) * 7 + EL_K.indexOf(L[1]) * 3 + EL_K.indexOf(L[2])) % 5]} of ${EL[L[2]].N}`;
-  // stats: each element's bonus, stacking with diminishing returns, plus a prismatic bonus for three different elements
-  const fx = { dmg: 0, hp: 0, rl: 0, sup: 0, regen: 0, tox: 0, spd: 0 }; const lines = [];
-  for (const k of ks) { const n = cnt[k], m = n === 1 ? 1 : n === 2 ? 1.75 : 2.4, E = EL[k]; fx[E.stat] += E.v * m; }
-  if (ks.length === 3) { for (const k of ['dmg', 'hp', 'rl', 'sup']) fx[k] += 0.03; lines.push('Prismatic: +3% damage, health, reload and Super charge'); }
-  for (const k of ks) { const E = EL[k], v = fx[E.stat]; lines.unshift(E.stat === 'tox' ? `+${Math.round(v)} poison per hit` : `+${Math.round(v * 100)}% ${E.sd}`); }
-  const pure = ks.length === 1 && L.length === 3 ? ks[0] : null; if (pure) lines.push(EL_PURE[pure]);
-  return { key: L.join('+'), name, els: L, fx, pure, lines };
-}
-// apply a resonance to every member of a team (called once when a match starts)
-function applyResonance(team) {
-  if (!G.ents) return null; const mem = G.ents.filter(e => e.type === 'b' && e.team === team && !e.minion); if (mem.length < 2 || G.mode === 'orbit' || G.mode === 'duel') return null;
-  const R = resonanceOf(mem.slice(0, 3).map(e => elemOf(e.def))); if (!R) return null;
-  for (const e of mem) { const f = R.fx; e.dmgMul *= 1 + f.dmg; e.maxHp = Math.round(e.maxHp * (1 + f.hp)); e.hp = e.maxHp; e.rlK = 1 + f.rl; e.supK = 1 + f.sup; e.regK = 1 + f.regen; e.tox = f.tox; e.spdK = 1 + f.spd; e.res = R; }
-  return R;
-}
-
 // ---- statuses + reactions on hit ----
 function elemStatus(t, d, src) {
   if (!t || t.type !== 'b' || !src || src.type !== 'b' || src.team === t.team || !t.alive || d <= 0) return;
-  const el = elemOf(src.def), S = t.els || (t.els = {}), now = G.t; const R = src.res;
-  // team signatures and poison ride along with every hit
-  if (src.tox > 0) hurt(t, src.tox * (src.dmgMul || 1), src, { dot: 1, noCrit: true });
-  if (R && R.pure && t.auth) { const p = R.pure; if (p === 'fire') { t.st.burn = Math.max(t.st.burn || 0, 1.5); t.st.burnBy = src; } else if (p === 'ice') { t.st.slow = Math.max(t.st.slow || 0, 0.8); t.st.slowV = Math.max(t.st.slowV || 0, 0.2); } else if (p === 'shock') { src.pc4 = (src.pc4 || 0) + 1; if (src.pc4 % 4 === 0) t.st.stun = Math.max(t.st.stun || 0, 0.35); } else if (p === 'kin') { const a = Math.atan2(t.y - src.y, t.x - src.x); t.kbx = (t.kbx || 0) + Math.cos(a) * 140; t.kby = (t.kby || 0) + Math.sin(a) * 140; } }
+  const el = elemOf(src.def), S = t.els || (t.els = {}), now = G.t;
   if ((t.rxT || -9) > now - 1.4) { S[el] = { t: now, n: 1 }; t.elS = el; return; } // reaction cooldown
   // find another element still on the target (or this one stacked high enough to overload)
   let other = null; for (const k in S) { if (now - S[k].t > 3) { delete S[k]; continue; } if (k !== el) other = k; }
@@ -124,7 +93,7 @@ function rxFx(x, y, style, c1, c2, nm, mine) {
     case 'pillar': addP({ k: 'pillar', x, y, life: 0.7, c: c1, r: 54 }); addP({ k: 'pillar', x, y, life: 0.5, c: '#ffffff', r: 22 }); sp(16, 420, c1, 0.6, 4, -200); break;
   }
 }
-// ---- per-frame visuals: the element sitting on each pilot, and resonance auras ----
+// ---- per-frame visuals: the element sitting on each pilot ----
 function elemVis(e, v, t) {
   if (!R3.ok) return; const A = R3.sa, N = R3.sn, x = e.x / T, z = e.y / T, hz = (e.z || 0) / T, P = v.P;
   let tint = null, ta = 0;
@@ -136,13 +105,7 @@ function elemVis(e, v, t) {
       case 'fire': for (let i = 0; i < 4; i++) { const ph = (t * 1.8 + i / 4) % 1, a = i * 1.7 + t; N.add(x + Math.cos(a) * 0.28, 0.3 + ph * 1.5 + hz, z + Math.sin(a) * 0.22, 0.45 * (1 - ph * 0.6), 0.7 * (1 - ph * 0.5), 0, ph < 0.3 ? '#fff0b0' : ph < 0.6 ? E.c2 : E.c, 1, k * (1 - ph), 4); } A.add(x, 0.8 + hz, z, 1.8, 1.8, 0, E.c, 0.9, 0.3 * k, 0); break;
       case 'ice': for (let i = 0; i < 5; i++) { const a = i / 5 * TAU + 0.4; N.add(x + Math.cos(a) * 0.36, 0.18 + (i % 2) * 0.35 + hz, z + Math.sin(a) * 0.3, 0.32, 0.42, a, '#e8fbff', 1.1, 0.9 * k, 12); } A.add(x, 0.12, z, 1.6, 1.6, t * 0.5, E.c, 1.2, 0.5 * k, 3); if (Math.random() < 0.2) addP({ k: 'puff', x: e.x + rnd(-14, 14), y: e.y, vx: rnd(-20, 20), vy: -20, life: 0.5, c: '#e8fbff', s: 8 }); break;
       case 'shock': if (Math.random() < 0.55) { const a = Math.random() * TAU, b = a + rnd(0.8, 2); R3.beam(x + Math.cos(a) * 0.35, 0.5 + Math.random() + hz, z + Math.sin(a) * 0.3, x + Math.cos(b) * 0.35, 0.4 + Math.random() + hz, z + Math.sin(b) * 0.3, 0.03, '#ffffff', k); } A.add(x, 0.9 + hz, z, 1.4 + Math.random() * 0.5, 1.4, Math.random() * 6, E.c, 1.6, 0.4 * k, 2); break;
-      case 'void': N.add(x, 0.08, z, 1.7, 1.7, -t * 4, E.d, 1, 0.75 * k, 13); A.add(x, 0.1, z, 1.7, 1.7, -t * 4 + 1.5, E.c, 1.4, 0.7 * k, 13); for (let i = 0; i < 3; i++) { const ph = (t * 1.2 + i / 3) % 1, a = i * 2.1 - t * 3; A.add(x + Math.cos(a) * (0.7 - ph * 0.6), 0.3 + ph * 0.6 + hz, z + Math.sin(a) * (0.6 - ph * 0.5), 0.2, 0.2, 0, E.c2, 1.6, k * (1 - ph), 0); } break;
-      case 'light': A.add(x, 2.55 + hz, z, 0.8, 0.8, t * 1.5, E.c, 1.8, 0.9 * k, 9); A.add(x, 2.55 + hz, z, 0.45, 0.45, -t * 2, '#ffffff', 2, k, 7); R3.beam(x, 0, z, x, 4, z, 0.22, E.c, 0.12 * k); break;
-      case 'toxic': for (let i = 0; i < 4; i++) { const ph = (t * 0.9 + i / 4) % 1, a = i * 1.9; N.add(x + Math.cos(a) * 0.3, 0.3 + ph * 1.6 + hz, z + Math.sin(a) * 0.25, 0.22 * (0.6 + ph), 0.22 * (0.6 + ph), 0, i % 2 ? E.c : E.c2, 1, k * (1 - ph * ph), 3); } N.add(x, 0.06, z, 1.4, 1.4, 0, E.c2, 1, 0.35 * k, 4); break;
-      case 'kin': for (let i = 0; i < 3; i++) { const a = t * 5 + i * 2.1; A.add(x + Math.cos(a) * 0.3, 2.1 + hz, z + Math.sin(a) * 0.25, 0.26, 0.26, 0, '#ffffff', 1.6, k, 7); } break;
     } }
-  // resonance aura: the team's elements orbit at the feet in their own colours
-  if (e.res && e.alive && R3.q > 0 && !(e.st.cloak > 0)) { const els = e.res.els; for (let i = 0; i < els.length; i++) { const a = t * 1.2 + i / els.length * TAU, E = EL[els[i]]; A.add(x + Math.cos(a) * 0.62, 0.14 + hz, z + Math.sin(a) * 0.5, 0.26, 0.26, t * 2, E.c, 1.5, 0.75, E.cell === 4 ? 11 : E.cell); } }
   // tint the pilot itself while an element sits on it
   if (P && P.mat && P.mat.userData.uStat) { const u = P.mat.userData.uStat.value; const cur = v.stA || 0, tgt = ta; v.stA = cur + (tgt - cur) * 0.25; if (tint) { const c = lin(tint); u.set(c[0], c[1], c[2], v.stA); } else u.w = v.stA; }
 }

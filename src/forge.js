@@ -2,7 +2,7 @@
 // Players paint tiles on a 21x31 team arena. Every stroke is mirrored four ways (like the generated maps), so both
 // teams always get the same lanes. The spawn pads and the objective circle in the middle stay clear. An arena packs
 // into a short share code (only one quadrant is stored, run-length encoded). Forge matches are friendly: no Glory.
-const FW = 21, FH = 31, FQW = Math.ceil(FW / 2), FQH = Math.ceil(FH / 2), FORGE_MODES = ['hunt', 'skirmish', 'rush', 'uplink'], FORGE_KEY = 'nc-forge';
+const FW = 21, FH = 31, FQW = Math.ceil(FW / 2), FQH = Math.ceil(FH / 2), FORGE_MODES = ['hunt', 'rush', 'uplink'], FORGE_KEY = 'nc-forge';
 const FTILES = [{ v: 0, n: 'Floor', k: 'Erase' }, { v: 1, n: 'Wall', k: 'Cover' }, { v: 2, n: 'Bush', k: 'Hide' }, { v: 4, n: 'Crystal', k: 'Breakable' }, { v: 3, n: 'Void', k: 'Pit' }];
 const FORGE = { t: null, tile: 1, mode: 'hunt', name: 'My Arena', paint: false, hover: -1, lastCfg: null, store: null };
 function forgeStore() {

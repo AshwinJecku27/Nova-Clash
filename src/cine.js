@@ -15,7 +15,7 @@ const DIR = {
     if (this.fin) this.fin.t += rdt;
     for (const c of this.cards) c.t += rdt; this.cards = this.cards.filter(c => c.t < 2.4);
     this.busy = (G.pops || []).some(q => q.t < q.life * 0.75); if (this.calls && this.calls.length && !(this.busy && this.calls[0].t < 0.05)) { this.calls[0].t += rdt; if (this.calls[0].t > 2) this.calls.shift(); }
-    if (G.cd <= 0 && !G.over && G.me) { this.momentum(); if (!this.t10 && G.time <= 10 && G.time > 9 && G.mode !== 'practice' && G.mode !== 'orbit' && G.mode !== 'raid' && G.mode !== 'swarm') { this.t10 = 1; this.call('FINAL 10 SECONDS', '#ff3d6e', 'Make it count!', true); AU.play('alarm'); } }
+    if (G.cd <= 0 && !G.over && G.me) { this.momentum(); if (!this.t10 && G.time <= 10 && G.time > 9 && G.mode !== 'practice' && G.mode !== 'orbit' && G.mode !== 'raid') { this.t10 = 1; this.call('FINAL 10 SECONDS', '#ff3d6e', 'Make it count!', true); AU.play('alarm'); } }
   },
   // camera hooks, called from R3.frame
   focus(fx, fy) { if (this.fk < 0.002 || this.evX == null) return [fx, fy]; const k = smooth01(clamp(this.fk, 0, 1)) * 0.3; return [lerp(fx, this.fx, k), lerp(fy, this.fy, k)]; },
@@ -39,7 +39,7 @@ const DIR = {
   onSuper(e) { if (!e.local) return; this.rollA = (Math.random() < 0.5 ? -1 : 1) * 0.045; this.rollT = 0.45; },
   // sportscast calls on every score swing
   momentum() {
-    const s = G.score; if (!s || !['hunt', 'skirmish', 'duel', 'ball'].includes(G.mode)) return;
+    const s = G.score; if (!s || !['hunt', 'duel', 'ball'].includes(G.mode)) return;
     if (!this.last) { this.last = [s[0], s[1]]; return; }
     if (s[0] === this.last[0] && s[1] === this.last[1]) return;
     this.last = [s[0], s[1]]; const my = G.me.team, en = 1 - my, lead = s[0] > s[1] ? 0 : s[1] > s[0] ? 1 : -1, pop = (txt, c, sub, size) => { this.calls = (this.calls || []).filter(q => q.txt !== txt).slice(-2); this.calls.push({ txt, sub, c, t: 0, big: (size || 34) > 40 }); };
@@ -50,7 +50,7 @@ const DIR = {
       this.lead = lead;
     }
     this.deficit = Math.max(this.deficit, s[en] - s[my]);
-    const goal = G.mode === 'skirmish' ? (typeof SKIRM_GOAL !== 'undefined' ? SKIRM_GOAL : 12) : G.mode === 'duel' || G.mode === 'ball' ? 3 : 0;
+    const goal = G.mode === 'duel' || G.mode === 'ball' ? 3 : 0;
     if (goal) for (const tm of [my, en]) if (s[tm] === goal - 1 && !this.mp[tm]) { this.mp[tm] = 1; pop('MATCH POINT', tm === my ? '#ffd23a' : '#ff3d6e', tm === my ? 'One more to win it!' : 'Hold them off!', 44); AU.play('alarm'); }
   },
   // the deciding blow: freeze, impact frame, GAME! stamp, then the victory sweep takes over

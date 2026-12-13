@@ -75,7 +75,7 @@ function inkMat() {
 function vm(c, e, o) { const m = e ? mNeon(c, e / 0.72) : mToon(c); m.userData.vc = 1; m.userData.ve = e || 0; return m; }
 // merge every static mesh directly under `grp` into one coloured mesh + outline
 // merged pilot geometry is identical for every copy of the same pilot + palette, so it's built once and shared
-// (respawns, decoys, swarm/raid minions used to re-merge ~2k vertices per part mid-match: 70-200 ms hitches)
+// (respawns, decoys, raid minions used to re-merge ~2k vertices per part mid-match: 70-200 ms hitches)
 const BAKE = new Map();
 function bake(P, grp) {
   const list = [];
@@ -86,7 +86,7 @@ function bake(P, grp) {
     BAKE.delete(ck); BAKE.set(ck, hit);
     for (const o of list) grp.remove(o);
     const mesh = new TH3.Mesh(hit, P.mat); mesh.castShadow = true; grp.add(mesh);
-    if (!P.noInk) { const ink = new TH3.Mesh(hit, P.ink); ink.userData.ink = 1; grp.add(ink); }
+    { const ink = new TH3.Mesh(hit, P.ink); ink.userData.ink = 1; grp.add(ink); }
     P.baked.push(mesh); return;
   }
   const geos = []; let ws = 1; for (let q = grp; q && q !== P.root; q = q.parent) ws *= q.scale.x; const kk = 1 / ws; // even ink width on scaled limbs
@@ -100,166 +100,12 @@ function bake(P, grp) {
     geos.push(g); grp.remove(o);
   }
   let mg = BGU.mergeGeometries(geos); for (const g of geos) g.dispose();
-  if (P.facet) { const ng = mg.toNonIndexed(); mg.dispose(); mg = ng; const c = mg.attributes.color.array, e = mg.attributes.aE.array; // paper-craft: every face a slightly different shade
-    for (let t = 0; t < c.length / 9; t++) { if (e[t * 3]) continue; const k = 1 - P.facet + hash3(t, t * 0.37, 3.1) * P.facet * 2; for (let v = 0; v < 9; v++) c[t * 9 + v] *= k; } }
   if (ck) { BAKE.set(ck, mg); if (BAKE.size > 900) { const k0 = BAKE.keys().next().value; BAKE.get(k0).dispose(); BAKE.delete(k0); } }
   const mesh = new TH3.Mesh(mg, P.mat); mesh.castShadow = true; mesh.userData.own = ck ? 0 : 1; grp.add(mesh);
-  if (!P.noInk) { const ink = new TH3.Mesh(mg, P.ink); ink.userData.ink = 1; grp.add(ink); }
+  { const ink = new TH3.Mesh(mg, P.ink); ink.userData.ink = 1; grp.add(ink); }
   P.baked.push(mesh);
 }
 function limbGroup(parent, x, y, z) { const g = new TH3.Group(); g.position.set(x, y, z); parent.add(g); return g; }
-function pgeo() { const G = geo(); return GEO.pil || (GEO.pil = Object.assign({}, G, { box: new TH3.RoundedBoxGeometry(1, 1, 1, 2, 0.16), sph: new TH3.SphereGeometry(1, 16, 12), cyl: new TH3.CylinderGeometry(1, 1, 1, 12), cylX: new TH3.CylinderGeometry(1, 1, 1, 12).rotateZ(Math.PI / 2), cap: new TH3.CapsuleGeometry(1, 1, 4, 12), tor: new TH3.TorusGeometry(1, 0.1, 8, 28) })); }
-function buildPilotToon(d, pal) {
-  const G3 = pgeo(), c1 = pal.c1, c2 = pal.c2, c3 = pal.c3 || mixHex(c1, '#05010f', 0.72);
-  const M = { a: vm(c1, 0, { metalness: 0.3, roughness: 0.34 }), b: vm(c3, 0, { metalness: 0.6, roughness: 0.4 }), n: vm(c2, 1.75), w: vm('#f2f4ff', 0, { metalness: 0.2, roughness: 0.3 }), k: vm('#140f2a', 0, { metalness: 0.5, roughness: 0.25 }), e: vm(mixHex(c2, '#ffffff', 0.38), 2.1),
-    gl: new TH3.MeshStandardMaterial({ color: new TH3.Color(c2), emissive: new TH3.Color(c2), emissiveIntensity: 0.3, transparent: true, opacity: 0.34, roughness: 0.05, metalness: 0.2, depthWrite: false }) };
-  if (pal.holo) for (const k of ['a', 'b', 'w', 'k']) { M[k].transparent = true; M[k].opacity = 0.72; M[k].emissive = new TH3.Color(c1); M[k].emissiveIntensity = 0.45; }
-  const root = new TH3.Group(), rig = new TH3.Group(); root.add(rig);
-  const B = BODY[d.body] || BODY.mech, P = { bk: d.id + '|' + c1 + c2 + c3 + (pal.holo ? 'h' : ''), bi: 0, root, rig, M, legs: [], spin: [], wave: [], orbit: [], jets: [], hover: !!B.hover, B, skip: new Set(), baked: [], mat: pilotMat(mixHex(c2, '#ffffff', 0.25), pal), ink: inkMat() };
-  M.o = P.ink; M.p = P.mat;
-  const [tw, th, td] = B.tw, half = (td || tw) / 2;
-  // legs: stubby with big boots / hover base
-  if (!B.hover) {
-    const lz = d.body === 'heavy' ? 0.16 : d.body === 'beast' ? 0.14 : 0.11, pairs = d.body === 'beast' ? [[0.18, lz], [0.18, -lz], [-0.18, lz], [-0.18, -lz]] : [[0, lz], [0, -lz]];
-    const w = d.body === 'heavy' ? 0.13 : 0.1;
-    for (const [lx, z] of pairs) {
-      const hip = limbGroup(rig, lx, B.leg, z); hip.userData.y0 = B.leg;
-      part(hip, G3.cyl, M.b, w * 0.55, B.leg * 0.8, w * 0.55, 0, -B.leg * 0.45, 0);
-      part(hip, G3.box, M.a, w * 1.9, 0.12, w * 1.5, 0.035, -B.leg + 0.06, 0);
-      part(hip, G3.box, M.n, w * 1.95, 0.03, w * 1.55, 0.035, -B.leg + 0.012, 0);
-      part(hip, G3.box, M.w, w * 0.9, 0.05, w * 1.2, 0.09, -B.leg + 0.11, 0);
-      P.legs.push(hip);
-    }
-    part(rig, G3.box, M.b, tw * 0.8, 0.08, (td || tw) * 0.8, 0, B.leg + 0.02, 0);
-  } else {
-    const ring = part(rig, G3.torT, M.n, 0.24, 0.24, 0.24, 0, 0.16, 0, false); ring.rotation.x = Math.PI / 2; P.spin.push([ring, 'z', 2.2]); P.skip.add(ring);
-    P.jets.push(part(rig, G3.cone, mAdd(c2, { opacity: 0.3 }), 0.1, 0.26, 0.1, 0, 0.05, 0, false)); P.jets[0].rotation.x = Math.PI;
-  }
-  // torso
-  const tor = limbGroup(rig, 0, B.ty, 0); P.tor = tor;
-  switch (d.body) {
-    case 'orb': part(tor, G3.sph, M.a, tw, tw, tw, 0, 0, 0); part(tor, G3.tor, M.n, tw * 1.02, tw * 1.02, tw * 1.02, 0, 0, 0).rotation.x = Math.PI / 2; part(tor, G3.sph, M.w, tw * 0.45, tw * 0.45, tw * 0.45, tw * 0.62, -0.02, 0); break;
-    case 'crystal': { const c = part(tor, G3.oct, M.a, tw, tw * 1.35, tw, 0, 0, 0); part(tor, G3.oct, M.n, tw * 0.45, tw * 0.62, tw * 0.45, 0, 0, 0); P.spin.push([c, 'y', 0.8]); P.skip.add(c); break; }
-    case 'drone': part(tor, G3.cyl, M.a, tw, 0.14, tw, 0, 0, 0); part(tor, G3.torT, M.n, tw, tw, tw, 0, 0, 0).rotation.x = Math.PI / 2; part(tor, G3.hemi, M.b, tw * 0.6, tw * 0.45, tw * 0.6, 0, 0.06, 0);
-      for (const s of [-1, 1]) { part(tor, G3.cyl, M.b, 0.08, 0.1, 0.08, 0, 0, s * (tw + 0.06)); const rot = part(tor, G3.torT, M.n, 0.11, 0.11, 0.11, 0, 0.07, s * (tw + 0.06), false); rot.rotation.x = Math.PI / 2; P.spin.push([rot, 'z', 9]); P.skip.add(rot); } break;
-    case 'beast': part(tor, G3.sph, M.a, tw / 2, th / 2, td / 2, 0, 0, 0); part(tor, G3.box, M.b, tw * 0.55, 0.07, td * 0.6, -0.04, th * 0.42, 0); for (let i = 0; i < 3; i++) part(tor, G3.cone, M.n, 0.035, 0.12, 0.035, -0.18 + i * 0.12, th / 2 + 0.05, 0); break;
-    case 'slim': part(tor, G3.cap, M.a, tw / 2, th * 0.3, td / 2, 0, 0, 0); part(tor, G3.box, M.b, tw * 0.7, 0.06, td * 1.04, 0, -th * 0.28, 0); part(tor, G3.box, M.n, 0.03, 0.12, 0.07, tw / 2 + 0.005, 0.04, 0); break;
-    default: part(tor, G3.box, M.a, tw, th, td, 0, 0, 0); part(tor, G3.box, M.b, tw * 1.04, th * 0.3, td * 1.04, 0, -th * 0.36, 0); part(tor, G3.box, M.w, 0.04, th * 0.42, td * 0.46, tw / 2, 0.04, 0); part(tor, G3.sph, M.n, 0.05, 0.05, 0.05, tw / 2 + 0.03, 0.05, 0);
-      if (d.body === 'heavy') for (const s of [-1, 1]) part(tor, G3.sph, M.a, 0.15, 0.12, 0.15, 0, th * 0.42, s * (td / 2 + 0.04));
-  }
-  // head: big and expressive
-  const hd = limbGroup(rig, B.hx || 0, B.hb, 0); P.head = hd; P.hy0 = B.hb;
-  const hs = (d.body === 'heavy' ? 1.06 : d.body === 'orb' || d.body === 'drone' ? 0.95 : 1) * 1.5; hd.scale.setScalar(hs);
-  let fx = 0.165, fy = 0.17, sp = 0.07, mono = false;
-  switch (d.head) {
-    case 'mono': part(hd, G3.sph, M.a, 0.18, 0.17, 0.18, 0, 0.16, 0); part(hd, G3.tor, M.b, 0.095, 0.095, 0.095, 0.155, 0.17, 0).rotation.y = Math.PI / 2; part(hd, G3.sph, M.k, 0.075, 0.075, 0.03, 0.155, 0.17, 0); fx = 0.172; mono = true; break;
-    case 'twin': part(hd, G3.box, M.a, 0.3, 0.28, 0.32, 0, 0.16, 0); part(hd, G3.box, M.k, 0.04, 0.15, 0.27, 0.14, 0.17, 0); part(hd, G3.box, M.b, 0.04, 0.03, 0.2, 0.15, 0.07, 0); fx = 0.162; for (const s of [-1, 1]) part(hd, G3.cyl, M.b, 0.03, 0.12, 0.03, 0, 0.33, s * 0.1); break;
-    case 'dome': part(hd, G3.cyl, M.b, 0.17, 0.07, 0.17, 0, 0.04, 0); part(hd, G3.sph, M.w, 0.11, 0.11, 0.11, 0.02, 0.15, 0); { const gl = part(hd, G3.hemi, M.gl, 0.19, 0.22, 0.19, 0, 0.07, 0, false); P.skip.add(gl); } fx = 0.12; fy = 0.16; sp = 0.045; break;
-    case 'hood': part(hd, G3.sph, M.b, 0.19, 0.2, 0.19, -0.02, 0.17, 0); part(hd, G3.cone, M.b, 0.11, 0.2, 0.11, -0.09, 0.37, 0).rotation.z = 0.6; part(hd, G3.sph, M.k, 0.14, 0.13, 0.14, 0.07, 0.15, 0); part(hd, G3.tor, M.n, 0.16, 0.16, 0.16, 0.06, 0.16, 0).rotation.y = Math.PI / 2; fx = 0.19; fy = 0.16; sp = 0.06; break;
-    case 'horns': part(hd, G3.box, M.a, 0.3, 0.27, 0.32, 0, 0.15, 0); part(hd, G3.box, M.k, 0.04, 0.13, 0.27, 0.14, 0.16, 0); for (const s of [-1, 1]) { const h = part(hd, G3.cone, M.w, 0.05, 0.24, 0.05, -0.02, 0.34, s * 0.14); h.rotation.x = -s * 0.55; } fx = 0.162; fy = 0.16; break;
-    case 'crown': part(hd, G3.sph, M.a, 0.18, 0.17, 0.18, 0, 0.16, 0); part(hd, G3.sph, M.k, 0.1, 0.09, 0.15, 0.1, 0.16, 0); for (let i = 0; i < 5; i++) { const a = i / 5 * TAU; part(hd, G3.cone, M.n, 0.035, 0.12, 0.035, Math.cos(a) * 0.12, 0.36, Math.sin(a) * 0.12); } part(hd, G3.cyl, M.w, 0.15, 0.04, 0.15, 0, 0.3, 0); fx = 0.19; sp = 0.06; break;
-    default: part(hd, G3.box, M.a, 0.32, 0.3, 0.34, 0, 0.16, 0); part(hd, G3.box, M.k, 0.04, 0.15, 0.29, 0.15, 0.18, 0); part(hd, G3.box, M.b, 0.34, 0.06, 0.36, 0, 0.03, 0); part(hd, G3.box, M.n, 0.2, 0.025, 0.36, -0.04, 0.315, 0); fx = 0.172; fy = 0.18;
-  }
-  // LED eyes (their own little group so they can blink and squint)
-  const eyes = limbGroup(hd, fx, fy, 0); P.eyes = eyes;
-  if (mono) { part(eyes, G3.sph, M.e, 0.03, 0.05, 0.05, 0, 0, 0); part(eyes, G3.sph, M.w, 0.012, 0.016, 0.016, 0.022, 0.018, 0.016); }
-  else for (const s of [-1, 1]) { part(eyes, G3.sph, M.e, 0.022, 0.048, 0.03, 0, 0, s * sp); part(eyes, G3.sph, M.w, 0.01, 0.013, 0.012, 0.016, 0.02, s * sp + 0.01); }
-  // accessory
-  const sy = B.ty + (th || tw) * 0.25, bx = -(tw / 2 + 0.03);
-  switch (d.acc) {
-    case 'antenna': part(hd, G3.cyl, M.b, 0.012, 0.26, 0.012, -0.05, 0.42, 0.08); part(hd, G3.sph, M.n, 0.045, 0.045, 0.045, -0.05, 0.56, 0.08); break;
-    case 'jets': for (const s of [-1, 1]) { part(rig, G3.cyl, M.b, 0.06, 0.26, 0.06, bx - 0.04, sy, s * 0.1); part(rig, G3.cyl, M.n, 0.05, 0.03, 0.05, bx - 0.04, sy - 0.14, s * 0.1); const f = part(rig, G3.cone, mAdd(c2, { opacity: 0.7 }), 0.05, 0.22, 0.05, bx - 0.04, sy - 0.26, s * 0.1, false); f.rotation.x = Math.PI; P.jets.push(f); } break;
-    case 'fins': for (const s of [-1, 1]) { const f = part(rig, G3.box, M.a, 0.24, 0.28, 0.03, bx - 0.06, sy + 0.04, s * 0.12); f.rotation.x = s * 0.5; f.rotation.z = 0.3; } break;
-    case 'halo': { const h = part(hd, G3.tor, M.n, 0.2, 0.2, 0.2, 0, 0.5, 0, false); h.rotation.x = Math.PI / 2; P.spin.push([h, 'z', 1.4]); P.wave.push([h, 'y', 0.5, 0.03, 2]); P.skip.add(h); break; }
-    case 'scarf': { part(rig, G3.tor, M.n, 0.2, 0.2, 0.3, 0, B.hb - 0.02, 0).rotation.x = Math.PI / 2; for (const s of [-1, 1]) { const r = part(rig, G3.box, M.a, 0.28, 0.06, 0.08, bx - 0.12, B.hb - 0.06, s * 0.06); P.wave.push([r, 'rz', 0.2 * s, 0.25, 6]); P.skip.add(r); } break; }
-    case 'shards': for (let i = 0; i < 3; i++) { const o = part(rig, G3.oct, M.n, 0.06, 0.09, 0.06, 0, sy, 0, false); P.orbit.push([o, i / 3 * TAU, 0.44, sy]); P.skip.add(o); } break;
-    case 'wings': for (const s of [-1, 1]) { const w = limbGroup(rig, bx - 0.05, sy + 0.16, s * 0.18); w.rotation.x = s * 0.75; part(w, G3.box, M.a, 0.08, 0.46, 0.05, 0, 0, 0); part(w, G3.box, M.n, 0.1, 0.4, 0.025, 0.02, 0, 0); P.wave.push([w, 'rx', s * 0.75, 0.12, 4]); } break;
-    case 'tail': { const x = bx - 0.02, y = B.ty - 0.05; for (let i = 0; i < 4; i++) { const r = 0.065 - i * 0.011; const s = part(rig, G3.sph, i === 3 ? M.n : M.a, r, r, r, x - i * 0.1, y - i * 0.035, 0); P.wave.push([s, 'z', 0, 0.04 * (i + 1), 5]); P.skip.add(s); } break; }
-    case 'cape': { const c = limbGroup(rig, bx - 0.02, B.hb - 0.04, 0); part(c, G3.box, M.a, 0.025, 0.46, 0.4, -0.02, -0.22, 0); part(c, G3.box, M.n, 0.03, 0.04, 0.4, -0.02, -0.44, 0); P.wave.push([c, 'rz', -0.15, 0.12, 3]); break; }
-    default: break;
-  }
-  // armour kit: pauldrons with a neon trim, and a glowing power pack on any back that's free
-  if (!B.hover) {
-    const ps = d.body === 'heavy' ? 1.3 : d.body === 'slim' ? 0.85 : 1, pz = half + 0.06;
-    if (d.body !== 'beast') for (const s of [-1, 1]) { const pd = part(rig, G3.box, M.a, 0.17 * ps, 0.07 * ps, 0.15 * ps, 0, B.sh + 0.075 * ps, s * pz); pd.rotation.x = s * 0.32; const tr = part(rig, G3.box, M.n, 0.175 * ps, 0.018, 0.04, 0, B.sh + 0.05 * ps, s * (pz + 0.06 * ps)); tr.rotation.x = s * 0.32; }
-    if (!['jets', 'wings', 'cape', 'fins', 'tail'].includes(d.acc)) { const pk = d.body === 'beast' ? B.ty + 0.12 : B.ty + 0.03, ph = d.body === 'heavy' ? 0.26 : 0.2, pw = (td || tw) * 0.62;
-      part(rig, G3.box, M.b, 0.12, ph, pw, bx - 0.035, pk, 0); part(rig, G3.box, M.a, 0.05, ph * 1.08, pw * 1.06, bx - 0.1, pk, 0);
-      for (const yy of [-0.05, 0.03]) part(rig, G3.box, M.n, 0.02, 0.025, pw * 0.7, bx - 0.13, pk + yy * ph * 4, 0);
-      part(rig, G3.cyl, M.b, 0.015, 0.14, 0.015, bx - 0.06, pk + ph / 2 + 0.06, -pw * 0.3); part(rig, G3.sph, M.n, 0.025, 0.025, 0.025, bx - 0.06, pk + ph / 2 + 0.14, -pw * 0.3); }
-  }
-  // rare pilots carry an aura: a slow ground halo, and for the very rarest, orbiting motes
-  if ((d.rar | 0) >= 4) { const h = part(root, G3.torT, mAdd(c2, { opacity: 0.55 }), 0.48, 0.48, 0.48, 0, 0.04, 0, false); h.rotation.x = Math.PI / 2; P.spin.push([h, 'z', 0.9]); P.skip.add(h);
-    if (d.rar >= 5) for (let i = 0; i < 3; i++) { const o = part(rig, G3.oct, M.e, 0.035, 0.05, 0.035, 0, 0.3, 0, false); P.orbit.push([o, i / 3 * TAU, 0.52, 0.25 + i * 0.12]); P.skip.add(o); } }
-  // per-pilot design (kit.js): chest emblem, extra prop, eye style, head proportions and an element glow.
-  // Everything but the element glow is built from the skin palette, so skins re-tint it automatically.
-  if (typeof kitOf === 'function') { const K = kitOf(d), D = K.ds, EE = (typeof EL !== 'undefined' && EL[K.el]) || { c: '#ffffff' }, gm = vm(EE.c, 2.3);
-    hd.scale.multiplyScalar(D.hs);
-    // eyes: wide, slit, round, bar or tall
-    const es = { wide: [1, 0.8, 1.35], slit: [1, 0.45, 1.25], round: [1, 1.05, 1.05], bar: [1, 0.5, 1.9], tall: [1, 1.4, 0.85] }[D.eyes]; if (es) { eyes.scale.set(es[0], es[1], es[2]); P.es = es; }
-    // chest emblem on bodies with a flat-ish front; hover bodies wear it on a floating badge instead
-    const hov = !!B.hover, th2 = th || tw, fx0 = hov ? 0 : d.body === 'slim' ? tw / 2 + 0.01 : d.body === 'beast' ? tw / 2 - 0.01 : tw / 2 + 0.012;
-    const em = hov ? limbGroup(rig, -(tw + 0.12), B.ty + 0.1, 0) : limbGroup(tor, fx0, th2 * 0.12, 0); if (hov) P.wave.push([em, 'y', B.ty + 0.1, 0.025, 2.4]);
-    const eh = d.body === 'heavy' ? 1.25 : d.body === 'slim' ? 0.85 : 1; em.scale.setScalar(eh);
-    part(em, G3.box, M.k, 0.02, 0.15, 0.15, 0, 0, 0);
-    const bar = (y, z, h, w, r) => { const b = part(em, G3.box, M.n, 0.022, h, w, 0.012, y, z); b.rotation.x = r || 0; return b; };
-    switch (D.decal) {
-      case 'chev': bar(0.01, -0.03, 0.025, 0.08, 0.7); bar(0.01, 0.03, 0.025, 0.08, -0.7); bar(-0.035, -0.03, 0.02, 0.07, 0.7); bar(-0.035, 0.03, 0.02, 0.07, -0.7); break;
-      case 'stripe': for (const y of [-0.04, 0, 0.04]) bar(y, 0, 0.018, 0.11); break;
-      case 'ring': { const r = part(em, G3.tor, M.n, 0.05, 0.05, 0.05, 0.012, 0, 0); r.rotation.y = Math.PI / 2; part(em, G3.sph, gm, 0.018, 0.018, 0.018, 0.014, 0, 0); break; }
-      case 'bolt': bar(0.035, -0.012, 0.05, 0.022, 0.5); bar(0, 0.004, 0.02, 0.06); bar(-0.035, 0.016, 0.05, 0.022, 0.5); break;
-      case 'dots': for (const z of [-0.04, 0, 0.04]) part(em, G3.sph, M.n, 0.016, 0.016, 0.016, 0.014, 0, z); break;
-      case 'cross': bar(0, 0, 0.1, 0.024); bar(0, 0, 0.024, 0.1); break;
-      case 'star': bar(0, 0, 0.11, 0.02, 0.785); bar(0, 0, 0.11, 0.02, -0.785); bar(0, 0, 0.09, 0.02); bar(0, 0, 0.02, 0.09); break;
-      case 'wing': bar(0.01, -0.035, 0.022, 0.07, -0.4); bar(0.01, 0.035, 0.022, 0.07, 0.4); part(em, G3.sph, M.n, 0.018, 0.018, 0.018, 0.014, -0.01, 0); break;
-    }
-    // extra prop
-    switch (D.prop) {
-      case 'crest': part(hd, G3.box, M.n, 0.2, 0.06, 0.02, -0.02, 0.35, 0); part(hd, G3.box, M.a, 0.16, 0.035, 0.026, -0.03, 0.39, 0); break;
-      case 'ears': for (const s of [-1, 1]) { const c = part(hd, G3.cone, M.a, 0.045, 0.13, 0.045, -0.02, 0.33, s * 0.12); c.rotation.x = -s * 0.35; part(hd, G3.cone, M.n, 0.022, 0.07, 0.022, -0.01, 0.33, s * 0.12).rotation.x = -s * 0.35; } break;
-      case 'pods': for (const s of [-1, 1]) { part(rig, G3.cyl, M.b, 0.05, 0.12, 0.05, -0.04, B.sh + 0.14, s * (half + 0.08)); part(rig, G3.sph, M.n, 0.03, 0.03, 0.03, -0.04, B.sh + 0.21, s * (half + 0.08)); } break;
-      case 'spikes': for (let i = 0; i < 3; i++) { const c = part(hd, G3.cone, M.w, 0.03, 0.12, 0.03, -0.12 - i * 0.03, 0.3 - i * 0.05, 0); c.rotation.z = 0.9 + i * 0.15; } break;
-      case 'dish': { const dg = limbGroup(rig, -0.02, B.sh + 0.16, -(half + 0.04)); part(dg, G3.cyl, M.b, 0.012, 0.1, 0.012, 0, -0.03, 0); const h = part(dg, G3.hemi, M.a, 0.09, 0.03, 0.09, 0, 0.03, 0, false); h.rotation.z = 0.6; part(dg, G3.sph, M.n, 0.015, 0.015, 0.015, 0.02, 0.06, 0, false); P.spin.push([dg, 'y', 0.9]); break; }
-      case 'horn': { const c = part(hd, G3.cone, M.w, 0.04, 0.16, 0.04, 0.08, 0.34, 0); c.rotation.z = -0.7; break; }
-      case 'plume': { const pl = limbGroup(hd, -0.08, 0.34, 0); part(pl, G3.sph, M.n, 0.12, 0.035, 0.03, -0.06, 0.03, 0, false); P.wave.push([pl, 'rz', 0.4, 0.15, 3]); break; }
-      case 'gear': { const g2 = part(rig, G3.tor, M.n, 0.15, 0.15, 0.15, -(tw / 2 + 0.16), B.ty + 0.12, 0, false); g2.rotation.y = Math.PI / 2; P.spin.push([g2, 'z', 1.2]); P.skip.add(g2); break; }
-      case 'fin': { const f = part(rig, G3.box, M.a, 0.18, 0.2, 0.025, -(tw / 2 + 0.04), B.ty + 0.18, 0); f.rotation.z = 0.5; part(rig, G3.box, M.n, 0.16, 0.025, 0.03, -(tw / 2 + 0.05), B.ty + 0.25, 0).rotation.z = 0.5; break; }
-    }
-    // element glow, in the element's own colour (pulses with the pilot via the shared neon material)
-    switch (D.glow) {
-      case 'core': if (!hov) part(tor, G3.sph, gm, 0.035, 0.035, 0.035, fx0 + 0.02, -th2 * 0.18, 0); else part(tor, G3.sph, gm, tw * 0.3, tw * 0.3, tw * 0.3, 0, 0, 0, false); break;
-      case 'belt': if (!hov) part(rig, G3.box, gm, (td || tw) * 0.5 + tw * 0.5, 0.018, (td || tw) * 1.06, 0, B.ty - th2 * 0.42, 0, false); else { const r = part(rig, G3.tor, gm, tw * 1.25, tw * 1.25, tw * 1.25, 0, B.ty - 0.08, 0, false); r.rotation.x = Math.PI / 2; } break;
-      case 'knees': if (P.legs.length) for (const h of P.legs) part(h, G3.sph, gm, 0.03, 0.03, 0.03, 0.05, -B.leg * 0.45, 0, false); else { const r = part(rig, G3.tor, gm, 0.2, 0.2, 0.2, 0, 0.1, 0, false); r.rotation.x = Math.PI / 2; } break;
-      case 'back': part(rig, G3.sph, gm, 0.05, 0.05, 0.05, -(tw / 2 + 0.12), B.ty + 0.06, 0, false); break;
-      case 'crown': { const r = part(hd, G3.tor, gm, 0.13, 0.13, 0.13, 0, 0.42, 0, false); r.rotation.x = Math.PI / 2; P.spin.push([r, 'z', 2]); P.skip.add(r); break; }
-    }
-  }
-  // arms: shoulder pivots aimed every frame; hover bodies get floating gloves
-  const shz = half + 0.05, armL = B.hover ? 0.24 : 0.2;
-  const mkArm = s => {
-    const g = limbGroup(rig, 0.01, B.sh, s * shz); g.userData.s0 = g.position.clone();
-    if (!B.hover) { part(g, G3.sph, M.a, 0.075, 0.07, 0.075, 0, 0, 0); part(g, G3.cyl, M.b, 0.04, armL * 0.8, 0.04, 0, -armL * 0.48, 0); }
-    part(g, G3.box, M.w, 0.11, 0.1, 0.1, 0, -armL, 0); part(g, G3.box, M.n, 0.112, 0.025, 0.104, 0, -armL + 0.04, 0);
-    return g;
-  };
-  P.armR = mkArm(1); P.armL = mkArm(-1); P.armLen = armL; P.two = !!TWO_HAND[d.wep]; P.gk = d.body; P.ak = d.atk.k; P.wep = d.wep;
-  const wp = limbGroup(rig, 0.2, B.sh - 0.08, shz); P.wpn = wp; wp.scale.setScalar(1.15);
-  let muz = 0.4;
-  switch (d.wep) {
-    case 'rifle': part(wp, G3.box, M.b, 0.5, 0.08, 0.08, 0.18, 0.02, 0); part(wp, G3.cylX, M.a, 0.18, 0.035, 0.035, 0.14, 0.09, 0); part(wp, G3.box, M.n, 0.06, 0.05, 0.09, 0.42, 0.02, 0); part(wp, G3.box, M.a, 0.08, 0.12, 0.05, -0.04, -0.05, 0); muz = 0.48; break;
-    case 'gauntlet': part(wp, G3.box, M.a, 0.24, 0.22, 0.22, 0.04, 0, 0); part(wp, G3.box, M.n, 0.04, 0.12, 0.2, 0.16, 0, 0); for (const z of [-0.06, 0, 0.06]) part(wp, G3.box, M.b, 0.06, 0.05, 0.04, 0.18, 0.08, z); muz = 0.22; break;
-    case 'staff': part(wp, G3.cyl, M.b, 0.022, 0.95, 0.022, 0.02, 0.2, 0); part(wp, G3.sph, M.n, 0.075, 0.075, 0.075, 0.02, 0.7, 0); { const r = part(wp, G3.tor, M.a, 0.11, 0.11, 0.11, 0.02, 0.7, 0, false); P.spin.push([r, 'y', 3]); P.skip.add(r); } muz = 0.2; break;
-    case 'launcher': part(wp, G3.cylX, M.a, 0.56, 0.09, 0.09, 0.12, 0.12, 0); part(wp, G3.cylX, M.n, 0.04, 0.095, 0.095, 0.4, 0.12, 0); part(wp, G3.box, M.b, 0.12, 0.14, 0.08, 0, 0.03, 0); muz = 0.46; break;
-    case 'cannon': part(wp, G3.cylX, M.b, 0.34, 0.11, 0.11, 0.14, 0, 0); part(wp, G3.cylX, M.n, 0.05, 0.115, 0.115, 0.28, 0, 0); part(wp, G3.box, M.a, 0.16, 0.12, 0.16, 0, 0.02, 0); muz = 0.36; break;
-    case 'blade': part(wp, G3.box, M.b, 0.12, 0.06, 0.06, 0.02, 0, 0); part(wp, G3.box, M.w, 0.04, 0.14, 0.08, 0.08, 0, 0); part(wp, G3.box, M.n, 0.6, 0.11, 0.025, 0.38, 0, 0); muz = 0.6; break;
-    case 'orb': { const o = part(wp, G3.sph, M.n, 0.09, 0.09, 0.09, 0.2, 0.05, 0, false); const r = part(wp, G3.tor, M.a, 0.15, 0.15, 0.15, 0.2, 0.05, 0, false); P.spin.push([r, 'x', 4]); P.wave.push([o, 'y', 0.05, 0.03, 4]); P.skip.add(o); P.skip.add(r); muz = 0.26; break; }
-    default: part(wp, G3.box, M.b, 0.26, 0.12, 0.1, 0.06, 0.01, 0); part(wp, G3.cylX, M.a, 0.18, 0.04, 0.04, 0.25, 0.03, 0); part(wp, G3.box, M.n, 0.1, 0.04, 0.11, 0.03, 0.08, 0); part(wp, G3.box, M.a, 0.06, 0.1, 0.05, -0.02, -0.06, 0); muz = 0.37;
-  }
-  P.muz = muz;
-  // bake every static limb into one mesh each
-  const groups = []; root.traverse(o => { if (!o.isMesh) groups.push(o); }); for (const g of groups) bake(P, g);
-  P.flash = [P.mat, M.a, M.b, M.w, M.k];
-  return P;
-}
 const _v1 = new TH3.Vector3(), _v2 = new TH3.Vector3(), _dn = new TH3.Vector3(0, -1, 0);
 function aimLimb(g, dx, dy, dz) { _v1.set(dx, dy, dz).normalize(); g.quaternion.setFromUnitVectors(_dn, _v1); return _v1; }
 // per-body gait: cadence, bob, stride, idle style
@@ -747,57 +593,6 @@ R3.adapt = function (dt) {
 R3.warm = 2; R3.good = 0;
 R3.show = function (on) { if (R3.cv) R3.cv.style.display = on ? 'block' : 'none'; document.body.classList.toggle('in3d', !!on); };
 
-// ---------- space backdrop (follows the camera so it reads as infinitely far) ----------
-function buildSpace3() {
-  const grp = new TH3.Group(), R = mulberry(77);
-  // nebula sky
-  const c = mkCanvas(1024, 512), g = c.getContext('2d'); const bg = g.createLinearGradient(0, 0, 0, 512); bg.addColorStop(0, '#120634'); bg.addColorStop(0.5, '#1c0b4a'); bg.addColorStop(1, '#07021a'); g.fillStyle = bg; g.fillRect(0, 0, 1024, 512);
-  g.globalCompositeOperation = 'lighter';
-  for (let i = 0; i < 26; i++) { const x = R() * 1024, y = 120 + R() * 280, r = 60 + R() * 200, col = ['#7a2cff', '#ff3df2', '#2ad8ff', '#4a6bff', '#ff6a4a'][i % 5]; const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, hexA(col, 0.22)); gr.addColorStop(1, hexA(col, 0)); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); if (x < r) { g.save(); g.translate(1024, 0); g.fillRect(x - r, y - r, r * 2, r * 2); g.restore(); } }
-  for (let i = 0; i < 900; i++) { const x = R() * 1024, y = R() * 512, a = R(); g.fillStyle = `rgba(255,255,255,${a * a * 0.9})`; g.fillRect(x, y, R() < 0.06 ? 2 : 1, 1); }
-  const tx = new TH3.CanvasTexture(c); tx.colorSpace = TH3.SRGBColorSpace; tx.mapping = TH3.EquirectangularReflectionMapping;
-  const sky = new TH3.Mesh(new TH3.SphereGeometry(600, 48, 24), new TH3.MeshBasicMaterial({ map: tx, side: TH3.BackSide, depthWrite: false, fog: false, toneMapped: false })); sky.renderOrder = -10; grp.add(sky);
-  // bright stars
-  const n = 1400, pos = new Float32Array(n * 3), col = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) { const u = R() * 2 - 1, a = R() * TAU, s = Math.sqrt(1 - u * u), rr2 = 500; pos[i * 3] = Math.cos(a) * s * rr2; pos[i * 3 + 1] = u * rr2; pos[i * 3 + 2] = Math.sin(a) * s * rr2; const cc = lin(['#ffffff', '#bfe6ff', '#ffd6f4', '#fff3c4'][i % 4]); const k = 0.6 + R() * 1.6; col[i * 3] = cc[0] * k; col[i * 3 + 1] = cc[1] * k; col[i * 3 + 2] = cc[2] * k; }
-  const sg = new TH3.BufferGeometry(); sg.setAttribute('position', new TH3.BufferAttribute(pos, 3)); sg.setAttribute('color', new TH3.BufferAttribute(col, 3));
-  { const ph = new Float32Array(n); for (let i = 0; i < n; i++) ph[i] = R(); sg.setAttribute('ph', new TH3.BufferAttribute(ph, 1)); }
-  // twinkling soft stars: each one pulses on its own beat
-  const stU = { uT: { value: 0 }, uPR: { value: Math.min(2, window.devicePixelRatio || 1) } };
-  grp.add(new TH3.Points(sg, new TH3.ShaderMaterial({ uniforms: stU, transparent: true, depthWrite: false, blending: TH3.AdditiveBlending, fog: false,
-    vertexShader: `attribute vec3 color; attribute float ph; varying vec3 vC; varying float vA; uniform float uT, uPR;
-      void main() { vC = color; float tw = 0.55 + 0.45 * sin(uT * (1.2 + ph * 2.8) + ph * 40.0); vA = tw; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_PointSize = (1.5 + ph * ph * 4.0) * (0.75 + tw * 0.45) * uPR; }`,
-    fragmentShader: `varying vec3 vC; varying float vA; void main() { float r = length(gl_PointCoord - 0.5); float a = smoothstep(0.5, 0.0, r); a *= a; gl_FragColor = vec4(vC * (0.6 + vA), a * vA); }` })));
-  // drifting nebula veil in front of the painted sky
-  const nc = mkCanvas(1024, 512), ng = nc.getContext('2d'); ng.globalCompositeOperation = 'lighter';
-  for (let i = 0; i < 34; i++) { const x = R() * 1024, y = 150 + R() * 230, r = 40 + R() * 150, col = ['#b04dff', '#ff4fc8', '#30d8ff', '#6a7bff'][i % 4]; for (const dx of [-1024, 0, 1024]) { const gr = ng.createRadialGradient(x + dx, y, 0, x + dx, y, r); gr.addColorStop(0, hexA(col, 0.16)); gr.addColorStop(0.6, hexA(col, 0.05)); gr.addColorStop(1, hexA(col, 0)); ng.fillStyle = gr; ng.fillRect(x + dx - r, y - r, r * 2, r * 2); } }
-  const ntx = new TH3.CanvasTexture(nc); ntx.colorSpace = TH3.SRGBColorSpace;
-  const neb = new TH3.Mesh(new TH3.SphereGeometry(560, 48, 24), new TH3.MeshBasicMaterial({ map: ntx, side: TH3.BackSide, transparent: true, blending: TH3.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false })); neb.renderOrder = -9; neb.rotation.z = 0.12; grp.add(neb);
-  // ringed planet
-  const pc = mkCanvas(512, 256), pg = pc.getContext('2d'); for (let y = 0; y < 256; y++) { const v = Math.sin(y * 0.09) * 0.5 + Math.sin(y * 0.031 + 1) * 0.5; pg.fillStyle = mixHex('#3a1a8a', '#ff7ad8', clamp(0.5 + v * 0.45, 0, 1)); pg.fillRect(0, y, 512, 1); }
-  const pt = new TH3.CanvasTexture(pc); pt.colorSpace = TH3.SRGBColorSpace;
-  const planet = new TH3.Mesh(new TH3.SphereGeometry(70, 48, 32), new TH3.MeshStandardMaterial({ map: pt, roughness: 0.9, metalness: 0, fog: false, emissive: new TH3.Color('#1a0838'), emissiveIntensity: 0.6 }));
-  planet.position.set(-230, -120, -330); planet.rotation.z = 0.35; grp.add(planet);
-  const pr = new TH3.Mesh(new TH3.RingGeometry(92, 140, 96), new TH3.MeshBasicMaterial({ color: new TH3.Color('#ffb8f0'), transparent: true, opacity: 0.35, side: TH3.DoubleSide, fog: false, depthWrite: false })); pr.rotation.x = -1.2; pr.rotation.y = 0.3; planet.add(pr);
-  const atm = new TH3.Sprite(new TH3.SpriteMaterial({ map: glowTex(), color: new TH3.Color('#b06bff'), blending: TH3.AdditiveBlending, transparent: true, depthWrite: false, fog: false, opacity: 0.8 })); atm.scale.set(200, 200, 1); planet.add(atm);
-  const sun = new TH3.Sprite(new TH3.SpriteMaterial({ map: glowTex(), color: new TH3.Color('#ffd6a0'), blending: TH3.AdditiveBlending, transparent: true, depthWrite: false, fog: false })); sun.position.set(260, 260, -420); sun.scale.set(180, 180, 1); grp.add(sun);
-  // a little moon circling the ringed planet
-  const moon = new TH3.Mesh(new TH3.IcosahedronGeometry(13, 2), new TH3.MeshStandardMaterial({ color: new TH3.Color('#bfc8ff'), roughness: 1, flatShading: true, fog: false, emissive: new TH3.Color('#2a2060'), emissiveIntensity: 0.7 })); grp.add(moon);
-  // a ring megastructure hanging in the far sky: dark hull, a ring of running lights, spokes and a blazing hub
-  const st = new TH3.Group(); st.position.set(200, 70, -400); st.rotation.set(1.05, -0.45, 0.2); grp.add(st);
-  const hullM = new TH3.MeshStandardMaterial({ color: new TH3.Color('#3a2a6a'), metalness: 0.6, roughness: 0.5, fog: false, emissive: new TH3.Color('#1a0c44'), emissiveIntensity: 1 });
-  st.add(new TH3.Mesh(new TH3.TorusGeometry(120, 4.5, 10, 160), hullM)); st.add(new TH3.Mesh(new TH3.TorusGeometry(112, 1.6, 6, 160), hullM));
-  for (let i = 0; i < 4; i++) { const sp = new TH3.Mesh(new TH3.CylinderGeometry(1.2, 1.2, 230, 6), hullM); sp.rotation.z = i * Math.PI / 4; st.add(sp); }
-  st.add(new TH3.Mesh(new TH3.IcosahedronGeometry(10, 1), hullM));
-  const nL = 64, lights = new TH3.InstancedMesh(new TH3.BoxGeometry(3.2, 3.2, 10), new TH3.MeshBasicMaterial({ color: new TH3.Color('#30f0ff').multiplyScalar(2.5), fog: false, toneMapped: false }), nL), lm = new TH3.Matrix4(), lq = new TH3.Quaternion(), lz = new TH3.Vector3(0, 0, 1);
-  for (let i = 0; i < nL; i++) { const a = i / nL * TAU; lq.setFromAxisAngle(lz, a); lm.compose(new TH3.Vector3(Math.cos(a) * 124, Math.sin(a) * 124, 0), lq, new TH3.Vector3(1, 1, 1)); lights.setMatrixAt(i, lm); lights.setColorAt(i, new TH3.Color(i % 8 === 0 ? '#ff3df2' : '#ffffff')); }
-  st.add(lights);
-  const hg = new TH3.Sprite(new TH3.SpriteMaterial({ map: glowTex(), color: new TH3.Color('#ff7ad8'), blending: TH3.AdditiveBlending, transparent: true, depthWrite: false, fog: false })); hg.scale.set(80, 80, 1); st.add(hg);
-  // slow convoys of light streaking across the far sky
-  const lanes = []; for (let i = 0; i < 5; i++) { const m = new TH3.Sprite(new TH3.SpriteMaterial({ map: glowTex(), color: new TH3.Color(i % 2 ? '#ff7ad8' : '#7df6ff'), blending: TH3.AdditiveBlending, transparent: true, depthWrite: false, fog: false })); m.scale.set(14, 3, 1); grp.add(m); lanes.push([m, R(), 0.3 + R() * 0.5, -60 + R() * 160, -360 - R() * 80]); }
-  grp.userData.tick = t => { stU.uT.value = t; st.rotation.z = 0.2 + t * 0.01; hg.material.opacity = 0.5 + Math.sin(t * 1.7) * 0.15; for (const [m, ph, sp, y, z] of lanes) { const u = ((t * sp * 0.02 + ph) % 1); m.position.set(-420 + u * 840, y + u * 30, z); m.material.opacity = Math.sin(u * Math.PI); } neb.rotation.y = t * 0.006; planet.rotation.y = t * 0.03; const a = t * 0.09; moon.position.set(planet.position.x + Math.cos(a) * 150, planet.position.y + Math.sin(a) * 40, planet.position.z + Math.sin(a) * 150); moon.rotation.y = t * 0.2; };
-  return grp;
-}
 let GLOWTX = null;
 function glowTex() { if (GLOWTX) return GLOWTX; const c = mkCanvas(128, 128), g = c.getContext('2d'), gr = g.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(255,255,255,0.5)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); return (GLOWTX = new TH3.CanvasTexture(c)); }
 
@@ -1072,25 +867,6 @@ R3.buildWorld = function () {
   }
   // falls: the island's edge spills over into space in the biome's own liquid (water, lava, frost, slime or starlight)
   R3.falls = null;
-  if (0) { const FALL = { hunt: ['#6ae4ff', 0], rush: ['#9affe8', 0], uplink: ['#e6f8ff', 0], orbit: ['#ffd28c', 0], raid: ['#ff7a2a', 1], skirmish: ['#b8a8ff', 1], duel: ['#ffb0e0', 0], swarm: ['#b6ff5a', 0], ball: ['#6ae4ff', 0], practice: ['#8affd0', 0] }[G.mode] || ['#6ae4ff', 0];
-    const c = mkCanvas(64, 256), g = c.getContext('2d'); g.fillStyle = FALL[0]; g.fillRect(0, 0, 64, 256);
-    for (let i = 0; i < 40; i++) { const x = Math.random() * 64, w = 2 + Math.random() * 5, y = Math.random() * 256, h = 30 + Math.random() * 90; g.fillStyle = i % 3 ? 'rgba(255,255,255,0.55)' : hexA(mixHex(FALL[0], '#1a0f3a', 0.35), 0.6); g.fillRect(x, y, w, h); g.fillRect(x, y - 256, w, h); }
-    const tx = new TH3.CanvasTexture(c); tx.wrapS = tx.wrapT = TH3.RepeatWrapping; tx.colorSpace = TH3.SRGBColorSpace;
-    const ac = mkCanvas(8, 128), ag = ac.getContext('2d'), agr = ag.createLinearGradient(0, 0, 0, 128); agr.addColorStop(0, '#ffffff'); agr.addColorStop(0.55, '#bbbbbb'); agr.addColorStop(1, '#000000'); ag.fillStyle = agr; ag.fillRect(0, 0, 8, 128); const atx = new TH3.CanvasTexture(ac);
-    const fm = new TH3.MeshBasicMaterial({ map: tx, alphaMap: atx, transparent: true, depthWrite: false, side: TH3.DoubleSide, fog: false, toneMapped: !FALL[1], blending: FALL[1] ? TH3.AdditiveBlending : TH3.NormalBlending, opacity: FALL[1] ? 0.8 : 0.92 });
-    const lipM2 = mAdd(mixHex(FALL[0], '#ffffff', 0.6), { opacity: 0.55 }), list = [], segs = [];
-    const solid2 = (x, y) => x >= 0 && y >= 0 && x < m.W && y < m.H && m.t[y * m.W + x] !== 3;
-    // runs along the four outer edges, with gaps
-    const edge = (n, at, side) => { let i = 0; while (i < n) { if (at(i) && R() < 0.34) { const len = 1 + ((R() * 3) | 0); let j = i; while (j < n && j - i < len && at(j)) j++; segs.push([side, i, j - i]); i = j + 2; } else i++; } };
-    edge(m.W, x => solid2(x, m.H - 1), 'S'); edge(m.W, x => solid2(x, 0), 'N'); edge(m.H, y => solid2(0, y), 'W'); edge(m.H, y => solid2(m.W - 1, y), 'E');
-    for (const [side, i, n] of segs) { const hgt = 6 + R() * 5, pv = new TH3.Group(), pl = new TH3.Mesh(new TH3.PlaneGeometry(n - 0.1, hgt), fm); pl.renderOrder = 3; pl.position.y = -hgt / 2; pv.add(pl);
-      // pivot on the lip and arc outward, so the cascade reads from the high gameplay camera too
-      if (side === 'S') pv.position.set(i + n / 2, -0.02, m.H + 0.06); else if (side === 'N') pv.position.set(i + n / 2, -0.02, -0.06); else if (side === 'W') pv.position.set(-0.06, -0.02, i + n / 2); else pv.position.set(m.W + 0.06, -0.02, i + n / 2);
-      pv.rotation.set(-0.55, { S: 0, N: Math.PI, W: -Math.PI / 2, E: Math.PI / 2 }[side], 0, 'YXZ');
-      pl.geometry.attributes.uv.array.forEach((v, k, a) => { if (k % 2 === 0) a[k] = v * n * 0.5; }); W.add(pv);
-      const lip = new TH3.Mesh(G3.box, lipM2); lip.scale.set(side === 'S' || side === 'N' ? n : 0.14, 0.07, side === 'S' || side === 'N' ? 0.14 : n); lip.position.set(pv.position.x, 0.01, pv.position.z); W.add(lip); list.push(pl); }
-    R3.falls = { tx, list };
-  }
   // the rim: light posts ring the arena edge every few tiles
   { const pts = []; for (let x = 1; x < m.W; x += 3) { if (m.t[(m.H - 1) * m.W + x] !== 3) pts.push([x, m.H + 0.25]); if (m.t[x] !== 3) pts.push([x, -0.25]); } for (let y = 2; y < m.H; y += 3) { if (m.t[y * m.W] !== 3) pts.push([-0.25, y]); if (m.t[y * m.W + m.W - 1] !== 3) pts.push([m.W + 0.25, y]); }
     if (0 && pts.length) { const pm = new TH3.InstancedMesh(GEO.post || (GEO.post = new TH3.CylinderGeometry(0.62, 0.7, 1, 8)), mToon('#2a2050'), pts.length), cm = new TH3.InstancedMesh(GEO.bulb || (GEO.bulb = new TH3.IcosahedronGeometry(1, 2)), mNeon(th.neon, 2), pts.length); pts.forEach(([x, z], k) => { mx.makeScale(0.16, 0.5, 0.16).setPosition(x, 0.2, z); pm.setMatrixAt(k, mx); mx.makeScale(0.11, 0.11, 0.11).setPosition(x, 0.5, z); cm.setMatrixAt(k, mx); }); pm.castShadow = true; W.add(pm); W.add(cm); } }
@@ -1326,7 +1102,7 @@ R3.syncEnts = function (dt) {
     v.root.visible = vis && dz >= 0; if (!vis || dz < 0) continue;
     v.root.position.set(e.x / T, (e.z || 0) / T + dz, e.y / T);
     if (e.hkx || e.hky) { v.root.position.x += e.hkx * 0.16; v.root.position.z += e.hky * 0.16; const hd = Math.exp(-dt * 13); e.hkx *= hd; e.hky *= hd; if (Math.abs(e.hkx) + Math.abs(e.hky) < 0.01) e.hkx = e.hky = 0; }
-    if (e.type === 'b') { const gt = e.st && e.st.giant > 0 ? (e.st.giant < 0.6 ? 1 + 0.55 * e.st.giant / 0.6 : 1.55) : e.aug && e.aug.colossus ? 1.35 : 1; v.gs = lerp(v.gs || 1, gt, 0.15); v.root.scale.setScalar(v.gs);
+    if (e.type === 'b') { const gt = e.st && e.st.giant > 0 ? (e.st.giant < 0.6 ? 1 + 0.55 * e.st.giant / 0.6 : 1.55) : 1; v.gs = lerp(v.gs || 1, gt, 0.15); v.root.scale.setScalar(v.gs);
       if (v.gs > 1.05 && e.alive) { R3.sa.add(e.x / T, 0.15, e.y / T, 2.6 * v.gs, 2.6 * v.gs, t, '#ffb43a', 1.4, 0.35 + 0.15 * Math.sin(t * 8), 3); if (Math.random() < 0.4) R3.sn.add(e.x / T + rnd(-0.7, 0.7), 0.4 + Math.random() * 2.2, e.y / T + rnd(-0.7, 0.7), 0.2, 0.2, t, '#ffd23a', 1, 0.9, 11); } }
     if (e.type === 'b') {
       const P = v.P, yaw = -e.aim; let dy = Math.atan2(Math.sin(yaw - P.root.rotation.y), Math.cos(yaw - P.root.rotation.y)); P.root.rotation.y += dy * (1 - Math.exp(-dt * (e.local ? 24 : 16)));
@@ -1358,11 +1134,6 @@ R3.syncEnts = function (dt) {
       if (e.st.burn > 0 && Math.random() < 0.4) addP({ k: 'dot', x: e.x + rnd(-12, 12), y: e.y - rnd(10, 50), vx: 0, vy: -100, life: 0.35, c: '#ff8a2a', s: 12 });
       if (e.st.stun > 0) for (let i = 0; i < 3; i++) { const an = t * 6 + i * 2.1; R3.sa.add(e.x / T + Math.cos(an) * 0.35, 2.2 + (e.z || 0) / T, e.y / T + Math.sin(an) * 0.3, 0.3, 0.3, 0, '#ffd23a', 2, 1, 2); }
       if (e.st.buff > 0) R3.sa.add(e.x / T, 0.7, e.y / T, 1.5, 1.5, 0, '#ff3df2', 1, 0.35, 0);
-      // completed Augment Sets: each set adds its own ground sigil and orbiting motes in the set colour
-      if (e.setB && e.alive && typeof AUG_SETS !== 'undefined') { let j = 0; const hz = (e.z || 0) / T; for (const k in e.setB) { const S = AUG_SETS[k]; if (!S) continue; const rr = 1.5 + j * 0.35, dir = j & 1 ? -1 : 1;
-        R3.sa.add(e.x / T, 0.05 + j * 0.01, e.y / T, rr, rr, t * 1.4 * dir, S.c, 1.3, 0.28, 3);
-        for (let i = 0; i < 2; i++) { const an = t * 2.2 * dir + i * Math.PI + j * 1.3, hy = 0.5 + j * 0.35 + Math.sin(t * 2.5 + i) * 0.15 + hz; R3.sa.add(e.x / T + Math.cos(an) * (0.55 + j * 0.08), hy, e.y / T + Math.sin(an) * (0.45 + j * 0.06), 0.34, 0.34, 0, S.c, 1.6, 0.85, 0); }
-        j++; } }
       if (e.st.mark > 0 && e.alive) { const hy = 2.45 + (e.z || 0) / T, pu = 1 + Math.sin(t * 9) * 0.08; R3.sa.add(e.x / T, hy, e.y / T, 0.55 * pu, 0.55 * pu, t * 2, '#ff3d6e', 2, 0.95, 3); R3.sa.add(e.x / T, hy, e.y / T, 0.32, 0.32, t * 2, '#ff3d6e', 2, 0.9, 15); }
       if (e.st.slow > 0 && e.alive) { R3.sa.add(e.x / T, 0.1, e.y / T, 1.4, 1.4, t, '#7ad8ff', 1.4, 0.5, 3); if (Math.random() < 0.15) addP({ k: 'dot', x: e.x + rnd(-16, 16), y: e.y - rnd(0, 40), vx: 0, vy: 40, life: 0.5, c: '#bff4ff', s: 6 }); }
       if (e.odT > 0) R3.sa.add(e.x / T, 0.7, e.y / T, 2.2, 2.2, 0, v.pal.c2, 1, 0.45, 0);
@@ -1480,7 +1251,7 @@ R3.syncProjs = function () {
     }
     if (p.boss) N.add(x, 0.05, z - PZ * iT * 0.2, p.r * 2 * iT, p.r * 0.9 * iT, 0, '#05010f', 1, 0.3, 4);
   }
-  R3.halo3(); R3.core3Flush(); R3.projLights();
+  R3.core3Flush(); R3.projLights();
 };
 R3.projLights = function () {
   const L = R3.pp, C = R3.lc; if (!L || !L[0].visible) return; const used = R3.lcU || (R3.lcU = [0, 0, 0, 0]);
@@ -1530,7 +1301,6 @@ const WX = {
   uplink: [140, ['#ffffff', '#dff4ff'], 0.09, -0.9, 0.35, 0.15, 0, 0.6, 'snow'],
   orbit: [90, ['#ffb04d', '#ff6a3d'], 0.09, 0.6, 0.5, -0.2, 1, 0.4, 'ember'],
   raid: [100, ['#ff9a3c', '#8a7aa0'], 0.08, 0.45, 0.2, 0.1, 1, 0.3, 'ember'],
-  skirmish: [24, ['#cfc8ff', '#9dffef'], 0.08, 0.05, 0.12, 0.05, 1, 0.5, 'fly'],
 };
 function fract(v) { return v - Math.floor(v); }
 // time-of-day layer: blinking fireflies under a neon night, slow golden motes at golden hour
@@ -1557,7 +1327,6 @@ R3.weather = function (cx, cz, opt) {
     else B.add(x, y, z, s * 1.6, s * 1.6, t * (h1 - 0.5) * 3, c, 1, a * 0.9, kind === 'snow' ? 11 : 0);
   }
   // Twilight Moon: the occasional shooting star high over the arena
-  if (mode === 'skirmish' && !opt) for (let k = 0; k < 2; k++) { const ph = (t * 0.23 + k * 0.5) % 1; if (ph > 0.18) continue; const u = ph / 0.18, sx = cx - 10 + fract(Math.floor(t * 0.23 + k * 0.5) * 0.618 + k * 0.3) * 20 + u * 9, sy = 7 - u * 2.5, sz2 = cz - 6 - u * 2; for (let j = 0; j < 6; j++) R3.sa.add(sx - j * 0.35, sy + j * 0.1, sz2 - j * 0.08, 0.35 - j * 0.04, 0.35 - j * 0.04, 0, j ? '#b4a8ff' : '#ffffff', 1.5, (1 - u) * (1 - j / 6), 0); }
 };
 // ORBITAL CACHE: the supply pod streaks down on a targeting laser, then stands open with its core floating on a beacon
 R3.cache = function () {
@@ -2075,7 +1844,6 @@ function overheadAt(g, e) {
   g.fillStyle = gr; rr(g, x0, y0, Math.max(4, w * e.hpF), 10, 4); g.fill();
   if (e.type !== 'b') return;
   g.textAlign = 'center'; g.font = '800 10px "Russo One", sans-serif'; g.fillStyle = '#fff'; g.fillText(Math.ceil(e.hp), 0, y0 + 9);
-  if (e.augL && e !== G.me) augPlate(g, e, y0 + 14);
   if (e === G.me) { const n = e.maxAmmo, sw = (w - (n - 1) * 3) / n, ash = G.ammoShk > 0 ? Math.sin(G.t * 80) * G.ammoShk * 12 : 0; for (let i = 0; i < n; i++) { const fx = x0 + ash + i * (sw + 3), fy = y0 + 15; g.fillStyle = 'rgba(5,1,12,0.85)'; g.fillRect(fx, fy, sw, 6); const fill = i < Math.floor(e.ammo) ? 1 : i === Math.floor(e.ammo) ? e.rl : 0; g.fillStyle = fill >= 1 ? '#ffb020' : '#7a5a20'; g.fillRect(fx, fy, sw * fill, 6); } }
   const bx = w / 2 + 12; g.strokeStyle = '#0b0420'; g.lineWidth = 4;
   if (G.mode === 'hunt') { drawStar(g, bx, y0 + 4, 9, '#ffd23a'); g.fillStyle = '#05010c'; g.font = '900 10px "Russo One"'; g.fillText(e.bounty, bx, y0 + 8); }
@@ -2385,20 +2153,4 @@ R3.superK3 = function (k, e, x, y, tx, ty, a, col, c1, ec) {
     case 'wall': case 'turret': case 'drones': R3.fx3('spk', tx, ty, { r: 1, h: 0.9, c: ec, life: 0.7, delay: 0.1 }); break;
     case 'hook': along(5, Math.min(d, 7 * T), (px, py, u) => R3.fx3('rv', px, py + PZ, { r0: 0.2, r: 0.55, rot: a, y0: PH, c: col, life: 0.3, delay: u * 0.1 })); break;
   }
-};
-// Star Halo: three solid stars spinning around their pilot, each with a hot glow and a short comet tail
-R3.halo3 = function () {
-  const F = R3.f3; if (!F || typeof haloPos !== 'function') return; const iT = 1 / T, P = F.orb, A = R3.sa;
-  for (const e of G.ents) { if (e.type !== 'b' || !e.alive || !e.aug) continue; const ex = e.x * iT, ez = (e.y + PZ) * iT;
-    // Thunderhead: a little storm cloud rides above the pilot, flickering before each strike
-    if (e.aug.storm) { const ch = clamp(((e.stormT || 0) - 1.6) / 0.8, 0, 1), bob = Math.sin(G.t * 2 + e.x) * 0.05; for (let k = 0; k < 4; k++) R3.sn.add(ex + (k - 1.5) * 0.36, 3.05 + bob + (k === 1 || k === 2 ? 0.16 : 0), ez - 0.55, 0.95, 0.7, 0, k === 1 ? '#9a9ad0' : k === 2 ? '#8282b8' : '#6a6aa0', 1, 0.95, 4);
-      R3.sa.add(ex, 2.95 + bob, ez - 0.55, 1.8, 0.9, 0, '#7ab8ff', 1, 0.25 + ch * 0.5, 0);
-      if (Math.random() < 0.05 + ch * 0.35) { A.add(ex + rnd(-0.4, 0.4), 3 + bob, ez - 0.55, 1.6, 1, 0, '#e8f8ff', 2.2, 0.7 + ch * 0.3, 0); A.add(ex + rnd(-0.3, 0.3), 2.4 + bob, ez - 0.5, 0.12, 0.7, rnd(-0.4, 0.4), '#ffffff', 2.4, 0.9, 6); } }
-    // Phoenix not yet spent: embers lift off the pilot
-    if (e.aug.phoenix && !e.phx) { if (Math.random() < 0.6) addP({ k: 'dot', x: e.x + rnd(-18, 18), y: e.y - rnd(0, 30), vx: rnd(-12, 12), vy: -rnd(60, 110), life: rnd(0.45, 0.8), c: Math.random() < 0.5 ? '#ff9a3c' : '#ffd23a', s: rnd(3, 5) }); R3.gn && R3.gn.circle && 0; A.add(ex, 0.3, ez - PZ * iT, 1.6, 1.6, 0, '#ff7a2a', 1, 0.18 + Math.sin(G.t * 6) * 0.06, 0); }
-    if (!e.aug.halo) continue;
-    for (let i = 0, hn = haloN(e); i < hn; i++) { const [hx, hy] = haloPos(e, i), x = hx * iT, z = (hy + PZ) * iT, y = 0.75 + Math.sin(G.t * 5 + i) * 0.08;
-      A.add(x, y, z, 0.9, 0.9, 0, '#ffb43a', 1.4, 0.55, 0); A.add(x, y + 0.01, z, 0.55, 0.55, G.t * 6 + i, '#ffffff', 2, 0.9, 7);
-      for (let k = 1; k < 5; k++) { const [tx, ty] = haloPos(e, i, k * 0.11); A.add(tx * iT, y, (ty + PZ) * iT, 0.42 - k * 0.07, 0.42 - k * 0.07, 0, '#ffe14d', 1.6, 0.5 - k * 0.1, 0); }
-      if (P.n < P.N && R3.q > 0) { const j = P.n++; F.q.setFromEuler(F.e.set(G.t * 4, G.t * 7 + i, 0)); F.mx.compose(F.p.set(x, y, z), F.q, F.s.setScalar(0.16)); P.im.setMatrixAt(j, F.mx); const c = lin('#ffd23a'); F.c.setRGB(c[0], c[1], c[2]); P.im.setColorAt(j, F.c); } } }
 };

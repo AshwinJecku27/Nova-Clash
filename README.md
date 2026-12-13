@@ -15,10 +15,10 @@ A neon sci-fi arena brawler, 3v3 and battle royale, playable in the browser. It'
 - **Titan Raid:** you and 2 bot allies take on a giant Titan with 3 phases: bullet rings, spirals, aimed volleys, telegraphed slams, sweeping lasers and summoned spawns. Each win upgrades the next Titan (Mk.1, Mk.2, …), and there are 5 Titan designs.
 - **Bots:** A* pathfinding, projectile dodging, aim leading and objective play. Their skill scales with your Glory.
 - **Progression:**
-  - Flux, Power Cores, Signal and Prisms
+  - Two currencies: Flux (upgrades, decoding, gear) and Prisms (skins and premium pods)
   - Nova Pods with evolving rarity
-  - Power levels 1–11, with Tech (P7), Mods (P8), Traits (P9) and Overdrive (P11)
-  - Starpath (free and premium tracks), Rank Road and daily shop
+  - Power levels 1–11, with Tech (P7), Traits (P9) and Overdrive (P11)
+  - Starpath (free and premium tracks) and daily shop
   - Daily missions: 3 a day from a pool of 18, with a bonus pod for finishing all 3
   - Pilot Mastery: 10 tiers per pilot (Bronze → Gold → Nova Master), each with a reward
   - Trophies: 30 achievements, each with a reward
@@ -29,7 +29,7 @@ A neon sci-fi arena brawler, 3v3 and battle royale, playable in the browser. It'
   - Every signed-in device keeps a copy too, and puts it back if a relay loses its data.
   - Live sync: progress made on one device shows up on your other signed-in devices within seconds. If two devices both made progress apart, the one with more matches played wins.
   - Global leaderboard from every device. Names are reserved in the cloud, so two players can't share one.
-- **Daily rewards:** a 7-day login streak calendar, a free supply drop every 4 hours, a first-win-of-the-day pod, a win-streak Glory bonus, and a pod meter (every 2 wins earns a pod).
+- **Daily rewards:** a 7-day login streak calendar (Flux, pods up to Mythic and Prisms), a first-win-of-the-day pod, a win-streak Glory bonus, and a pod meter (every 2 wins earns a pod).
 - **Multiplayer anywhere:** live 3v3 arenas and 3-pilot co-op Titan Raid squads work on GitHub Pages, phones, any browser and inside claude.ai.
   - Players meet through free public MQTT-over-WebSocket relays (EMQX, HiveMQ, Mosquitto). The game talks to several at once and merges what it hears, so one relay going down doesn't stop a match.
   - Inside claude.ai, if the relays can't be reached, it falls back to the artifact `room` capability.
@@ -61,7 +61,6 @@ A neon sci-fi arena brawler, 3v3 and battle royale, playable in the browser. It'
   - **Camera and movement:** the camera follows with critical damping, looks ahead toward your aim, and shakes smoothly. Pilots accelerate and turn smoothly, and slide along walls instead of sticking.
   - **Health bars:** they ease to their new value, and lost health lingers as a pale chip that drains away after a moment.
   - Quality steps down by itself on slower devices. Add `?gfx=2d` to the URL for the classic 2D renderer.
-- **Starfall Skirmish:** a 3v3 mode where the first team to 12 takedowns wins, under meteor showers. Strike points are marked on the floor before each impact. Every client works out the same meteors from the shared clock and map seed, so it plays online with no extra network traffic.
 - **Jump pads:** each map has mirrored launch pads that fling pilots over walls and gaps. Animated chevrons on the floor show where you'll land.
 - **Emotes:** quick chat (keys 1–6) makes your pilot wave, fist-pump, flail, laugh, facepalm or spin-jump, and other players see it. Your pilot in the lobby breaks into emotes on its own too.
 - **Weather:** each biome has its own drifting particles: fireflies, sparkles, snow, embers and ash, plus shooting stars over Twilight Moon. The lobby island gets the weather of the selected mode too.
@@ -92,11 +91,11 @@ A neon sci-fi arena brawler, 3v3 and battle royale, playable in the browser. It'
 - **Smarter bots:** they lead their shots with a proper intercept, focus fire with teammates, fight back against whoever is hitting them, protect hurt allies, kite shorter-range pilots, back off while reloading, check bushes where they last saw you, sidestep when you line up a shot, retreat when outnumbered, use dash/leap/blink supers to escape, stick with their team and unstick themselves from walls.
 - **Daily Mutator:** a rotating rule-twist each day (Supercharged, Glass Cannons, Hyperdrive, Bottomless Mags, Vampire Void, Long Shot, Juggernauts). Toggle it above the Play button for bot matches; +30% Flux and +15% XP while it's on.
 - **Stall-free launch:** the arena is built and its shaders compiled behind the loading card, so the match never freezes after it appears.
-- **Power orbs:** in bot matches (Star Hunt, Core Rush, Uplink, Starfall Skirmish) a glowing orb drops near the middle every ~13 s: Repair (+45% health), Super Charge (+50% super), Hyperspeed or Damage Up (5 s). Bots go for them too.
+- **Power orbs:** in bot matches (Star Hunt, Core Rush, Uplink) a glowing orb drops near the middle every ~13 s: Repair (+45% health), Super Charge (+50% super), Hyperspeed or Damage Up (5 s). Bots go for them too.
 - **Results breakdown:** animated damage bars for every pilot plus Most damage / Most takedowns / Most supers badges.
 - **Eliminated-by card:** while respawning you see who got you, their pilot and how much health they had left.
 - **Hit markers:** an X pops on your crosshair when damage lands; gold on crits, red on takedowns.
-- **Final seconds + overtime:** the last five seconds count down in huge numbers, and a tied Star Hunt or Starfall Skirmish bot match goes to 30 s of overtime where the next takedown wins.
+- **Final seconds + overtime:** the last five seconds count down in huge numbers, and a tied Star Hunt bot match goes to 30 s of overtime where the next takedown wins.
 - **Duel mode:** 1v1 against a slightly sharper rival bot on a compact Rose Quartz Moon arena. First to 3 takedowns wins, with overtime if it's tied at the buzzer.
 - **Shutdown / Revenge:** end an enemy's 3+ streak for a SHUTDOWN! callout, or take down whoever last eliminated you for REVENGE!
 - **New missions:** Win 2 Duels, Grab 4 power orbs, Win 2 matches with the Daily Mutator on.
@@ -106,7 +105,6 @@ A neon sci-fi arena brawler, 3v3 and battle royale, playable in the browser. It'
 - **Bot difficulty:** Settings → Bot matches lets you pick Auto (scales with Glory), Chill (-25% Flux), Tough (+15%) or Brutal (+30%).
 - **New trophies:** Duelist and Undefeated (Duel wins), Orb Hoarder (power orbs), Brutal Truth (beat Brutal bots), Mad Scientist (Mutator wins).
 - **Orbs on the minimap:** power orbs pulse on the minimap so you can race for them.
-- **Swarm Siege:** co-op PvE with 2 bot allies. Hold the line against 8 escalating waves (a Champion arrives on waves 4 and 8), heal up between waves, and don't run out of the team's 8 shared lives.
 - **Trails:** six cosmetic trails in the Shop (Comet, Ember, Stardust, Sakura, Void Rift, Prismatic) stream behind your pilot as you move. Some bots show off trails too.
 - **Takedown effects:** five cosmetic eliminations in the Shop (Party Popper, Thunderclap, Gem Burst, Black Hole, Supernova). Some bots use them too.
 - **Titan Orb:** a rare golden power orb (1 in 10) turns you into a giant for 8 seconds: bigger, +35% damage, a 40% heal and a golden aura.
@@ -118,7 +116,7 @@ A neon sci-fi arena brawler, 3v3 and battle royale, playable in the browser. It'
 - **Match-end animation:** winners keep bouncing with weapons pumped skyward and losers slump with heads down through the whole finish, instead of a single quick gesture.
 - **Bots v3:** teammates swing around a shared target for crossfire angles, sharp bots lie in wait in bushes, area supers are saved for packs and aimed at the middle of them, and bots step out of telegraphed strikes and hostile fields.
 - **Audio:** hit confirms now sound like the weapon (pellet ticks, heavy-round thunks, flame sizzles, arc buzzes, wave thumps) and every super kind layers its own motif over the cast sweep: laser rise, singularity drop, healing chord, crystal chime, whoosh, shield hum and more.
-- **Phone layout:** a dedicated compact layout for phones held sideways (2-column icon nav, slimmer header and play bar, repositioned supply drop and mutator chip), plus portrait fixes; an automated overlap audit now shows no colliding buttons on PC or phones.
+- **Phone layout:** a dedicated compact layout for phones held sideways (2-column icon nav, slimmer header and play bar, repositioned mutator chip), plus portrait fixes; an automated overlap audit now shows no colliding buttons on PC or phones.
 - **Steadier online play:** a player who drops and reconnects now hands the match back to the stable host instead of forcing a host switch (tested under 180 ms jitter and 25% packet loss, with reconnects and real host hand-offs).
 - **Fairer progression:** Nova Pods now guarantee a new pilot within 10 pods (each miss raises the odds), two losses in a row arm a comeback shield that stops the next loss from costing Glory and pays +40 Flux, and the Core cache now pays the 300 Cores it promises.
 - **Balance pass:** 13 pilots tuned toward their role's average: Spectra, Echo, Nova, Marlin, Moth, Nimbus, Drift, Rook, Vega, Atlas and Krag up; Pulsar and Quasar down.
@@ -176,8 +174,8 @@ A neon sci-fi arena brawler, 3v3 and battle royale, playable in the browser. It'
 - **Home screen**: flip pilots with arrows or ←/→, element/quirk/mastery at a glance, element aura on the stage, map shown on the mode button, Enter to play
 - **Camera v3**: 6x steadier aim in close fights, no zoom pumping, supers no longer skew your controls · **Heals charge Super**: healing teammates fills your Super
 - **Core Rush bots**: chase down carriers hiding at the back with 10+ cores, guard their own carriers, no more camping mid
-- **Match briefing**: 8-second line-up screen with every pilot's element and quirk, both teams' Resonance and reaction combos · **Overdrive** now overcharges your main attack and Supers
-- **Menus**: settings in section cards, Rank Road progress + Claim all, Trophies summary + Claim all, shop refresh timer, leaderboard duplicate fixed
+- **Match briefing**: 8-second line-up screen with every pilot's element and quirk, and reaction combos · **Overdrive** now overcharges your main attack and Supers
+- **Menus**: settings in section cards, Trophies summary + Claim all, shop refresh timer, leaderboard duplicate fixed
 Online: delta-encoded relay, leaner bot sync and a live pre-match briefing
 3D energy layer: every shot has a solid glowing core, supers erupt with real 3D columns, rings, domes and crystals
 Back to a clean arena shooter: Rift augments, dash, Wraith and Gauntlet modes removed
@@ -191,6 +189,7 @@ Back to a clean arena shooter: Rift augments, dash, Wraith and Gauntlet modes re
 - **Camera:** tilted top-down tactical view with a free cursor; press C for optional mouse-look.
 - **Pilots:** glossy collector-toy heroes with big helmets and bright two-tone armour, built to read clearly from the arena camera.
 - **Roster streamlined:** 24 near-duplicate pilots retired (38 remain) and elements cut to Fire, Frost and Shock. Anyone who owned a retired pilot gets a full refund on next login: decode cost, every Power level, skins, gear and Overdrive. Their glory stays on the profile and their mastery turns into Starpath XP.
+- **Cleanup:** one currency (Flux) for upgrades and decoding, with Cores and Signal paid out at 2 Flux each; Rank Road folded into the Starpath with every reached reward paid out; Mods retired in favour of Traits and refunded; Starfall Skirmish and Swarm Siege retired (Star Hunt and Titan Raid cover them); the 4-hour supply drop and shop gift folded into a bigger 7-day login streak; and about 900 lines of dead code removed.
 - **Settings:** graphics quality (Auto, Low, Medium or High), screen shake, damage numbers, weather and an FPS counter.
 - **Presentation:** VS intros, KO-streak popups, hit-stop and slow-mo finishers, Super cast banners with camera punch, spawn beams, KO ghosts, level-up celebrations, a synthwave music sequencer and WebAudio SFX. Plays on desktop and touch.
 
