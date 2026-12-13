@@ -190,6 +190,7 @@ Back to a clean arena shooter: Rift augments, dash, Wraith and Gauntlet modes re
 - **Pilots:** glossy collector-toy heroes with big helmets and bright two-tone armour, built to read clearly from the arena camera.
 - **Roster streamlined:** 24 near-duplicate pilots retired (38 remain) and elements cut to Fire, Frost and Shock. Anyone who owned a retired pilot gets a full refund on next login: decode cost, every Power level, skins, gear and Overdrive. Their glory stays on the profile and their mastery turns into Starpath XP.
 - **Cleanup:** one currency (Flux) for upgrades and decoding, with Cores and Signal paid out at 2 Flux each; Rank Road folded into the Starpath with every reached reward paid out; Mods retired in favour of Traits and refunded; Starfall Skirmish and Swarm Siege retired (Star Hunt and Titan Raid cover them); the 4-hour supply drop and shop gift folded into a bigger 7-day login streak; and the source is about 1,450 lines shorter.
+- **Launch:** a warp-speed boot splash with a real progress bar, a title screen that shows off a new pilot every few seconds, and a smooth fly-in to home.
 - **Settings:** graphics quality (Auto, Low, Medium or High), screen shake, damage numbers, weather and an FPS counter.
 - **Presentation:** VS intros, KO-streak popups, hit-stop and slow-mo finishers, Super cast banners with camera punch, spawn beams, KO ghosts, level-up celebrations, a synthwave music sequencer and WebAudio SFX. Plays on desktop and touch.
 

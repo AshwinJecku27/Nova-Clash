@@ -1,31 +1,41 @@
 html,body{margin:0;height:100%;background:#07021a;overflow:hidden}
-#boot{position:fixed;inset:0;z-index:99;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;color:#fff;
+/* ---- boot splash: the same logo as the title screen, a warp-speed starfield, real load progress ---- */
+#boot{position:fixed;inset:0;z-index:99;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:#fff;overflow:hidden;
   font-family:Bungee,'Russo One',Impact,'Arial Black',system-ui,sans-serif;
-  background:radial-gradient(ellipse at 50% 38%,#3a1680 0%,#1a0848 38%,#07021a 75%),#07021a;transition:opacity .45s ease,transform .45s ease}
-#boot::before{content:'';position:absolute;inset:0;opacity:.8;
-  background-image:radial-gradient(1.5px 1.5px at 12% 22%,#fff,transparent),radial-gradient(1px 1px at 28% 72%,#bfe8ff,transparent),radial-gradient(1.5px 1.5px at 66% 18%,#fff,transparent),
-  radial-gradient(1px 1px at 82% 64%,#ffd6fb,transparent),radial-gradient(2px 2px at 46% 86%,#fff,transparent),radial-gradient(1px 1px at 90% 30%,#fff,transparent),radial-gradient(1.5px 1.5px at 6% 58%,#fff7c2,transparent),
-  radial-gradient(1px 1px at 56% 48%,#fff,transparent),radial-gradient(1px 1px at 36% 8%,#fff,transparent),radial-gradient(1.5px 1.5px at 74% 92%,#bfe8ff,transparent);animation:btw 2.4s ease-in-out infinite alternate}
-#boot.out{opacity:0;transform:scale(1.06);pointer-events:none}
-.bplan{position:relative;width:96px;height:96px;margin-bottom:4px}
-.bplan i{position:absolute;inset:14px;border-radius:50%;background:radial-gradient(circle at 34% 30%,#9ff6ff 0%,#30c8ff 28%,#5a2bd6 70%,#2a0d6e 100%);
-  box-shadow:0 0 40px #30f0ff88,inset -8px -10px 18px #1a0640;animation:bbob 1.6s ease-in-out infinite}
-.bplan b{position:absolute;left:-8px;right:-8px;top:38px;height:20px;border-radius:50%;border:3px solid #ff3df2;border-left-color:#ffd23a;border-right-color:#30f0ff;
-  transform:rotate(-16deg);box-shadow:0 0 14px #ff3df2aa;animation:bring 1.2s linear infinite}
-.blogo{font-size:clamp(34px,8vw,64px);letter-spacing:2px;line-height:1;text-align:center;background:linear-gradient(180deg,#fff 0%,#ffe97a 45%,#ff9d2e 100%);
-  -webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 4px 0 #3a0d6e) drop-shadow(0 0 18px #ff3df266)}
-.blogo span{display:block;font-size:.62em;letter-spacing:10px;margin-top:6px;background:linear-gradient(90deg,#30f0ff,#ff3df2);-webkit-background-clip:text;background-clip:text}
-.bbar{width:min(260px,60vw);height:10px;border-radius:6px;background:#ffffff14;overflow:hidden;box-shadow:inset 0 0 0 1px #ffffff22}
-.bbar i{display:block;height:100%;width:40%;border-radius:6px;background:linear-gradient(90deg,#30f0ff,#ff3df2,#ffd23a);animation:bslide 1s ease-in-out infinite}
-.btip{font:600 13px 'Baloo 2',system-ui,sans-serif;opacity:.7;letter-spacing:1px}
-@keyframes bbob{50%{transform:translateY(-6px)}}
-@keyframes bring{from{filter:hue-rotate(0)}to{filter:hue-rotate(360deg)}}
-@keyframes bslide{0%{transform:translateX(-110%)}100%{transform:translateX(260%)}}
-@keyframes btw{to{opacity:.45}}
-@media (prefers-reduced-motion:reduce){#boot *{animation:none!important}}
-.bplan s{position:absolute;inset:-26px;animation:borb 6s linear infinite}
-.bplan s u{position:absolute;left:50%;top:50%;width:10px;height:10px;margin:-5px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,var(--c) 60%);box-shadow:0 0 10px var(--c);transform:rotate(var(--a)) translateY(-74px)}
-@keyframes borb{to{transform:rotate(360deg)}}
-.btip{transition:opacity .18s ease}
-.blogo{animation:bshine 2.6s ease-in-out infinite}
-@keyframes bshine{50%{filter:drop-shadow(0 4px 0 #3a0d6e) drop-shadow(0 0 30px #ff3df2aa)}}
+  background:radial-gradient(ellipse 70% 55% at 50% 42%,#4a1a9a 0%,#22095a 40%,#0a0322 78%),#07021a;transition:opacity .55s ease,transform .55s cubic-bezier(.5,0,.75,0),filter .55s ease}
+#boot.out{opacity:0;transform:scale(1.35);filter:blur(6px) brightness(1.6);pointer-events:none}
+/* starfield: three layers of streaks rushing outward from the centre */
+.bt-warp{position:absolute;inset:-20%;pointer-events:none;perspective:400px}
+.bt-warp i{position:absolute;inset:0;background-repeat:repeat;opacity:0;animation:bzoom 2.4s linear infinite}
+.bt-warp i:nth-child(1){background-image:radial-gradient(1.6px 1.6px at 10% 20%,#fff,transparent),radial-gradient(1.2px 1.2px at 70% 30%,#bfe8ff,transparent),radial-gradient(1.6px 1.6px at 40% 80%,#fff,transparent),radial-gradient(1.2px 1.2px at 85% 75%,#ffd6fb,transparent),radial-gradient(1.4px 1.4px at 25% 55%,#fff7c2,transparent);background-size:220px 220px}
+.bt-warp i:nth-child(2){background-image:radial-gradient(1.2px 1.2px at 30% 10%,#fff,transparent),radial-gradient(1px 1px at 60% 60%,#9ff6ff,transparent),radial-gradient(1.4px 1.4px at 90% 40%,#fff,transparent),radial-gradient(1px 1px at 15% 85%,#ffb8f8,transparent);background-size:170px 170px;animation-delay:-.8s}
+.bt-warp i:nth-child(3){background-image:radial-gradient(1px 1px at 50% 50%,#fff,transparent),radial-gradient(1px 1px at 20% 30%,#fff,transparent),radial-gradient(1.2px 1.2px at 80% 15%,#ffe97a,transparent);background-size:130px 130px;animation-delay:-1.6s}
+@keyframes bzoom{0%{transform:scale(.35);opacity:0}25%{opacity:.9}100%{transform:scale(1.6);opacity:0}}
+/* a soft nebula glow and a planet rim along the bottom */
+#boot::before{content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse 40% 30% at 22% 30%,#ff3df233,transparent 70%),radial-gradient(ellipse 45% 35% at 80% 65%,#30f0ff2a,transparent 70%);animation:bneb 6s ease-in-out infinite alternate}
+#boot::after{content:'';position:absolute;left:-30%;right:-30%;bottom:-118vw;height:130vw;border-radius:50%;pointer-events:none;
+  background:radial-gradient(circle at 50% 0%,#2a1270 0%,#12063a 30%,#07021a 60%);box-shadow:0 -2px 0 #7ff8ff55,0 -18px 60px #30f0ff44,0 -60px 140px #ff3df222}
+@keyframes bneb{to{transform:translate(2%,-2%) scale(1.06);opacity:.75}}
+/* logo: same two-tone ink style as the title screen */
+.bt-logo{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;line-height:.88;font-size:clamp(52px,11vw,124px);transform:rotate(-4deg);animation:blIn .8s cubic-bezier(.2,1.5,.4,1) both}
+.bt-logo span{display:block;paint-order:stroke fill;-webkit-text-stroke:.09em #0b0420}
+.bt-logo span:first-child{color:#7ff8ff;text-shadow:0 .07em 0 #0b0420,0 0 .35em rgba(48,240,255,.65)}
+.bt-logo span:last-child{color:#ff6af6;letter-spacing:.04em;margin-left:.5em;text-shadow:0 .07em 0 #0b0420,0 0 .35em rgba(255,61,242,.65)}
+.bt-logo::after{content:'';position:absolute;inset:-6% -4%;pointer-events:none;background:linear-gradient(105deg,transparent 42%,rgba(255,255,255,.6) 50%,transparent 58%);background-size:300% 100%;mix-blend-mode:overlay;animation:bsheen 2.2s ease-in-out .6s infinite}
+@keyframes blIn{from{transform:rotate(-18deg) scale(.4);opacity:0}}
+@keyframes bsheen{from{background-position:100% 0}60%,to{background-position:-50% 0}}
+.bt-tag{position:relative;z-index:1;font:700 clamp(13px,1.8vw,18px) 'Baloo 2',system-ui,sans-serif;color:#e9dcff;letter-spacing:.5px;text-shadow:0 2px 0 #0b0420;margin-top:6px;animation:bfade .6s .25s both}
+/* progress */
+.bt-load{position:relative;z-index:1;width:min(340px,72vw);margin-top:22px;animation:bfade .6s .4s both}
+.bt-bar{position:relative;height:14px;border-radius:9px;background:#0b0420;border:3px solid #0b0420;box-shadow:0 0 0 2px #ffffff1c,0 6px 18px #0006;overflow:hidden}
+.bt-bar i{position:absolute;left:0;top:0;bottom:0;width:4%;border-radius:6px;background:linear-gradient(90deg,#30f0ff,#a46aff 50%,#ff3df2);box-shadow:0 0 14px #30f0ffaa;transition:width .45s cubic-bezier(.2,.8,.3,1)}
+.bt-bar i::after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(115deg,transparent 0 8px,rgba(255,255,255,.22) 8px 14px);animation:bstripe .6s linear infinite}
+@keyframes bstripe{to{background-position:16px 0}}
+.bt-row{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:8px;font:600 13px 'Baloo 2',system-ui,sans-serif;color:#cfc2f5;letter-spacing:.4px}
+.bt-row b{font:14px Bungee,'Russo One',Impact,sans-serif;color:#7ff8ff;letter-spacing:1px}
+#btip{transition:opacity .18s ease}
+.bt-foot{position:absolute;bottom:max(18px,env(safe-area-inset-bottom));z-index:1;font:700 12px 'Baloo 2',system-ui,sans-serif;color:#8f84bf;letter-spacing:2px;text-transform:uppercase;animation:bfade .6s .55s both}
+@keyframes bfade{from{opacity:0;transform:translateY(8px)}}
+@media (prefers-reduced-motion:reduce){#boot *,#boot::before{animation:none!important}}
+/* hold the logo until its display font has arrived (max 1 s), so it never flashes in a fallback face */
+#boot:not(.fok) .bt-logo,#boot:not(.fok) .bt-tag{opacity:0;animation-play-state:paused}

@@ -203,7 +203,13 @@ const UI = {
     if (a !== 'noop') AU.play(a === 'back' || a === 'home' ? 'back' : 'click');
     const s = SAVE.d;
     switch (a) {
-      case 'start': applyGfx(); AU.init(); AU.vol = SAVE.d.vol; AU.setVol(); AU.music('menu'); this.home(); this.dailyCheck(); break;
+      case 'start': { // launch: the title flies apart in a flash, then the camera pushes in on your pilot at home
+        if (this.launching) break; applyGfx(); AU.init(); AU.vol = SAVE.d.vol; AU.setVol(); AU.music('menu');
+        const go = () => { this.launching = 0; this.home(); this.enterT = performance.now() / 1000; this.el.classList.add('enter'); setTimeout(() => this.el.classList.remove('enter'), 1200); this.dailyCheck(); };
+        const ti = this.el.querySelector('.title'); if (!ti) { go(); break; }
+        this.launching = 1; ti.classList.add('leave'); AU.play('whoosh'); AU.play('reveal', 2);
+        const fl = document.createElement('div'); fl.className = 'lflash'; document.body.appendChild(fl); setTimeout(() => fl.remove(), 900);
+        setTimeout(go, 360); break; }
       case 'home': this.home(); break;
       case 'pilots': this.pilots(); break;
       case 'pilot': this.pilot(v); break;
@@ -337,9 +343,20 @@ const UI = {
       </div></div>`;
   },
   // ---------- TITLE ----------
+  // launch screen: logo and account panel on the left, a hero pilot dropping onto the planetoid on the right (wide screens).
+  // Account changes only refresh the panel, so the logo and the showcase never replay mid-login.
   title() {
-    this.set(`<div class="title"><div class="logo"><span>NOVA</span><span>CLASH</span></div><p class="tag">Neon arena warfare among the stars</p><div class="acct pan pop" id="acct">${this.acctPanel()}</div></div>`, 'title');
+    const a = this.scr === 'title' && document.getElementById('acct');
+    if (a) { a.innerHTML = this.acctPanel(); this.paintPortraits(); }
+    else { this.thK = -1; this.set(`<div class="title"><div class="tcol"><div class="logo"><span>NOVA</span><span>CLASH</span></div><p class="tag">Neon arena warfare among the stars</p><div class="acct pan pop" id="acct">${this.acctPanel()}</div></div>
+      <div class="thero" id="thero"></div><div class="tfeat"><span><b>${BRAWLERS.length}</b> pilots</span><span><b>${Object.keys(MODES).length - 1}</b> modes</span><span><b>3</b> elements</span><span>Online 3v3 · co-op raids</span></div></div>`, 'title'); }
     const f = this.el.querySelector('.aform'); if (f) f.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); this.doAcct(this.atab === 'register' ? 'register' : 'login'); } });
+  },
+  // the showcase card beside the hero pilot on the launch screen
+  titleHero(d, k) {
+    const el = document.getElementById('thero'); if (!el) return; const R = RARITIES[d.rar], E = EL[elemOf(d)], K = typeof kitOf === 'function' ? kitOf(d) : null;
+    el.innerHTML = `<div class="thk" style="--c:${d.c1};--c2:${d.c2};--e:${E.c};--r:${R.c}"><small><span>${R.n}</span> · ${d.role}</small><b>${d.name}</b><span class="the"><i></i>${E.n}</span>${K ? `<em>${esc(K.qn)}</em><p>${esc(K.qd)}</p>` : ''}
+      <div class="tdots">${Array.from({ length: 5 }, (_, i) => `<i class="${i === k % 5 ? 'on' : ''}"></i>`).join('')}</div></div>`;
   },
   cloudLine() { const c = ACCT.cloud; return `<p class="cloud ${c}">${c === 'on' ? '<i></i>Cloud saves on: sign in on any device, phone or PC' : c === 'pending' ? '<i></i>Connecting to the account cloud…' : '<i></i>Can\'t reach the account cloud right now. Progress saves here and uploads when you\'re back online.'}</p>`; },
   acctPanel() {
@@ -368,8 +385,9 @@ const UI = {
     if (s.day !== t) { s.day = t; s.daily = 0; s.shopBought = []; SAVE.save(); }
     // only pop over the home screen: never over a deploy card or a match if Play was pressed fast
     const atHome = f => () => { if (this.scr === 'home') f(); else this.dailyLater = 1; };
-    if (s.comp && s.comp.length) setTimeout(atHome(() => this.compModal()), 450);
-    else if (s.streakDay !== t) setTimeout(atHome(() => this.streakModal()), 500);
+    // held back until the home screen has finished landing
+    if (s.comp && s.comp.length) setTimeout(atHome(() => this.compModal()), 1100);
+    else if (s.streakDay !== t) setTimeout(atHome(() => this.streakModal()), 1200);
   },
   // compensation for changed or removed features: shown up front on load, claimed with one tap
   compModal() {
@@ -974,16 +992,21 @@ const UI = {
       });
       drawParts(g, 1); return;
     }
-    const d = this.scr === 'home' ? BY_ID[SAVE.d.sel] : BRAWLERS[Math.floor(t / 3) % BRAWLERS.length];
+    // launch screen showcase: a new pilot every 6 s drops out of the sky, lands with a shockwave and shows off
+    const show = this.scr === 'title' && VW / VH >= 1.15 && VW >= 760, TP = 6, tk = Math.floor(t / TP), tph = t - tk * TP;
+    const d = this.scr === 'home' ? BY_ID[SAVE.d.sel] : BRAWLERS[(tk * 11) % BRAWLERS.length];
+    if (show && this.thK !== tk) { this.thK = tk; this.titleHero(d, tk); this.thL = 0; }
     const skin = this.scr === 'home' ? SAVE.pilot(SAVE.d.sel).skin : 0, pal = palOf(d, skin);
     const portrait = VH > VW;
-    const cx = this.scr === 'title' ? VW / 2 : portrait ? VW / 2 : VW * 0.5, cy = this.scr === 'title' ? VH * 0.82 : portrait ? VH * 0.56 : VH * 0.7;
+    const cx = show ? VW * 0.66 : this.scr === 'title' ? VW / 2 : portrait ? VW / 2 : VW * 0.5, cy = this.scr === 'title' ? VH * 0.82 : portrait ? VH * 0.56 : VH * 0.7;
     const sc = Math.min(VW, VH) / (this.scr === 'title' ? 260 : 200);
     // party mates stand beside you (and empty invite slots when online)
     const slots = this.scr === 'home' && NET.status === 'online';
     const mates = slots ? SOC.members().filter(m => !m.me).slice(0, 2).map(m => { const md = defAt(m.b); return { d: md, pal: palOf(md, clamp(m.sk | 0, 0, SKINS.length - 1)) }; }) : null;
     if (in3) {
-      const h = this.scr === 'title' ? VH * 0.3 : portrait ? Math.min(VH * 0.25, VW * (slots ? 0.42 : 0.55)) : VH * (slots ? 0.44 : 0.5), fy = this.scr === 'title' ? VH * 0.86 : portrait ? VH * 0.62 : VH * 0.8;
+      let h = show ? VH * 0.5 : this.scr === 'title' ? VH * 0.3 : portrait ? Math.min(VH * 0.25, VW * (slots ? 0.42 : 0.55)) : VH * (slots ? 0.44 : 0.5), fy = show ? VH * 0.86 : this.scr === 'title' ? VH * 0.86 : portrait ? VH * 0.62 : VH * 0.8;
+      // arriving at home from the launch screen: the camera starts wide and low, then settles on your pilot
+      if (this.scr === 'home' && this.enterT) { const k = clamp((performance.now() / 1000 - this.enterT) / 1.1, 0, 1), e = 1 - Math.pow(1 - k, 3); h *= 0.62 + 0.38 * e; fy += (1 - e) * VH * 0.06; if (k >= 1) this.enterT = 0; }
       this.sc = { cx, cy: fy, s: h / 125 };
       // tap emote: hop + spin, then a blaster volley
       let jump = 0, spin = 0, fire = 0; const E = this.emo;
@@ -997,6 +1020,9 @@ const UI = {
       }
       // idle personality: every so often the pilot breaks into an emote
       let em = null, emt = 0; if (!E && this.scr === 'home') { const c = t % 9; if (c > 6.4) { em = Math.floor(t / 9) % 6; emt = c - 6.4; } }
+      if (show) { const LD = 0.42; if (tph < LD) jump = Math.pow(1 - tph / LD, 2) * 5;
+        else if (!this.thL) { this.thL = 1; ring(cx, fy, pal.c2, h * 0.7, 0.55, 9); ring(cx, fy, '#ffffff', h * 0.45, 0.4, 5); burst(cx, fy - h * 0.1, pal.c2, 28, 520, 0.7, 4); burst(cx, fy, '#ffffff', 12, 300, 0.4, 3); }
+        if (tph > 2.2 && tph < 4.8) { em = tk % 6; emt = tph - 2.2; } }
       const o = { t, d, pal, cx, cy: fy, h, jump, spin, fire, biome, slots, mates, em, et: emt };
       R3.menu(o); if (slots && o.out) this.placeMates(o.out);
       drawParts(g, 1); return;
