@@ -1853,13 +1853,13 @@ R3.aim3 = function (dt) {
 R3.PITCH = 0.96;
 R3.act = () => true; // one camera: the adaptive chase cam
 R3.camSet = function () {
-  const fov = 50; R3.PITCH = 0.64; R3.fov0 = fov; // low arena cam: down among the walls so height, cover and pilots read in full 3D
+  const fov = 36; R3.PITCH = 0.82; R3.fov0 = fov; // the original tactical cam: tilted top-down over a fixed arena
   if (R3.cam.fov !== fov) { R3.cam.fov = fov; R3.cam.updateProjectionMatrix(); }
 };
 function smooth01(x) { return x * x * (3 - 2 * x); }
 R3.camDist = function () {
   const asp = VW / Math.max(1, VH), tanH = Math.tan(R3.cam.fov * Math.PI / 360), port = asp < 1, a = R3.act();
-  const wantW = port ? 9.2 : 13.4, wantH = port ? 11.5 : 8.2;
+  const wantW = port ? 9 : 14.5, wantH = port ? 13 : 9.65;
   // long-range pilots get a wider view so they can actually use their reach
   const rk = G.me && G.me.def ? clamp((G.me.def.atk.rng - 6.5) / 4, 0, 1) * 0.12 : 0;
   const z = clamp((SAVE.d && SAVE.d.zoom) || 1, 0.75, 1.3);
@@ -1954,7 +1954,7 @@ R3.frame = function (g, dt) {
   const intro = G.cd > 0 && !G.over ? smooth01(clamp(G.cd / 3.6, 0, 1)) : 0, ia = intro * 0.75 * sgn + outro * (0.25 + Math.min(oT, 6) * 0.12) * sgn - sgn * (R3.yaw + (R3.uyaw || 0));
   R3.cd = lerp(R3.cd || D, D * (1 + intro * 1.1 - outro * 0.36 - ssw * 0.06), 1 - Math.exp(-dt * 4));
   const nt = performance.now() / 1000, n1 = Math.sin(nt * 53) * 0.6 + Math.sin(nt * 97 + 1.7) * 0.4, n2 = Math.sin(nt * 61 + 0.6) * 0.6 + Math.sin(nt * 89 + 2.9) * 0.4; // smooth shake, no white-noise jitter
-  const bk = 1.6 * (1 - intro) * (G.map ? clamp(((sgn > 0 ? G.map.H - tz : tz) - 1.5) / 4, 0.25, 1) : 1); // frame shifted back: the pilot sits above centre so you can see behind you
+  const bk = 0; void intro; // centred on the pilot
   cam.position.set(tx + n1 * sh * 0.5 + Math.sin(ia) * (Math.cos(pitch) * R3.cd + bk), 0.4 + Math.sin(pitch) * R3.cd + n2 * sh * 0.5, tz + sgn * Math.cos(ia) * (Math.cos(pitch) * R3.cd + bk));
   { const la = -bk; R3.la = la; cam.lookAt(tx - Math.sin(ia) * la, 0.55, tz - sgn * Math.cos(ia) * la); }
   // match intro: a wide crane shot sweeping over the whole arena, then a dolly down onto your pilot
