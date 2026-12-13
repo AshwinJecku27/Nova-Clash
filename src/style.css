@@ -1188,3 +1188,8 @@ img.ico{object-fit:contain;-webkit-user-drag:none;user-select:none}
 .scr-home.enter{animation:hEnter .7s ease-out}
 @keyframes hEnter{from{opacity:0;filter:blur(4px)}}
 @media (prefers-reduced-motion:reduce){.title::after,.thk,.title.leave *,.lflash,.scr-home.enter{animation:none!important}}
+/* shop exchange: Flux -> Power Cores / Signal at 2 for 1 */
+.xch{display:flex;align-items:center;justify-content:space-between;gap:12px 18px;flex-wrap:wrap;margin-top:14px;padding:12px 16px;text-align:left}
+.xch b{font:20px var(--lab)}.xch p{margin:2px 0 0;font:600 13px "Baloo 2"}
+.xbtns{display:flex;gap:8px;flex-wrap:wrap}.xbtns .btn{display:inline-flex;align-items:center;gap:4px}.xbtns .ico{width:20px;height:20px}
+.xbtns small{display:inline-flex;align-items:center;gap:2px;opacity:.8;font-size:12px}.xbtns small .ico{width:15px;height:15px}.xbtns .off{opacity:.5}

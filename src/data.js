@@ -181,10 +181,7 @@ function defAt(i) { return BIDX[i | 0] || BRAWLERS[0]; }
 const BY_ID = Object.fromEntries(BRAWLERS.map(b => [b.id, b]));
 const UNLOCK_ORDER = BRAWLERS.slice().sort((a, b) => a.rar - b.rar || a.idx - b.idx);
 
-// power level costs: [cores, flux] to go from L to L+1 (index L-1). Power Cores were folded into Flux at 2 Flux each,
-// so the Flux price of a level is upCost(lvl) = cores * 2 + flux
-function upCost(lvl) { const c = UPG[lvl - 1]; return c ? c[0] * 2 + c[1] : 0; }
-function decodeCost(d) { return RARITIES[d.rar].cost * 2; } // Signal folded into Flux at 2 Flux each
+// power level costs: [cores, flux] to go from L to L+1 (index L-1)
 const UPG = [[10,10],[20,25],[30,45],[50,85],[80,160],[120,260],[180,420],[280,650],[420,950],[650,1400]];
 const TECH_LVL = 7, TRAIT_LVL = 9, OD_LVL = 11;
 const TECH_COST = 500, TRAIT_COST = 1000, OD_COST = 2200, MOD_COST = 600; // MOD_COST: Mods are retired, the price stays for refunds
@@ -255,8 +252,8 @@ const BOT_NAMES = ['Kora-7','Vex','Zyra','Talon','Juno','Mako','Ryx','Lyra','Ori
 // Later seasons pay more (values grow 15% a season, pods climb a rarity every two seasons) and cost a little more XP.
 const PATH_N = 30, PATH_C = [], PATH_SUM = [];
 function pathAt(i) { let t = PATH_C[i]; if (t) return t; const j = i % PATH_N + 1, b = Math.floor(i / PATH_N), m = 1 + b * 0.15, R = r => Math.min(5, r + Math.floor(b / 2)), V = v => Math.round(v * m / 5) * 5;
-  const f = j % 10 === 0 ? { k: 'pod', r: R(3) } : j % 5 === 0 ? { k: 'flux', v: V(240) } : j % 3 === 0 ? { k: 'flux', v: V(120 + j * 8) } : j % 2 ? { k: 'flux', v: V(120 + j * 15) } : { k: 'pod', r: R(1) };
-  const p = j % 10 === 0 ? { k: 'prisms', v: V(60) } : j % 4 === 0 ? { k: 'pod', r: R(4) } : j % 3 === 0 ? { k: 'flux', v: V(500) } : { k: 'flux', v: V(300 + j * 25) };
+  const f = j % 10 === 0 ? { k: 'pod', r: R(3) } : j % 5 === 0 ? { k: 'signal', v: V(120) } : j % 3 === 0 ? { k: 'cores', v: V(60 + j * 4) } : j % 2 ? { k: 'flux', v: V(120 + j * 15) } : { k: 'pod', r: R(1) };
+  const p = j % 10 === 0 ? { k: 'prisms', v: V(60) } : j % 4 === 0 ? { k: 'pod', r: R(4) } : j % 3 === 0 ? { k: 'signal', v: V(250) } : { k: 'flux', v: V(300 + j * 25) };
   return (PATH_C[i] = { xp: 110 + Math.min(j + b * 6, 90) * 12, f, p }); }
 // total XP needed to finish tier i (0-based)
 function pathSum(i) { for (let k = PATH_SUM.length; k <= i; k++) PATH_SUM[k] = (k ? PATH_SUM[k - 1] : 0) + pathAt(k).xp; return PATH_SUM[i]; }

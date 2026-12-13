@@ -1,32 +1,32 @@
 // ===================== MISSIONS · MASTERY · TROPHIES =====================
-const CUR_N = { flux: 'Flux', prisms: 'Prisms', xp: 'XP' };
+const CUR_N = { flux: 'Flux', cores: 'Power Cores', signal: 'Signal', prisms: 'Prisms', xp: 'XP' };
 function give(r) { const s = SAVE.d; if (r.k === 'pod') s.pods[r.r] = (s.pods[r.r] || 0) + 1; else s[r.k] = (s[r.k] || 0) + r.v; }
 function rewChip(r) { return r.k === 'pod' ? `<span class="rchip">${ico('pod')}${POD[r.r].n}</span>` : `<span class="rchip">${ico(r.k === 'xp' ? 'xp' : r.k)}${fmt(r.v)}</span>`; }
 
 // ---------- daily missions: 3 drawn each day from a rotating pool ----------
 const MISSIONS = [
   { id: 'win3', t: 'Win 3 matches', n: 3, f: c => +c.win, r: { k: 'flux', v: 150 } },
-  { id: 'play5', t: 'Play 5 matches', n: 5, f: c => 1, r: { k: 'flux', v: 140 } },
-  { id: 'ko10', t: 'Score 10 takedowns', n: 10, f: c => c.ko, r: { k: 'flux', v: 180 } },
-  { id: 'ko5', t: 'Get 5 takedowns in one match', n: 5, max: 1, f: c => c.ko, r: { k: 'flux', v: 160 } },
+  { id: 'play5', t: 'Play 5 matches', n: 5, f: c => 1, r: { k: 'cores', v: 70 } },
+  { id: 'ko10', t: 'Score 10 takedowns', n: 10, f: c => c.ko, r: { k: 'cores', v: 90 } },
+  { id: 'ko5', t: 'Get 5 takedowns in one match', n: 5, max: 1, f: c => c.ko, r: { k: 'signal', v: 80 } },
   { id: 'dmg30', t: 'Deal 30K damage', n: 30000, f: c => c.dmg, r: { k: 'xp', v: 220 } },
   { id: 'dmg12', t: 'Deal 12K damage in one match', n: 12000, max: 1, f: c => c.dmg, r: { k: 'flux', v: 180 } },
   { id: 'sup6', t: 'Cast 6 Supers', n: 6, f: c => c.sup, r: { k: 'xp', v: 200 } },
   { id: 'raid', t: 'Topple a Titan in Titan Raid', n: 1, f: c => +(c.mode === 'raid' && c.win), r: { k: 'prisms', v: 15 } },
   { id: 'hunt', t: 'Win 2 Star Hunt matches', n: 2, f: c => +(c.mode === 'hunt' && c.win), r: { k: 'flux', v: 170 } },
-  { id: 'rush', t: 'Win 2 Core Rush matches', n: 2, f: c => +(c.mode === 'rush' && c.win), r: { k: 'flux', v: 180 } },
-  { id: 'uplink', t: 'Win 2 Uplink matches', n: 2, f: c => +(c.mode === 'uplink' && c.win), r: { k: 'flux', v: 200 } },
+  { id: 'rush', t: 'Win 2 Core Rush matches', n: 2, f: c => +(c.mode === 'rush' && c.win), r: { k: 'signal', v: 90 } },
+  { id: 'uplink', t: 'Win 2 Uplink matches', n: 2, f: c => +(c.mode === 'uplink' && c.win), r: { k: 'cores', v: 100 } },
   { id: 'ball', t: 'Win 2 Comet Ball matches', n: 2, f: c => +(c.mode === 'ball' && c.win), r: { k: 'prisms', v: 12 } },
   { id: 'duel', t: 'Win 2 Duels', n: 2, f: c => +(c.mode === 'duel' && c.win), r: { k: 'prisms', v: 12 } },
-  { id: 'orbs', t: 'Grab 4 power orbs', n: 4, f: c => c.orbs || 0, r: { k: 'flux', v: 160 } },
+  { id: 'orbs', t: 'Grab 4 power orbs', n: 4, f: c => c.orbs || 0, r: { k: 'cores', v: 80 } },
   { id: 'mut', t: 'Win 2 matches with the Daily Mutator on', n: 2, f: c => +(!!c.mut && c.win), r: { k: 'flux', v: 200 } },
   { id: 'orbit', t: 'Finish top 4 in Last Orbit twice', n: 2, f: c => +(c.mode === 'orbit' && c.top4), r: { k: 'flux', v: 200 } },
-  { id: 'tank', t: 'Win a match as a Tank', n: 1, f: c => +(c.role === 'Tank' && c.win), r: { k: 'flux', v: 160 } },
-  { id: 'support', t: 'Win a match as a Support', n: 1, f: c => +(c.role === 'Support' && c.win), r: { k: 'flux', v: 180 } },
+  { id: 'tank', t: 'Win a match as a Tank', n: 1, f: c => +(c.role === 'Tank' && c.win), r: { k: 'cores', v: 80 } },
+  { id: 'support', t: 'Win a match as a Support', n: 1, f: c => +(c.role === 'Support' && c.win), r: { k: 'signal', v: 90 } },
   { id: 'assassin', t: 'Score 6 takedowns as an Assassin', n: 6, f: c => c.role === 'Assassin' ? c.ko : 0, r: { k: 'flux', v: 160 } },
   { id: 'sniper', t: 'Deal 20K damage as a Sniper', n: 20000, f: c => c.role === 'Sniper' ? c.dmg : 0, r: { k: 'xp', v: 240 } },
-  { id: 'striker', t: 'Win 2 matches as a Striker', n: 2, f: c => +(c.role === 'Striker' && c.win), r: { k: 'flux', v: 180 } },
-  { id: 'arty', t: 'Deal 15K damage as Artillery or a Controller', n: 15000, f: c => c.role === 'Artillery' || c.role === 'Controller' ? c.dmg : 0, r: { k: 'flux', v: 180 } },
+  { id: 'striker', t: 'Win 2 matches as a Striker', n: 2, f: c => +(c.role === 'Striker' && c.win), r: { k: 'cores', v: 90 } },
+  { id: 'arty', t: 'Deal 15K damage as Artillery or a Controller', n: 15000, f: c => c.role === 'Artillery' || c.role === 'Controller' ? c.dmg : 0, r: { k: 'signal', v: 90 } },
 ];
 const MIS_BY = Object.fromEntries(MISSIONS.map(m => [m.id, m]));
 function questState() {
@@ -52,7 +52,7 @@ function questProgress(c) {
 
 // ---------- pilot mastery ----------
 const MASTERY = [[0, 'Unranked', '#8a92c8'], [120, 'Bronze I', '#e0955a'], [300, 'Bronze II', '#e0955a'], [550, 'Bronze III', '#e0955a'], [900, 'Silver I', '#cfe0ff'], [1350, 'Silver II', '#cfe0ff'], [1900, 'Silver III', '#cfe0ff'], [2600, 'Gold I', '#ffd23a'], [3500, 'Gold II', '#ffd23a'], [4600, 'Gold III', '#ffd23a'], [6000, 'Nova Master', '#ff5df2']];
-const MASTERY_R = [null, { k: 'flux', v: 80 }, { k: 'flux', v: 120 }, { k: 'flux', v: 160 }, { k: 'flux', v: 160 }, { k: 'flux', v: 240 }, { k: 'prisms', v: 20 }, { k: 'flux', v: 300 }, { k: 'flux', v: 500 }, { k: 'prisms', v: 40 }, { k: 'prisms', v: 100 }];
+const MASTERY_R = [null, { k: 'flux', v: 80 }, { k: 'cores', v: 60 }, { k: 'signal', v: 80 }, { k: 'flux', v: 160 }, { k: 'cores', v: 120 }, { k: 'prisms', v: 20 }, { k: 'flux', v: 300 }, { k: 'signal', v: 250 }, { k: 'prisms', v: 40 }, { k: 'prisms', v: 100 }];
 function mastTier(m) { let t = 0; for (let i = 0; i < MASTERY.length; i++) if ((m || 0) >= MASTERY[i][0]) t = i; return t; }
 function mastGain(c) { return 18 + (c.win ? 30 : 0) + c.ko * 4 + Math.round(c.dmg / 2500) + (c.mode === 'raid' && c.win ? 25 : 0); }
 function addMastery(p, n) { const a = mastTier(p.m); p.m = (p.m || 0) + n; const b = mastTier(p.m), ups = []; for (let t = a + 1; t <= b; t++) { give(MASTERY_R[t]); ups.push(t); } return ups; }
@@ -73,37 +73,37 @@ const ownedN = () => BRAWLERS.filter(b => SAVE.own(b.id)).length;
 const TROPHIES = [
   { id: 'duel5', n: 'Duelist', d: 'Win 5 Duels', v: s => s.duelW || 0, g: 5, r: { k: 'prisms', v: 25 } },
   { id: 'duel25', n: 'Undefeated', d: 'Win 25 Duels', v: s => s.duelW || 0, g: 25, r: { k: 'prisms', v: 80 } },
-  { id: 'orbs20', n: 'Orb Hoarder', d: 'Grab 20 power orbs', v: s => s.orbsT || 0, g: 20, r: { k: 'flux', v: 300 } },
+  { id: 'orbs20', n: 'Orb Hoarder', d: 'Grab 20 power orbs', v: s => s.orbsT || 0, g: 20, r: { k: 'cores', v: 150 } },
   { id: 'brutal', n: 'Brutal Truth', d: 'Win a match with bots on Brutal', v: s => s.brutalW || 0, g: 1, r: { k: 'prisms', v: 30 } },
-  { id: 'mut10', n: 'Mad Scientist', d: 'Win 10 matches with the Daily Mutator on', v: s => s.mutW || 0, g: 10, r: { k: 'flux', v: 500 } },
+  { id: 'mut10', n: 'Mad Scientist', d: 'Win 10 matches with the Daily Mutator on', v: s => s.mutW || 0, g: 10, r: { k: 'signal', v: 250 } },
   { id: 'w1', n: 'First Light', d: 'Win your first match', v: s => s.wins, g: 1, r: { k: 'flux', v: 100 } },
-  { id: 'w10', n: 'Rising Star', d: 'Win 10 matches', v: s => s.wins, g: 10, r: { k: 'flux', v: 240 } },
+  { id: 'w10', n: 'Rising Star', d: 'Win 10 matches', v: s => s.wins, g: 10, r: { k: 'cores', v: 120 } },
   { id: 'w50', n: 'Veteran', d: 'Win 50 matches', v: s => s.wins, g: 50, r: { k: 'prisms', v: 40 } },
   { id: 'w200', n: 'Living Legend', d: 'Win 200 matches', v: s => s.wins, g: 200, r: { k: 'prisms', v: 120 } },
   { id: 'g25', n: 'Warming Up', d: 'Play 25 matches', v: s => s.games, g: 25, r: { k: 'flux', v: 200 } },
-  { id: 'g100', n: 'Frequent Flyer', d: 'Play 100 matches', v: s => s.games, g: 100, r: { k: 'flux', v: 600 } },
+  { id: 'g100', n: 'Frequent Flyer', d: 'Play 100 matches', v: s => s.games, g: 100, r: { k: 'signal', v: 300 } },
   { id: 'k50', n: 'Sharpshooter', d: 'Score 50 takedowns', v: s => s.kos || 0, g: 50, r: { k: 'flux', v: 200 } },
-  { id: 'k250', n: 'Hunter', d: 'Score 250 takedowns', v: s => s.kos || 0, g: 250, r: { k: 'flux', v: 500 } },
+  { id: 'k250', n: 'Hunter', d: 'Score 250 takedowns', v: s => s.kos || 0, g: 250, r: { k: 'cores', v: 250 } },
   { id: 'k1000', n: 'Apex Predator', d: 'Score 1,000 takedowns', v: s => s.kos || 0, g: 1000, r: { k: 'prisms', v: 120 } },
-  { id: 'b8', n: 'Unstoppable', d: 'Get 8 takedowns in one match', v: s => s.best || 0, g: 8, r: { k: 'flux', v: 300 } },
+  { id: 'b8', n: 'Unstoppable', d: 'Get 8 takedowns in one match', v: s => s.best || 0, g: 8, r: { k: 'signal', v: 150 } },
   { id: 'd100', n: 'Heavy Hitter', d: 'Deal 100K total damage', v: s => s.dmgT || 0, g: 1e5, r: { k: 'xp', v: 300 } },
   { id: 'd1m', n: 'Starbreaker', d: 'Deal 1M total damage', v: s => s.dmgT || 0, g: 1e6, r: { k: 'prisms', v: 80 } },
   { id: 'ws5', n: 'On Fire', d: 'Reach a 5-win streak', v: s => s.bestStreak || 0, g: 5, r: { k: 'flux', v: 300 } },
   { id: 'ws10', n: 'Supernova Streak', d: 'Reach a 10-win streak', v: s => s.bestStreak || 0, g: 10, r: { k: 'prisms', v: 60 } },
-  { id: 'p10', n: 'Squad Goals', d: 'Own 10 pilots', v: ownedN, g: 10, r: { k: 'flux', v: 300 } },
+  { id: 'p10', n: 'Squad Goals', d: 'Own 10 pilots', v: ownedN, g: 10, r: { k: 'cores', v: 150 } },
   { id: 'p30', n: 'Fleet Admiral', d: 'Own 30 pilots', v: ownedN, g: 30, r: { k: 'prisms', v: 100 } },
   { id: 'p60', n: 'Full Roster', d: 'Own every pilot', v: ownedN, g: () => BRAWLERS.length, r: { k: 'prisms', v: 300 } },
   { id: 'gl500', n: 'Glory Bound', d: 'Reach 500 total Glory', v: () => SAVE.glory(), g: 500, r: { k: 'flux', v: 400 } },
   { id: 'gl2000', n: 'Celestial Path', d: 'Reach 2,000 total Glory', v: () => SAVE.glory(), g: 2000, r: { k: 'prisms', v: 150 } },
-  { id: 'lv7', n: 'Overclocked', d: 'Upgrade a pilot to Power 7', v: maxLvl, g: 7, r: { k: 'flux', v: 400 } },
+  { id: 'lv7', n: 'Overclocked', d: 'Upgrade a pilot to Power 7', v: maxLvl, g: 7, r: { k: 'signal', v: 200 } },
   { id: 'lv11', n: 'Maxed Out', d: 'Upgrade a pilot to Power 11', v: maxLvl, g: 11, r: { k: 'prisms', v: 80 } },
   { id: 'r1', n: 'Titan Slayer', d: 'Defeat a Titan in Titan Raid', v: s => s.raidWins || 0, g: 1, r: { k: 'prisms', v: 20 } },
   { id: 'r5', n: 'Colossus Crusher', d: 'Defeat a Mk.5 Titan', v: s => s.raidTier || 0, g: 5, r: { k: 'prisms', v: 60 } },
   { id: 'r10', n: 'Worldbreaker', d: 'Defeat a Mk.10 Titan', v: s => s.raidTier || 0, g: 10, r: { k: 'prisms', v: 150 } },
-  { id: 'm4', n: 'Dedicated', d: 'Reach Silver I mastery with any pilot', v: maxMast, g: 4, r: { k: 'flux', v: 300 } },
+  { id: 'm4', n: 'Dedicated', d: 'Reach Silver I mastery with any pilot', v: maxMast, g: 4, r: { k: 'signal', v: 150 } },
   { id: 'm7', n: 'True Master', d: 'Reach Gold I mastery with any pilot', v: maxMast, g: 7, r: { k: 'prisms', v: 80 } },
   { id: 's7', n: 'Seven Suns', d: 'Log in 7 days in a row', v: s => s.streak || 0, g: 7, r: { k: 'flux', v: 300 } },
-  { id: 'sup50', n: 'Super Charged', d: 'Cast 50 Supers', v: s => s.supT || 0, g: 50, r: { k: 'flux', v: 300 } },
+  { id: 'sup50', n: 'Super Charged', d: 'Cast 50 Supers', v: s => s.supT || 0, g: 50, r: { k: 'cores', v: 150 } },
   { id: 'sup300', n: 'Overdrive Engine', d: 'Cast 300 Supers', v: s => s.supT || 0, g: 300, r: { k: 'prisms', v: 60 } },
   { id: 'sk', n: 'Fashion Icon', d: 'Own 5 skins', v: s => Object.values(s.p).reduce((a, p) => a + Math.max(0, (p.skins || [0]).length - 1), 0), g: 5, r: { k: 'prisms', v: 40 } },
 ];

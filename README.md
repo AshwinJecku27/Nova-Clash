@@ -15,7 +15,7 @@ A neon sci-fi arena brawler, 3v3 and battle royale, playable in the browser. It'
 - **Titan Raid:** you and 2 bot allies take on a giant Titan with 3 phases: bullet rings, spirals, aimed volleys, telegraphed slams, sweeping lasers and summoned spawns. Each win upgrades the next Titan (Mk.1, Mk.2, …), and there are 5 Titan designs.
 - **Bots:** A* pathfinding, projectile dodging, aim leading and objective play. Their skill scales with your Glory.
 - **Progression:**
-  - Two currencies: Flux (upgrades, decoding, gear) and Prisms (skins and premium pods)
+  - Four currencies: Flux (upgrades and gear), Power Cores (level pilots up), Signal (decode new pilots) and Prisms (skins and premium pods). The Shop's Exchange swaps Flux for Cores or Signal at 2 for 1 any time
   - Nova Pods with evolving rarity
   - Power levels 1–11, with Tech (P7), Traits (P9) and Overdrive (P11)
   - Starpath (free and premium tracks) and daily shop
@@ -29,7 +29,7 @@ A neon sci-fi arena brawler, 3v3 and battle royale, playable in the browser. It'
   - Every signed-in device keeps a copy too, and puts it back if a relay loses its data.
   - Live sync: progress made on one device shows up on your other signed-in devices within seconds. If two devices both made progress apart, the one with more matches played wins.
   - Global leaderboard from every device. Names are reserved in the cloud, so two players can't share one.
-- **Daily rewards:** a 7-day login streak calendar (Flux, pods up to Mythic and Prisms), a first-win-of-the-day pod, a win-streak Glory bonus, and a pod meter (every 2 wins earns a pod).
+- **Daily rewards:** a 7-day login streak calendar (Flux, Signal, Cores, pods up to Mythic and Prisms), a first-win-of-the-day pod, a win-streak Glory bonus, and a pod meter (every 2 wins earns a pod).
 - **Multiplayer anywhere:** live 3v3 arenas and 3-pilot co-op Titan Raid squads work on GitHub Pages, phones, any browser and inside claude.ai.
   - Players meet through free public MQTT-over-WebSocket relays (EMQX, HiveMQ, Mosquitto). The game talks to several at once and merges what it hears, so one relay going down doesn't stop a match.
   - Inside claude.ai, if the relays can't be reached, it falls back to the artifact `room` capability.
@@ -189,8 +189,9 @@ Back to a clean arena shooter: Rift augments, dash, Wraith and Gauntlet modes re
 - **Camera:** tilted top-down tactical view with a free cursor; press C for optional mouse-look.
 - **Pilots:** glossy collector-toy heroes with big helmets and bright two-tone armour, built to read clearly from the arena camera.
 - **Roster streamlined:** 24 near-duplicate pilots retired (38 remain) and elements cut to Fire, Frost and Shock. Anyone who owned a retired pilot gets a full refund on next login: decode cost, every Power level, skins, gear and Overdrive. Their glory stays on the profile and their mastery turns into Starpath XP.
-- **Cleanup:** one currency (Flux) for upgrades and decoding, with Cores and Signal paid out at 2 Flux each; Rank Road folded into the Starpath with every reached reward paid out; Mods retired in favour of Traits and refunded; Starfall Skirmish and Swarm Siege retired (Star Hunt and Titan Raid cover them); the 4-hour supply drop and shop gift folded into a bigger 7-day login streak; and the source is about 1,450 lines shorter.
+- **Cleanup:** Rank Road folded into the Starpath with every reached reward paid out; Mods retired in favour of Traits and refunded; Starfall Skirmish and Swarm Siege retired (Star Hunt and Titan Raid cover them); the 4-hour supply drop and shop gift folded into a bigger 7-day login streak; and the source is about 1,450 lines shorter.
 - **Launch:** a warp-speed boot splash with a real progress bar, a title screen that shows off a new pilot every few seconds, and a smooth fly-in to home.
+- **Cores and Signal are back:** Signal decodes pilots and Power Cores level them up again. Saves that went through the one-day Flux merge get their exact Cores and Signal back, and the Shop's new Exchange swaps Flux back at the same 2 for 1 rate. The match camera also frames about 18% more of the arena.
 - **Settings:** graphics quality (Auto, Low, Medium or High), screen shake, damage numbers, weather and an FPS counter.
 - **Presentation:** VS intros, KO-streak popups, hit-stop and slow-mo finishers, Super cast banners with camera punch, spawn beams, KO ghosts, level-up celebrations, a synthwave music sequencer and WebAudio SFX. Plays on desktop and touch.
 

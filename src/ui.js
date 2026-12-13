@@ -6,7 +6,7 @@ const SAVE = {
   key: 'novaclash.save.v1', d: null,
   fresh() {
     const p = {}; p.nova = { lvl: 1, g: 0, own: 1, skins: [0], skin: 0, tech: null, trait: null, techs: [], traits: [], od: 0 };
-    return { name: 'Pilot-' + (1000 + Math.random() * 9000 | 0), flux: 1100, prisms: 80, sel: 'nova', p, xp: 0, tier: 0, prem: 0, claimF: [], claimP: [], pods: [2, 1, 1], podQ: [], streak: 0, streakDay: '', kos: 0, dmgT: 0, best: 0, winStreak: 0, firstWinDay: '', wins: 0, games: 0, mode: 'hunt', mapI: {}, day: '', daily: 0, shopBought: [], first: 1, vol: { sfx: 0.8, mus: 0.6 }, volV: 2 };
+    return { name: 'Pilot-' + (1000 + Math.random() * 9000 | 0), flux: 600, cores: 100, signal: 150, prisms: 80, sel: 'nova', p, xp: 0, tier: 0, prem: 0, claimF: [], claimP: [], pods: [2, 1, 1], podQ: [], streak: 0, streakDay: '', kos: 0, dmgT: 0, best: 0, winStreak: 0, firstWinDay: '', wins: 0, games: 0, mode: 'hunt', mapI: {}, day: '', daily: 0, shopBought: [], first: 1, vol: { sfx: 0.8, mus: 0.6 }, volV: 2 };
   },
   load() { try { const s = localStorage.getItem(this.key); this.d = s ? Object.assign(this.fresh(), JSON.parse(s)) : this.fresh(); } catch (e) { this.d = this.fresh(); } if (!this.d.p[this.d.sel]) this.d.sel = 'nova'; this.fixup(); },
   // one-time migrations. Retired cosmetics (trails, takedown effects) are refunded in full, in the currency they cost
@@ -25,11 +25,14 @@ const SAVE = {
       if (names.length) { s.gloryB = (s.gloryB || 0) + gl;
         (s.comp = s.comp || []).push(Object.assign({ id: 'ret1', t: 'Roster streamlined: ' + names.length + ' pilot' + (names.length > 1 ? 's' : '') + ' retired',
           d: names.join(', ') + (names.length > 1 ? ' were' : ' was') + ' too similar to other pilots. Refunded in full: decode cost, every Power level, skins, gear and Overdrive.' + (gl ? ' Their ' + gl + ' glory stays on your profile.' : '') + (back.xp ? ' Their mastery became Starpath XP.' : '') }, back)); } }
-    // Power Cores and Signal folded into Flux: every Core and every point of Signal is paid out as 2 Flux
-    if (!s.curV1) { s.curV1 = 1; const c = s.cores || 0, g = s.signal || 0;
-      for (const e of s.comp || []) { e.flux = (e.flux || 0) + 2 * ((e.cores || 0) + (e.signal || 0)); delete e.cores; delete e.signal; }
-      if (c + g > 0) (s.comp = s.comp || []).push({ id: 'cur1', t: 'Power Cores and Signal are now Flux', d: 'One currency for everything: upgrades and decoding both cost Flux now. Your ' + (c ? c + ' Cores' : '') + (c && g ? ' and ' : '') + (g ? g + ' Signal' : '') + ' became Flux at 2 each, and prices were converted at the same rate.', flux: 2 * (c + g) });
-      s.cores = 0; s.signal = 0; }
+    // Power Cores and Signal are back. A save that went through the one-day Flux merge gets its exact balances back while
+    // that payout is still unclaimed; Flux already claimed for them can be swapped back in the Shop at the same 2-for-1 rate
+    if (!s.curV2) { s.curV2 = 1; s.cores = s.cores || 0; s.signal = s.signal || 0;
+      if (s.curV1) { const L = s.comp = s.comp || [], i = L.findIndex(e => e.id === 'cur1'), t = 'Power Cores and Signal are back';
+        if (i >= 0) { const d = L[i].d || '', c = +((d.match(/(\d+) Cores/) || [])[1] || 0), g = +((d.match(/(\d+) Signal/) || [])[1] || 0); L.splice(i, 1);
+          L.push({ id: 'cur2', t, d: 'Cores level pilots up and Signal decodes new ones again. Your ' + (c ? c + ' Cores' : '') + (c && g ? ' and ' : '') + (g ? g + ' Signal' : '') + ' are back, exactly as you had them.', cores: c, signal: g }); }
+        else L.push({ id: 'cur2', t, d: 'Cores level pilots up and Signal decodes new ones again. If you claimed Flux for your old Cores and Signal, swap it back any time in the Shop: 2 Flux buys 1 Core or 1 Signal, the same rate it was paid out at.' });
+        delete s.curV1; } }
     // Rank Road retired (the Starpath is the one reward track): every milestone reached but never claimed is paid out
     if (!s.roadV1) { s.roadV1 = 1; const got = new Set(s.road || []), g = this.glory(), c = { flux: 0, prisms: 0, pods: {} }; let n = 0;
       for (let i = 1; i <= 40; i++) { if (got.has(i - 1) || g < i * 100) continue; n++;
@@ -39,8 +42,8 @@ const SAVE = {
     // Mods retired (Traits already cover passive bonuses): every Mod bought is refunded in Flux
     if (!s.modV1) { s.modV1 = 1; let n = 0; for (const k in s.p) { const p = s.p[k]; n += (p.modsOwn || []).length; delete p.mods; delete p.modsOwn; }
       if (n) (s.comp = s.comp || []).push({ id: 'mod1', t: 'Mods retired', d: 'Mods overlapped with Traits, so pilots now use Tech, a Trait and Overdrive. All ' + n + ' Mod' + (n > 1 ? 's' : '') + ' you bought ' + (n > 1 ? 'are' : 'is') + ' refunded in full.', flux: n * MOD_COST }); }
-    // shop list changed today (free gift, Core cache and Signal booster gone): keep today's purchases on the right items
-    if (!s.shopV1) { s.shopV1 = 1; const M = { 1: 0, 3: 1, 5: 2, 6: 3 }; s.shopBought = (s.shopBought || []).filter(i => M[i] != null).map(i => M[i]); delete s.lastDrop; }
+    // shop list changed (free gift gone, Core cache and Signal booster back): keep today's purchases on the right items
+    if (!s.shopV2) { s.shopV2 = 1; const M = s.shopV1 ? { 0: 0, 1: 2, 2: 4, 3: 5 } : { 1: 0, 2: 1, 3: 2, 4: 3, 5: 4, 6: 5 }; delete s.shopV1; s.shopBought = (s.shopBought || []).filter(i => M[i] != null).map(i => M[i]); delete s.lastDrop; }
     if (!MODES[s.mode]) s.mode = 'hunt'; // Starfall Skirmish and Swarm Siege were retired
     if (s.mapI) for (const k in s.mapI) if (!MODES[k]) delete s.mapI[k];
     if (!s.pathV) { s.pathV = 1; s.premB = s.premB || []; if (s.prem && !s.premB.includes(0)) s.premB.push(0); const over = Math.max(0, (s.xp || 0) - pathSum(29)), n = Math.max(0, pathTiers(s.xp || 0) - 30);
@@ -229,8 +232,8 @@ const UI = {
       case 'fav': { const s2 = SAVE.d, fv = s2.fav || (s2.fav = []), i = fv.indexOf(v); if (i < 0) fv.push(v); else fv.splice(i, 1); SAVE.save(); AU.play(i < 0 ? 'pickup' : 'back'); hap(12); b.classList.toggle('on', i < 0); if (this.pf().own === 'fav') this.pilotGrid(); break; }
       case 'tab': this.tab = v; this.pilot(this.sel); break;
       case 'select': s.sel = v; SAVE.save(); NET.lobbyPresence(); this.home(); break;
-      case 'unlockP': { const d = BY_ID[v], c = decodeCost(d); if (s.flux >= c) { s.flux -= c; SAVE.unlock(v); SAVE.save(); AU.play('reveal', 3); this.pilot(v); this.celebrate(v, 'New pilot!', `${d.name} joins your crew`); } else this.deny('Not enough Signal'); break; }
-      case 'upgrade': { const p = SAVE.pilot(v), c = upCost(p.lvl); if (!c) return; if (s.flux >= c) { s.flux -= c; p.lvl++; SAVE.save(); AU.play('upgrade'); this.pilot(v); this.celebrate(v, `Power ${p.lvl}!`, p.lvl === TECH_LVL ? 'Tech gadgets unlocked' : p.lvl === TRAIT_LVL ? 'Traits unlocked' : p.lvl === OD_LVL ? 'Overdrive unlocked' : `${BY_ID[v].name} hits harder and lasts longer`); } else this.deny('Need more Cores or Flux'); break; }
+      case 'unlockP': { const d = BY_ID[v], c = RARITIES[d.rar].cost; if (s.signal >= c) { s.signal -= c; SAVE.unlock(v); SAVE.save(); AU.play('reveal', 3); this.pilot(v); this.celebrate(v, 'New pilot!', `${d.name} joins your crew`); } else this.deny('Not enough Signal'); break; }
+      case 'upgrade': { const p = SAVE.pilot(v), c = UPG[p.lvl - 1]; if (!c) return; if (s.cores >= c[0] && s.flux >= c[1]) { s.cores -= c[0]; s.flux -= c[1]; p.lvl++; SAVE.save(); AU.play('upgrade'); this.pilot(v); this.celebrate(v, `Power ${p.lvl}!`, p.lvl === TECH_LVL ? 'Tech gadgets unlocked' : p.lvl === TRAIT_LVL ? 'Traits unlocked' : p.lvl === OD_LVL ? 'Overdrive unlocked' : `${BY_ID[v].name} hits harder and lasts longer`); } else this.deny('Need more Cores or Flux'); break; }
       case 'buyTech': this.buyItem('tech', v, TECH_LVL, TECH_COST); break;
       case 'buyTrait': this.buyItem('trait', v, TRAIT_LVL, TRAIT_COST); break;
       case 'buyOD': { const p = SAVE.pilot(this.sel); if (p.lvl < OD_LVL) return this.deny(`Reach Power ${OD_LVL} first`); if (s.flux < OD_COST) return this.deny('Not enough Flux'); s.flux -= OD_COST; p.od = 1; SAVE.save(); AU.play('od'); this.toast('Overdrive installed!'); this.pilot(this.sel); break; }
@@ -270,6 +273,7 @@ const UI = {
       case 'rejoin': if (NET.lastArena && NET.status === 'online') this.joinOnline(NET.lastArena); else this.online(); break;
       case 'shop': this.shop(); break;
       case 'buy': this.buyShop(+v); break;
+      case 'xch': { const [k, n] = v.split(':'), c = 2 * n; if (s.flux < c) { this.deny('Not enough Flux'); break; } s.flux -= c; s[k] += +n; SAVE.save(); AU.play('coin'); this.toast(`+${n} ${k === 'cores' ? 'Power Cores' : 'Signal'}`); this.shop(); break; }
       case 'claimComp': this.claimComp(); break;
       case 'path': this.path(); break;
       case 'claimF': case 'claimP': this.claimPath(a, +v); break;
@@ -312,7 +316,7 @@ const UI = {
     if (scr !== this.scr && scr !== 'loading' && this.scr !== 'title') AU.play('whoosh');
     { const bf = document.getElementById('brief'); if (bf) bf.remove(); } if (scr !== 'game') for (const k of ['alabb', 'alab']) { const x = document.getElementById(k); if (x) x.remove(); } this.scr = scr; this.el.innerHTML = html; this.el.className = 'scr-' + scr; this.paintPortraits(); this.showT = 0; navI = 0; SOC.ui();
     const s = SAVE.d, prev = this.prevCur || {};
-    for (const k of ['flux', 'prisms']) { if (prev[k] != null && prev[k] !== s[k]) { const el = document.getElementById('cur-' + k); if (el) { el.classList.add('bump'); AU.play('coin', 1 + Math.random() * 0.2); } } prev[k] = s[k]; }
+    for (const k of ['flux', 'cores', 'signal', 'prisms']) { if (prev[k] != null && prev[k] !== s[k]) { const el = document.getElementById('cur-' + k); if (el) { el.classList.add('bump'); AU.play('coin', 1 + Math.random() * 0.2); } } prev[k] = s[k]; }
     this.prevCur = prev;
     const big = this.el.querySelector('canvas.big'); if (big) big.addEventListener('pointerdown', () => { const d = BY_ID[big.dataset.p]; AU.play('super'); big.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.15) rotate(-6deg) translateY(-20px)' }, { transform: 'scale(.95,1.05)' }, { transform: 'scale(1)' }], { duration: 500, easing: 'cubic-bezier(.2,1.6,.4,1)' }); this.say(LINES[d.role][Math.random() * 3 | 0], big); });
   },
@@ -339,6 +343,8 @@ const UI = {
       <div class="prof pan slideD" data-a="settings"><div class="avatar"><canvas data-p="${s.sel}" data-s="${SAVE.pilot(s.sel).skin}" width="56" height="56"></canvas></div><div><b>${esc(s.name)}</b><span class="glory">◆ ${fmt(gl)} Glory</span></div></div>
       <div class="cur slideD">
         <span class="c flux" id="cur-flux" title="Flux — upgrades and items">${ico('flux')}${fmt(s.flux)}</span>
+        <span class="c cores" id="cur-cores" title="Power Cores — level up pilots">${ico('cores')}${fmt(s.cores)}</span>
+        <span class="c signal" id="cur-signal" title="Signal — decode new pilots">${ico('signal')}${fmt(s.signal)}</span>
         <span class="c prisms" id="cur-prisms" title="Prisms — skins and the Prism track">${ico('prisms')}${fmt(s.prisms)}</span>
       </div></div>`;
   },
@@ -391,13 +397,13 @@ const UI = {
   },
   // compensation for changed or removed features: shown up front on load, claimed with one tap
   compModal() {
-    const s = SAVE.d, L = s.comp || []; if (!L.length) return; const tot = {}; for (const c of L) for (const k of ['flux', 'prisms', 'xp']) if (c[k]) tot[k] = (tot[k] || 0) + c[k];
+    const s = SAVE.d, L = s.comp || []; if (!L.length) return; const tot = {}; for (const c of L) for (const k of ['flux', 'cores', 'signal', 'prisms', 'xp']) if (c[k]) tot[k] = (tot[k] || 0) + c[k];
     this.modal(`<div class="compm"><div class="comph"><span class="bigico">${ico('gift')}</span><div><h2>Compensation waiting</h2><p class="mut">Some things changed in this update. You get back 100% of what you put into them.</p></div></div>
-      <div class="compl">${L.map(c => `<div class="compi"><b>${esc(c.t)}</b><small class="mut">${esc(c.d || '')}</small><span class="compv">${['flux', 'prisms', 'xp'].filter(k => c[k]).map(k => `${ico(k)} ${fmt(c[k])}`).join(' ')}${c.tiers ? ` ${ico('path')} ${c.tiers} tiers` : ''}${Object.entries(c.pods || {}).map(([r, n]) => ` ${ico('pod')} ${n > 1 ? n + '× ' : ''}${POD[r].n} Pod`).join('')}</span></div>`).join('')}</div>
+      <div class="compl">${L.map(c => `<div class="compi"><b>${esc(c.t)}</b><small class="mut">${esc(c.d || '')}</small><span class="compv">${['flux', 'cores', 'signal', 'prisms', 'xp'].filter(k => c[k]).map(k => `${ico(k)} ${fmt(c[k])}`).join(' ')}${c.tiers ? ` ${ico('path')} ${c.tiers} tiers` : ''}${Object.entries(c.pods || {}).map(([r, n]) => ` ${ico('pod')} ${n > 1 ? n + '× ' : ''}${POD[r].n} Pod`).join('')}</span></div>`).join('')}</div>
       <div class="compt">${Object.entries(tot).map(([k, v]) => `<span>${ico(k)}<b>+${fmt(v)}</b></span>`).join('')}</div>
       <button class="btn big green" data-a="claimComp">Claim all</button></div>`);
   },
-  claimComp() { const s = SAVE.d, L = s.comp || []; for (const c of L) { for (const k of ['flux', 'prisms', 'xp']) if (c[k]) s[k] = (s[k] || 0) + c[k]; for (const r in c.pods || {}) s.pods[r] = (s.pods[r] || 0) + c.pods[r]; if (c.fn && COMP_FN[c.fn]) COMP_FN[c.fn](c); }
+  claimComp() { const s = SAVE.d, L = s.comp || []; for (const c of L) { for (const k of ['flux', 'cores', 'signal', 'prisms', 'xp']) if (c[k]) s[k] = (s[k] || 0) + c[k]; for (const r in c.pods || {}) s.pods[r] = (s.pods[r] || 0) + c.pods[r]; if (c.fn && COMP_FN[c.fn]) COMP_FN[c.fn](c); }
     s.comp = []; SAVE.save(); AU.play('coin'); AU.play('reveal', 3); this.closeModal(); this.toast('Compensation claimed'); if (this.scr === 'home') this.home(); const ds = s.streakDay !== SAVE.today(); if (ds) setTimeout(() => { if (this.scr === 'home') this.streakModal(); }, 700); },
   streakModal() {
     const s = SAVE.d, y = new Date(Date.now() - 864e5), yd = `${y.getFullYear()}-${y.getMonth() + 1}-${y.getDate()}`;
@@ -527,7 +533,7 @@ const UI = {
   pf() { const s = SAVE.d; return s.pf || (s.pf = { own: 'all', role: '', rar: -1, el: '', sort: 'rar', dir: 1, grp: 'none' }); },
   pilotList() {
     const s = SAVE.d, f = this.pf(), q = (this.pq || '').trim().toLowerCase(), fav = s.fav || [];
-    const canUp = b => { const p = SAVE.own(b.id) && SAVE.pilot(b.id), c = p && upCost(p.lvl); return !!(c && s.flux >= c); };
+    const canUp = b => { const p = SAVE.own(b.id) && SAVE.pilot(b.id), c = p && UPG[p.lvl - 1]; return !!(c && s.cores >= c[0] && s.flux >= c[1]); };
     const L = BRAWLERS.filter(b => {
       const own = SAVE.own(b.id);
       if (f.own === 'own' && !own || f.own === 'lock' && own || f.own === 'up' && !canUp(b) || f.own === 'fav' && !fav.includes(b.id)) return false;
@@ -546,7 +552,7 @@ const UI = {
         <canvas data-p="${b.id}" data-s="${own ? p.skin : 0}" data-l="${own || tr ? 0 : 1}" width="150" height="150"></canvas>
         <span class="fav${fv ? ' on' : ''}" data-a="fav" data-v="${b.id}" title="Favourite">★</span>${up ? '<span class="upb" title="Upgrade ready">▲</span>' : ''}<span class="rolei" title="${b.role}">${ROLE_IC[b.role]}</span>
         <div class="cn">${b.name}</div>
-        <div class="cm">${own ? `<span class="lv">P${p.lvl}</span><span>◆ ${p.g}</span><span class="skc" title="Skins collected">✦${p.skins.length}</span>` : `<span>${ico('flux')}${fmt(decodeCost(b))}</span>`}</div>
+        <div class="cm">${own ? `<span class="lv">P${p.lvl}</span><span>◆ ${p.g}</span><span class="skc" title="Skins collected">✦${p.skins.length}</span>` : `<span>${ico('signal')}${RARITIES[b.rar].cost}</span>`}</div>
         <div class="dpip" style="--c:${DIFF_C[b.diff]}">${'●'.repeat(b.diff)}${'○'.repeat(4 - b.diff)}</div>
       </button>`; };
     const gk = { rar: b => b.rar, role: b => b.role, el: b => elemOf(b), diff: b => b.diff, own: b => SAVE.own(b.id) ? 0 : 1 }[f.grp];
@@ -613,10 +619,10 @@ const UI = {
           <h1 class="dname">${d.name}</h1>
           <div class="pmeta"><span class="rar" style="--c:${RARITIES[d.rar].c}">${RARITIES[d.rar].n}</span><span class="diff" style="--c:${DIFF_C[d.diff]}">${DIFFS[d.diff]}</span><span>${d.role}</span>${typeof EL !== 'undefined' ? `<span class="elp" style="--c:${EL[elemOf(d)].c}">${EL[elemOf(d)].n}</span>` : ''}</div>
           ${own ? `<div class="lvlbox"><div class="lvl">Power <b>${lv}</b>/11<div class="pips">${Array.from({ length: 11 }, (_, i) => `<i class="${i < lv ? 'on' : ''}"></i>`).join('')}</div></div>
-            ${cost ? `<button class="btn gold upg" data-a="upgrade" data-v="${id}">Upgrade <span>${ico('flux')}${fmt(upCost(p.lvl))}</span></button>` : '<span class="mut">Max power</span>'}</div>
+            ${cost ? `<button class="btn gold upg" data-a="upgrade" data-v="${id}">Upgrade <span>${ico('cores')}${cost[0]} ${ico('flux')}${cost[1]}</span></button>` : '<span class="mut">Max power</span>'}</div>
             ${mastBox(p, d)}
             <div class="row"><span class="mut">◆ ${p.g} · ${rankOf(p.g)[1]}</span>${s.sel === id ? '<span class="chip">Selected</span>' : `<button class="btn green" data-a="select" data-v="${id}">Select pilot</button>`}</div><button class="btn ghost sm" data-a="tryP" data-v="${id}">Test drive</button>`
-          : `<button class="btn big" data-a="unlockP" data-v="${id}">Decode · ${ico('flux')}${fmt(decodeCost(d))}</button><p class="mut small">Earn Flux from every match, Nova Pods, missions and the Starpath.</p>`}
+          : `<button class="btn big" data-a="unlockP" data-v="${id}">Decode · ${ico('signal')}${RARITIES[d.rar].cost}</button><p class="mut small">Earn Signal from Nova Pods, the Starpath, missions and trophies.</p>`}
         </div>
         <div class="dright">
           <div class="tabs">${[['stats', 'Overview'], ['gear', 'Gear'], ['skins', 'Skins']].map(([k, n]) => `<button class="${this.tab === k ? 'on' : ''}" data-a="tab" data-v="${k}">${n}</button>`).join('')}</div>
@@ -809,7 +815,9 @@ const UI = {
     const s = SAVE.d, R = mulberry(s.day.split('-').reduce((a, b) => a * 31 + +b, 7));
     const items = [];
     items.push({ k: 'pod', n: 'Epic Nova Pod', d: 'Guaranteed Epic or better', cost: 40, cur: 'prisms', give: { pod: 2 } });
+    items.push({ k: 'cores', n: 'Core cache', d: '+300 Power Cores', cost: 250, cur: 'flux', give: { cores: 300 } });
     items.push({ k: 'flux', n: 'Flux reserve', d: '+600 Flux', cost: 30, cur: 'prisms', give: { flux: 600 } });
+    items.push({ k: 'signal', n: 'Signal booster', d: '+300 Signal', cost: 300, cur: 'flux', give: { signal: 300 } });
     const owned = BRAWLERS.filter(b => SAVE.own(b.id)); const b = owned[(R() * owned.length) | 0]; const sk = 1 + ((R() * (SKINS.length - 1)) | 0);
     items.push({ k: 'skin', n: `${SKINS[sk].n} ${b.name}`, d: 'Featured skin', cost: Math.round(SKINS[sk].p * 0.7), cur: 'prisms', give: { skin: [b.id, sk] }, b: b.id, sk });
     items.push({ k: 'pod', n: 'Mythic Nova Pod', d: 'Guaranteed Mythic or better', cost: 90, cur: 'prisms', give: { pod: 3 } });
@@ -822,12 +830,14 @@ const UI = {
         return `<button class="offer pan pop tilt ${bought || ownSkin ? 'sold' : ''}" style="--i:${i}" data-a="buy" data-v="${i}" ${bought || ownSkin ? 'disabled' : ''}>
         <div class="oi">${it.k === 'skin' ? `<canvas data-p="${it.b}" data-s="${it.sk}" width="110" height="110"></canvas>` : `<span class="bigico">${ico(it.k)}</span>`}</div>
         <b>${esc(it.n)}</b><p>${it.d}</p><span class="price">${bought || ownSkin ? 'Claimed' : ico(it.cur) + it.cost}</span></button>`; }).join('')}</div>
+      <div class="xch pan"><div><b>Exchange</b><p class="mut">Swap Flux for Power Cores or Signal any time: 2 Flux each.</p></div>
+        <div class="xbtns">${[['cores', 100], ['cores', 500], ['signal', 100], ['signal', 500]].map(([k, n]) => `<button class="btn sm ${s.flux >= n * 2 ? '' : 'off'}" data-a="xch" data-v="${k}:${n}">${ico(k)}+${n} <small>${ico('flux')}${n * 2}</small></button>`).join('')}</div></div>
 </div>`, 'shop');
   },
   buyShop(i) {
     const s = SAVE.d, it = this.shopItems()[i]; if (!it || s.shopBought.includes(i)) return;
     if (s[it.cur] < it.cost) return this.deny('Not enough ' + (it.cur === 'prisms' ? 'Prisms' : 'Flux')); s[it.cur] -= it.cost;
-    const g = it.give; for (const k of ['flux', 'prisms']) if (g[k]) s[k] += g[k];
+    const g = it.give; for (const k of ['flux', 'cores', 'signal', 'prisms']) if (g[k]) s[k] += g[k];
     if (g.pod != null) s.pods[g.pod] = (s.pods[g.pod] || 0) + 1;
     if (g.skin) { const p = SAVE.pilot(g.skin[0]); if (!p.skins.includes(g.skin[1])) p.skins.push(g.skin[1]); }
     s.shopBought.push(i); SAVE.save(); AU.play('coin'); AU.play('reveal', 2); this.toast(`${it.n} acquired`); this.shop();
@@ -857,7 +867,7 @@ const UI = {
     SAVE.save(); AU.play('coin'); AU.play('reveal', 3); hap([20, 30, 40]); this.path();
     // every reward lands as its own card, staggered, then the totals count up
     const cards = Object.entries(tot).map(([k, v], i) => { const pod = k.startsWith('pod'), r = pod ? +k.slice(3) : -1;
-      return `<div class="ca pan" style="--i:${i};--c:${pod ? POD[r].c : { flux: '#ffd23a', prisms: '#ff5ab4' }[k]}"><span class="bigico">${ico(pod ? 'pod' : k)}</span><b data-n="${v}">${pod ? '×' : '+'}0</b><span>${pod ? POD[r].n + ' Pod' + (v > 1 ? 's' : '') : { flux: 'Flux', cores: 'Power Cores', signal: 'Signal', prisms: 'Prisms' }[k]}</span></div>`; }).join('');
+      return `<div class="ca pan" style="--i:${i};--c:${pod ? POD[r].c : { flux: '#ffd23a', cores: '#4dff9a', signal: '#30f0ff', prisms: '#ff5ab4' }[k]}"><span class="bigico">${ico(pod ? 'pod' : k)}</span><b data-n="${v}">${pod ? '×' : '+'}0</b><span>${pod ? POD[r].n + ' Pod' + (v > 1 ? 's' : '') : { flux: 'Flux', cores: 'Power Cores', signal: 'Signal', prisms: 'Prisms' }[k]}</span></div>`; }).join('');
     this.modal(`<div class="cahead"><h2>Starpath rewards</h2><span class="mut">${got.length} reward${got.length > 1 ? 's' : ''} claimed</span></div><div class="carow">${cards}</div><div class="cabtns">${Object.keys(tot).some(k => k.startsWith('pod')) ? '<button class="btn gold" data-a="pods">Open pods</button>' : ''}<button class="btn" data-a="closeModal">Awesome!</button></div>`);
     const m = document.getElementById('modal'); if (m) { m.querySelector('.mbox').classList.add('camodal');
       m.querySelectorAll('.ca b').forEach((b, i) => { const n = +b.dataset.n, pre = b.textContent[0], t0 = performance.now() + 250 + i * 140; const step = () => { const f = clamp((performance.now() - t0) / 700, 0, 1); b.textContent = pre + Math.round(n * (1 - Math.pow(1 - f, 3))); if (f < 1 && document.body.contains(b)) requestAnimationFrame(step); else if (f >= 1) AU.play('coin', 1 + i * 0.1); }; requestAnimationFrame(step); });
@@ -922,7 +932,7 @@ const UI = {
   podReveal(r) {
     const rew = podRewards(r).reverse(), box = document.getElementById('podrew'); if (!box) return; // best reward flips last
     const h = document.getElementById('podh'); if (h) h.textContent = 'Tap to reveal faster';
-    const CUR = { flux: ['#ffd23a', 'Flux'], prisms: ['#ff5fd2', 'Prisms'] };
+    const CUR = { flux: ['#ffd23a', 'Flux'], cores: ['#4dff9a', 'Power Cores'], signal: ['#30f0ff', 'Signal'], prisms: ['#ff5fd2', 'Prisms'] };
     box.innerHTML = rew.map((x, i) => { const d = x.p && BY_ID[x.p], c = x.nw ? RARITIES[d.rar].c : x.p ? '#ff3df2' : CUR[x.k][0];
       const face = x.p ? `${x.nw ? '<em class="rnew">NEW!</em>' : '<em class="rnew sk">SKIN</em>'}<canvas data-p="${x.p}" data-s="${x.s || 0}" data-nb="1" width="180" height="180"></canvas><b>${esc(d.name)}</b><small>${esc(x.nw ? RARITIES[d.rar].n + ' pilot' : SKINS[x.s].n + ' skin')}</small>`
         : `<span class="bigico">${ico(x.k)}</span><b data-v="${x.v}">+0</b><small>${CUR[x.k][1]}</small>`;
@@ -1092,7 +1102,7 @@ function drawAmbient(g, dt, t) {
   }
 }
 // one daily freebie: the login streak (it absorbed the old 4-hour supply drop and the shop's free gift, so it pays more)
-const STREAK = [{ k: 'flux', v: 300 }, { k: 'pod', r: 0 }, { k: 'flux', v: 500 }, { k: 'pod', r: 1 }, { k: 'flux', v: 800 }, { k: 'prisms', v: 30 }, { k: 'pod', r: 3 }];
+const STREAK = [{ k: 'flux', v: 300 }, { k: 'pod', r: 0 }, { k: 'signal', v: 250 }, { k: 'pod', r: 1 }, { k: 'cores', v: 400 }, { k: 'prisms', v: 30 }, { k: 'pod', r: 3 }];
 const PITY_MAX = 10;
 function pityLeft() { return BRAWLERS.some(b => !SAVE.own(b.id)) ? PITY_MAX - (SAVE.d.podPity || 0) : 0; }
 function podCount() { return SAVE.d.pods.reduce((a, b) => a + (b || 0), 0); }
@@ -1108,7 +1118,8 @@ function podRewards(r) {
   } else {
     if (locked.length) s.podPity = pity + 1;
     const roll = Math.random();
-    if (roll < 0.66) { const v = [190, 380, 720, 1350, 2500, 5000][r]; s.flux += v; out.push({ k: 'flux', v, t: `+${v} Flux` }); } // was Cores or Signal, now the same value in Flux
+    if (roll < 0.38) { const v = [90, 180, 340, 650, 1200, 2400][r]; s.cores += v; out.push({ k: 'cores', v, t: `+${v} Power Cores` }); }
+    else if (roll < 0.66) { const v = [100, 200, 380, 700, 1300, 2600][r]; s.signal += v; out.push({ k: 'signal', v, t: `+${v} Signal` }); }
     else if (roll < 0.8 && r >= 1) { const v = [0, 10, 20, 40, 80, 150][r]; s.prisms += v; out.push({ k: 'prisms', v, t: `+${v} Prisms` }); }
     else { const owned = BRAWLERS.filter(b => SAVE.own(b.id)); const b = owned[(Math.random() * owned.length) | 0]; const p = SAVE.pilot(b.id); const free = SKINS.map((_, i) => i).slice(1).filter(i => !p.skins.includes(i));
       if (free.length && r >= 2) { const sk = free[(Math.random() * free.length) | 0]; p.skins.push(sk); out.push({ p: b.id, s: sk, t: `${SKINS[sk].n} ${b.name} skin` }); }
@@ -1122,12 +1133,12 @@ function countTo(el, v, d) { const t0 = performance.now(); const f = () => { con
 function grant(r) {
   const s = SAVE.d;
   if (r.k === 'pod') { s.pods[r.r] = (s.pods[r.r] || 0) + 1; UI.toast(`${POD[r.r].n} Nova Pod added`); }
-  else { s[r.k] += r.v; UI.toast(`+${r.v} ${{ flux: 'Flux', prisms: 'Prisms' }[r.k]}`); }
+  else { s[r.k] += r.v; UI.toast(`+${r.v} ${{ flux: 'Flux', cores: 'Power Cores', signal: 'Signal', prisms: 'Prisms' }[r.k]}`); }
   AU.play('coin'); AU.play('reveal', 2);
 }
 function premOwn(b) { const s = SAVE.d; return !!((s.premB || []).includes(b)); }
 function pathClaimable() { const s = SAVE.d, cur = pathTiers(s.xp), F = new Set(s.claimF), Pp = new Set(s.claimP); let n = 0; for (let i = 0; i < cur; i++) { if (!F.has(i)) n++; if (premOwn(Math.floor(i / PATH_N)) && !Pp.has(i)) n++; } return n; }
-function rewTxt(r) { return r.k === 'pod' ? `${POD[r.r].n} Pod` : `${r.v} ${{ flux: 'Flux', prisms: 'Prisms' }[r.k]}`; }
+function rewTxt(r) { return r.k === 'pod' ? `${POD[r.r].n} Pod` : `${r.v} ${{ flux: 'Flux', cores: 'Cores', signal: 'Signal', prisms: 'Prisms' }[r.k]}`; }
 function rewIco(r) { return `<span class="ri" style="--c:${r.k === 'pod' ? POD[r.r].c : ''}">${ico(r.k)}</span>`; }
 let navI = 0; function navBtn(a, n, ic, badge) { return `<button class="nav pan slideL" style="--i:${navI++ % 5}" data-a="${a}"><span class="icw">${ico(ic)}</span><span>${n}</span>${badge ? `<i class="badge">${badge}</i>` : ''}</button>`; }
 // home showcase text: name with prev/next arrows, rarity/difficulty/role, element + quirk, power and mastery title
@@ -1202,6 +1213,8 @@ function ico(k) {
 }
 const ICO_G = {
   flux: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="6.2" opacity=".45"/><path d="M12 7.8v8.4M10 9.8h3a1.8 1.8 0 010 3.6h-3"/>',
+  cores: '<path d="M12 2.6l8 4.6v9.6l-8 4.6-8-4.6V7.2z"/><path d="M4 7.2l8 4.6 8-4.6M12 11.8v9.6"/>',
+  signal: '<path d="M2.8 9a13 13 0 0118.4 0M5.8 12.2a8.6 8.6 0 0112.4 0M8.8 15.4a4.2 4.2 0 016.4 0"/><circle cx="12" cy="19" r="1.2"/>',
   prisms: '<path d="M7 3.4h10l4 5.4-9 12.2L3 8.8z"/><path d="M3 8.8h18M9.4 3.4L8 8.8l4 12.2 4-12.2-1.4-5.4"/>',
   pod: '<path d="M12 3c4.6 0 7.6 3.8 7.6 8.6S16.6 21 12 21s-7.6-4.6-7.6-9.4S7.4 3 12 3z"/><path d="M4.6 11.6h14.8"/><circle cx="12" cy="11.6" r="2.2"/><path d="M9 6.4l1.4-1"/>',
   pilots: '<circle cx="12" cy="9" r="5.4"/><path d="M8.6 9.2h6.8M4 21c.8-4 3.8-6.2 8-6.2s7.2 2.2 8 6.2M12 3.6V1.8"/>',
@@ -1218,7 +1231,7 @@ const ICO_G = {
 };
 function icoSvg(k, col, w) { return `<g fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${ICO_G[k]}</g>`; }
 const ICO_IMG = {};
-const ICO_GLOW = { flux: '#ffc23a', prisms: '#ff5ad0', pod: '#b86aff', pilots: '#30f0ff', shop: '#ff5ad0', path: '#c76aff', online: '#4da6ff', atk: '#ff8a3a', star: '#ffd23a', xp: '#7dffef', trophy: '#ffd23a', board: '#ffd23a', party: '#30f0ff', gift: '#ff5ad0' };
+const ICO_GLOW = { flux: '#ffc23a', cores: '#3dffa0', signal: '#3ad7ff', prisms: '#ff5ad0', pod: '#b86aff', pilots: '#30f0ff', shop: '#ff5ad0', path: '#c76aff', online: '#4da6ff', atk: '#ff8a3a', star: '#ffd23a', xp: '#7dffef', trophy: '#ffd23a', board: '#ffd23a', party: '#30f0ff', gift: '#ff5ad0' };
 // bake: a wide soft glow, a tight bright glow, the coloured stroke, then a thin white-hot core down the middle
 function icoPrep(done) {
   const keys = Object.keys(ICO_G); let left = keys.length;
