@@ -108,7 +108,7 @@ const SKINS = [
   { n: 'Candy', p: 59, c1: '#ff9de0', c2: '#7dffe0', c3: '#4a1a4a' },
 ];
 
-// --- 60 original pilots ---
+// --- the pilot roster (retired near-duplicates are filtered out below) ---
 // b: body, h: head, a: accessory, w: weapon
 function B(id, name, rar, diff, role, hp, spd, c1, c2, b, h, a, w, atk, sup, tech, tr, bio, extra) {
   return Object.assign({ id, name, rar, diff, role, hp, spd, c1, c2, body: b, head: h, acc: a, wep: w,
@@ -180,6 +180,13 @@ const BRAWLERS = [
   B('corsair','CORSAIR',3,2,'Assassin',4200,1.08,'#ff9d2e','#30f0ff','beast','horns','cape','blade',{k:'cone',dmg:1150,rng:2.4},{k:'hook'},['blink','shield'],['vamp','swift'],'Void pirate with a grapple forged from a captured comet tail. If it can reach you, it can reel you in.'),
 ];
 BRAWLERS.forEach((b, i) => { b.idx = i; b.sup.dmg = b.sup.dmg || 0; });
+// retired pilots: near-duplicates of someone else's attack, Super and role. They keep their original index (idx) so
+// online rosters and saved leaderboards still decode, and every save is refunded in full (SAVE.fixup)
+const RETIRED = new Set(['pixel', 'kip', 'havoc', 'tango', 'gravel', 'oberon', 'brick', 'krag', 'warden', 'marlin', 'pip', 'helix', 'nimbus', 'sprocket', 'orrery', 'fizz', 'lumen', 'iona', 'astra', 'lynx', 'prisma', 'zero', 'quark', 'glimmer']);
+const RETIRED_DEFS = BRAWLERS.filter(b => RETIRED.has(b.id));
+for (let i = BRAWLERS.length - 1; i >= 0; i--) if (RETIRED.has(BRAWLERS[i].id)) BRAWLERS.splice(i, 1);
+const BIDX = []; BRAWLERS.forEach(b => { BIDX[b.idx] = b; });
+function defAt(i) { return BIDX[i | 0] || BRAWLERS[0]; }
 const BY_ID = Object.fromEntries(BRAWLERS.map(b => [b.id, b]));
 const UNLOCK_ORDER = BRAWLERS.slice().sort((a, b) => a.rar - b.rar || a.idx - b.idx);
 

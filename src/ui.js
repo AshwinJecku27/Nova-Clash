@@ -11,6 +11,20 @@ const SAVE = {
   load() { try { const s = localStorage.getItem(this.key); this.d = s ? Object.assign(this.fresh(), JSON.parse(s)) : this.fresh(); } catch (e) { this.d = this.fresh(); } if (!this.d.p[this.d.sel]) this.d.sel = 'nova'; this.fixup(); },
   // one-time migrations. Retired cosmetics (trails, takedown effects) are refunded in full, in the currency they cost
   fixup() { const s = this.d; if (!s) return;
+    // retired pilots: refund the decode cost, every Power level, every skin, all gear and Overdrive; keep their glory
+    // on the profile (gloryB) and turn their mastery into Starpath XP
+    if (!s.retV1) { s.retV1 = 1; const back = { signal: 0, cores: 0, flux: 0, prisms: 0, xp: 0 }, names = []; let gl = 0;
+      for (const d of RETIRED_DEFS) { const p = s.p[d.id]; if (!p) continue;
+        if (p.own) { names.push(d.name); back.signal += RARITIES[d.rar].cost;
+          for (let l = 1; l < (p.lvl || 1); l++) { const c = UPG[l - 1]; if (c) { back.cores += c[0]; back.flux += c[1]; } }
+          for (const i of p.skins || []) if (i && SKINS[i]) back.prisms += SKINS[i].p;
+          back.flux += (p.techs || []).length * TECH_COST + (p.traits || []).length * TRAIT_COST + (p.modsOwn || []).length * MOD_COST + (p.od ? OD_COST : 0);
+          gl += p.g || 0; back.xp += p.m || 0; }
+        delete s.p[d.id]; }
+      if (s.fav) s.fav = s.fav.filter(id => BY_ID[id]); if (!s.p[s.sel]) s.sel = 'nova'; if (s.pf && s.pf.el && !EL_N[s.pf.el]) s.pf.el = '';
+      if (names.length) { s.gloryB = (s.gloryB || 0) + gl;
+        (s.comp = s.comp || []).push(Object.assign({ id: 'ret1', t: 'Roster streamlined: ' + names.length + ' pilot' + (names.length > 1 ? 's' : '') + ' retired',
+          d: names.join(', ') + (names.length > 1 ? ' were' : ' was') + ' too similar to other pilots. Refunded in full: decode cost, every Power level, skins, gear and Overdrive.' + (gl ? ' Their ' + gl + ' glory stays on your profile.' : '') + (back.xp ? ' Their mastery became Starpath XP.' : '') }, back)); } }
     if (!s.pathV) { s.pathV = 1; s.premB = s.premB || []; if (s.prem && !s.premB.includes(0)) s.premB.push(0); const over = Math.max(0, (s.xp || 0) - pathSum(29)), n = Math.max(0, pathTiers(s.xp || 0) - 30);
       if (over > 0 && n > 0) (s.comp = s.comp || []).push({ id: 'path1', t: 'Starpath is now endless', d: over + ' XP you earned after the old tier-30 cap was kept. It unlocks ' + n + ' new tier' + (n > 1 ? 's' : '') + ' ready to claim on the Starpath.', tiers: n }); }
     if (s.rfTrail) return; s.rfTrail = 1; const back = { flux: 0, prisms: 0 };
@@ -24,7 +38,7 @@ const SAVE = {
   pilot(id) { return this.d.p[id]; },
   own(id) { return !!(this.d.p[id] && this.d.p[id].own); },
   unlock(id) { if (!this.d.p[id]) this.d.p[id] = { lvl: 1, g: 0, own: 1, skins: [0], skin: 0, tech: null, trait: null, mods: [], techs: [], traits: [], modsOwn: [], od: 0 }; else this.d.p[id].own = 1; },
-  glory() { let g = 0; for (const k in this.d.p) g += this.d.p[k].g || 0; return g; },
+  glory() { let g = this.d.gloryB || 0; for (const k in this.d.p) g += this.d.p[k].g || 0; return g; },
   today() { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; },
 };
 const RANKS = [[0, 'Cadet', '#9db4ff'], [100, 'Ensign', '#4dff9a'], [250, 'Pilot', '#3ad7ff'], [400, 'Ace', '#c04dff'], [600, 'Commander', '#ff3d6e'], [800, 'Starlord', '#ffd23a'], [1000, 'Celestial', '#ffffff']];
@@ -108,7 +122,7 @@ function elemPanel(d) {
   const rx = EL_K.map(o => { const X = RX[rxKey(k, o)]; return X ? `<li style="--a:${X[2]};--b:${X[3]}"><i class="rxo" style="--o:${EL[o].c}"></i><b>${X[0]}</b><span>${o === k ? `Overload · 4 ${E.n} hits` : `${E.n} + ${EL[o].n}`}</span><p>${X[4]}</p></li>` : ''; }).join('');
   return `<div class="elpan pan pop" style="--i:6;--c:${E.c};--c2:${E.c2}"><div class="elh"><i class="elorb"></i><div><b>${E.n} element</b><p>Hits leave <em>${E.st}</em> on foes. Land another element on top to set off a reaction.</p></div></div><ul class="rxl">${rx}</ul></div>`;
 }
-const EL_N = { fire: 'Fire', ice: 'Frost', shock: 'Shock', void: 'Void', light: 'Light', toxic: 'Toxic', kin: 'Kinetic' };
+const EL_N = { fire: 'Fire', ice: 'Frost', shock: 'Shock' };
 function trialPilot() {
   if (BY_ID.corsair && !SAVE.own('corsair')) return BY_ID.corsair;
   if (BY_ID.tesser && !SAVE.own('tesser')) return BY_ID.tesser; // the newest pilot is free to try until you own it
@@ -368,13 +382,13 @@ const UI = {
   },
   // compensation for changed or removed features: shown up front on load, claimed with one tap
   compModal() {
-    const s = SAVE.d, L = s.comp || []; if (!L.length) return; const tot = {}; for (const c of L) for (const k of ['flux', 'cores', 'signal', 'prisms']) if (c[k]) tot[k] = (tot[k] || 0) + c[k];
+    const s = SAVE.d, L = s.comp || []; if (!L.length) return; const tot = {}; for (const c of L) for (const k of ['flux', 'cores', 'signal', 'prisms', 'xp']) if (c[k]) tot[k] = (tot[k] || 0) + c[k];
     this.modal(`<div class="compm"><div class="comph"><span class="bigico">${ico('gift')}</span><div><h2>Compensation waiting</h2><p class="mut">Some things changed in this update. You get back 100% of what you put into them.</p></div></div>
-      <div class="compl">${L.map(c => `<div class="compi"><b>${esc(c.t)}</b><small class="mut">${esc(c.d || '')}</small><span class="compv">${['flux', 'cores', 'signal', 'prisms'].filter(k => c[k]).map(k => `${ico(k)} ${fmt(c[k])}`).join(' ')}${c.tiers ? ` ${ico('path')} ${c.tiers} tiers` : ''}</span></div>`).join('')}</div>
+      <div class="compl">${L.map(c => `<div class="compi"><b>${esc(c.t)}</b><small class="mut">${esc(c.d || '')}</small><span class="compv">${['flux', 'cores', 'signal', 'prisms', 'xp'].filter(k => c[k]).map(k => `${ico(k)} ${fmt(c[k])}`).join(' ')}${c.tiers ? ` ${ico('path')} ${c.tiers} tiers` : ''}</span></div>`).join('')}</div>
       <div class="compt">${Object.entries(tot).map(([k, v]) => `<span>${ico(k)}<b>+${fmt(v)}</b></span>`).join('')}</div>
       <button class="btn big green" data-a="claimComp">Claim all</button></div>`);
   },
-  claimComp() { const s = SAVE.d, L = s.comp || []; for (const c of L) { for (const k of ['flux', 'cores', 'signal', 'prisms']) if (c[k]) s[k] = (s[k] || 0) + c[k]; if (c.fn && COMP_FN[c.fn]) COMP_FN[c.fn](c); }
+  claimComp() { const s = SAVE.d, L = s.comp || []; for (const c of L) { for (const k of ['flux', 'cores', 'signal', 'prisms', 'xp']) if (c[k]) s[k] = (s[k] || 0) + c[k]; if (c.fn && COMP_FN[c.fn]) COMP_FN[c.fn](c); }
     s.comp = []; SAVE.save(); AU.play('coin'); AU.play('reveal', 3); this.closeModal(); this.toast('Compensation claimed'); if (this.scr === 'home') this.home(); const ds = s.streakDay !== SAVE.today(); if (ds) setTimeout(() => { if (this.scr === 'home') this.streakModal(); }, 700); },
   streakModal() {
     const s = SAVE.d, y = new Date(Date.now() - 864e5), yd = `${y.getFullYear()}-${y.getMonth() + 1}-${y.getDate()}`;
@@ -420,7 +434,7 @@ const UI = {
     const crown = c => `<svg viewBox="0 0 24 16" class="crown"><path d="M2 14L1 3l6 5 5-7 5 7 6-5-1 11z" fill="${c}" stroke="#0b0420" stroke-width="1.6" stroke-linejoin="round"/><circle cx="12" cy="9" r="1.6" fill="#fff"/></svg>`;
     let L;
     if (tab === 'p') L = Object.entries(s.p).filter(([id]) => BY_ID[id] && SAVE.own(id)).map(([id, p]) => ({ n: BY_ID[id].name, id, sk: p.skin || 0, v: p.g || 0, sub: `Power ${p.lvl}`, rk: rankOf(p.g || 0), me: 0 }));
-    else { const rows = this.lbRows || []; L = rows.map(r => ({ n: r.n, id: BRAWLERS[r.b].id, sk: r.s || 0, v: tab === 'w' ? r.w : tab === 'k' ? r.k : tab === 'r' ? (r.rg || 0) : r.g, sub: tab === 'g' ? `${fmt(r.w)} wins` : `◆ ${fmt(r.g)}`, rk: rankOf((r.g || 0) / 10), me: r.me })); }
+    else { const rows = this.lbRows || []; L = rows.map(r => ({ n: r.n, id: defAt(r.b).id, sk: r.s || 0, v: tab === 'w' ? r.w : tab === 'k' ? r.k : tab === 'r' ? (r.rg || 0) : r.g, sub: tab === 'g' ? `${fmt(r.w)} wins` : `◆ ${fmt(r.g)}`, rk: rankOf((r.g || 0) / 10), me: r.me })); }
     L.sort((a, b) => b.v - a.v); L.forEach((r, i) => r.pos = i + 1);
     const unit = tab === 'w' ? 'wins' : tab === 'k' ? 'KOs' : tab === 'r' ? 'rounds' : '◆', top = Math.max(1, L.length ? L[0].v : 1), val = r => tab === 'g' || tab === 'p' ? `◆ ${fmt(r.v)}` : `${fmt(r.v)} ${unit}`;
     const shown = qq ? L.filter(r => r.n.toLowerCase().includes(qq)) : L;
@@ -477,7 +491,7 @@ const UI = {
   // ---------- PLAYER PROFILE ----------
   profile(u) {
     const P = SOC.info(u); if (!P) return;
-    const b = BRAWLERS[clamp(P.b | 0, 0, BRAWLERS.length - 1)], on = P.on !== false, fr = SOC.isFriend(u), bl = SOC.blocked(u), M = SOC.members(), inMine = M.some(m => m.u === u), lead = SOC.isLeader(), rk = rankOf((P.g | 0) / 10);
+    const b = defAt(P.b), on = P.on !== false, fr = SOC.isFriend(u), bl = SOC.blocked(u), M = SOC.members(), inMine = M.some(m => m.u === u), lead = SOC.isLeader(), rk = rankOf((P.g | 0) / 10);
     const canJoin = on && fr && P.pt && P.pt !== SOC.code && SOC.partyOf(P) < PARTY_MAX, jm = on && fr ? SOC.matchOf(P) : '';
     this.modal(`<div class="profc"><canvas data-p="${b.id}" data-s="${clamp(P.sk | 0, 0, SKINS.length - 1)}" width="120" height="120"></canvas><div class="pcol"><h2>${esc(String(P.nm).slice(0, 16))}</h2><span class="glory">◆ ${fmt(P.g | 0)} Glory · <span style="color:${rk[2]}">${rk[1]}</span></span><span class="mut">${P.w != null ? `${P.w | 0} wins · ` : ''}Playing ${esc(b.name)}</span><span class="pst ${on ? 'ok' : ''}"><i class="dot ${on ? 'on' : 'off'}"></i>${SOC.status(on ? P : null)}</span></div></div>
       ${on && !bl ? `<div class="row">${!inMine ? `<button class="btn sm" data-a="inviteU" data-v="${esc(u)}" ${lead ? '' : 'disabled'}>Invite to party</button>` : ''}${canJoin ? `<button class="btn green sm" data-a="pJoinU" data-v="${esc(u)}">Join their party</button>` : ''}${inMine && lead ? `<button class="btn red sm" data-a="kick" data-v="${esc(u)}">Remove from party</button>` : ''}${jm ? `<button class="btn gold sm" data-a="joinMatch" data-v="${esc(jm)}">Join their match</button>` : ''}</div>` : ''}
@@ -737,7 +751,7 @@ const UI = {
     if (quiet) { if (sig === this.onlSig) return; const ae = document.activeElement; if (ae && ae.tagName === 'INPUT' && this.el.contains(ae)) return; }
     this.onlSig = sig;
     const pg = this.el.querySelector('.page'), sy = quiet && pg ? pg.scrollTop : 0, lst = this.el.querySelector('.plist'), ly = quiet && lst ? lst.scrollTop : 0;
-    const B = i => BRAWLERS[clamp(i | 0, 0, BRAWLERS.length - 1)];
+    const B = i => defAt(i);
     const msub = m => (m.s | 0) ? 'In a match' : m === M[0] ? 'Leader' : m.rd ? '✔ Ready' : 'Not ready';
     // ---- party card ----
     const party = !SOC.code ? `<div class="party pan slideL"><h3>${ico('party')}Party</h3><p class="mut small">Team up with up to 2 friends. You queue together and always play on the same team.</p>
@@ -999,7 +1013,7 @@ const UI = {
     const sc = Math.min(VW, VH) / (this.scr === 'title' ? 260 : 200);
     // party mates stand beside you (and empty invite slots when online)
     const slots = this.scr === 'home' && NET.status === 'online';
-    const mates = slots ? SOC.members().filter(m => !m.me).slice(0, 2).map(m => { const md = BRAWLERS[clamp(m.b | 0, 0, BRAWLERS.length - 1)]; return { d: md, pal: palOf(md, clamp(m.sk | 0, 0, SKINS.length - 1)) }; }) : null;
+    const mates = slots ? SOC.members().filter(m => !m.me).slice(0, 2).map(m => { const md = defAt(m.b); return { d: md, pal: palOf(md, clamp(m.sk | 0, 0, SKINS.length - 1)) }; }) : null;
     if (in3) {
       const h = this.scr === 'title' ? VH * 0.3 : portrait ? Math.min(VH * 0.25, VW * (slots ? 0.42 : 0.55)) : VH * (slots ? 0.44 : 0.5), fy = this.scr === 'title' ? VH * 0.86 : portrait ? VH * 0.62 : VH * 0.8;
       this.sc = { cx, cy: fy, s: h / 125 };

@@ -196,7 +196,7 @@ const SOC = {
     const box = document.getElementById('invs'); if (!box) return;
     const el = document.createElement('div'); el.className = 'inv pan'; el.id = 'inv-' + inv.id;
     el.innerHTML = `<canvas width="52" height="52"></canvas><div class="it"><b>${esc(inv.from)}</b><span>invited you to their party</span></div><button class="btn green sm" data-a="invOk" data-v="${inv.id}">Join</button><button class="btn ghost sm" data-a="invNo" data-v="${inv.id}" aria-label="Decline">✕</button><i class="tbar"></i>`;
-    box.appendChild(el); drawPortrait(el.querySelector('canvas'), BRAWLERS[inv.b], inv.sk);
+    box.appendChild(el); drawPortrait(el.querySelector('canvas'), defAt(inv.b), inv.sk);
     AU.play('reveal', 2); setTimeout(() => this.dropInvite(inv.id), 20000);
   },
   dropInvite(id) { const el = document.getElementById('inv-' + id); if (el) { el.classList.add('out'); setTimeout(() => el.remove(), 300); } this.pend.delete(id); },
@@ -228,7 +228,7 @@ const SOC = {
     document.querySelectorAll('#chatd .ctabs [data-v]').forEach(b => { b.classList.toggle('on', b.dataset.v === k); const u = b.querySelector('i'); if (u) { const n = this.unread[b.dataset.v]; u.textContent = n; u.style.display = n ? '' : 'none'; } });
     if (k === 'p' && !this.code) { log.innerHTML = `<div class="cempty"><p>Start a party to chat with your squad, or join a friend's.</p><button class="btn green sm" data-a="pCreate">Create party</button></div>`; return; }
     if (k === 'g' && !SAVE.d.chatG) { log.innerHTML = `<div class="cempty"><p>Global chat is off. Turn it on in Settings.</p></div>`; return; }
-    log.innerHTML = L.length ? L.map(m => `<div class="cm${m.me ? ' me' : ''}"><b data-a="prof" data-v="${esc(m.u)}" style="color:${m.me ? '#7dffef' : BRAWLERS[m.b] ? BRAWLERS[m.b].c2 : '#fff'}">${esc(m.n)}</b><span>${esc(m.t)}</span></div>`).join('') : `<p class="mut cempty">${k === 'p' ? 'Say hi to your party!' : 'No messages yet. Be nice out there.'}</p>`;
+    log.innerHTML = L.length ? L.map(m => `<div class="cm${m.me ? ' me' : ''}"><b data-a="prof" data-v="${esc(m.u)}" style="color:${m.me ? '#7dffef' : BIDX[m.b] ? BIDX[m.b].c2 : '#fff'}">${esc(m.n)}</b><span>${esc(m.t)}</span></div>`).join('') : `<p class="mut cempty">${k === 'p' ? 'Say hi to your party!' : 'No messages yet. Be nice out there.'}</p>`;
     log.scrollTop = log.scrollHeight;
   },
   openChat(k) { this.open = true; if (k) this.tab = k; else if (!this.code && SAVE.d.chatG) this.tab = 'g'; this.unread[this.tab] = 0; const d = document.getElementById('chatd'); if (d) d.classList.add('open'); this.renderChat(); this.badge(); setTimeout(() => { const i = document.getElementById('cin'); if (i && matchMedia('(pointer:fine)').matches) i.focus(); }, 50); },

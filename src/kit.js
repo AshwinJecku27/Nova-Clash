@@ -93,9 +93,9 @@ const KIT = {
   corsair: ['reload', 0.2, 'Plunder', 'Void-pirate fleet Black Comet', 'Hook a target, take it down, reload, repeat.', 'Plundered!', 'Yo ho, victory.', 'razor', 'void', 'chev horn slit 1.02 back', 'ribbon cross cross shards'],
 };
 function kitOf(d) {
-  if (!d) return null; if (d._kit) return d._kit; const r = KIT[d.id] || KIT.nova, el = elemOf(d), E = (typeof EL !== 'undefined' && EL[el]) || { n: 'Kinetic', A: 'Iron', N: 'Impact', T: 'Juggernaut', c: '#e8ecff' };
+  if (!d) return null; if (d._kit) return d._kit; const r = KIT[d.id] || KIT.nova, el = elemOf(d), SX = { void: 'ice', light: 'fire', toxic: 'fire', kin: 'shock' }, E = (typeof EL !== 'undefined' && EL[el]) || { n: 'Kinetic', A: 'Iron', N: 'Impact', T: 'Juggernaut', c: '#e8ecff' };
   const [ds, dp, de, dh, dg] = r[9].split(' '), [ft, fi, fm, ff] = r[10].split(' ');
-  return (d._kit = { q: r[0], qv: r[1], qn: r[2], qd: QK[r[0]](r[1]), home: r[3], tip: r[4], kl: r[5], wl: r[6], rival: r[7], sx: r[8], el,
+  return (d._kit = { q: r[0], qv: r[1], qn: r[2], qd: QK[r[0]](r[1]), home: r[3], tip: r[4], kl: r[5], wl: r[6], rival: BY_ID[r[7]] ? r[7] : ((BRAWLERS.find(b => b.role === d.role && b.id !== d.id) || BRAWLERS[0]).id), sx: SX[r[8]] || r[8], el,
     titles: [`${E.n} Initiate`, `${E.A} ${d.name[0] + d.name.slice(1).toLowerCase()}`, `${d.name[0] + d.name.slice(1).toLowerCase()}, ${E.T}`],
     ds: { decal: ds, prop: dp, eyes: de, hs: +dh || 1, glow: dg }, fx: { trail: ft, impact: fi, muzzle: fm, flourish: ff } });
 }

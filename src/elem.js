@@ -1,15 +1,11 @@
 // ===================== ELEMENTS =====================
-// Every pilot fights with one of seven elements. Hits leave that element on the target as a visible status;
+// Every pilot fights with one of three elements (Fire, Frost, Shock). Hits leave that element on the target as a visible status;
 // a second element landing on top sets off a REACTION (28 of them: every pair, same-element overloads included).
 // Teams also RESONATE: every possible mix of 2 or 3 elements (28 duos + 84 trios) is its own named bond with its own stats and aura.
 const EL = {
   fire:  { n: 'Fire',    c: '#ff8a2a', c2: '#ffd23a', d: '#5a1400', A: 'Blazing',   N: 'Ember',   T: 'Inferno Trinity',   cell: 4,  st: 'Burning',    stat: 'dmg',   v: 0.06, sd: 'damage' },
   ice:   { n: 'Frost',   c: '#8ae6ff', c2: '#e8fbff', d: '#0a3050', A: 'Frozen',    N: 'Glacier', T: 'Eternal Winter',    cell: 12, st: 'Chilled',    stat: 'hp',    v: 0.08, sd: 'health' },
   shock: { n: 'Shock',   c: '#fff06a', c2: '#9ad8ff', d: '#3a3000', A: 'Crackling', N: 'Storm',   T: 'Thunder Covenant',  cell: 2,  st: 'Shocked',    stat: 'rl',    v: 0.08, sd: 'reload speed' },
-  void:  { n: 'Void',    c: '#b46aff', c2: '#ff4df2', d: '#1a0538', A: 'Hollow',    N: 'Abyss',   T: 'Event Horizon',     cell: 13, st: 'Voidbound',  stat: 'sup',   v: 0.1,  sd: 'Super charge' },
-  light: { n: 'Light',   c: '#ffe88a', c2: '#ffffff', d: '#4a3a00', A: 'Radiant',   N: 'Halo',    T: 'Celestial Choir',   cell: 9,  st: 'Exposed',    stat: 'regen', v: 0.3,  sd: 'regeneration' },
-  toxic: { n: 'Toxic',   c: '#9dff4a', c2: '#3dd16a', d: '#0f3000', A: 'Venomous',  N: 'Bloom',   T: 'Plague Garden',     cell: 4,  st: 'Poisoned',   stat: 'tox',   v: 60,   sd: 'poison per hit' },
-  kin:   { n: 'Kinetic', c: '#e8ecff', c2: '#ffd08a', d: '#2a2a3a', A: 'Iron',      N: 'Impact',  T: 'Juggernaut Pact',   cell: 7,  st: 'Staggered',  stat: 'spd',   v: 0.05, sd: 'move speed' },
 };
 const EL_K = Object.keys(EL);
 // pure trios unlock a team-wide signature on top of their stats
@@ -20,31 +16,9 @@ const RX = {
   'fire+fire': ['INFERNO', 'blast', '#ff7a1a', '#ffd23a', 'Burn erupts into a fireball.'],
   'ice+ice': ['DEEP FREEZE', 'freeze', '#8ae6ff', '#ffffff', 'Frozen solid for a moment.'],
   'shock+shock': ['OVERCHARGE', 'chain', '#fff06a', '#9ad8ff', 'Lightning leaps to every foe nearby.'],
-  'void+void': ['EVENT HORIZON', 'vortex', '#b46aff', '#1a0538', 'A singularity drags foes in.'],
-  'light+light': ['RADIANCE', 'nova', '#fff2a0', '#ffffff', 'A flash that heals your allies.'],
-  'toxic+toxic': ['PLAGUE', 'cloud', '#9dff4a', '#3dd16a', 'Poison spreads to foes nearby.'],
-  'kin+kin': ['CONCUSSION', 'quake', '#e8ecff', '#ffd08a', 'A shockwave hurls foes back.'],
   'fire+ice': ['STEAM BURST', 'steam', '#ffffff', '#ffb43a', 'Scalding steam blasts and slows.'],
   'fire+shock': ['OVERLOAD', 'blast', '#ffb43a', '#fff06a', 'An explosive surge with big knockback.'],
-  'fire+void': ['HELLFIRE', 'vortex', '#ff5a2a', '#b46aff', 'A burning singularity.'],
-  'fire+light': ['SOLAR FLARE', 'nova', '#ffd23a', '#ff7a1a', 'A sunburst of heavy damage.'],
-  'fire+toxic': ['COMBUSTION', 'blast', '#c6ff4a', '#ff7a1a', 'The poison ignites in a wide blast.'],
-  'fire+kin': ['SHRAPNEL BLAZE', 'shatter', '#ff9a4a', '#e8ecff', 'Burning shrapnel bursts outward.'],
   'ice+shock': ['SUPERCONDUCT', 'chain', '#8ae6ff', '#fff06a', 'Stuns and arcs to a nearby foe.'],
-  'ice+void': ['ABSOLUTE ZERO', 'freeze', '#b4c8ff', '#b46aff', 'A long freeze from the cold of space.'],
-  'ice+light': ['PRISM FROST', 'shatter', '#bff4ff', '#fff2a0', 'Refracting ice shards cut all around.'],
-  'ice+toxic': ['FROSTBITE', 'cloud', '#8ae6ff', '#9dff4a', 'A freezing, poisonous mist.'],
-  'ice+kin': ['SHATTER', 'shatter', '#e8fbff', '#8ae6ff', 'Frozen armour breaks for big damage.'],
-  'shock+void': ['ION COLLAPSE', 'vortex', '#fff06a', '#b46aff', 'Pulls in and stuns.'],
-  'shock+light': ['RADIANT ARC', 'chain', '#ffffff', '#fff06a', 'Holy lightning chains through foes.'],
-  'shock+toxic': ['CORROSION', 'cloud', '#c6ff4a', '#fff06a', 'Foes take 25% more damage for a while.'],
-  'shock+kin': ['THUNDERCLAP', 'quake', '#fff06a', '#e8ecff', 'Stuns and knocks back.'],
-  'void+light': ['ECLIPSE', 'nova', '#1a0538', '#ffe88a', 'Massive damage and exposes the target.'],
-  'void+toxic': ['BLIGHT RIFT', 'vortex', '#9dff4a', '#b46aff', 'A poisonous rift that drags foes in.'],
-  'void+kin': ['GRAVITY CRUSH', 'vortex', '#b46aff', '#e8ecff', 'Crushing gravity damage.'],
-  'light+toxic': ['PURGE', 'nova', '#fff2a0', '#9dff4a', 'Burns the poison out and heals allies.'],
-  'light+kin': ['JUDGMENT', 'pillar', '#ffe88a', '#ffffff', 'A pillar of light; brutal on weak foes.'],
-  'toxic+kin': ['SPORE BURST', 'cloud', '#9dff4a', '#e8ecff', 'A cloud of choking spores.'],
 };
 function rxKey(a, b) { const i = EL_K.indexOf(a), j = EL_K.indexOf(b); return i <= j ? a + '+' + b : b + '+' + a; }
 

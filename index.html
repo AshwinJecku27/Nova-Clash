@@ -855,8 +855,8 @@ body.showfps #fps{display:block}
 .comph{display:flex;gap:14px;align-items:center}.comph .bigico{width:64px;height:64px;flex:none;animation:rwFloat 2.4s ease-in-out infinite}
 .comph h2{margin:0}
 .compl{display:flex;flex-direction:column;gap:8px;max-height:40vh;overflow:auto}
-.compi{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12)}
-.compi small{grid-column:1}.compv{grid-row:1/3;grid-column:2;align-self:center;display:flex;gap:8px;align-items:center;font-weight:800;white-space:nowrap}
+.compi{display:grid;grid-template-columns:1fr;gap:4px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12)}
+.compi small{grid-column:1}.compv{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;font-weight:800;white-space:nowrap;margin-top:2px}
 .compv .ico,.compt .ico{width:20px;height:20px}
 .compt{display:flex;gap:16px;justify-content:center;font-size:20px}.compt span{display:flex;align-items:center;gap:6px}
 .compt b{color:#ffd23a;text-shadow:0 2px 0 #3a1a00}
@@ -5332,7 +5332,7 @@ const SKINS = [
   { n: 'Candy', p: 59, c1: '#ff9de0', c2: '#7dffe0', c3: '#4a1a4a' },
 ];
 
-// --- 60 original pilots ---
+// --- the pilot roster (retired near-duplicates are filtered out below) ---
 // b: body, h: head, a: accessory, w: weapon
 function B(id, name, rar, diff, role, hp, spd, c1, c2, b, h, a, w, atk, sup, tech, tr, bio, extra) {
   return Object.assign({ id, name, rar, diff, role, hp, spd, c1, c2, body: b, head: h, acc: a, wep: w,
@@ -5404,6 +5404,13 @@ const BRAWLERS = [
   B('corsair','CORSAIR',3,2,'Assassin',4200,1.08,'#ff9d2e','#30f0ff','beast','horns','cape','blade',{k:'cone',dmg:1150,rng:2.4},{k:'hook'},['blink','shield'],['vamp','swift'],'Void pirate with a grapple forged from a captured comet tail. If it can reach you, it can reel you in.'),
 ];
 BRAWLERS.forEach((b, i) => { b.idx = i; b.sup.dmg = b.sup.dmg || 0; });
+// retired pilots: near-duplicates of someone else's attack, Super and role. They keep their original index (idx) so
+// online rosters and saved leaderboards still decode, and every save is refunded in full (SAVE.fixup)
+const RETIRED = new Set(['pixel', 'kip', 'havoc', 'tango', 'gravel', 'oberon', 'brick', 'krag', 'warden', 'marlin', 'pip', 'helix', 'nimbus', 'sprocket', 'orrery', 'fizz', 'lumen', 'iona', 'astra', 'lynx', 'prisma', 'zero', 'quark', 'glimmer']);
+const RETIRED_DEFS = BRAWLERS.filter(b => RETIRED.has(b.id));
+for (let i = BRAWLERS.length - 1; i >= 0; i--) if (RETIRED.has(BRAWLERS[i].id)) BRAWLERS.splice(i, 1);
+const BIDX = []; BRAWLERS.forEach(b => { BIDX[b.idx] = b; });
+function defAt(i) { return BIDX[i | 0] || BRAWLERS[0]; }
 const BY_ID = Object.fromEntries(BRAWLERS.map(b => [b.id, b]));
 const UNLOCK_ORDER = BRAWLERS.slice().sort((a, b) => a.rar - b.rar || a.idx - b.idx);
 
@@ -5575,15 +5582,12 @@ const SIG = {
   orrery: { a: 'Planet Drop', ad: 'Planets pull enemies to the impact.', h: { pull: -140 }, v: { sh: 3, sp: 0, s: 1.2 }, s: 'Grand Orrery', sd: 'Five strikes in a planetary ring.', x: { ring: 1 } },
 };
 const NOSIG = { m: {}, h: null, v: {}, x: {} };
-// elements: every pilot's shots carry a flavour you can read at a glance (fire, ice, lightning, void, light, toxic, kinetic)
-const ELEM_ID = { cinder: 'fire', sol: 'fire', comet: 'fire', havoc: 'fire', magna: 'fire', oberon: 'fire', corsair: 'fire', rivet: 'fire', razor: 'fire',
-  flux: 'ice', zero: 'ice', marlin: 'ice', nimbus: 'ice', iona: 'ice',
-  pulsar: 'shock', tempest: 'shock', ion: 'shock', bolt9: 'shock', quark: 'shock', sprocket: 'shock', pixel: 'shock',
-  voida: 'void', omega: 'void', nyx: 'void', orrery: 'void', quasar: 'void', tesser: 'void', echo: 'void', zeph: 'void',
-  luma: 'light', halcyon: 'light', lumen: 'light', aegis: 'light', glimmer: 'light', astra: 'light', prisma: 'light', spectra: 'light', zenith: 'light', chrono: 'light', warden: 'light', nova: 'light', vesper: 'light', pip: 'light',
-  bramble: 'toxic', helix: 'toxic', moth: 'toxic', nebula: 'toxic', fizz: 'toxic', glitch: 'toxic', kip: 'toxic' };
-const ELEM = { fire: { c: '#ffb43a', c2: '#ff4d1a' }, ice: { c: '#d8f8ff', c2: '#5ad0ff' }, shock: { c: '#fffbe0', c2: '#9ad8ff' }, void: { c: '#e0a8ff', c2: '#7a2aff' }, light: { c: '#fff6c8', c2: '#ffd23a' }, toxic: { c: '#c6ff6a', c2: '#3dd16a' }, kin: { c: '#ffffff', c2: '#ffe08a' } };
-function elemOf(def) { if (!def) return 'kin'; if (def._el) return def._el; const h = (SIG[def.id] || NOSIG).h || {}; return (def._el = ELEM_ID[def.id] || (h.burn ? 'fire' : h.shock ? 'shock' : h.pull ? 'void' : h.slow ? 'ice' : h.leech || h.shieldMe ? 'light' : 'kin')); }
+// elements: every pilot's shots carry one of three flavours you can read at a glance (fire, frost, lightning)
+const ELEM_ID = { nova: 'fire', rivet: 'fire', magna: 'fire', cinder: 'fire', razor: 'fire', sol: 'fire', drift: 'fire', comet: 'fire', corsair: 'fire', bramble: 'fire', moth: 'fire', nebula: 'fire', orbit: 'fire',
+  luma: 'ice', zeph: 'ice', quasar: 'ice', echo: 'ice', halcyon: 'ice', nyx: 'ice', flux: 'ice', voida: 'ice', aegis: 'ice', vesper: 'ice', tesser: 'ice', kestrel: 'ice',
+  bolt9: 'shock', vega: 'shock', titan: 'shock', pulsar: 'shock', atlas: 'shock', glitch: 'shock', zenith: 'shock', chrono: 'shock', spectra: 'shock', tempest: 'shock', rook: 'shock', omega: 'shock', ion: 'shock' };
+const ELEM = { fire: { c: '#ffb43a', c2: '#ff4d1a' }, ice: { c: '#d8f8ff', c2: '#5ad0ff' }, shock: { c: '#fffbe0', c2: '#9ad8ff' } };
+function elemOf(def) { if (!def) return 'shock'; if (def._el) return def._el; const h = (SIG[def.id] || NOSIG).h || {}; return (def._el = ELEM_ID[def.id] || (h.burn ? 'fire' : h.shock ? 'shock' : h.pull ? 'ice' : h.slow ? 'ice' : 'shock')); }
 function sigOf(def) { return (def && SIG[def.id]) || NOSIG; }
 function atkName(def) { const s = SIG[def.id]; return s ? s.a : def.atk.name; }
 function supName(def) { const s = SIG[def.id]; return s ? s.s : SUP_NAME[def.sup.k]; }
@@ -5631,17 +5635,13 @@ function sigLand(p, x, y) {
 }
 
 // ===================== ELEMENTS =====================
-// Every pilot fights with one of seven elements. Hits leave that element on the target as a visible status;
+// Every pilot fights with one of three elements (Fire, Frost, Shock). Hits leave that element on the target as a visible status;
 // a second element landing on top sets off a REACTION (28 of them: every pair, same-element overloads included).
 // Teams also RESONATE: every possible mix of 2 or 3 elements (28 duos + 84 trios) is its own named bond with its own stats and aura.
 const EL = {
   fire:  { n: 'Fire',    c: '#ff8a2a', c2: '#ffd23a', d: '#5a1400', A: 'Blazing',   N: 'Ember',   T: 'Inferno Trinity',   cell: 4,  st: 'Burning',    stat: 'dmg',   v: 0.06, sd: 'damage' },
   ice:   { n: 'Frost',   c: '#8ae6ff', c2: '#e8fbff', d: '#0a3050', A: 'Frozen',    N: 'Glacier', T: 'Eternal Winter',    cell: 12, st: 'Chilled',    stat: 'hp',    v: 0.08, sd: 'health' },
   shock: { n: 'Shock',   c: '#fff06a', c2: '#9ad8ff', d: '#3a3000', A: 'Crackling', N: 'Storm',   T: 'Thunder Covenant',  cell: 2,  st: 'Shocked',    stat: 'rl',    v: 0.08, sd: 'reload speed' },
-  void:  { n: 'Void',    c: '#b46aff', c2: '#ff4df2', d: '#1a0538', A: 'Hollow',    N: 'Abyss',   T: 'Event Horizon',     cell: 13, st: 'Voidbound',  stat: 'sup',   v: 0.1,  sd: 'Super charge' },
-  light: { n: 'Light',   c: '#ffe88a', c2: '#ffffff', d: '#4a3a00', A: 'Radiant',   N: 'Halo',    T: 'Celestial Choir',   cell: 9,  st: 'Exposed',    stat: 'regen', v: 0.3,  sd: 'regeneration' },
-  toxic: { n: 'Toxic',   c: '#9dff4a', c2: '#3dd16a', d: '#0f3000', A: 'Venomous',  N: 'Bloom',   T: 'Plague Garden',     cell: 4,  st: 'Poisoned',   stat: 'tox',   v: 60,   sd: 'poison per hit' },
-  kin:   { n: 'Kinetic', c: '#e8ecff', c2: '#ffd08a', d: '#2a2a3a', A: 'Iron',      N: 'Impact',  T: 'Juggernaut Pact',   cell: 7,  st: 'Staggered',  stat: 'spd',   v: 0.05, sd: 'move speed' },
 };
 const EL_K = Object.keys(EL);
 // pure trios unlock a team-wide signature on top of their stats
@@ -5652,31 +5652,9 @@ const RX = {
   'fire+fire': ['INFERNO', 'blast', '#ff7a1a', '#ffd23a', 'Burn erupts into a fireball.'],
   'ice+ice': ['DEEP FREEZE', 'freeze', '#8ae6ff', '#ffffff', 'Frozen solid for a moment.'],
   'shock+shock': ['OVERCHARGE', 'chain', '#fff06a', '#9ad8ff', 'Lightning leaps to every foe nearby.'],
-  'void+void': ['EVENT HORIZON', 'vortex', '#b46aff', '#1a0538', 'A singularity drags foes in.'],
-  'light+light': ['RADIANCE', 'nova', '#fff2a0', '#ffffff', 'A flash that heals your allies.'],
-  'toxic+toxic': ['PLAGUE', 'cloud', '#9dff4a', '#3dd16a', 'Poison spreads to foes nearby.'],
-  'kin+kin': ['CONCUSSION', 'quake', '#e8ecff', '#ffd08a', 'A shockwave hurls foes back.'],
   'fire+ice': ['STEAM BURST', 'steam', '#ffffff', '#ffb43a', 'Scalding steam blasts and slows.'],
   'fire+shock': ['OVERLOAD', 'blast', '#ffb43a', '#fff06a', 'An explosive surge with big knockback.'],
-  'fire+void': ['HELLFIRE', 'vortex', '#ff5a2a', '#b46aff', 'A burning singularity.'],
-  'fire+light': ['SOLAR FLARE', 'nova', '#ffd23a', '#ff7a1a', 'A sunburst of heavy damage.'],
-  'fire+toxic': ['COMBUSTION', 'blast', '#c6ff4a', '#ff7a1a', 'The poison ignites in a wide blast.'],
-  'fire+kin': ['SHRAPNEL BLAZE', 'shatter', '#ff9a4a', '#e8ecff', 'Burning shrapnel bursts outward.'],
   'ice+shock': ['SUPERCONDUCT', 'chain', '#8ae6ff', '#fff06a', 'Stuns and arcs to a nearby foe.'],
-  'ice+void': ['ABSOLUTE ZERO', 'freeze', '#b4c8ff', '#b46aff', 'A long freeze from the cold of space.'],
-  'ice+light': ['PRISM FROST', 'shatter', '#bff4ff', '#fff2a0', 'Refracting ice shards cut all around.'],
-  'ice+toxic': ['FROSTBITE', 'cloud', '#8ae6ff', '#9dff4a', 'A freezing, poisonous mist.'],
-  'ice+kin': ['SHATTER', 'shatter', '#e8fbff', '#8ae6ff', 'Frozen armour breaks for big damage.'],
-  'shock+void': ['ION COLLAPSE', 'vortex', '#fff06a', '#b46aff', 'Pulls in and stuns.'],
-  'shock+light': ['RADIANT ARC', 'chain', '#ffffff', '#fff06a', 'Holy lightning chains through foes.'],
-  'shock+toxic': ['CORROSION', 'cloud', '#c6ff4a', '#fff06a', 'Foes take 25% more damage for a while.'],
-  'shock+kin': ['THUNDERCLAP', 'quake', '#fff06a', '#e8ecff', 'Stuns and knocks back.'],
-  'void+light': ['ECLIPSE', 'nova', '#1a0538', '#ffe88a', 'Massive damage and exposes the target.'],
-  'void+toxic': ['BLIGHT RIFT', 'vortex', '#9dff4a', '#b46aff', 'A poisonous rift that drags foes in.'],
-  'void+kin': ['GRAVITY CRUSH', 'vortex', '#b46aff', '#e8ecff', 'Crushing gravity damage.'],
-  'light+toxic': ['PURGE', 'nova', '#fff2a0', '#9dff4a', 'Burns the poison out and heals allies.'],
-  'light+kin': ['JUDGMENT', 'pillar', '#ffe88a', '#ffffff', 'A pillar of light; brutal on weak foes.'],
-  'toxic+kin': ['SPORE BURST', 'cloud', '#9dff4a', '#e8ecff', 'A cloud of choking spores.'],
 };
 function rxKey(a, b) { const i = EL_K.indexOf(a), j = EL_K.indexOf(b); return i <= j ? a + '+' + b : b + '+' + a; }
 
@@ -5900,9 +5878,9 @@ const KIT = {
   corsair: ['reload', 0.2, 'Plunder', 'Void-pirate fleet Black Comet', 'Hook a target, take it down, reload, repeat.', 'Plundered!', 'Yo ho, victory.', 'razor', 'void', 'chev horn slit 1.02 back', 'ribbon cross cross shards'],
 };
 function kitOf(d) {
-  if (!d) return null; if (d._kit) return d._kit; const r = KIT[d.id] || KIT.nova, el = elemOf(d), E = (typeof EL !== 'undefined' && EL[el]) || { n: 'Kinetic', A: 'Iron', N: 'Impact', T: 'Juggernaut', c: '#e8ecff' };
+  if (!d) return null; if (d._kit) return d._kit; const r = KIT[d.id] || KIT.nova, el = elemOf(d), SX = { void: 'ice', light: 'fire', toxic: 'fire', kin: 'shock' }, E = (typeof EL !== 'undefined' && EL[el]) || { n: 'Kinetic', A: 'Iron', N: 'Impact', T: 'Juggernaut', c: '#e8ecff' };
   const [ds, dp, de, dh, dg] = r[9].split(' '), [ft, fi, fm, ff] = r[10].split(' ');
-  return (d._kit = { q: r[0], qv: r[1], qn: r[2], qd: QK[r[0]](r[1]), home: r[3], tip: r[4], kl: r[5], wl: r[6], rival: r[7], sx: r[8], el,
+  return (d._kit = { q: r[0], qv: r[1], qn: r[2], qd: QK[r[0]](r[1]), home: r[3], tip: r[4], kl: r[5], wl: r[6], rival: BY_ID[r[7]] ? r[7] : ((BRAWLERS.find(b => b.role === d.role && b.id !== d.id) || BRAWLERS[0]).id), sx: SX[r[8]] || r[8], el,
     titles: [`${E.n} Initiate`, `${E.A} ${d.name[0] + d.name.slice(1).toLowerCase()}`, `${d.name[0] + d.name.slice(1).toLowerCase()}, ${E.T}`],
     ds: { decal: ds, prop: dp, eyes: de, hs: +dh || 1, glow: dg }, fx: { trail: ft, impact: fi, muzzle: fm, flourish: ff } });
 }
@@ -6690,7 +6668,7 @@ function impactFx(p, t) {
 // elemental flavour, in flight: called per projectile per frame with its world position and radius
 function elemTrail(p, el, x, y, s) {
   // spawn rates are tuned for 60 fps: scale by the real frame time so slow devices and slow-mo look the same
-  const E = ELEM[el] || ELEM.kin, k60 = Math.min(3, ((typeof R3 !== 'undefined' && R3.fdt) || 1 / 60) * 60) * (p.kind === 'flame' ? 0.3 : 1), r = Math.random() / k60;
+  const E = ELEM[el] || ELEM.shock, k60 = Math.min(3, ((typeof R3 !== 'undefined' && R3.fdt) || 1 / 60) * 60) * (p.kind === 'flame' ? 0.3 : 1), r = Math.random() / k60;
   switch (el) {
     case 'fire': if (r < 0.55) addP({ k: 'dot', x: x + rnd(-s, s) * 0.5, y: y + rnd(-s, s) * 0.5, vx: rnd(-30, 30) - (p.vx || 0) * 0.05, vy: rnd(-90, -40) - (p.vy || 0) * 0.05, life: rnd(0.25, 0.45), c: r < 0.2 ? '#fff36a' : r < 0.4 ? E.c : E.c2, s: rnd(4, 8) }); break;
     case 'ice': if (r < 0.35) addP({ k: 'shard', x, y, vx: rnd(-80, 80), vy: rnd(-80, 80), life: 0.35, c: r < 0.15 ? '#ffffff' : E.c, s: rnd(4, 7), drag: 4 }); break;
@@ -6703,7 +6681,7 @@ function elemTrail(p, el, x, y, s) {
 }
 // ...and when it lands (k scales it: pellets are small, supers are huge)
 function elemHit(x, y, el, col, k = 1) {
-  const E = ELEM[el] || ELEM.kin, n = Math.max(1, Math.round(6 * k));
+  const E = ELEM[el] || ELEM.shock, n = Math.max(1, Math.round(6 * k));
   switch (el) {
     case 'fire': for (let i = 0; i < n; i++) addP({ k: 'dot', x: x + rnd(-12, 12) * k, y: y + rnd(-8, 8) * k, vx: rnd(-90, 90) * k, vy: rnd(-220, -80), life: rnd(0.35, 0.6), c: i % 3 ? E.c : '#fff36a', s: rnd(6, 11) }); gglow(x, y, E.c2, 70 * k, 0.35, 0.8); flash(x, y, E.c, 40 * k, 0.12); if (k > 0.8) smoke(x, y, 1, '#3a2030'); break;
     case 'ice': for (let i = 0; i < n + 2; i++) { const q = rnd(0, TAU), v = rnd(220, 420) * k; addP({ k: 'shard', x, y, vx: Math.cos(q) * v, vy: Math.sin(q) * v, life: rnd(0.3, 0.5), c: i % 3 ? E.c : '#ffffff', s: rnd(7, 12), drag: 5 }); } ring(x, y, E.c, 50 * k, 0.3, 3); flash(x, y, '#ffffff', 34 * k, 0.1); break;
@@ -6716,7 +6694,7 @@ function elemHit(x, y, el, col, k = 1) {
 }
 // a super erupts as a pillar of the pilot's element
 function elemSuper(x, y, el, col) {
-  const E = ELEM[el] || ELEM.kin;
+  const E = ELEM[el] || ELEM.shock;
   addP({ k: 'pillar', x, y, life: 0.7, c: el === 'kin' ? col : mixHex(col, E.c2, 0.45) });
   elemHit(x, y - 20, el, col, 2.2); ring(x, y, E.c2, 150, 0.5, 7); ring(x, y, col, 220, 0.65, 4); gglow(x, y, E.c2, 160, 0.5, 0.45);
 }
@@ -14745,7 +14723,7 @@ const NET = {
     const P = p.presence; if (!Array.isArray(P.p) || P.p.length < 9) return;
     const a = P.p.map(v => fin(v));
     let e = this.remotes.get(p.peer);
-    const def = BRAWLERS[clamp(P.b | 0, 0, BRAWLERS.length - 1)];
+    const def = defAt(P.b);
     if (!e || e.def !== def) {
       if (e) G.ents = G.ents.filter(x => x !== e);
       e = mkBrawler(def, { id: 'p:' + p.peer, team: 1, lvl: clamp(P.lv | 0, 1, 11), skin: clamp(P.sk | 0, 0, SKINS.length - 1), name: String(P.nm || 'Pilot').slice(0, 16), x: a[0], y: a[1], auth: false, remote: true, peer: p.peer, lo: { tech: TECH[P.tc] ? P.tc : null, od: P.od } });
@@ -14835,7 +14813,7 @@ const NET = {
     for (const b of (Array.isArray(H.bt) ? H.bt.slice(0, 12) : [])) {
       if (!Array.isArray(b) || b.length < 13) continue; const id = String(b[0]); if (id.startsWith('p:')) continue; ids.add(id);
       let e = G.ents.find(x => x.id === id && x.netBot);
-      if (!e) { const r = roster.get(id); if (!r) continue; const def = BRAWLERS[clamp(r[1] | 0, 0, BRAWLERS.length - 1)];
+      if (!e) { const r = roster.get(id); if (!r) continue; const def = defAt(r[1]);
         e = mkBrawler(def, { id, team: r[2] ? 1 : 0, lvl: clamp(r[3] | 0, 1, 11), skin: clamp(r[4] | 0, 0, SKINS.length - 1), name: String(r[5] || 'Bot').slice(0, 22), x: fin(b[1]), y: fin(b[2]), auth: false }); e.netBot = true; e.minion = !!r[6]; e.alive = !!b[6]; if (e.minion) { spawnBeam(e); } G.ents.push(e); }
       const wasAlive = e.alive;
       this.syncEnt(e, [b[1], b[2], b[3], b[4], b[5], b[6], b[10], b[11], b[12]].map(v => fin(v)), hp.peer, fin(hp.presence.t, undefined)); if (e.alive) e.hp = this.predHp(id, e.hp, hp.presence);
@@ -15067,7 +15045,7 @@ const SOC = {
     const box = document.getElementById('invs'); if (!box) return;
     const el = document.createElement('div'); el.className = 'inv pan'; el.id = 'inv-' + inv.id;
     el.innerHTML = `<canvas width="52" height="52"></canvas><div class="it"><b>${esc(inv.from)}</b><span>invited you to their party</span></div><button class="btn green sm" data-a="invOk" data-v="${inv.id}">Join</button><button class="btn ghost sm" data-a="invNo" data-v="${inv.id}" aria-label="Decline">✕</button><i class="tbar"></i>`;
-    box.appendChild(el); drawPortrait(el.querySelector('canvas'), BRAWLERS[inv.b], inv.sk);
+    box.appendChild(el); drawPortrait(el.querySelector('canvas'), defAt(inv.b), inv.sk);
     AU.play('reveal', 2); setTimeout(() => this.dropInvite(inv.id), 20000);
   },
   dropInvite(id) { const el = document.getElementById('inv-' + id); if (el) { el.classList.add('out'); setTimeout(() => el.remove(), 300); } this.pend.delete(id); },
@@ -15099,7 +15077,7 @@ const SOC = {
     document.querySelectorAll('#chatd .ctabs [data-v]').forEach(b => { b.classList.toggle('on', b.dataset.v === k); const u = b.querySelector('i'); if (u) { const n = this.unread[b.dataset.v]; u.textContent = n; u.style.display = n ? '' : 'none'; } });
     if (k === 'p' && !this.code) { log.innerHTML = `<div class="cempty"><p>Start a party to chat with your squad, or join a friend's.</p><button class="btn green sm" data-a="pCreate">Create party</button></div>`; return; }
     if (k === 'g' && !SAVE.d.chatG) { log.innerHTML = `<div class="cempty"><p>Global chat is off. Turn it on in Settings.</p></div>`; return; }
-    log.innerHTML = L.length ? L.map(m => `<div class="cm${m.me ? ' me' : ''}"><b data-a="prof" data-v="${esc(m.u)}" style="color:${m.me ? '#7dffef' : BRAWLERS[m.b] ? BRAWLERS[m.b].c2 : '#fff'}">${esc(m.n)}</b><span>${esc(m.t)}</span></div>`).join('') : `<p class="mut cempty">${k === 'p' ? 'Say hi to your party!' : 'No messages yet. Be nice out there.'}</p>`;
+    log.innerHTML = L.length ? L.map(m => `<div class="cm${m.me ? ' me' : ''}"><b data-a="prof" data-v="${esc(m.u)}" style="color:${m.me ? '#7dffef' : BIDX[m.b] ? BIDX[m.b].c2 : '#fff'}">${esc(m.n)}</b><span>${esc(m.t)}</span></div>`).join('') : `<p class="mut cempty">${k === 'p' ? 'Say hi to your party!' : 'No messages yet. Be nice out there.'}</p>`;
     log.scrollTop = log.scrollHeight;
   },
   openChat(k) { this.open = true; if (k) this.tab = k; else if (!this.code && SAVE.d.chatG) this.tab = 'g'; this.unread[this.tab] = 0; const d = document.getElementById('chatd'); if (d) d.classList.add('open'); this.renderChat(); this.badge(); setTimeout(() => { const i = document.getElementById('cin'); if (i && matchMedia('(pointer:fine)').matches) i.focus(); }, 50); },
@@ -15166,6 +15144,20 @@ const SAVE = {
   load() { try { const s = localStorage.getItem(this.key); this.d = s ? Object.assign(this.fresh(), JSON.parse(s)) : this.fresh(); } catch (e) { this.d = this.fresh(); } if (!this.d.p[this.d.sel]) this.d.sel = 'nova'; this.fixup(); },
   // one-time migrations. Retired cosmetics (trails, takedown effects) are refunded in full, in the currency they cost
   fixup() { const s = this.d; if (!s) return;
+    // retired pilots: refund the decode cost, every Power level, every skin, all gear and Overdrive; keep their glory
+    // on the profile (gloryB) and turn their mastery into Starpath XP
+    if (!s.retV1) { s.retV1 = 1; const back = { signal: 0, cores: 0, flux: 0, prisms: 0, xp: 0 }, names = []; let gl = 0;
+      for (const d of RETIRED_DEFS) { const p = s.p[d.id]; if (!p) continue;
+        if (p.own) { names.push(d.name); back.signal += RARITIES[d.rar].cost;
+          for (let l = 1; l < (p.lvl || 1); l++) { const c = UPG[l - 1]; if (c) { back.cores += c[0]; back.flux += c[1]; } }
+          for (const i of p.skins || []) if (i && SKINS[i]) back.prisms += SKINS[i].p;
+          back.flux += (p.techs || []).length * TECH_COST + (p.traits || []).length * TRAIT_COST + (p.modsOwn || []).length * MOD_COST + (p.od ? OD_COST : 0);
+          gl += p.g || 0; back.xp += p.m || 0; }
+        delete s.p[d.id]; }
+      if (s.fav) s.fav = s.fav.filter(id => BY_ID[id]); if (!s.p[s.sel]) s.sel = 'nova'; if (s.pf && s.pf.el && !EL_N[s.pf.el]) s.pf.el = '';
+      if (names.length) { s.gloryB = (s.gloryB || 0) + gl;
+        (s.comp = s.comp || []).push(Object.assign({ id: 'ret1', t: 'Roster streamlined: ' + names.length + ' pilot' + (names.length > 1 ? 's' : '') + ' retired',
+          d: names.join(', ') + (names.length > 1 ? ' were' : ' was') + ' too similar to other pilots. Refunded in full: decode cost, every Power level, skins, gear and Overdrive.' + (gl ? ' Their ' + gl + ' glory stays on your profile.' : '') + (back.xp ? ' Their mastery became Starpath XP.' : '') }, back)); } }
     if (!s.pathV) { s.pathV = 1; s.premB = s.premB || []; if (s.prem && !s.premB.includes(0)) s.premB.push(0); const over = Math.max(0, (s.xp || 0) - pathSum(29)), n = Math.max(0, pathTiers(s.xp || 0) - 30);
       if (over > 0 && n > 0) (s.comp = s.comp || []).push({ id: 'path1', t: 'Starpath is now endless', d: over + ' XP you earned after the old tier-30 cap was kept. It unlocks ' + n + ' new tier' + (n > 1 ? 's' : '') + ' ready to claim on the Starpath.', tiers: n }); }
     if (s.rfTrail) return; s.rfTrail = 1; const back = { flux: 0, prisms: 0 };
@@ -15179,7 +15171,7 @@ const SAVE = {
   pilot(id) { return this.d.p[id]; },
   own(id) { return !!(this.d.p[id] && this.d.p[id].own); },
   unlock(id) { if (!this.d.p[id]) this.d.p[id] = { lvl: 1, g: 0, own: 1, skins: [0], skin: 0, tech: null, trait: null, mods: [], techs: [], traits: [], modsOwn: [], od: 0 }; else this.d.p[id].own = 1; },
-  glory() { let g = 0; for (const k in this.d.p) g += this.d.p[k].g || 0; return g; },
+  glory() { let g = this.d.gloryB || 0; for (const k in this.d.p) g += this.d.p[k].g || 0; return g; },
   today() { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; },
 };
 const RANKS = [[0, 'Cadet', '#9db4ff'], [100, 'Ensign', '#4dff9a'], [250, 'Pilot', '#3ad7ff'], [400, 'Ace', '#c04dff'], [600, 'Commander', '#ff3d6e'], [800, 'Starlord', '#ffd23a'], [1000, 'Celestial', '#ffffff']];
@@ -15263,7 +15255,7 @@ function elemPanel(d) {
   const rx = EL_K.map(o => { const X = RX[rxKey(k, o)]; return X ? `<li style="--a:${X[2]};--b:${X[3]}"><i class="rxo" style="--o:${EL[o].c}"></i><b>${X[0]}</b><span>${o === k ? `Overload · 4 ${E.n} hits` : `${E.n} + ${EL[o].n}`}</span><p>${X[4]}</p></li>` : ''; }).join('');
   return `<div class="elpan pan pop" style="--i:6;--c:${E.c};--c2:${E.c2}"><div class="elh"><i class="elorb"></i><div><b>${E.n} element</b><p>Hits leave <em>${E.st}</em> on foes. Land another element on top to set off a reaction.</p></div></div><ul class="rxl">${rx}</ul></div>`;
 }
-const EL_N = { fire: 'Fire', ice: 'Frost', shock: 'Shock', void: 'Void', light: 'Light', toxic: 'Toxic', kin: 'Kinetic' };
+const EL_N = { fire: 'Fire', ice: 'Frost', shock: 'Shock' };
 function trialPilot() {
   if (BY_ID.corsair && !SAVE.own('corsair')) return BY_ID.corsair;
   if (BY_ID.tesser && !SAVE.own('tesser')) return BY_ID.tesser; // the newest pilot is free to try until you own it
@@ -15523,13 +15515,13 @@ const UI = {
   },
   // compensation for changed or removed features: shown up front on load, claimed with one tap
   compModal() {
-    const s = SAVE.d, L = s.comp || []; if (!L.length) return; const tot = {}; for (const c of L) for (const k of ['flux', 'cores', 'signal', 'prisms']) if (c[k]) tot[k] = (tot[k] || 0) + c[k];
+    const s = SAVE.d, L = s.comp || []; if (!L.length) return; const tot = {}; for (const c of L) for (const k of ['flux', 'cores', 'signal', 'prisms', 'xp']) if (c[k]) tot[k] = (tot[k] || 0) + c[k];
     this.modal(`<div class="compm"><div class="comph"><span class="bigico">${ico('gift')}</span><div><h2>Compensation waiting</h2><p class="mut">Some things changed in this update. You get back 100% of what you put into them.</p></div></div>
-      <div class="compl">${L.map(c => `<div class="compi"><b>${esc(c.t)}</b><small class="mut">${esc(c.d || '')}</small><span class="compv">${['flux', 'cores', 'signal', 'prisms'].filter(k => c[k]).map(k => `${ico(k)} ${fmt(c[k])}`).join(' ')}${c.tiers ? ` ${ico('path')} ${c.tiers} tiers` : ''}</span></div>`).join('')}</div>
+      <div class="compl">${L.map(c => `<div class="compi"><b>${esc(c.t)}</b><small class="mut">${esc(c.d || '')}</small><span class="compv">${['flux', 'cores', 'signal', 'prisms', 'xp'].filter(k => c[k]).map(k => `${ico(k)} ${fmt(c[k])}`).join(' ')}${c.tiers ? ` ${ico('path')} ${c.tiers} tiers` : ''}</span></div>`).join('')}</div>
       <div class="compt">${Object.entries(tot).map(([k, v]) => `<span>${ico(k)}<b>+${fmt(v)}</b></span>`).join('')}</div>
       <button class="btn big green" data-a="claimComp">Claim all</button></div>`);
   },
-  claimComp() { const s = SAVE.d, L = s.comp || []; for (const c of L) { for (const k of ['flux', 'cores', 'signal', 'prisms']) if (c[k]) s[k] = (s[k] || 0) + c[k]; if (c.fn && COMP_FN[c.fn]) COMP_FN[c.fn](c); }
+  claimComp() { const s = SAVE.d, L = s.comp || []; for (const c of L) { for (const k of ['flux', 'cores', 'signal', 'prisms', 'xp']) if (c[k]) s[k] = (s[k] || 0) + c[k]; if (c.fn && COMP_FN[c.fn]) COMP_FN[c.fn](c); }
     s.comp = []; SAVE.save(); AU.play('coin'); AU.play('reveal', 3); this.closeModal(); this.toast('Compensation claimed'); if (this.scr === 'home') this.home(); const ds = s.streakDay !== SAVE.today(); if (ds) setTimeout(() => { if (this.scr === 'home') this.streakModal(); }, 700); },
   streakModal() {
     const s = SAVE.d, y = new Date(Date.now() - 864e5), yd = `${y.getFullYear()}-${y.getMonth() + 1}-${y.getDate()}`;
@@ -15575,7 +15567,7 @@ const UI = {
     const crown = c => `<svg viewBox="0 0 24 16" class="crown"><path d="M2 14L1 3l6 5 5-7 5 7 6-5-1 11z" fill="${c}" stroke="#0b0420" stroke-width="1.6" stroke-linejoin="round"/><circle cx="12" cy="9" r="1.6" fill="#fff"/></svg>`;
     let L;
     if (tab === 'p') L = Object.entries(s.p).filter(([id]) => BY_ID[id] && SAVE.own(id)).map(([id, p]) => ({ n: BY_ID[id].name, id, sk: p.skin || 0, v: p.g || 0, sub: `Power ${p.lvl}`, rk: rankOf(p.g || 0), me: 0 }));
-    else { const rows = this.lbRows || []; L = rows.map(r => ({ n: r.n, id: BRAWLERS[r.b].id, sk: r.s || 0, v: tab === 'w' ? r.w : tab === 'k' ? r.k : tab === 'r' ? (r.rg || 0) : r.g, sub: tab === 'g' ? `${fmt(r.w)} wins` : `◆ ${fmt(r.g)}`, rk: rankOf((r.g || 0) / 10), me: r.me })); }
+    else { const rows = this.lbRows || []; L = rows.map(r => ({ n: r.n, id: defAt(r.b).id, sk: r.s || 0, v: tab === 'w' ? r.w : tab === 'k' ? r.k : tab === 'r' ? (r.rg || 0) : r.g, sub: tab === 'g' ? `${fmt(r.w)} wins` : `◆ ${fmt(r.g)}`, rk: rankOf((r.g || 0) / 10), me: r.me })); }
     L.sort((a, b) => b.v - a.v); L.forEach((r, i) => r.pos = i + 1);
     const unit = tab === 'w' ? 'wins' : tab === 'k' ? 'KOs' : tab === 'r' ? 'rounds' : '◆', top = Math.max(1, L.length ? L[0].v : 1), val = r => tab === 'g' || tab === 'p' ? `◆ ${fmt(r.v)}` : `${fmt(r.v)} ${unit}`;
     const shown = qq ? L.filter(r => r.n.toLowerCase().includes(qq)) : L;
@@ -15632,7 +15624,7 @@ const UI = {
   // ---------- PLAYER PROFILE ----------
   profile(u) {
     const P = SOC.info(u); if (!P) return;
-    const b = BRAWLERS[clamp(P.b | 0, 0, BRAWLERS.length - 1)], on = P.on !== false, fr = SOC.isFriend(u), bl = SOC.blocked(u), M = SOC.members(), inMine = M.some(m => m.u === u), lead = SOC.isLeader(), rk = rankOf((P.g | 0) / 10);
+    const b = defAt(P.b), on = P.on !== false, fr = SOC.isFriend(u), bl = SOC.blocked(u), M = SOC.members(), inMine = M.some(m => m.u === u), lead = SOC.isLeader(), rk = rankOf((P.g | 0) / 10);
     const canJoin = on && fr && P.pt && P.pt !== SOC.code && SOC.partyOf(P) < PARTY_MAX, jm = on && fr ? SOC.matchOf(P) : '';
     this.modal(`<div class="profc"><canvas data-p="${b.id}" data-s="${clamp(P.sk | 0, 0, SKINS.length - 1)}" width="120" height="120"></canvas><div class="pcol"><h2>${esc(String(P.nm).slice(0, 16))}</h2><span class="glory">◆ ${fmt(P.g | 0)} Glory · <span style="color:${rk[2]}">${rk[1]}</span></span><span class="mut">${P.w != null ? `${P.w | 0} wins · ` : ''}Playing ${esc(b.name)}</span><span class="pst ${on ? 'ok' : ''}"><i class="dot ${on ? 'on' : 'off'}"></i>${SOC.status(on ? P : null)}</span></div></div>
       ${on && !bl ? `<div class="row">${!inMine ? `<button class="btn sm" data-a="inviteU" data-v="${esc(u)}" ${lead ? '' : 'disabled'}>Invite to party</button>` : ''}${canJoin ? `<button class="btn green sm" data-a="pJoinU" data-v="${esc(u)}">Join their party</button>` : ''}${inMine && lead ? `<button class="btn red sm" data-a="kick" data-v="${esc(u)}">Remove from party</button>` : ''}${jm ? `<button class="btn gold sm" data-a="joinMatch" data-v="${esc(jm)}">Join their match</button>` : ''}</div>` : ''}
@@ -15892,7 +15884,7 @@ const UI = {
     if (quiet) { if (sig === this.onlSig) return; const ae = document.activeElement; if (ae && ae.tagName === 'INPUT' && this.el.contains(ae)) return; }
     this.onlSig = sig;
     const pg = this.el.querySelector('.page'), sy = quiet && pg ? pg.scrollTop : 0, lst = this.el.querySelector('.plist'), ly = quiet && lst ? lst.scrollTop : 0;
-    const B = i => BRAWLERS[clamp(i | 0, 0, BRAWLERS.length - 1)];
+    const B = i => defAt(i);
     const msub = m => (m.s | 0) ? 'In a match' : m === M[0] ? 'Leader' : m.rd ? '✔ Ready' : 'Not ready';
     // ---- party card ----
     const party = !SOC.code ? `<div class="party pan slideL"><h3>${ico('party')}Party</h3><p class="mut small">Team up with up to 2 friends. You queue together and always play on the same team.</p>
@@ -16154,7 +16146,7 @@ const UI = {
     const sc = Math.min(VW, VH) / (this.scr === 'title' ? 260 : 200);
     // party mates stand beside you (and empty invite slots when online)
     const slots = this.scr === 'home' && NET.status === 'online';
-    const mates = slots ? SOC.members().filter(m => !m.me).slice(0, 2).map(m => { const md = BRAWLERS[clamp(m.b | 0, 0, BRAWLERS.length - 1)]; return { d: md, pal: palOf(md, clamp(m.sk | 0, 0, SKINS.length - 1)) }; }) : null;
+    const mates = slots ? SOC.members().filter(m => !m.me).slice(0, 2).map(m => { const md = defAt(m.b); return { d: md, pal: palOf(md, clamp(m.sk | 0, 0, SKINS.length - 1)) }; }) : null;
     if (in3) {
       const h = this.scr === 'title' ? VH * 0.3 : portrait ? Math.min(VH * 0.25, VW * (slots ? 0.42 : 0.55)) : VH * (slots ? 0.44 : 0.5), fy = this.scr === 'title' ? VH * 0.86 : portrait ? VH * 0.62 : VH * 0.8;
       this.sc = { cx, cy: fy, s: h / 125 };

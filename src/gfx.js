@@ -364,7 +364,7 @@ function impactFx(p, t) {
 // elemental flavour, in flight: called per projectile per frame with its world position and radius
 function elemTrail(p, el, x, y, s) {
   // spawn rates are tuned for 60 fps: scale by the real frame time so slow devices and slow-mo look the same
-  const E = ELEM[el] || ELEM.kin, k60 = Math.min(3, ((typeof R3 !== 'undefined' && R3.fdt) || 1 / 60) * 60) * (p.kind === 'flame' ? 0.3 : 1), r = Math.random() / k60;
+  const E = ELEM[el] || ELEM.shock, k60 = Math.min(3, ((typeof R3 !== 'undefined' && R3.fdt) || 1 / 60) * 60) * (p.kind === 'flame' ? 0.3 : 1), r = Math.random() / k60;
   switch (el) {
     case 'fire': if (r < 0.55) addP({ k: 'dot', x: x + rnd(-s, s) * 0.5, y: y + rnd(-s, s) * 0.5, vx: rnd(-30, 30) - (p.vx || 0) * 0.05, vy: rnd(-90, -40) - (p.vy || 0) * 0.05, life: rnd(0.25, 0.45), c: r < 0.2 ? '#fff36a' : r < 0.4 ? E.c : E.c2, s: rnd(4, 8) }); break;
     case 'ice': if (r < 0.35) addP({ k: 'shard', x, y, vx: rnd(-80, 80), vy: rnd(-80, 80), life: 0.35, c: r < 0.15 ? '#ffffff' : E.c, s: rnd(4, 7), drag: 4 }); break;
@@ -377,7 +377,7 @@ function elemTrail(p, el, x, y, s) {
 }
 // ...and when it lands (k scales it: pellets are small, supers are huge)
 function elemHit(x, y, el, col, k = 1) {
-  const E = ELEM[el] || ELEM.kin, n = Math.max(1, Math.round(6 * k));
+  const E = ELEM[el] || ELEM.shock, n = Math.max(1, Math.round(6 * k));
   switch (el) {
     case 'fire': for (let i = 0; i < n; i++) addP({ k: 'dot', x: x + rnd(-12, 12) * k, y: y + rnd(-8, 8) * k, vx: rnd(-90, 90) * k, vy: rnd(-220, -80), life: rnd(0.35, 0.6), c: i % 3 ? E.c : '#fff36a', s: rnd(6, 11) }); gglow(x, y, E.c2, 70 * k, 0.35, 0.8); flash(x, y, E.c, 40 * k, 0.12); if (k > 0.8) smoke(x, y, 1, '#3a2030'); break;
     case 'ice': for (let i = 0; i < n + 2; i++) { const q = rnd(0, TAU), v = rnd(220, 420) * k; addP({ k: 'shard', x, y, vx: Math.cos(q) * v, vy: Math.sin(q) * v, life: rnd(0.3, 0.5), c: i % 3 ? E.c : '#ffffff', s: rnd(7, 12), drag: 5 }); } ring(x, y, E.c, 50 * k, 0.3, 3); flash(x, y, '#ffffff', 34 * k, 0.1); break;
@@ -390,7 +390,7 @@ function elemHit(x, y, el, col, k = 1) {
 }
 // a super erupts as a pillar of the pilot's element
 function elemSuper(x, y, el, col) {
-  const E = ELEM[el] || ELEM.kin;
+  const E = ELEM[el] || ELEM.shock;
   addP({ k: 'pillar', x, y, life: 0.7, c: el === 'kin' ? col : mixHex(col, E.c2, 0.45) });
   elemHit(x, y - 20, el, col, 2.2); ring(x, y, E.c2, 150, 0.5, 7); ring(x, y, col, 220, 0.65, 4); gglow(x, y, E.c2, 160, 0.5, 0.45);
 }

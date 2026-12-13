@@ -379,7 +379,7 @@ const NET = {
     const P = p.presence; if (!Array.isArray(P.p) || P.p.length < 9) return;
     const a = P.p.map(v => fin(v));
     let e = this.remotes.get(p.peer);
-    const def = BRAWLERS[clamp(P.b | 0, 0, BRAWLERS.length - 1)];
+    const def = defAt(P.b);
     if (!e || e.def !== def) {
       if (e) G.ents = G.ents.filter(x => x !== e);
       e = mkBrawler(def, { id: 'p:' + p.peer, team: 1, lvl: clamp(P.lv | 0, 1, 11), skin: clamp(P.sk | 0, 0, SKINS.length - 1), name: String(P.nm || 'Pilot').slice(0, 16), x: a[0], y: a[1], auth: false, remote: true, peer: p.peer, lo: { tech: TECH[P.tc] ? P.tc : null, od: P.od } });
@@ -469,7 +469,7 @@ const NET = {
     for (const b of (Array.isArray(H.bt) ? H.bt.slice(0, 12) : [])) {
       if (!Array.isArray(b) || b.length < 13) continue; const id = String(b[0]); if (id.startsWith('p:')) continue; ids.add(id);
       let e = G.ents.find(x => x.id === id && x.netBot);
-      if (!e) { const r = roster.get(id); if (!r) continue; const def = BRAWLERS[clamp(r[1] | 0, 0, BRAWLERS.length - 1)];
+      if (!e) { const r = roster.get(id); if (!r) continue; const def = defAt(r[1]);
         e = mkBrawler(def, { id, team: r[2] ? 1 : 0, lvl: clamp(r[3] | 0, 1, 11), skin: clamp(r[4] | 0, 0, SKINS.length - 1), name: String(r[5] || 'Bot').slice(0, 22), x: fin(b[1]), y: fin(b[2]), auth: false }); e.netBot = true; e.minion = !!r[6]; e.alive = !!b[6]; if (e.minion) { spawnBeam(e); } G.ents.push(e); }
       const wasAlive = e.alive;
       this.syncEnt(e, [b[1], b[2], b[3], b[4], b[5], b[6], b[10], b[11], b[12]].map(v => fin(v)), hp.peer, fin(hp.presence.t, undefined)); if (e.alive) e.hp = this.predHp(id, e.hp, hp.presence);
