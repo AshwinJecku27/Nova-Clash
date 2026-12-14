@@ -77,7 +77,7 @@ function startMatch(cfg) {
     for (let i = 0; i < 34; i++) { const side = i % 4, r = 18 + R() * 50, o = 110 + R() * 380; const x = side === 0 ? -o : side === 1 ? W + o : R() * W, y = side === 2 ? -o : side === 3 ? H + o + 60 : R() * H;
       G.rocks.push({ x, y, r, s: R() * 10, rot: R() * 6, vr: (R() - 0.5) * 0.3, sh: Array.from({ length: 8 }, () => 0.75 + R() * 0.3), col: mixHex('#4a3a7a', '#1a0f3a', R()) }); } }
   for (const e of G.ents) if (e.type === 'b') kitSpawn(e);
-  for (const e of G.ents) if (e.type === 'b') e.st.spawnProt = G.cd;
+  for (const e of G.ents) if (e.type === 'b') e.st.spawnProt = SPAWN_PROT; // counts down once the fight starts
   CAM.x = G.me ? G.me.x : G.map.W * T / 2; CAM.y = G.me ? G.me.y : G.map.H * T / 2;
   MODE_HOOK.onKill = onKillMode; G.ball = mode === 'ball' ? { x: G.map.W * T / 2, y: G.map.H * T / 2, vx: 0, vy: 0, z: 0, zv: 0, h: null, cdE: null, cdT: 0, gone: 0 } : null; G.ballP = 0; G.ballEnd = null; G.ballTip = 0;
   AU.music('battle', { hunt: 0, rush: 2, uplink: -3, orbit: -5, raid: -7, duel: 4, ball: 6, practice: 5 }[mode] || 0, G.tod === 1 ? 3 : G.tod === 2 ? 4 : { rush: 1, ball: 1, uplink: 2, orbit: 2, duel: 2 }[mode] || 0); AU.play('beep'); AU.ambient(mode); G.aud = { step: 0, heart: 0, sec: 99, bush: 0 };

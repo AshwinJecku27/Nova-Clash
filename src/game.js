@@ -816,8 +816,9 @@ function oobCheck(e, dt) {
   if (e.local && typeof UI !== 'undefined') UI.toast('Out of bounds: back to spawn');
   return true;
 }
+const SPAWN_PROT = 3; // spawn shield: 3 seconds after every spawn and respawn
 function respawn(e) {
-  e.alive = true; e.hp = e.maxHp; e.ammo = e.maxAmmo; e.x = e.spawn.x; e.y = e.spawn.y; e.st = { spawnProt: 2 }; e.dash = e.leap = null; e.z = 0; e.q = []; e.hist = [];
+  e.alive = true; e.hp = e.maxHp; e.ammo = e.maxAmmo; e.x = e.spawn.x; e.y = e.spawn.y; e.st = { spawnProt: SPAWN_PROT }; e.dash = e.leap = null; e.z = 0; e.q = []; e.hist = [];
   flash(e.x, e.y - 30, '#7dffef', 120, 0.5); ring(e.x, e.y, '#7dffef', 100, 0.5, 6); spawnBeam(e); kitSpawn(e);
 }
 function updDeploy(e, dt) {

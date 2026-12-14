@@ -845,7 +845,7 @@ R3.buildWorld = function () {
   R3.fernMat.customProgramCacheKey = () => 'fern2';
   for (const [mt, k] of [[R3.wallMat, 'xw'], [R3.crysMat, 'xc'], [R3.inkW, 'xi'], [R3.fernMat, 'xf'], [R3.inkF, 'xif']]) xray(mt, k); wallCrackMat(R3.wallMat, 'cw'); wallCrackMat(R3.crysMat, 'cc');
   { const [cc, ck] = styCover(G.mode, th); stylize(R3.wallMat, 'w', { cover: cc, coverK: ck, ao: 0.42, macro: 0.75, rim: 0.4 }); stylize(R3.crysMat, 'c', { macro: 0.3, ao: 0.3, rim: 0.7 }); stylize(R3.fernMat, 'f', { cover: mixHex(th.bush[2], '#eef08a', 0.3), coverK: 0.5, ao: 0.5, macro: 0.7, rim: 0.55, scale: 1.4 }); }
-  R3.tiles = new TH3.Group(); W.add(R3.tiles); R3.buildTiles();
+  R3.tiles = new TH3.Group(); R3.tiles.scale.y = 1.15; W.add(R3.tiles); R3.buildTiles(); // everything on the map stands a little taller
   // god rays: soft slanted shafts of light drifting across the arena (faked with additive cards)
   R3.shafts = [];
   if (R3.q > 0) { const c = mkCanvas(64, 256), g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.35, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 256);

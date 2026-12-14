@@ -219,7 +219,7 @@ const NET = {
         const lvl = raid ? clamp((G.cfg.lvl || 5) + 1, 1, 11) : clamp(botLevelFor(SAVE.glory()) + 1, 1, 11);
         const pt = this.sp[t][s % 3]; const used = new Set(G.ents.map(e => e.name)); let nm = ''; for (let k = 0; k < 12 && (!nm || used.has(nm)); k++) nm = BOT_NAMES[(Math.random() * BOT_NAMES.length) | 0] + ' [BOT]';
         const b = mkBrawler(d, { id: 'b:' + this.hn + ':' + (G.uid++), team: t, lvl, x: pt.x, y: pt.y, name: nm, lo: { tech: d.tech[0], trait: d.tr[0], od: 1 } });
-        b.bot = mkAI(b, raid ? 0.8 : botSkill(SAVE.glory(), 0.5)); b.slotN = s; b.hostBot = true; b.st.spawnProt = 2;
+        b.bot = mkAI(b, raid ? 0.8 : botSkill(SAVE.glory(), 0.5)); b.slotN = s; b.hostBot = true; b.st.spawnProt = SPAWN_PROT;
         G.ents.push(b); this.bots.push(b); mine.push(b);
       }
     }
@@ -228,7 +228,7 @@ const NET = {
     const me = G.me; const H = G.host ? { tm: this.tm, sl: this.slot } : this.hostCache; if (!H || !H.tm) return;
     const t = H.tm[this.myPeer], s = H.sl ? H.sl[this.myPeer] : null; if (t !== 0 && t !== 1) return;
     const pt = this.sp[t][(s == null ? 1 : clamp(s | 0, 0, 5)) % 3];
-    if (me.pending || me.team !== t) { me.team = t; me.spawn = { x: pt.x, y: pt.y }; me.pending = false; respawn(me); me.st.spawnProt = 3; CAM.x = me.x; CAM.y = me.y; this.waiting = false; }
+    if (me.pending || me.team !== t) { me.team = t; me.spawn = { x: pt.x, y: pt.y }; me.pending = false; respawn(me); CAM.x = me.x; CAM.y = me.y; this.waiting = false; }
     for (const e of G.ents) if (e.remote && (H.tm[e.peer] === 0 || H.tm[e.peer] === 1)) e.team = H.tm[e.peer];
   },
   // ---------- outgoing ----------
