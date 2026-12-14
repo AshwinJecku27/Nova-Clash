@@ -6915,19 +6915,8 @@ function spdOf(e) {
   s *= e.spdK || 1; if (warFastOn()) s *= 1.3;
   return s;
 }
-function inFog(e) { return tileAt(e.x, e.y) === 2; }
-function visibleTo(e, team) {
-  if (e.type === 'boss') return e.alive;
-  if (e.team === team || !e.alive) return e.alive;
-  if (!wallSeen(e, team)) return false; // walls block sight
-  if (e.st.cloak > 0) { for (const o of G.ents) if (o.alive && o.team === team && o.type === 'b' && dist2(o.x, o.y, e.x, e.y) < (T * 1.5) ** 2) return true; return false; }
-  if (e.revealT > 0 || !inFog(e)) return true;
-  for (const o of G.ents) if (o.alive && o.team === team && o.type === 'b') {
-    const d = dist2(o.x, o.y, e.x, e.y);
-    if (d < (T * 2.2) ** 2) return true;
-  }
-  return false;
-}
+// nobody is ever invisible: bushes, walls and cloaks no longer hide enemies (a cloak only makes them see-through)
+function visibleTo(e, team) { return e.alive; }
 
 // ---------- damage ----------
 // Online, the shooter's screen decides: a hit that lands on what the shooter sees is sent to whoever
@@ -9013,7 +9002,7 @@ function drawEnt(g, e) {
     if (e.sup >= 1 && e.alive && !e.dummy) { const tc2 = '#ffd23a'; g.strokeStyle = hexA(tc2, 0.9); g.lineWidth = 4; for (let i = 0; i < 3; i++) { const a0 = G.t * 3 + i * TAU / 3; g.beginPath(); g.ellipse(0, 0, 40, 16, 0, a0, a0 + 1.3); g.stroke(); } if (Math.random() < 0.12) addP({ k: 'dot', x: e.x + rnd(-24, 24), y: e.y - rnd(0, 60), vx: 0, vy: -80, life: 0.5, c: tc2, s: 8 }); }
     g.globalCompositeOperation = 'source-over';
     if (e.mv && !e.z && Math.random() < 0.1) addP({ k: 'smoke', x: e.x + rnd(-10, 10), y: e.y + 2, vx: rnd(-25, 25), vy: rnd(-25, -5), life: 0.45, c: '#8a7ad8', s: rnd(5, 9) });
-    let alpha = 1; if (e.st.cloak > 0) alpha = e.team === G.me.team ? 0.4 : 0.15; if (e.decoy && e.team === G.me.team) alpha = 0.75;
+    let alpha = 1; if (e.st.cloak > 0) alpha = e.team === G.me.team ? 0.4 : 0.7; if (e.decoy && e.team === G.me.team) alpha = 0.75;
     if (e.st.spawnProt > 0) alpha *= 0.6 + Math.sin(G.t * 20) * 0.3;
     g.globalAlpha = alpha;
     const z = e.z || 0; g.translate(0, -z);
@@ -11015,7 +11004,7 @@ R3.jumboDraw = function () {
   if (J.flash > 0) { g.fillStyle = `rgba(255,255,255,${J.flash * 0.5})`; g.fillRect(0, 0, W, H); }
   J.tx.needsUpdate = true;
 };
-const WALL_H = 1.7; // cover stands well over a pilot's head
+const WALL_H = 2; // cover stands well over a pilot's head
 R3.buildTiles = function () {
   const grp = R3.tiles, m = G.map; while (grp.children.length) { const c = grp.children[0]; grp.remove(c); if (c.isInstancedMesh) c.dispose(); if (c.userData.ownG) c.geometry.dispose(); }
   R3.wIdx = new Map(); R3.wJ = new Set(); const dmgOf = i => (G.whp && G.whpM === m ? G.whp[i] : 0);
@@ -11173,8 +11162,8 @@ R3.syncEnts = function (dt) {
       if (stepped && e.alive && !e.z) { const hv = P.gk === 'heavy'; for (let i = 0; i < (hv ? 3 : 1); i++) addP({ k: 'puff', x: e.x + rnd(-14, 14), y: e.y + rnd(-2, 6), vx: rnd(-40, 40), vy: rnd(-30, -5), life: hv ? 0.5 : 0.35, c: v.pal.c1, s: hv ? rnd(7, 10) : rnd(4, 6) }); if (hv && e.local) G.shake = Math.max(G.shake, 0.6); }
       if (an.s < 0.6 && e.alive) { const k = 1 - an.s / 0.6; R3.sa.add(e.x / T, 1, e.y / T, 3.2 * (1.2 - k * 0.5), 3.2 * (1.2 - k * 0.5), 0, v.pal.c2, 1.4, k * 0.7, 0); R3.sa.add(e.x / T, 0.06, e.y / T, 3 * (1.4 - k), 3 * (1.4 - k), t * 3, v.pal.c1, 2, k, 7); }
       flashPilot(P, v.st.die > 0 ? 0.8 * (1 - v.st.die) : e.flashT > 0 ? Math.min(0.9, e.flashT * 9) : 0);
-      v.ring.visible = e.alive; if (e.alive && R3.q > 0 && !e.dummy) R3.ga.circle(e.x, e.y, 46 + Math.sin(t * 3 + e.id) * 3, v.tc || teamHex(e), e.st.cloak > 0 ? 0.04 : 0.17, { grad: 0.9 });
-      let a = 1; if (e.st.cloak > 0) a = e.team === G.me.team ? 0.4 : 0.15; if (e.decoy && e.team === G.me.team) a = 0.75; if (e.st.spawnProt > 0) a *= 0.65 + Math.sin(t * 20) * 0.25;
+      v.ring.visible = e.alive; if (e.alive && R3.q > 0 && !e.dummy) R3.ga.circle(e.x, e.y, 46 + Math.sin(t * 3 + e.id) * 3, v.tc || teamHex(e), e.st.cloak > 0 && e.team === G.me.team ? 0.04 : 0.17, { grad: 0.9 });
+      let a = 1; if (e.st.cloak > 0) a = e.team === G.me.team ? 0.4 : 0.7; if (e.decoy && e.team === G.me.team) a = 0.75; if (e.st.spawnProt > 0) a *= 0.65 + Math.sin(t * 20) * 0.25;
       fadePilot(P, Math.round(a * 20) / 20);
       const tc = teamHex(e); if (v.tc !== tc) { v.ring.material.color.set(tc); v.tc = tc; }
       v.sup.visible = e.alive && e.sup >= 1 && !e.dummy; if (v.sup.visible) { v.sup.rotation.y = t * 3; // super ready: gold sparks orbit the pilot
@@ -12716,15 +12705,6 @@ function losClear(x0, y0, x1, y1) { // tile walk (Amanda-Woo DDA) between two wo
   return true;
 }
 const LOS_NEAR = T * 1.7;
-function wallSeen(e, team) { // cached for 0.1s per (foe, team)
-  if (e.type !== 'b' || !G.map || G.mode === 'practice') return true;
-  const k = Math.floor(G.t * 10); if (!e.losC || e.losC.k !== k) e.losC = { k };
-  const c = e.losC; if (c[team] !== undefined) return c[team];
-  let ok = false;
-  for (const o of G.ents) { if (!o.alive || o.team !== team || o.type !== 'b' || o.pending) continue;
-    const d = Math.hypot(o.x - e.x, o.y - e.y); if (d < LOS_NEAR || losClear(o.x, o.y - 20, e.x, e.y - 20)) { ok = true; break; } }
-  return (c[team] = ok);
-}
 // the local team's view: a per-tile visibility grid that eases in and out, drawn as shade over ground you cannot see
 R3.visInit = function (W, m) {
   R3.vis = null; if (G.mode === 'practice') return;

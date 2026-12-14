@@ -221,7 +221,7 @@ function drawEnt(g, e) {
     if (e.sup >= 1 && e.alive && !e.dummy) { const tc2 = '#ffd23a'; g.strokeStyle = hexA(tc2, 0.9); g.lineWidth = 4; for (let i = 0; i < 3; i++) { const a0 = G.t * 3 + i * TAU / 3; g.beginPath(); g.ellipse(0, 0, 40, 16, 0, a0, a0 + 1.3); g.stroke(); } if (Math.random() < 0.12) addP({ k: 'dot', x: e.x + rnd(-24, 24), y: e.y - rnd(0, 60), vx: 0, vy: -80, life: 0.5, c: tc2, s: 8 }); }
     g.globalCompositeOperation = 'source-over';
     if (e.mv && !e.z && Math.random() < 0.1) addP({ k: 'smoke', x: e.x + rnd(-10, 10), y: e.y + 2, vx: rnd(-25, 25), vy: rnd(-25, -5), life: 0.45, c: '#8a7ad8', s: rnd(5, 9) });
-    let alpha = 1; if (e.st.cloak > 0) alpha = e.team === G.me.team ? 0.4 : 0.15; if (e.decoy && e.team === G.me.team) alpha = 0.75;
+    let alpha = 1; if (e.st.cloak > 0) alpha = e.team === G.me.team ? 0.4 : 0.7; if (e.decoy && e.team === G.me.team) alpha = 0.75;
     if (e.st.spawnProt > 0) alpha *= 0.6 + Math.sin(G.t * 20) * 0.3;
     g.globalAlpha = alpha;
     const z = e.z || 0; g.translate(0, -z);

@@ -168,19 +168,8 @@ function spdOf(e) {
   s *= e.spdK || 1; if (warFastOn()) s *= 1.3;
   return s;
 }
-function inFog(e) { return tileAt(e.x, e.y) === 2; }
-function visibleTo(e, team) {
-  if (e.type === 'boss') return e.alive;
-  if (e.team === team || !e.alive) return e.alive;
-  if (!wallSeen(e, team)) return false; // walls block sight
-  if (e.st.cloak > 0) { for (const o of G.ents) if (o.alive && o.team === team && o.type === 'b' && dist2(o.x, o.y, e.x, e.y) < (T * 1.5) ** 2) return true; return false; }
-  if (e.revealT > 0 || !inFog(e)) return true;
-  for (const o of G.ents) if (o.alive && o.team === team && o.type === 'b') {
-    const d = dist2(o.x, o.y, e.x, e.y);
-    if (d < (T * 2.2) ** 2) return true;
-  }
-  return false;
-}
+// nobody is ever invisible: bushes, walls and cloaks no longer hide enemies (a cloak only makes them see-through)
+function visibleTo(e, team) { return e.alive; }
 
 // ---------- damage ----------
 // Online, the shooter's screen decides: a hit that lands on what the shooter sees is sent to whoever

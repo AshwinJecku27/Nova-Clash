@@ -964,7 +964,7 @@ R3.jumboDraw = function () {
   if (J.flash > 0) { g.fillStyle = `rgba(255,255,255,${J.flash * 0.5})`; g.fillRect(0, 0, W, H); }
   J.tx.needsUpdate = true;
 };
-const WALL_H = 1.7; // cover stands well over a pilot's head
+const WALL_H = 2; // cover stands well over a pilot's head
 R3.buildTiles = function () {
   const grp = R3.tiles, m = G.map; while (grp.children.length) { const c = grp.children[0]; grp.remove(c); if (c.isInstancedMesh) c.dispose(); if (c.userData.ownG) c.geometry.dispose(); }
   R3.wIdx = new Map(); R3.wJ = new Set(); const dmgOf = i => (G.whp && G.whpM === m ? G.whp[i] : 0);
@@ -1122,8 +1122,8 @@ R3.syncEnts = function (dt) {
       if (stepped && e.alive && !e.z) { const hv = P.gk === 'heavy'; for (let i = 0; i < (hv ? 3 : 1); i++) addP({ k: 'puff', x: e.x + rnd(-14, 14), y: e.y + rnd(-2, 6), vx: rnd(-40, 40), vy: rnd(-30, -5), life: hv ? 0.5 : 0.35, c: v.pal.c1, s: hv ? rnd(7, 10) : rnd(4, 6) }); if (hv && e.local) G.shake = Math.max(G.shake, 0.6); }
       if (an.s < 0.6 && e.alive) { const k = 1 - an.s / 0.6; R3.sa.add(e.x / T, 1, e.y / T, 3.2 * (1.2 - k * 0.5), 3.2 * (1.2 - k * 0.5), 0, v.pal.c2, 1.4, k * 0.7, 0); R3.sa.add(e.x / T, 0.06, e.y / T, 3 * (1.4 - k), 3 * (1.4 - k), t * 3, v.pal.c1, 2, k, 7); }
       flashPilot(P, v.st.die > 0 ? 0.8 * (1 - v.st.die) : e.flashT > 0 ? Math.min(0.9, e.flashT * 9) : 0);
-      v.ring.visible = e.alive; if (e.alive && R3.q > 0 && !e.dummy) R3.ga.circle(e.x, e.y, 46 + Math.sin(t * 3 + e.id) * 3, v.tc || teamHex(e), e.st.cloak > 0 ? 0.04 : 0.17, { grad: 0.9 });
-      let a = 1; if (e.st.cloak > 0) a = e.team === G.me.team ? 0.4 : 0.15; if (e.decoy && e.team === G.me.team) a = 0.75; if (e.st.spawnProt > 0) a *= 0.65 + Math.sin(t * 20) * 0.25;
+      v.ring.visible = e.alive; if (e.alive && R3.q > 0 && !e.dummy) R3.ga.circle(e.x, e.y, 46 + Math.sin(t * 3 + e.id) * 3, v.tc || teamHex(e), e.st.cloak > 0 && e.team === G.me.team ? 0.04 : 0.17, { grad: 0.9 });
+      let a = 1; if (e.st.cloak > 0) a = e.team === G.me.team ? 0.4 : 0.7; if (e.decoy && e.team === G.me.team) a = 0.75; if (e.st.spawnProt > 0) a *= 0.65 + Math.sin(t * 20) * 0.25;
       fadePilot(P, Math.round(a * 20) / 20);
       const tc = teamHex(e); if (v.tc !== tc) { v.ring.material.color.set(tc); v.tc = tc; }
       v.sup.visible = e.alive && e.sup >= 1 && !e.dummy; if (v.sup.visible) { v.sup.rotation.y = t * 3; // super ready: gold sparks orbit the pilot

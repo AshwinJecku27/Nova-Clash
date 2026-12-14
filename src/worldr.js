@@ -209,15 +209,6 @@ function losClear(x0, y0, x1, y1) { // tile walk (Amanda-Woo DDA) between two wo
   return true;
 }
 const LOS_NEAR = T * 1.7;
-function wallSeen(e, team) { // cached for 0.1s per (foe, team)
-  if (e.type !== 'b' || !G.map || G.mode === 'practice') return true;
-  const k = Math.floor(G.t * 10); if (!e.losC || e.losC.k !== k) e.losC = { k };
-  const c = e.losC; if (c[team] !== undefined) return c[team];
-  let ok = false;
-  for (const o of G.ents) { if (!o.alive || o.team !== team || o.type !== 'b' || o.pending) continue;
-    const d = Math.hypot(o.x - e.x, o.y - e.y); if (d < LOS_NEAR || losClear(o.x, o.y - 20, e.x, e.y - 20)) { ok = true; break; } }
-  return (c[team] = ok);
-}
 // the local team's view: a per-tile visibility grid that eases in and out, drawn as shade over ground you cannot see
 R3.visInit = function (W, m) {
   R3.vis = null; if (G.mode === 'practice') return;

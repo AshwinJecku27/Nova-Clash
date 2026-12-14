@@ -193,6 +193,7 @@ Back to a clean arena shooter: Rift augments, dash, Wraith and Gauntlet modes re
 - **Launch:** a warp-speed boot splash with a real progress bar, a title screen that shows off a new pilot every few seconds, and a smooth fly-in to home.
 - **Cores and Signal are back:** Signal decodes pilots and Power Cores level them up again. Saves that went through the one-day Flux merge get their exact Cores and Signal back, and the Shop's new Exchange swaps Flux back at the same 2 for 1 rate. The match camera also frames about 18% more of the arena.
 - **Match start:** one 5-second battle card that counts down 5-4-3-2-1 straight into the fight (no skip). Anyone who ends up off the map is sent back to their spawn, and the camera shows a little more of the arena.
+- **Always visible:** enemies can no longer hide in bushes, behind walls or under a cloak (cloaked pilots just look see-through), and walls stand a bit taller.
 - **Settings:** graphics quality (Auto, Low, Medium or High), screen shake, damage numbers, weather and an FPS counter.
 - **Presentation:** VS intros, KO-streak popups, hit-stop and slow-mo finishers, Super cast banners with camera punch, spawn beams, KO ghosts, level-up celebrations, a synthwave music sequencer and WebAudio SFX. Plays on desktop and touch.
 
