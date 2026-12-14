@@ -640,11 +640,11 @@ function drawHUD(g, dt) {
   drawPlayerCard(g, sc);
   drawButtons(g, sc);
   // ---- countdown ----
-  if (G.cd > 3.2 && G.vs) { briefTick(); cineBars(g); } else if (G.briefOn === 1) briefTick(); // keep ticking until the briefing card has gone
+  if (G.cd > 0 && G.vs) { briefTick(); cineBars(g); } else if (G.briefOn === 1) briefTick(); // keep ticking until the briefing card has gone
   else if (G.cd > 0) {
     const n = Math.ceil(G.cd), f = G.cd % 1; g.textAlign = 'center'; g.textBaseline = 'middle';
     const s = 1 + (1 - f) * 0.4; g.save(); g.translate(VW / 2, VH * 0.42); g.scale(s, s);
-    if (n <= 3) otext(g, String(n), 0, 0, 120, ['#ff3d6e', '#ffd23a', '#4dff9a'][n - 1] || '#fff', 14); g.restore();
+    if (n <= 5) otext(g, String(n), 0, 0, 120, ['#ff3d6e', '#ff8a3a', '#ffd23a', '#7dffef', '#4dff9a'][n - 1] || '#fff', 14); g.restore();
     g.font = '700 18px "Russo One"'; g.fillStyle = '#fff'; g.fillText(`${MODES[G.mode].n.toUpperCase()}  ·  ${G.mapName.toUpperCase()}`, VW / 2, VH * 0.42 + 80);
     g.font = '500 15px "Baloo 2"'; g.fillStyle = 'rgba(255,255,255,0.75)'; g.fillText(MODES[G.mode].d, VW / 2, VH * 0.42 + 108);
   } else if (G.t >= G.goT && G.t - G.goT < 0.9) { const f = (G.t - G.goT) / 0.9; g.save(); g.globalAlpha = 1 - Math.max(0, f - 0.6) / 0.4; g.translate(VW / 2, VH * 0.42); g.rotate(-0.05); g.scale(f < 0.12 ? 1.9 - f / 0.12 * 0.9 : 1, f < 0.12 ? 1.9 - f / 0.12 * 0.9 : 1); hype(g, 'FIGHT!', Math.min(100, VW * 0.09), '#ffd23a', f * 0.9); g.restore(); }
@@ -921,7 +921,7 @@ function autoFire(isSuper) {
 function setupInput() {
   const key = (e, v) => {
     if (!G.on) { if (v && UI.homeKey) UI.homeKey(e); return; } const k = e.key.toLowerCase();
-    if (v && G.vs && G.cd > 3.2 && (k === ' ' || k === 'enter' || k === 'escape')) { briefSkip(); e.preventDefault(); return; } INP.keys[k] = v; if (k === 'tab') e.preventDefault();
+    if (v && G.vs && G.cd > 0 && (k === ' ' || k === 'enter' || k === 'escape')) { e.preventDefault(); return; } INP.keys[k] = v; if (k === 'tab') e.preventDefault();
     if (v && !e.repeat) {
       if (k === ' ') { autoFire(false); e.preventDefault(); }
       if (k === 'q') doTech(G.me, INP.aimAng);
@@ -1086,7 +1086,7 @@ function frame(now, bg) {
   if (G.on) {
     if (!G.paused) {
       G.t += dt;
-      if (G.cd > 0) { const before = Math.ceil(G.cd); if (G.net && G.me) G.me.st.spawnProt = Math.max(G.me.st.spawnProt || 0, G.cd + 0.5); if (!(G.vs && G.cd > 3.2 && !G.briefOn)) G.cd -= dt; if (Math.ceil(G.cd) !== before && G.cd > 0 && before <= 4) AU.play('beep'); if (G.cd <= 0) { AU.play('go'); G.goT = G.t; for (const e of G.ents) if (e.type === 'b' && e.alive && visibleTo(e, G.me.team)) spawnBeam(e); } }
+      if (G.cd > 0) { const before = Math.ceil(G.cd); if (G.net && G.me) G.me.st.spawnProt = Math.max(G.me.st.spawnProt || 0, G.cd + 0.5); if (!(G.vs && !G.briefOn)) G.cd -= dt; if (Math.ceil(G.cd) !== before && G.cd > 0 && before <= 6) AU.play('beep'); if (G.cd <= 0) { AU.play('go'); G.goT = G.t; for (const e of G.ents) if (e.type === 'b' && e.alive && visibleTo(e, G.me.team)) spawnBeam(e); } }
       if (G.cd <= 0) updInput();
       if (G.cd <= 0) {
         for (let i = G.ents.length - 1; i >= 0; i--) { const e = G.ents[i]; updEnt(e, dt); if (!e.alive && (e.type === 'd' || e.decoy || e.minion)) G.ents.splice(i, 1); }

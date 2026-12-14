@@ -192,6 +192,7 @@ Back to a clean arena shooter: Rift augments, dash, Wraith and Gauntlet modes re
 - **Cleanup:** Rank Road folded into the Starpath with every reached reward paid out; Mods retired in favour of Traits and refunded; Starfall Skirmish and Swarm Siege retired (Star Hunt and Titan Raid cover them); the 4-hour supply drop and shop gift folded into a bigger 7-day login streak; and the source is about 1,450 lines shorter.
 - **Launch:** a warp-speed boot splash with a real progress bar, a title screen that shows off a new pilot every few seconds, and a smooth fly-in to home.
 - **Cores and Signal are back:** Signal decodes pilots and Power Cores level them up again. Saves that went through the one-day Flux merge get their exact Cores and Signal back, and the Shop's new Exchange swaps Flux back at the same 2 for 1 rate. The match camera also frames about 18% more of the arena.
+- **Match start:** one 5-second battle card that counts down 5-4-3-2-1 straight into the fight (no skip). Anyone who ends up off the map is sent back to their spawn, and the camera shows a little more of the arena.
 - **Settings:** graphics quality (Auto, Low, Medium or High), screen shake, damage numbers, weather and an FPS counter.
 - **Presentation:** VS intros, KO-streak popups, hit-stop and slow-mo finishers, Super cast banners with camera punch, spawn beams, KO ghosts, level-up celebrations, a synthwave music sequencer and WebAudio SFX. Plays on desktop and touch.
 

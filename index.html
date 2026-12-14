@@ -999,7 +999,6 @@ img.ico{object-fit:contain;-webkit-user-drag:none;user-select:none}
 .bfoot{width:min(720px,100%);display:flex;align-items:center;gap:12px;margin-top:8px}
 .bbar{flex:1;height:10px;border-radius:6px;background:#ffffff1a;border:2px solid var(--ol);overflow:hidden}.bbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#3aa0ff,#ffd23a,#ff3d6e);box-shadow:0 0 12px #ffd23a}
 .bcd{font:700 15px "Baloo 2";white-space:nowrap}.bcd b{font:18px var(--lab);color:#ffd23a}
-.bskip{padding:5px 14px;border-radius:12px;border:2.5px solid var(--ol);background:linear-gradient(180deg,#3a1d86,#1a0c44);color:#fff;font:14px var(--lab);cursor:pointer;box-shadow:0 3px 0 var(--ol)}.bskip small{font:700 11px "Baloo 2";color:var(--mut);margin-left:4px}
 @media (max-width:1000px){.bq span{display:none}.bcmb li span{display:none}}
 @media (max-aspect-ratio:3/4){
   #brief{padding:10px 8px}.bhead p{font-size:12px}.bbody{grid-template-columns:1fr;gap:6px;overflow:auto}
@@ -1243,6 +1242,11 @@ img.ico{object-fit:contain;-webkit-user-drag:none;user-select:none}
 .xch b{font:20px var(--lab)}.xch p{margin:2px 0 0;font:600 13px "Baloo 2"}
 .xbtns{display:flex;gap:8px;flex-wrap:wrap}.xbtns .btn{display:inline-flex;align-items:center;gap:4px}.xbtns .ico{width:20px;height:20px}
 .xbtns small{display:inline-flex;align-items:center;gap:2px;opacity:.8;font-size:12px}.xbtns small .ico{width:15px;height:15px}.xbtns .off{opacity:.5}
+/* battle card countdown: a big number that punches in every second */
+#brief .bcd{font-size:18px;display:flex;align-items:center;gap:10px}
+#brief .bcd b{display:inline-block;min-width:1.2em;text-align:center;font-size:44px;line-height:1;color:#ffd23a;paint-order:stroke fill;-webkit-text-stroke:6px var(--ol);text-shadow:0 4px 0 var(--ol),0 0 24px rgba(255,210,58,.6)}
+#brief .bcd b.tick{animation:bTick .5s cubic-bezier(.2,1.6,.4,1)}
+@keyframes bTick{from{transform:scale(1.7);opacity:.4}}
 </style></head><body>
 <div id="boot"><div class="bt-warp"><i></i><i></i><i></i></div><div class="bt-logo"><span>NOVA</span><span>CLASH</span></div><div class="bt-tag">Neon arena warfare among the stars</div><div class="bt-load"><div class="bt-bar"><i id="bbar"></i></div><div class="bt-row"><span id="btip">Warming up the arena…</span><b id="bpct">0%</b></div></div><div class="bt-foot">38 pilots · 7 modes · online 3v3</div></div><script>(function(){var t=["Warming up the arena…","Charging Fire, Frost and Shock…","Teaching the bots new tricks…","Suiting up 38 pilots…","Raising the walls…","Fuelling the Titan…","Calibrating the arena cam…"],i=0,e=document.getElementById("btip"),b=document.getElementById("bbar"),c=document.getElementById("bpct"),p=4,f=4,t0=Date.now();
 var bo=document.getElementById("boot"),fk=function(){bo.classList.add("fok")};window.__fl=function(){try{document.fonts.load("64px Bungee").then(fk,fk)}catch(x){fk()}};if(window.__fcss)__fl();setTimeout(fk,1000);
@@ -7497,6 +7501,7 @@ function updEnt(e, dt) {
     if (e.rsp > 0 && e.auth) { e.rsp -= dt; if (e.rsp <= 0 && !G.over && G.mode !== 'orbit') respawn(e); }
     return;
   }
+  if (e.type === 'b' && e.auth && oobCheck(e, dt)) return;
   const st = e.st;
   for (const k of ['slow', 'stun', 'shield', 'haste', 'cloak', 'buff', 'spawnProt', 'bubbleT', 'mark', 'giant', 'ocT']) if (st[k] > 0) st[k] -= dt;
   if (st.bubbleT <= 0) st.bubble = 0;
@@ -7555,6 +7560,19 @@ function updEnt(e, dt) {
   // slide along walls: drop the part of the velocity a wall ate, so pilots don't run on the spot
   if (dt > 0.0005) { const ax = (e.x - ox) / dt, ay = (e.y - oy) / dt; if (Math.abs(ax) < Math.abs(e.vx) * 0.9) e.vx = ax; if (Math.abs(ay) < Math.abs(e.vy) * 0.9) e.vy = ay; }
   e.mv = Math.min(1, Math.hypot(e.vx, e.vy) / 120);
+}
+// nobody leaves the arena: off the map edge, or wedged inside a wall for half a second, sends you straight back to your spawn
+function oobCheck(e, dt) {
+  if (e.leap) return false; // mid-air: a leap that would land off the map or in a wall is already put back where it started
+  const m = G.map, out = !(e.x >= 0 && e.y >= 0 && e.x < m.W * T && e.y < m.H * T);
+  e.wedT = !out && solidAt(e.x, e.y) ? (e.wedT || 0) + dt : 0;
+  if (!out && e.wedT < 0.5) return false;
+  const sp = e.spawn || { x: m.W * T / 2, y: m.H * T / 2 }, c = palOf(e.def, e.skin).c2;
+  if (!out) puff(e.x, e.y, '#ffffff', 1);
+  e.x = sp.x; e.y = sp.y; e.vx = e.vy = e.kbx = e.kby = 0; e.dash = null; e.z = 0; e.hist = []; e.wedT = 0; e.st.spawnProt = Math.max(e.st.spawnProt || 0, 1);
+  ring(e.x, e.y, c, 80, 0.5, 6); burst(e.x, e.y - 24, c, 16, 360, 0.5, 3); AU.play('pad', 1.3, e.local ? 0.8 : 0.3 * soundFalloff(e));
+  if (e.local && typeof UI !== 'undefined') UI.toast('Out of bounds: back to spawn');
+  return true;
 }
 function respawn(e) {
   e.alive = true; e.hp = e.maxHp; e.ammo = e.maxAmmo; e.x = e.spawn.x; e.y = e.spawn.y; e.st = { spawnProt: 2 }; e.dash = e.leap = null; e.z = 0; e.q = []; e.hist = [];
@@ -7980,7 +7998,7 @@ function botSkill(glory, diff) { return clamp(0.35 + (+glory || 0) / 900 + (+dif
 function startMatch(cfg) {
   // cfg: {mode, mapIdx, def, lvl, skin, lo, name, glory, net:{...} }
   if (typeof DIR !== 'undefined') DIR.reset();
-  Object.assign(G, { goT: -99, regrow: [], warN: null, warLast: -1, warEv: null, well: null, warSup: 0, warBlood: 0, warFast: 0, holes: [], omen: null, omT: 0, gTk: null, ot: 0, hitMk: null, broken: [], brokenK: '', surge: 0, surgeV: 0, oc: null, ocDone: 0, ocReq: 0, hooks: [], sbOpen: false, fp: [], pings: [], pingN: null, pingT: -9, sigils: [], dmgDirs: [], kick: null, ammoShk: 0, hitN: 0, orbT: null, mut: !cfg.net && cfg.mut && cfg.mode !== 'practice' && cfg.mode !== 'raid' ? cfg.mut : null, tip: cfg.tip != null ? cfg.tip : -1, tipT: 0, tele: [], metW: null, mid: Math.random(), boss: null, on: true, mode: cfg.mode, ents: [], projs: [], areas: [], picks: [], twalls: [], feed: [], t: 0, score: [0, 0], prog: [0, 0], over: false, result: null, shake: 0, cd: 3.2, coreT: 3, hold: null, ring: null, uid: 1, myKillFlash: 0, dmgFlash: 0, hitstop: 0, slowT: 0, pops: [], streak: 0, lastKo: -99, vs: cfg.mode !== 'orbit' && cfg.mode !== 'practice' && !cfg.trial && !(SAVE.d && SAVE.d.briefOff), briefLen: cfg.net ? 6 : BRIEF_T, briefOn: 0, killedBy: null, netDeath: 0, net: !!cfg.net, host: !cfg.net || cfg.host, stats: null, mapDirty: true, cfg });
+  Object.assign(G, { goT: -99, regrow: [], warN: null, warLast: -1, warEv: null, well: null, warSup: 0, warBlood: 0, warFast: 0, holes: [], omen: null, omT: 0, gTk: null, ot: 0, hitMk: null, broken: [], brokenK: '', surge: 0, surgeV: 0, oc: null, ocDone: 0, ocReq: 0, hooks: [], sbOpen: false, fp: [], pings: [], pingN: null, pingT: -9, sigils: [], dmgDirs: [], kick: null, ammoShk: 0, hitN: 0, orbT: null, mut: !cfg.net && cfg.mut && cfg.mode !== 'practice' && cfg.mode !== 'raid' ? cfg.mut : null, tip: cfg.tip != null ? cfg.tip : -1, tipT: 0, tele: [], metW: null, mid: Math.random(), boss: null, on: true, mode: cfg.mode, ents: [], projs: [], areas: [], picks: [], twalls: [], feed: [], t: 0, score: [0, 0], prog: [0, 0], over: false, result: null, shake: 0, cd: BRIEF_T, coreT: 3, hold: null, ring: null, uid: 1, myKillFlash: 0, dmgFlash: 0, hitstop: 0, slowT: 0, pops: [], streak: 0, lastKo: -99, vs: cfg.mode !== 'orbit' && cfg.mode !== 'practice' && !cfg.trial && !(SAVE.d && SAVE.d.briefOff), briefLen: BRIEF_T, briefOn: 0, killedBy: null, netDeath: 0, net: !!cfg.net, host: !cfg.net || cfg.host, stats: null, mapDirty: true, cfg });
   PARTS.length = 0;
   const mode = MODES[cfg.mode] ? cfg.mode : (cfg.mode = 'hunt'); const md = MODES[mode];
   const seed = cfg.seed != null ? cfg.seed : (cfg.mapIdx || 0) + 1 + Object.keys(MODES).indexOf(mode) * 10;
@@ -8031,7 +8049,6 @@ function startMatch(cfg) {
   }
   INP.camU = INP.camP = 0; if (typeof R3 !== 'undefined') R3.uyaw = R3.upit = 0;
   G.auto = !!(window.NC_AUTO && !cfg.net); if (G.auto && G.me) G.me.bot = mkAI(G.me, 0.85);
-  if (G.vs) G.cd = 3.2 + G.briefLen; // briefing screen, then the normal countdown
   { const R = mulberry(seed * 5 + 3), W = G.map.W * T, H = G.map.H * T; G.rocks = [];
     for (let i = 0; i < 34; i++) { const side = i % 4, r = 18 + R() * 50, o = 110 + R() * 380; const x = side === 0 ? -o : side === 1 ? W + o : R() * W, y = side === 2 ? -o : side === 3 ? H + o + 60 : R() * H;
       G.rocks.push({ x, y, r, s: R() * 10, rot: R() * 6, vr: (R() - 0.5) * 0.3, sh: Array.from({ length: 8 }, () => 0.75 + R() * 0.3), col: mixHex('#4a3a7a', '#1a0f3a', R()) }); } }
@@ -9415,11 +9432,11 @@ function drawHUD(g, dt) {
   drawPlayerCard(g, sc);
   drawButtons(g, sc);
   // ---- countdown ----
-  if (G.cd > 3.2 && G.vs) { briefTick(); cineBars(g); } else if (G.briefOn === 1) briefTick(); // keep ticking until the briefing card has gone
+  if (G.cd > 0 && G.vs) { briefTick(); cineBars(g); } else if (G.briefOn === 1) briefTick(); // keep ticking until the briefing card has gone
   else if (G.cd > 0) {
     const n = Math.ceil(G.cd), f = G.cd % 1; g.textAlign = 'center'; g.textBaseline = 'middle';
     const s = 1 + (1 - f) * 0.4; g.save(); g.translate(VW / 2, VH * 0.42); g.scale(s, s);
-    if (n <= 3) otext(g, String(n), 0, 0, 120, ['#ff3d6e', '#ffd23a', '#4dff9a'][n - 1] || '#fff', 14); g.restore();
+    if (n <= 5) otext(g, String(n), 0, 0, 120, ['#ff3d6e', '#ff8a3a', '#ffd23a', '#7dffef', '#4dff9a'][n - 1] || '#fff', 14); g.restore();
     g.font = '700 18px "Russo One"'; g.fillStyle = '#fff'; g.fillText(`${MODES[G.mode].n.toUpperCase()}  ·  ${G.mapName.toUpperCase()}`, VW / 2, VH * 0.42 + 80);
     g.font = '500 15px "Baloo 2"'; g.fillStyle = 'rgba(255,255,255,0.75)'; g.fillText(MODES[G.mode].d, VW / 2, VH * 0.42 + 108);
   } else if (G.t >= G.goT && G.t - G.goT < 0.9) { const f = (G.t - G.goT) / 0.9; g.save(); g.globalAlpha = 1 - Math.max(0, f - 0.6) / 0.4; g.translate(VW / 2, VH * 0.42); g.rotate(-0.05); g.scale(f < 0.12 ? 1.9 - f / 0.12 * 0.9 : 1, f < 0.12 ? 1.9 - f / 0.12 * 0.9 : 1); hype(g, 'FIGHT!', Math.min(100, VW * 0.09), '#ffd23a', f * 0.9); g.restore(); }
@@ -9696,7 +9713,7 @@ function autoFire(isSuper) {
 function setupInput() {
   const key = (e, v) => {
     if (!G.on) { if (v && UI.homeKey) UI.homeKey(e); return; } const k = e.key.toLowerCase();
-    if (v && G.vs && G.cd > 3.2 && (k === ' ' || k === 'enter' || k === 'escape')) { briefSkip(); e.preventDefault(); return; } INP.keys[k] = v; if (k === 'tab') e.preventDefault();
+    if (v && G.vs && G.cd > 0 && (k === ' ' || k === 'enter' || k === 'escape')) { e.preventDefault(); return; } INP.keys[k] = v; if (k === 'tab') e.preventDefault();
     if (v && !e.repeat) {
       if (k === ' ') { autoFire(false); e.preventDefault(); }
       if (k === 'q') doTech(G.me, INP.aimAng);
@@ -9861,7 +9878,7 @@ function frame(now, bg) {
   if (G.on) {
     if (!G.paused) {
       G.t += dt;
-      if (G.cd > 0) { const before = Math.ceil(G.cd); if (G.net && G.me) G.me.st.spawnProt = Math.max(G.me.st.spawnProt || 0, G.cd + 0.5); if (!(G.vs && G.cd > 3.2 && !G.briefOn)) G.cd -= dt; if (Math.ceil(G.cd) !== before && G.cd > 0 && before <= 4) AU.play('beep'); if (G.cd <= 0) { AU.play('go'); G.goT = G.t; for (const e of G.ents) if (e.type === 'b' && e.alive && visibleTo(e, G.me.team)) spawnBeam(e); } }
+      if (G.cd > 0) { const before = Math.ceil(G.cd); if (G.net && G.me) G.me.st.spawnProt = Math.max(G.me.st.spawnProt || 0, G.cd + 0.5); if (!(G.vs && !G.briefOn)) G.cd -= dt; if (Math.ceil(G.cd) !== before && G.cd > 0 && before <= 6) AU.play('beep'); if (G.cd <= 0) { AU.play('go'); G.goT = G.t; for (const e of G.ents) if (e.type === 'b' && e.alive && visibleTo(e, G.me.team)) spawnBeam(e); } }
       if (G.cd <= 0) updInput();
       if (G.cd <= 0) {
         for (let i = G.ents.length - 1; i >= 0; i--) { const e = G.ents[i]; updEnt(e, dt); if (!e.alive && (e.type === 'd' || e.decoy || e.minion)) G.ents.splice(i, 1); }
@@ -11664,7 +11681,7 @@ R3.camSet = function () {
 function smooth01(x) { return x * x * (3 - 2 * x); }
 R3.camDist = function () {
   const asp = VW / Math.max(1, VH), tanH = Math.tan(R3.cam.fov * Math.PI / 360), port = asp < 1, a = R3.act();
-  const wantW = port ? 12.2 : 19.5, wantH = port ? 17.4 : 13;
+  const wantW = port ? 13.4 : 21.5, wantH = port ? 19 : 14.3;
   // long-range pilots get a wider view so they can actually use their reach
   const rk = G.me && G.me.def ? clamp((G.me.def.atk.rng - 6.5) / 4, 0, 1) * 0.12 : 0;
   const z = clamp((SAVE.d && SAVE.d.zoom) || 1, 0.75, 1.3);
@@ -15217,9 +15234,9 @@ const POD_FX = {
 };
 
 // ===================== MATCH BRIEFING =====================
-// ~8 s before every bot match: both line-ups with each pilot's element, quirk and power
-// and the reactions its elements can set off together. Click / Space / Enter skips to the countdown.
-const BRIEF_T = 8;
+// the pre-match screen: one 5-second battle card with both line-ups (each pilot's element, quirk and power)
+// that counts down 5-4-3-2-1 and drops straight into the fight. No skip, every player sees the same five seconds.
+const BRIEF_T = 5;
 function briefCard(e, side, i) {
   const d = e.def, K = typeof kitOf === 'function' ? kitOf(d) : null, E = EL[elemOf(d)], pal = palOf(d, e.skin), me = e === G.me;
   return `<div class="bcard ${me ? 'me' : ''}" style="--c:${E.c};--c2:${E.c2};--p:${pal.c1};--i:${i};--dx:${side ? 1 : -1}">
@@ -15260,20 +15277,19 @@ function briefShow() {
   el.innerHTML = `<div class="bbg"><i class="bl"></i><i class="br"></i><i class="bscan"></i></div>
     <div class="bhead"><span class="bmico">${modeIco(G.mode)}</span><div><b>${md.n}</b><small>${esc(G.mapName || '')}${G.tod === 1 ? ' · ☀ Golden hour' : G.tod === 2 ? ' · ☾ Night' : ''}</small></div><p>${md.d}</p>${mu ? `<span class="bmut" style="--c:${mu.c}">MUTATOR · <b>${mu.n}</b> · ${mu.d}</span>` : ''}</div>
     <div class="bbody">${briefBody()}</div>
-    <div class="bfoot"><div class="bbar"><i></i></div><span class="bcd">${G.net ? 'Deploying in' : 'Battle in'} <b>${Math.ceil(G.briefLen || BRIEF_T)}</b></span><button class="bskip">Skip ▸ <small>Space</small></button></div>`;
+    <div class="bfoot"><div class="bbar"><i></i></div><span class="bcd">${G.net ? 'Deploying in' : 'Battle in'} <b>${BRIEF_T}</b></span></div>`;
   document.body.appendChild(el); G.briefOn = 1; G.briefT0 = performance.now(); G.briefSig = briefSig();
-  el.addEventListener('pointerdown', ev => { ev.stopPropagation(); briefSkip(); });
+  el.addEventListener('pointerdown', ev => ev.stopPropagation());
   el.querySelectorAll('canvas[data-bp]').forEach((cv, i) => setTimeout(() => { try { drawPortrait(cv, BY_ID[cv.dataset.bp], +cv.dataset.bs); } catch (e) { } }, i * 30));
   AU.play('reveal', 2); AU.play('dash', 0.7, 0.5);
 }
-function briefSkip() { if (G.vs && G.cd > 3.2) { G.cd = 3.2; AU.play('click'); } briefTick(); }
 function briefTick() {
-  const el = document.getElementById('brief'), live = G.on && G.vs && G.cd > 3.2 && !G.over;
+  const el = document.getElementById('brief'), live = G.on && G.vs && G.cd > 0.12 && !G.over;
   if (!live) { if (el && !el.classList.contains('out')) { el.classList.add('out'); setTimeout(() => el.remove(), 420); } if (G.briefOn) G.briefOn = 2; return; }
   if (!el) { if (!G.briefOn && UI.el && UI.el.className === 'scr-game' && G.me) { G.bwT0 = G.bwT0 || performance.now(); if (!G.me.pending || performance.now() - G.bwT0 > 2500) briefShow(); } return; }
   if (G.net) { const sg = briefSig(); if (sg !== G.briefSig) { G.briefSig = sg; const bb = el.querySelector('.bbody'); if (bb) { bb.classList.add('live'); bb.innerHTML = briefBody(); bb.querySelectorAll('canvas[data-bp]').forEach(cv => { try { drawPortrait(cv, BY_ID[cv.dataset.bp], +cv.dataset.bs); } catch (e) { } }); } } }
-  const left = G.cd - 3.2, f = 1 - left / (G.briefLen || BRIEF_T), b = el.querySelector('.bbar i'), c = el.querySelector('.bcd b');
-  if (b) b.style.width = (clamp(f, 0, 1) * 100).toFixed(1) + '%'; if (c) { const n = Math.ceil(left); if (c.textContent !== String(n)) c.textContent = n; }
+  const left = G.cd, f = 1 - left / BRIEF_T, b = el.querySelector('.bbar i'), c = el.querySelector('.bcd b');
+  if (b) b.style.width = (clamp(f, 0, 1) * 100).toFixed(1) + '%'; if (c) { const n = Math.max(1, Math.ceil(left)); if (c.textContent !== String(n)) { c.textContent = n; c.classList.remove('tick'); void c.offsetWidth; c.classList.add('tick'); } }
 }
 
 // ===================== ARENA FORGE: build, save, share and play your own arenas =====================

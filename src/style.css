@@ -949,7 +949,6 @@ img.ico{object-fit:contain;-webkit-user-drag:none;user-select:none}
 .bfoot{width:min(720px,100%);display:flex;align-items:center;gap:12px;margin-top:8px}
 .bbar{flex:1;height:10px;border-radius:6px;background:#ffffff1a;border:2px solid var(--ol);overflow:hidden}.bbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#3aa0ff,#ffd23a,#ff3d6e);box-shadow:0 0 12px #ffd23a}
 .bcd{font:700 15px "Baloo 2";white-space:nowrap}.bcd b{font:18px var(--lab);color:#ffd23a}
-.bskip{padding:5px 14px;border-radius:12px;border:2.5px solid var(--ol);background:linear-gradient(180deg,#3a1d86,#1a0c44);color:#fff;font:14px var(--lab);cursor:pointer;box-shadow:0 3px 0 var(--ol)}.bskip small{font:700 11px "Baloo 2";color:var(--mut);margin-left:4px}
 @media (max-width:1000px){.bq span{display:none}.bcmb li span{display:none}}
 @media (max-aspect-ratio:3/4){
   #brief{padding:10px 8px}.bhead p{font-size:12px}.bbody{grid-template-columns:1fr;gap:6px;overflow:auto}
@@ -1193,3 +1192,8 @@ img.ico{object-fit:contain;-webkit-user-drag:none;user-select:none}
 .xch b{font:20px var(--lab)}.xch p{margin:2px 0 0;font:600 13px "Baloo 2"}
 .xbtns{display:flex;gap:8px;flex-wrap:wrap}.xbtns .btn{display:inline-flex;align-items:center;gap:4px}.xbtns .ico{width:20px;height:20px}
 .xbtns small{display:inline-flex;align-items:center;gap:2px;opacity:.8;font-size:12px}.xbtns small .ico{width:15px;height:15px}.xbtns .off{opacity:.5}
+/* battle card countdown: a big number that punches in every second */
+#brief .bcd{font-size:18px;display:flex;align-items:center;gap:10px}
+#brief .bcd b{display:inline-block;min-width:1.2em;text-align:center;font-size:44px;line-height:1;color:#ffd23a;paint-order:stroke fill;-webkit-text-stroke:6px var(--ol);text-shadow:0 4px 0 var(--ol),0 0 24px rgba(255,210,58,.6)}
+#brief .bcd b.tick{animation:bTick .5s cubic-bezier(.2,1.6,.4,1)}
+@keyframes bTick{from{transform:scale(1.7);opacity:.4}}

@@ -1630,7 +1630,7 @@ R3.camSet = function () {
 function smooth01(x) { return x * x * (3 - 2 * x); }
 R3.camDist = function () {
   const asp = VW / Math.max(1, VH), tanH = Math.tan(R3.cam.fov * Math.PI / 360), port = asp < 1, a = R3.act();
-  const wantW = port ? 12.2 : 19.5, wantH = port ? 17.4 : 13;
+  const wantW = port ? 13.4 : 21.5, wantH = port ? 19 : 14.3;
   // long-range pilots get a wider view so they can actually use their reach
   const rk = G.me && G.me.def ? clamp((G.me.def.atk.rng - 6.5) / 4, 0, 1) * 0.12 : 0;
   const z = clamp((SAVE.d && SAVE.d.zoom) || 1, 0.75, 1.3);

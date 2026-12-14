@@ -754,6 +754,7 @@ function updEnt(e, dt) {
     if (e.rsp > 0 && e.auth) { e.rsp -= dt; if (e.rsp <= 0 && !G.over && G.mode !== 'orbit') respawn(e); }
     return;
   }
+  if (e.type === 'b' && e.auth && oobCheck(e, dt)) return;
   const st = e.st;
   for (const k of ['slow', 'stun', 'shield', 'haste', 'cloak', 'buff', 'spawnProt', 'bubbleT', 'mark', 'giant', 'ocT']) if (st[k] > 0) st[k] -= dt;
   if (st.bubbleT <= 0) st.bubble = 0;
@@ -812,6 +813,19 @@ function updEnt(e, dt) {
   // slide along walls: drop the part of the velocity a wall ate, so pilots don't run on the spot
   if (dt > 0.0005) { const ax = (e.x - ox) / dt, ay = (e.y - oy) / dt; if (Math.abs(ax) < Math.abs(e.vx) * 0.9) e.vx = ax; if (Math.abs(ay) < Math.abs(e.vy) * 0.9) e.vy = ay; }
   e.mv = Math.min(1, Math.hypot(e.vx, e.vy) / 120);
+}
+// nobody leaves the arena: off the map edge, or wedged inside a wall for half a second, sends you straight back to your spawn
+function oobCheck(e, dt) {
+  if (e.leap) return false; // mid-air: a leap that would land off the map or in a wall is already put back where it started
+  const m = G.map, out = !(e.x >= 0 && e.y >= 0 && e.x < m.W * T && e.y < m.H * T);
+  e.wedT = !out && solidAt(e.x, e.y) ? (e.wedT || 0) + dt : 0;
+  if (!out && e.wedT < 0.5) return false;
+  const sp = e.spawn || { x: m.W * T / 2, y: m.H * T / 2 }, c = palOf(e.def, e.skin).c2;
+  if (!out) puff(e.x, e.y, '#ffffff', 1);
+  e.x = sp.x; e.y = sp.y; e.vx = e.vy = e.kbx = e.kby = 0; e.dash = null; e.z = 0; e.hist = []; e.wedT = 0; e.st.spawnProt = Math.max(e.st.spawnProt || 0, 1);
+  ring(e.x, e.y, c, 80, 0.5, 6); burst(e.x, e.y - 24, c, 16, 360, 0.5, 3); AU.play('pad', 1.3, e.local ? 0.8 : 0.3 * soundFalloff(e));
+  if (e.local && typeof UI !== 'undefined') UI.toast('Out of bounds: back to spawn');
+  return true;
 }
 function respawn(e) {
   e.alive = true; e.hp = e.maxHp; e.ammo = e.maxAmmo; e.x = e.spawn.x; e.y = e.spawn.y; e.st = { spawnProt: 2 }; e.dash = e.leap = null; e.z = 0; e.q = []; e.hist = [];
